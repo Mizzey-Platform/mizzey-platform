@@ -241,11 +241,35 @@ test( 'a quiet refresh does not take over a pending change', async ( t ) => {
 	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
 } );
 
+test( 'a quiet refresh that fails reloads the page, but never one typed in', async ( t ) => {
+	for ( const typed of [ false, true ] ) {
+		const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+		f.router.typed = typed;
+		await f.router.go( f.location.href, { quiet: true, push: false, given: Promise.reject( new Error( 'offline' ) ) } );
+		assert.deepEqual( f.assigned, typed ? [] : [ f.location.href ], `typed ${ typed }` );
+		assert.equal( f.router.busy(), false, 'the next link is taken' );
+	}
+} );
+
 test( 'scroll positions are saved on the history entry before leaving the document', async ( t ) => {
 	const f = await fixture( { scroll: 420 } ); t.after( f.cleanup );
 	f.event( 'scroll' );
 	f.event( 'pagehide' );
 	assert.equal( f.history.state.navigationScroll, 420 );
+} );
+
+test( 'a page left before its scroll event came still keeps the place', async ( t ) => {
+	const f = await fixture( { scroll: 0 } ); t.after( f.cleanup );
+	f.sandbox.scrollY = 400;
+	f.event( 'pagehide' );
+	assert.equal( f.history.state.navigationScroll, 400 );
+} );
+
+test( 'a page loaded again stands where it was left at once, before its quiet refresh', async ( t ) => {
+	const f = await fixture( { state: { navigationKey: 'product', wpInteractivityId: 'session', navigationScroll: 420 } } ); t.after( f.cleanup );
+	assert.equal( f.sandbox.scrollY, 420 );
+	f.event( 'pagehide' );
+	assert.equal( f.history.state.navigationScroll, 420, 'left again at once, the place is kept' );
 } );
 
 test( 'actions show delayed progress even when their address is in memory', async ( t ) => {
@@ -322,7 +346,7 @@ test( 'only a committed change calls the analytics hook', async ( t ) => {
 test( 'an abandoned WebKit swap cancels its filled leave animation', async () => {
 	let opacity = 1;
 	let cancelled = 0;
-	const main = { animate( frames, timing ) {
+	const main = { querySelectorAll: () => [], animate( frames, timing ) {
 		if ( timing.fill === 'forwards' ) { opacity = 0; }
 		return { finished: Promise.resolve(), cancel() { cancelled++; opacity = 1; } };
 	} };
@@ -339,7 +363,7 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 	const context = vm.createContext( {
 		document, CSS: { supports: () => true }, matchMedia: () => ( { matches: false } ),
 		getComputedStyle: () => ( { opacity } ),
-		setTimeout: () => 0,
+		setTimeout: () => 0, addEventListener() {},
 	} );
 	const exportsById = {
 		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: {} },
@@ -404,10 +428,11 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 } );
 
 /** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
-async function swapModule( { document = {}, parsed = null } = {} ) {
+async function swapModule( { document = {}, parsed = null, listen = () => {} } = {} ) {
 	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
-		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false },
+		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
+		matchMedia: () => ( { matches: true } ),
 		DOMParser: class { parseFromString() { return parsed; } },
 	} );
 	const exportsById = {
@@ -423,6 +448,27 @@ async function swapModule( { document = {}, parsed = null } = {} ) {
 	page.importNode = ( node ) => node.clone();
 	return module.namespace;
 }
+
+test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and a page shown again do not hold it', async () => {
+	const field = ( inside, value = '' ) => { const el = { inside, value, defaultValue: '', closest: ( selector ) => ( selector.includes( 'input' ) ? el : null ) }; return el; };
+	const kept = async ( { before = [], active = null, then = () => {} } ) => {
+		const heard = {};
+		const region = { querySelectorAll: () => before, contains: ( el ) => !! el?.inside };
+		const module = await swapModule( { listen: ( name, callback ) => ( heard[ name ] = callback ), document: { activeElement: active, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		then( heard );
+		const fetched = { scripts: [], querySelector: () => ( {} ), querySelectorAll: () => [] };
+		let replaced = false;
+		// Past the check the swap commits first: stopped there, it has been let through.
+		await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true, { refresh: true, commit() { replaced = true; throw new Error( 'let through' ); } } ).catch( ( error ) => { if ( ! replaced ) { throw error; } } );
+		return ! replaced;
+	};
+	assert.equal( await kept( { then: ( heard ) => heard.input( { target: field( true ) } ) } ), true, 'typed in' );
+	assert.equal( await kept( { active: field( true ) } ), true, 'a field has the focus' );
+	assert.equal( await kept( { before: [ field( true, 'sara@' ) ] } ), true, 'typed before the script loaded' );
+	assert.equal( await kept( { before: [ field( true ) ] } ), false, 'nothing typed' );
+	assert.equal( await kept( { active: field( false ), then: ( heard ) => heard.input( { target: field( false ) } ) } ), false, 'the header search' );
+	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow(); } } ), false, 'shown again by Back' );
+} );
 
 /** The few element features the toolbar reconcile uses. */
 class Node {

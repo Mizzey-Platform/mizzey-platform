@@ -288,6 +288,13 @@ function marks( doc ) {
 	}
 }
 
+// A quiet refresh never replaces a region whose form is in use: typed in since the page was shown (before this loaded
+// too), or a field has the focus. One typed in is not reloaded either when the refresh fails (router.js). The header's
+// fields stay through a change, so they never hold it.
+router.typed = [ ...mainOf( document )?.querySelectorAll( 'input[type="text"], input[type="email"], input[type="tel"], textarea' ) || [] ].some( ( field ) => field.value !== field.defaultValue );
+addEventListener( 'input', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target ) ), true );
+addEventListener( 'pageshow', () => ( router.typed = false ) );
+
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
  * stylesheets change with it, inside the transition, so nothing changes before the old page is captured.
@@ -297,7 +304,9 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
 	await styles( doc );
-	if ( ! current() || ( quiet && document.querySelector( 'dialog[open]' ) ) ) { return null; }
+	if ( ! current() || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
+	// A quiet refresh keeps the shopper where they have scrolled to by now (read first: the emptied islands shorten the page).
+	if ( quiet ) { scroll = scrollY; }
 	emit( 'before-leave', { root: old, url: location.href } );
 	commit();
 	unmountAll();
@@ -313,6 +322,7 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const fresh = document.adoptNode( next );
 	fresh.id ||= old.id;
 	old.replaceWith( fresh );
+	router.typed = false;
 	marks( doc );
 	document.title = doc.title;
 	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );
