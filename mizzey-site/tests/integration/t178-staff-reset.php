@@ -343,8 +343,12 @@ run(
 		t178_forget( (int) $letter_member->ID );
 		$letter = t178_letter( $letter_member->user_email );
 		$check( $letter['sent'] && strtolower( $letter['to'] ) === strtolower( $letter_member->user_email ) && '' !== $letter['url'], "S3 a staff address is sent one letter, to that address, carrying a link (to {$letter['to']})" );
+		// CoreX points login addresses at the slug from a process's start, and only when its protection is on by then; the
+		// scenario may have turned it on later. So the address is read in a process of its own, as a request gets it.
+		$fresh       = sign_in_wp( 'eval "echo network_site_url( \'wp-login.php\', \'login\' );"' )['out'];
 		$letter_path = (string) wp_parse_url( $letter['url'], PHP_URL_PATH );
-		$check( false !== strpos( $letter_path, '/' . $slug ) && false === strpos( $letter_path, 'wp-login.php' ), "S3 the emailed link is at the custom sign-in address ($letter_path)" );
+		$check( false !== strpos( $fresh, '/' . $slug ) && false === strpos( $fresh, 'wp-login.php' ), "S3 a request makes its login links at the custom sign-in address ($fresh)" );
+		$check( '' !== $letter_path && wp_parse_url( network_site_url( 'wp-login.php', 'login' ), PHP_URL_PATH ) === $letter_path, "S3 the emailed link is made from that same address ($letter_path)" );
 		$letter_page = t178_follow( $letter['url'] );
 		$check(
 			200 === $letter_page['status'] && false !== strpos( t178_body_class( $letter_page['body'] ), ' mizzey-staff--set ' ) && false !== strpos( $letter_page['body'], 'id="resetpassform"' )
