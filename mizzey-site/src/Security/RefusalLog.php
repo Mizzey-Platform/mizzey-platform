@@ -11,23 +11,45 @@ namespace MizzeySite\Security;
 defined('ABSPATH') || exit;
 
 /**
- * The refusal record (spec 070, Key Entities): one row for each request a limit refused, with the limit's name, the
- * key hashed with the site's salt (Limiter::counter) and the time, kept 30 days for the daily summary (FR-014). No raw
- * address, phone or email is kept (SC-003). Rows older than 30 days are removed as new ones are written.
+ * The refusal record (spec 070, Key Entities): the requests a limit refused, one row for each limit, key and minute with
+ * the number refused in that minute, so a flood costs one small write a minute for each key. The key is hashed with
+ * the site's salt (Limiter::counter); no raw address, phone or email is kept (SC-003). Rows are kept 30 days for the
+ * daily summary (FR-014) and swept by a daily event, and at most once an hour as rows are written. The same sweep
+ * removes the expired counters (WindowCounter).
  *
  * Register ids: NFR-05, NFR-10. See specs/070-launch-security, slice 1.
  */
 final class RefusalLog
 {
     public const SCHEMA  = 'mizzey_refusals_schema';
-    public const VERSION = '1';
+    /** 2: one row a minute for each limit and key, with a count (22 December 2026). */
+    public const VERSION   = '2';
     public const KEEP_DAYS = 30;
-    /** Old rows removed per write, at most. */
+    /** The daily sweep's event. */
+    public const SWEEP_EVENT = 'mizzey_refusals_sweep';
+    /** Set for an hour after a sweep made while writing, so a flood does not sweep on every write. */
+    public const SWEPT = 'mizzey_refusals_swept';
+    /** Old rows removed per sweep made while writing, at most. */
     private const SWEEP = 200;
 
     public static function register(): void
     {
         add_action('init', [self::class, 'install'], 1);
+        add_action('init', [self::class, 'schedule']);
+        add_action(self::SWEEP_EVENT, [self::class, 'sweep']);
+    }
+
+    public static function schedule(): void
+    {
+        if (! wp_next_scheduled(self::SWEEP_EVENT)) {
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', self::SWEEP_EVENT);
+        }
+    }
+
+    /** Removes the daily event when the plugin is deactivated. */
+    public static function unschedule(): void
+    {
+        wp_clear_scheduled_hook(self::SWEEP_EVENT);
     }
 
     public static function table(): string
@@ -42,7 +64,11 @@ final class RefusalLog
         return get_option(self::SCHEMA) === self::VERSION;
     }
 
-    /** Creates the table once (idempotent); one request installs it while others wait for the next. */
+    /**
+     * Creates the table, or brings it to this version (idempotent); one request installs it while others wait for the
+     * next. Version 1 kept one row for each refusal under no unique key; its rows are dropped with it, as the minute
+     * rows cannot be keyed over them.
+     */
     public static function install(): void
     {
         if (self::ready()) {
@@ -60,13 +86,15 @@ final class RefusalLog
             }
             require_once ABSPATH . 'wp-admin/includes/upgrade.php';
             $table = self::table();
+            if (get_option(self::SCHEMA) === '1') {
+                $wpdb->query("DROP TABLE IF EXISTS {$table}"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
+            }
             dbDelta("CREATE TABLE {$table} (
-  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   limit_name varchar(64) NOT NULL,
   key_hash char(38) NOT NULL,
   refused_at datetime NOT NULL,
-  PRIMARY KEY  (id),
-  KEY limit_time (limit_name, refused_at),
+  refusals int(10) unsigned NOT NULL DEFAULT 1,
+  PRIMARY KEY  (limit_name,key_hash,refused_at),
   KEY refused_at (refused_at)
 ) " . $wpdb->get_charset_collate() . ';');
             if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -77,7 +105,7 @@ final class RefusalLog
         }
     }
 
-    /** Keeps one refusal and removes some rows past the 30 days. */
+    /** Counts one refusal in its minute's row, and sweeps at most once an hour. */
     public static function record(string $limit, string $keyHash, int $now): void
     {
         if (! self::ready()) {
@@ -85,16 +113,36 @@ final class RefusalLog
         }
         global $wpdb;
         $table = self::table();
-        $wpdb->insert($table, ['limit_name' => $limit, 'key_hash' => $keyHash, 'refused_at' => self::stamp($now)]); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         $wpdb->query($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            "DELETE FROM {$table} WHERE refused_at < %s LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            self::stamp($now - self::KEEP_DAYS * DAY_IN_SECONDS),
-            self::SWEEP
+            "INSERT INTO {$table} (limit_name, key_hash, refused_at, refusals) VALUES (%s, %s, %s, 1) ON DUPLICATE KEY UPDATE refusals = refusals + 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $limit,
+            $keyHash,
+            self::stamp($now - $now % MINUTE_IN_SECONDS)
         ));
+        if (get_transient(self::SWEPT) === false) {
+            set_transient(self::SWEPT, 1, HOUR_IN_SECONDS);
+            self::sweep(self::SWEEP, $now);
+        }
     }
 
     /**
-     * Refusals since a time, by limit name.
+     * Removes the rows past the 30 days and the counters whose window has passed: all of them from the daily event,
+     * a few while writing.
+     */
+    public static function sweep(int $limit = 0, ?int $now = null): void
+    {
+        $now = $now ?? time();
+        if (self::ready()) {
+            global $wpdb;
+            $table = self::table();
+            $cap   = $limit > 0 ? ' LIMIT ' . $limit : '';
+            $wpdb->query($wpdb->prepare("DELETE FROM {$table} WHERE refused_at < %s{$cap}", self::stamp($now - self::KEEP_DAYS * DAY_IN_SECONDS))); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        }
+        WindowCounter::sweep($limit, $now);
+    }
+
+    /**
+     * Refusals since a time, by limit name (the minute rows summed).
      *
      * @return array<string,int>
      */
@@ -106,8 +154,8 @@ final class RefusalLog
         global $wpdb;
         $table = self::table();
         $rows  = $wpdb->get_results($wpdb->prepare( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            "SELECT limit_name, COUNT(*) AS refusals FROM {$table} WHERE refused_at >= %s GROUP BY limit_name", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            self::stamp($since)
+            "SELECT limit_name, SUM(refusals) AS refusals FROM {$table} WHERE refused_at >= %s GROUP BY limit_name", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            self::stamp($since - $since % MINUTE_IN_SECONDS)
         ), ARRAY_A);
         $counts = [];
         foreach (is_array($rows) ? $rows : [] as $row) {

@@ -16,7 +16,7 @@ defined('ABSPATH') || exit;
  *
  * Each limit is declared in `declared()` with its recommended number and window (owner defaults,
  * `client_confirmed: false`); the store changes either on the Limits screen without a developer, and the change is kept
- * in the one option `mizzey_limits` as `name => {number, window}`. The filter `mizzey_limits` adds or replaces
+ * in the one option `mizzey_limits` as `name => {number, window}`, holding only what differs from the default. The filter `mizzey_limits` adds or replaces
  * declarations, for the tests. A stored value that is not a positive whole number, or is above the ceiling, keeps the
  * default: a broken setting never turns a limit off.
  *
@@ -95,22 +95,56 @@ final class LimitSettings
     }
 
     /**
-     * Keeps the valid settings of known limits and drops the rest.
+     * What a form sent, as the settings to keep: for each known limit, only the number or window that differs from its
+     * declared default, so a later change of a default still reaches every value the store left alone. A value left
+     * empty keeps the default; a value that is not a whole number above zero, or is above its ceiling, is invalid and
+     * its limit's label is listed.
      *
-     * @param array<string,mixed> $posted name => {number, window}
+     * @param array<string,Limit> $definitions
+     * @param array<string,mixed> $posted name => {number, window in seconds}
+     * @return array{stored: array<string,array<string,int>>, invalid: list<string>}
      */
-    public static function save(array $posted): void
+    public static function changes(array $definitions, array $posted): array
     {
-        $stored = [];
-        foreach (self::definitions() as $name => $limit) {
+        $stored  = [];
+        $invalid = [];
+        foreach ($definitions as $name => $limit) {
             $setting = is_array($posted[$name] ?? null) ? $posted[$name] : [];
-            $number  = self::whole($setting['number'] ?? null, self::MAX_NUMBER);
-            $window  = self::whole($setting['window'] ?? null, self::MAX_WINDOW);
-            if ($number !== null || $window !== null) {
-                $stored[$name] = ['number' => $number ?? $limit->number, 'window' => $window ?? $limit->window];
+            $row     = [];
+            foreach (['number' => [self::MAX_NUMBER, $limit->number], 'window' => [self::MAX_WINDOW, $limit->window]] as $field => [$max, $default]) {
+                $raw = $setting[$field] ?? null;
+                if ($raw === null || $raw === '') {
+                    continue;
+                }
+                $value = self::whole($raw, $max);
+                if ($value === null) {
+                    $invalid[] = $limit->label;
+                } elseif ($value !== $default) {
+                    $row[$field] = $value;
+                }
+            }
+            if ($row !== []) {
+                $stored[$name] = $row;
             }
         }
-        update_option(self::OPTION, $stored, true);
+
+        return ['stored' => $stored, 'invalid' => array_values(array_unique($invalid))];
+    }
+
+    /**
+     * Keeps what a form sent when every value is valid, and changes nothing otherwise.
+     *
+     * @param array<string,mixed> $posted name => {number, window in seconds}
+     * @return list<string> the labels of the limits with an invalid value; empty when the settings were kept
+     */
+    public static function save(array $posted): array
+    {
+        $changes = self::changes(self::definitions(), $posted);
+        if ($changes['invalid'] === []) {
+            update_option(self::OPTION, $changes['stored'], true);
+        }
+
+        return $changes['invalid'];
     }
 
     private static function whole(mixed $value, int $max): ?int

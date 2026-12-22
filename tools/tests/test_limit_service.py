@@ -23,6 +23,10 @@ PRELUDE = r"""
 define('ABSPATH', __DIR__);
 function apply_filters($name, $value) { return $value; }
 function __($text, $domain = '') { return $text; }
+function absint($value) { return abs((int) $value); }
+function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
+$GLOBALS['options'] = [];
+require $argv[1] . '/../Accounts/CustomerKey.php';
 foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'LimitSettings', 'Limiter'] as $file) {
     require $argv[1] . '/' . $file . '.php';
 }
@@ -55,11 +59,28 @@ class Fr000VisitorAddress(unittest.TestCase):
         self.assertEqual(cases, out)
 
     def test_fr000_a_proxy_or_server_address_is_never_taken_for_a_visitor(self) -> None:
+        # 203.0.113.0/24 and 198.51.100.0/24 (IPv4 documentation ranges) pass PHP's private and reserved filter on
+        # PHP 8.1 to 8.3; the IPv6 documentation range 2001:db8::/32 does not, so the public IPv6 cases use 2001:4860.
         cases = {
             "203.0.113.7": True,
             "198.51.100.20": True,
-            "192.168.1.20": True,
-            "2001:db8:1:2::1": True,
+            "8.8.8.8": True,
+            "2001:4860:1:2::1": True,
+            "::ffff:203.0.113.7": True,
+            "192.168.1.20": False,
+            "10.0.0.5": False,
+            "172.18.0.3": False,
+            "100.64.0.1": False,
+            "100.127.255.254": False,
+            "169.254.1.1": False,
+            "0.0.0.0": False,
+            "240.0.0.1": False,
+            "::ffff:192.168.1.1": False,
+            "fc00::1": False,
+            "fd12:3456::1": False,
+            "fe80::1": False,
+            "::": False,
+            "2001:db8:1:2::1": False,
             "127.0.0.1": False,
             "::1": False,
             "::ffff:127.0.0.1": False,
@@ -73,6 +94,20 @@ class Fr000VisitorAddress(unittest.TestCase):
         out = run("$o = []; foreach ($input as $a) { $o[$a] = \\MizzeySite\\Security\\VisitorAddress::isReal($a); }"
                   " echo json_encode($o);", list(cases))
         self.assertEqual(cases, out)
+
+    def test_fr000_a_trusted_proxy_range_set_in_corex_is_never_taken_for_a_visitor(self) -> None:
+        out = run("$GLOBALS['options']['corex_login_protection_settings'] = ['trusted_proxy_ranges' => ['198.51.100.0/24', '203.0.113.9']];"
+                  " $o = []; foreach ($input as $a) { $o[$a] = \\MizzeySite\\Security\\VisitorAddress::isReal($a); }"
+                  " echo json_encode($o);", ["198.51.100.20", "203.0.113.9", "203.0.113.7"])
+        self.assertEqual({"198.51.100.20": False, "203.0.113.9": False, "203.0.113.7": True}, out)
+
+
+class PhoneKey(unittest.TestCase):
+    def test_a_phone_that_is_not_an_egyptian_mobile_is_keyed_by_its_digits_only(self) -> None:
+        out = run("$l = new \\MizzeySite\\Security\\Limit('p', 'phone', 1, 60, 'P'); $o = [];"
+                  " foreach ($input as $p) { $o[] = \\MizzeySite\\Security\\Limiter::identity($l, $p); } echo json_encode($o);",
+                  ["+44 (20) 7946-0958", "44 20 7946 0958", "010 1234 5678", "no digits"])
+        self.assertEqual(["442079460958", "442079460958", "01012345678", ""], out)
 
 
 class K1LimitDecision(unittest.TestCase):
@@ -116,6 +151,38 @@ class LimitSettingsAreSafe(unittest.TestCase):
 
     def test_a_value_above_the_ceiling_keeps_the_default(self) -> None:
         self.assertEqual([[60, 60]], run(self.BODY, [{"cart": {"number": 10 ** 9, "window": 10 ** 9}}]))
+
+    CHANGES = (
+        "$d = ['cart' => new \\MizzeySite\\Security\\Limit('cart', 'address', 60, 60, 'Cart'),"
+        " 'cash' => new \\MizzeySite\\Security\\Limit('cash', 'phone', 3, 86400, 'Cash')];"
+        " echo json_encode(\\MizzeySite\\Security\\LimitSettings::changes($d, $input));"
+    )
+
+    def test_the_screen_keeps_only_the_values_that_differ_from_the_declared_defaults(self) -> None:
+        out = run(self.CHANGES, {"cart": {"number": "60", "window": "60"}, "cash": {"number": "5", "window": "86400"}})
+        self.assertEqual({"stored": {"cash": {"number": 5}}, "invalid": []}, out)
+
+    def test_an_empty_value_keeps_the_default_and_stores_nothing(self) -> None:
+        out = run(self.CHANGES, {"cart": {"number": "", "window": ""}})
+        self.assertEqual({"stored": [], "invalid": []}, out)
+
+    def test_an_invalid_value_is_reported_by_its_limit(self) -> None:
+        out = run(self.CHANGES, {"cart": {"number": "0", "window": "90"}, "cash": {"number": "ten", "window": str(10 ** 9)}})
+        self.assertEqual({"stored": {"cart": {"window": 90}}, "invalid": ["Cart", "Cash"]}, out)
+
+    def test_a_window_in_minutes_is_kept_in_seconds_and_a_window_in_seconds_is_kept_as_it_is(self) -> None:
+        out = run("define('MINUTE_IN_SECONDS', 60); function sanitize_key($k) { return strtolower($k); }"
+                  " require $argv[1] . '/LimitsScreen.php';"
+                  " echo json_encode(\\MizzeySite\\Security\\LimitsScreen::seconds($input));", {
+                      "cart": {"number": " 7 ", "window": "5", "unit": "minutes"},
+                      "cash": {"number": "", "window": "90", "unit": "seconds"},
+                      "track": {"number": "3", "window": "1.5", "unit": "minutes"},
+                  })
+        self.assertEqual({
+            "cart": {"number": "7", "window": "300"},
+            "cash": {"number": "", "window": "90"},
+            "track": {"number": "3", "window": "1.5"},
+        }, out)
 
     def test_an_unknown_kind_of_key_is_refused_when_a_limit_is_defined(self) -> None:
         out = run("try { new \\MizzeySite\\Security\\Limit('x', 'cookie', 1, 1, 'X'); echo json_encode('made'); }"

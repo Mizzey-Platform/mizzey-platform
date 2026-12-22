@@ -17,7 +17,9 @@ use WP_REST_Response;
 /**
  * The answer to a request a limit refused: HTTP 429 with a Retry-After header in seconds, and the limit's sentence for
  * the shopper (spec 070, FR-005 "HTTP 429 with Retry-After"). One form for each way a request arrives: a REST route
- * (a response, or an error a route or a `rest_pre_dispatch` filter returns), WordPress's AJAX, and a page.
+ * (a response, or an error a route or a `rest_pre_dispatch` filter returns) and WordPress's AJAX. There is no page
+ * form: a shopper never sees a bare error page (no stopgap look); a limit on a page waits for a drawn 429 page or the
+ * drawn notice (slice 4).
  *
  * Register id: NFR-05. See specs/070-launch-security, slice 1.
  */
@@ -37,7 +39,7 @@ final class TooManyRequests
         return new WP_REST_Response(
             ['code' => self::CODE, 'message' => $verdict->message, 'data' => ['status' => self::STATUS, 'retry_after' => $verdict->retryAfter]],
             self::STATUS,
-            ['Retry-After' => (string) $verdict->retryAfter],
+            self::headers($verdict),
         );
     }
 
@@ -69,22 +71,22 @@ final class TooManyRequests
     /** The answer to WordPress's AJAX; ends the request. */
     public static function ajax(LimitVerdict $verdict): void
     {
-        self::headers($verdict);
+        if (! headers_sent()) {
+            nocache_headers();
+            foreach (self::headers($verdict) as $name => $value) {
+                header($name . ': ' . $value);
+            }
+        }
         wp_send_json_error(['code' => self::CODE, 'message' => $verdict->message, 'retry_after' => $verdict->retryAfter], self::STATUS);
     }
 
-    /** The answer to a page request; ends the request. */
-    public static function page(LimitVerdict $verdict): void
+    /**
+     * The headers a refused request carries besides the no-cache ones.
+     *
+     * @return array<string,string>
+     */
+    public static function headers(LimitVerdict $verdict): array
     {
-        self::headers($verdict);
-        wp_die(esc_html($verdict->message), '', ['response' => self::STATUS]);
-    }
-
-    private static function headers(LimitVerdict $verdict): void
-    {
-        if (! headers_sent()) {
-            nocache_headers();
-            header(sprintf('%s: %d', 'Retry-After', max(1, $verdict->retryAfter)));
-        }
+        return ['Retry-After' => (string) max(1, $verdict->retryAfter)];
     }
 }

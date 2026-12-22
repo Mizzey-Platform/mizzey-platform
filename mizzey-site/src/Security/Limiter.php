@@ -20,7 +20,8 @@ use Throwable;
  * address (VisitorAddress, FR-000), an account, a phone number or an email. `attempt()` counts a request and answers
  * whether it is served; `check()` only answers, and `record()` only counts, for limits that count failures (a wrong
  * password counts, a right one does not). A refused request is not counted and does not extend the window, and every
- * refusal is kept in the refusal record (RefusalLog) with its key hashed.
+ * refused attempt is kept in the refusal record (RefusalLog) with its key hashed; a refused check, or a record that
+ * could not take its lock, keeps nothing there.
  *
  * The counters are WindowCounter's, in the database and never in a transient or an object cache. Reading and raising
  * one happens under a database lock named after that counter, so parallel requests cannot all read the same count and
@@ -97,7 +98,7 @@ final class Limiter
             case Limit::ACCOUNT:
                 return absint($value) > 0 ? (string) absint($value) : '';
             case Limit::PHONE:
-                return $value === '' ? '' : (CustomerKey::phone($value) ?? CustomerKey::digits($value));
+                return $value === '' ? '' : (CustomerKey::phone($value) ?? (preg_replace('/\D/', '', CustomerKey::digits($value)) ?? ''));
             default:
                 return $value === '' ? '' : CustomerKey::email($value);
         }
@@ -121,16 +122,18 @@ final class Limiter
         }
         $key = self::counter($limit, $value);
 
+        $log = $decide && $count;
+
         global $wpdb;
-        $lock = substr('mizzey_' . $key, 0, 64);
+        $lock = self::lock($key);
         if ((string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, self::LOCK_WAIT)) !== '1') { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            return self::refused($limit, $key, LimitVerdict::refuse(self::LOCK_WAIT), $now);
+            return self::refused($limit, $key, LimitVerdict::refuse(self::LOCK_WAIT), $now, $log);
         }
         try {
             $counter = WindowCounter::read($key, $now, $limit->window);
             $verdict = $decide ? self::decide($counter['count'], $counter['until'], $limit->number, $now) : LimitVerdict::serve();
             if (! $verdict->allowed) {
-                return self::refused($limit, $key, $verdict, $now);
+                return self::refused($limit, $key, $verdict, $now, $log);
             }
             if ($count) {
                 WindowCounter::write($key, $counter['count'] + 1, $counter['until']);
@@ -142,12 +145,21 @@ final class Limiter
         }
     }
 
-    private static function refused(Limit $limit, string $key, LimitVerdict $verdict, int $now): LimitVerdict
+    /** The database lock a counter is read and raised under. */
+    public static function lock(string $key): string
     {
-        try {
-            RefusalLog::record($limit->name, $key, $now);
-        } catch (Throwable) {
-            // The record serves the summary; the refusal stands without it.
+        return substr('mizzey_' . $key, 0, 64);
+    }
+
+    /** A refusal, kept in the refusal record when the request was an attempt (a check or a record keeps nothing). */
+    private static function refused(Limit $limit, string $key, LimitVerdict $verdict, int $now, bool $log): LimitVerdict
+    {
+        if ($log) {
+            try {
+                RefusalLog::record($limit->name, $key, $now);
+            } catch (Throwable) {
+                // The record serves the summary; the refusal stands without it.
+            }
         }
 
         return $verdict->for($limit, self::message($limit));

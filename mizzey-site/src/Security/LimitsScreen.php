@@ -45,6 +45,8 @@ final class LimitsScreen
         echo '<div class="wrap"><h1>' . esc_html__('Limits', 'mizzey-site') . '</h1>';
         if (isset($_GET['saved'])) { // phpcs:ignore WordPress.Security.NonceVerification
             echo '<div class="notice notice-success"><p>' . esc_html__('Saved.', 'mizzey-site') . '</p></div>';
+        } elseif (isset($_GET['invalid'])) { // phpcs:ignore WordPress.Security.NonceVerification
+            echo '<div class="notice notice-error"><p>' . esc_html__('Nothing was saved. Each number and window must be a whole number above zero, within its limit, or left empty for the recommended value.', 'mizzey-site') . '</p></div>';
         }
         self::address();
         $limits = LimitSettings::all();
@@ -55,17 +57,19 @@ final class LimitsScreen
 
             return;
         }
-        echo '<p>' . esc_html__('Each limit allows a number of requests in a window of minutes. Past the number, the request is refused until the window ends. A value left empty or not a whole number above zero keeps the recommended one.', 'mizzey-site') . '</p>';
+        echo '<p>' . esc_html__('Each limit allows a number of requests in a window of minutes. Past the number, the request is refused until the window ends. A value left empty keeps the recommended one. A window that is not a whole number of minutes is shown in seconds.', 'mizzey-site') . '</p>';
         printf('<form method="post" action="%s">', esc_url(admin_url('admin-post.php')));
         printf('<input type="hidden" name="action" value="%s">', esc_attr(self::ACTION));
         wp_nonce_field(self::ACTION);
         echo '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__('Limit', 'mizzey-site') . '</th><th scope="col">'
             . esc_html__('Counted by', 'mizzey-site') . '</th><th scope="col">' . esc_html__('Number', 'mizzey-site') . '</th><th scope="col">'
-            . esc_html__('Window (minutes)', 'mizzey-site') . '</th></tr></thead><tbody>';
+            . esc_html__('Window', 'mizzey-site') . '</th></tr></thead><tbody>';
         foreach ($limits as $name => $limit) {
+            $minutes = $limit->window % MINUTE_IN_SECONDS === 0;
             printf(
                 '<tr><td>%s</td><td>%s</td><td><input type="number" min="1" max="%d" step="1" name="limits[%s][number]" value="%d" aria-label="%s"></td>'
-                . '<td><input type="number" min="1" max="%d" step="1" name="limits[%s][window]" value="%d" aria-label="%s"></td></tr>',
+                . '<td><input type="number" min="1" max="%d" step="1" name="limits[%s][window]" value="%d" aria-label="%s">'
+                . ' <input type="hidden" name="limits[%s][unit]" value="%s">%s</td></tr>',
                 esc_html($limit->label),
                 esc_html(self::counted($limit->key)),
                 LimitSettings::MAX_NUMBER,
@@ -73,11 +77,20 @@ final class LimitsScreen
                 $limit->number,
                 /* translators: %s: the limit's name. */
                 esc_attr(sprintf(__('Number for %s', 'mizzey-site'), $limit->label)),
-                intdiv(LimitSettings::MAX_WINDOW, MINUTE_IN_SECONDS),
+                $minutes ? intdiv(LimitSettings::MAX_WINDOW, MINUTE_IN_SECONDS) : LimitSettings::MAX_WINDOW,
                 esc_attr($name),
-                max(1, intdiv($limit->window, MINUTE_IN_SECONDS)),
-                /* translators: %s: the limit's name. */
-                esc_attr(sprintf(__('Window in minutes for %s', 'mizzey-site'), $limit->label))
+                $minutes ? intdiv($limit->window, MINUTE_IN_SECONDS) : $limit->window,
+                esc_attr(sprintf(
+                    $minutes
+                        /* translators: %s: the limit's name. */
+                        ? __('Window in minutes for %s', 'mizzey-site')
+                        /* translators: %s: the limit's name. */
+                        : __('Window in seconds for %s', 'mizzey-site'),
+                    $limit->label
+                )),
+                esc_attr($name),
+                $minutes ? 'minutes' : 'seconds',
+                esc_html($minutes ? __('minutes', 'mizzey-site') : __('seconds', 'mizzey-site'))
             );
         }
         echo '</tbody></table>';
@@ -87,28 +100,45 @@ final class LimitsScreen
         echo '</div>';
     }
 
-    /** The screen's form, sent by staff with its nonce; windows arrive in minutes and are kept in seconds. */
+    /** The screen's form, sent by the owner with its nonce; a window arrives in its row's unit and is kept in seconds. */
     public static function save(): void
     {
         if (! current_user_can(self::CAP)) {
             wp_die(esc_html__('You are not allowed to change the limits.', 'mizzey-site'), '', ['response' => 403]);
         }
         check_admin_referer(self::ACTION);
-        $posted = isset($_POST['limits']) && is_array($_POST['limits']) ? wp_unslash($_POST['limits']) : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is validated as a whole number by LimitSettings.
+        $posted  = isset($_POST['limits']) && is_array($_POST['limits']) ? wp_unslash($_POST['limits']) : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is validated as a whole number by LimitSettings.
+        $invalid = LimitSettings::save(self::seconds($posted));
+        wp_safe_redirect(add_query_arg(['page' => self::PAGE, ($invalid === [] ? 'saved' : 'invalid') => '1'], admin_url('admin.php')));
+        exit;
+    }
+
+    /**
+     * The form's rows with each window in seconds: a window in minutes is multiplied, a window in seconds is kept as it
+     * is, and a value that is not a whole number is passed on for LimitSettings to refuse.
+     *
+     * @param array<mixed> $posted
+     * @return array<string,array{number:mixed,window:mixed}>
+     */
+    public static function seconds(array $posted): array
+    {
         $values = [];
         foreach ($posted as $name => $setting) {
             if (! is_string($name) || ! is_array($setting)) {
                 continue;
             }
-            $minutes = filter_var($setting['window'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $window = is_scalar($setting['window'] ?? null) ? trim((string) $setting['window']) : '';
+            if ($window !== '' && ($setting['unit'] ?? 'minutes') !== 'seconds') {
+                $minutes = filter_var($window, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                $window  = $minutes === false ? $window : (string) ($minutes * MINUTE_IN_SECONDS);
+            }
             $values[sanitize_key($name)] = [
-                'number' => is_scalar($setting['number'] ?? null) ? (string) $setting['number'] : null,
-                'window' => $minutes === false ? null : (string) ($minutes * MINUTE_IN_SECONDS),
+                'number' => is_scalar($setting['number'] ?? null) ? trim((string) $setting['number']) : '',
+                'window' => $window,
             ];
         }
-        LimitSettings::save($values);
-        wp_safe_redirect(add_query_arg(['page' => self::PAGE, 'saved' => '1'], admin_url('admin.php')));
-        exit;
+
+        return $values;
     }
 
     /** The real-address check: the address the store reads for the person looking, and whether it is a visitor's. */
