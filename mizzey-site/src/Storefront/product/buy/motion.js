@@ -45,3 +45,22 @@ export function placeShare( dialog, button ) {
 	dialog.style.setProperty( '--mizzey-pop-inline', `${ rtl ? r.x : window.innerWidth - r.x - r.width }px` );
 	dialog.classList.remove( 'is-placing' );
 }
+
+/* One save at a time on the page: each reads the list the one before it wrote (a guest's list is a cookie). */
+const inTurn = ( job ) => ( document.mizzeySaves = ( document.mizzeySaves || Promise.resolve() ).then( job, job ) );
+
+/** Saves a product to the wishlist or takes it off. The nonce follows the visitor's session, which may have begun after
+    the page was made: a refusal carries the one to use, and the request goes once more with it (specs/070, FR-011). */
+export function saveWish( state, id, on ) {
+	const send = () => fetch( on ? state.wishlistApi : `${ state.wishlistApi }/${ id }`, {
+		method: on ? 'POST' : 'DELETE',
+		credentials: 'same-origin',
+		headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': state.restNonce, 'X-Mizzey-Nonce': state.wishNonce },
+		body: on ? JSON.stringify( { id } ) : undefined,
+		keepalive: true,
+	} );
+	return inTurn( () => send().then( ( r ) => {
+		const fresh = 403 === r.status && r.headers.get( 'X-Mizzey-Nonce' );
+		return fresh ? ( ( state.wishNonce = fresh ), send() ) : r;
+	} ) );
+}

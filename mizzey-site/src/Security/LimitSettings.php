@@ -46,7 +46,7 @@ final class LimitSettings
             'email_sends'        => new Limit('email_sends', Limit::STORE, 300, 3600, $labels['email_sends'], __('Please try again in a few minutes.', 'mizzey-site')),
             // FR-004: sign-up codes, asked by visitors with no account, on a cap of their own.
             'email_sends_signup' => new Limit('email_sends_signup', Limit::STORE, 200, 3600, $labels['email_sends_signup'], __('Please try again in a few minutes.', 'mizzey-site')),
-        ] + self::orders();
+        ] + self::orders() + RequestLimits::limits(); // Slices 5 and 4 declare theirs where they are applied.
     }
 
     /**

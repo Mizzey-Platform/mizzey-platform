@@ -23,6 +23,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\NotFound;
 
 use MizzeySite\Blocks\TermSections;
+use MizzeySite\Security\CatalogueLimit;
 use MizzeySite\Storefront\NotFound;
 
 use function MizzeySite\Theme\Components\attributes;
@@ -84,6 +85,8 @@ function header_menu(): int
 
 function render(): string
 {
+    // Too many pages opened from one network (specs/070, FR-006): the same page, with its own words and no search.
+    $limited = class_exists(CatalogueLimit::class) && CatalogueLimit::refusal() !== null;
     $home = (string) apply_filters('wpml_home_url', home_url('/'));
     $form = element('form', ['class' => 'mizzey-not-found__search', 'role' => 'search', 'method' => 'get', 'action' => esc_url($home), 'aria-label' => __('Search', 'mizzey-site')],
         element('span', ['class' => 'mizzey-not-found__field'],
@@ -93,15 +96,15 @@ function render(): string
         . sprintf('<input%s>', attributes(['type' => 'hidden', 'name' => 'post_type', 'value' => 'product']))
         . button(['label' => __('Search', 'mizzey-site'), 'size' => 'large', 'type' => 'submit']));
     $words = element('div', ['class' => 'mizzey-not-found__words'],
-        element('p', ['class' => 'mizzey-not-found__code'], '404')
-        . element('h1', ['class' => 'mizzey-not-found__title', 'id' => 'mizzey-not-found-title'], esc_html__('This address isn’t on our route', 'mizzey-site'))
-        . element('p', ['class' => 'mizzey-not-found__line'], esc_html__('The link may be old, or the page has moved. Search for what you need, or start again from the home page.', 'mizzey-site'))
-        . $form
+        element('p', ['class' => 'mizzey-not-found__code'], $limited ? '429' : '404')
+        . element('h1', ['class' => 'mizzey-not-found__title', 'id' => 'mizzey-not-found-title'], $limited ? esc_html(CatalogueLimit::heading()) : esc_html__('This address isn’t on our route', 'mizzey-site'))
+        . element('p', ['class' => 'mizzey-not-found__line'], $limited ? esc_html(CatalogueLimit::sentence()) : esc_html__('The link may be old, or the page has moved. Search for what you need, or start again from the home page.', 'mizzey-site'))
+        . ($limited ? '' : $form)
         . element('p', ['class' => 'mizzey-not-found__home'], button(['label' => __('Back to the home page', 'mizzey-site'), 'variant' => 'secondary', 'url' => $home])));
 
     return element('div', ['class' => 'mizzey-not-found alignfull'],
         element('section', ['class' => 'mizzey-not-found__band', 'aria-labelledby' => 'mizzey-not-found-title'], $words . picture('wide') . picture('narrow'))
-        . categories());
+        . ($limited ? '' : categories()));
 }
 
 /** One of the two drawings; the stylesheet shows the one that fits. The van is drawn for each direction. */

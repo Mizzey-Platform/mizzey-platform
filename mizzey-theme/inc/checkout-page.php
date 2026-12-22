@@ -692,7 +692,7 @@ function note(): string
 {
     return element('div', ['class' => 'mizzey-checkout__order-note', 'data-checkout-note' => ''],
         element('label', ['class' => 'mizzey-checkout__order-note-label', 'for' => 'mizzey-checkout-note'], esc_html__('Order notes', 'mizzey-site') . ' ' . element('span', ['class' => 'mizzey-checkout__optional'], esc_html__('(optional)', 'mizzey-site')))
-        . element('textarea', ['class' => 'mizzey-checkout__order-note-field', 'id' => 'mizzey-checkout-note', 'name' => 'note', 'form' => 'mizzey-checkout-place-form', 'rows' => '3', 'maxlength' => (string) CheckoutShipping::NOTE_MAX, 'placeholder' => __('Anything the courier should know?', 'mizzey-site')], esc_textarea(CheckoutShipping::note())));
+        . element('textarea', ['class' => 'mizzey-checkout__order-note-field', 'id' => 'mizzey-checkout-note', 'name' => 'note', 'form' => 'mizzey-checkout-place-form', 'rows' => '3', 'maxlength' => (string) CheckoutShipping::NOTE_MAX, 'placeholder' => __('Anything the courier should know?', 'mizzey-site')], esc_textarea(CheckoutShipping::typed())));
 }
 
 /** @return array{0:string,1:string,2:string} The Delivery row's value, its class, and the sentence under it. */

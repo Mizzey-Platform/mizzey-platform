@@ -61,11 +61,25 @@ async function exercise( browser, lang, width ) {
 	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
+	// The keys pressed in the code field and what came of them, told with a step that fails.
+	await page.addInitScript( () => {
+		window.pressed = [];
+		for ( const type of [ 'keydown', 'keyup', 'submit', 'focusin', 'input' ] ) {
+			addEventListener( type, ( event ) => window.pressed.push( [ Math.round( performance.now() ), type, event.key ?? '', event.target.name || event.target.className || event.target.nodeName, event.target.value ?? event.target.elements?.coupon_code?.value ?? '', event.target.querySelector?.( '.mizzey-cart__code-apply' )?.getAttribute( 'aria-busy' ) ?? '' ].join( ' ' ) ), true );
+		}
+	} );
 	const errors = [];
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	let loads = 0;
 	const urls = [];
+	// What the page asked the store for and how each was answered, told with a step that fails.
+	const asked = [];
+	const from = Date.now();
+	page.on( 'request', ( request ) => { if ( /wc\/store|step=|checkout/.test( request.url() ) && request.resourceType() === 'fetch' ) { asked.push( { request, line: `${ Date.now() - from } ${ request.method() } ${ request.url().split( '/' ).slice( 3 ).join( '/' ) }`, end: 'waiting' } ); } } );
+	const ended = ( request, end ) => { const one = asked.find( ( a ) => a.request === request ); if ( one ) { one.end = `${ end } at ${ Date.now() - from }`; } };
+	page.on( 'response', ( response ) => ended( response.request(), response.status() ) );
+	page.on( 'requestfailed', ( request ) => ended( request, request.failure()?.errorText ) );
 	try {
 		await seed( context, lang );
 		await page.goto( plan[ lang ].checkout );
@@ -124,9 +138,17 @@ async function exercise( browser, lang, width ) {
 		assert.ok( ! ( await answered ).ok(), 'A wrong code is refused' );
 		await page.locator( '.mizzey-checkout__summary [data-checkout-said]' ).waitFor();
 		await page.fill( '.mizzey-checkout__summary input[name="coupon_code"]', plan.code );
-		answered = page.waitForResponse( ( r ) => r.url().includes( 'apply-coupon' ) );
-		await page.locator( '.mizzey-checkout__summary input[name="coupon_code"]' ).press( 'Enter' );
-		assert.ok( ( await answered ).ok(), 'The good code applies' );
+		// WebKit for Windows can drop a POST on a kept connection ("rewinding of the data stream failed", its curl, never
+		// Safari's); that one is sent again, as a shopper would press again. Anything else fails here.
+		for ( let sent = 0; sent < 3; sent++ ) {
+			answered = Promise.race( [ page.waitForResponse( ( r ) => r.url().includes( 'apply-coupon' ) ),
+				page.waitForEvent( 'requestfailed', ( r ) => r.url().includes( 'apply-coupon' ) && /rewinding/.test( r.failure()?.errorText ) ) ] );
+			await page.locator( '.mizzey-checkout__summary input[name="coupon_code"]' ).press( 'Enter' );
+			answered = await answered;
+			if ( answered.ok ) { break; }
+			await page.waitForTimeout( 500 );
+		}
+		assert.ok( answered.ok?.(), 'The good code applies' );
 		await page.locator( '.mizzey-checkout__summary .mizzey-cart__code-chip' ).waitFor();
 		assert.ok( await total() < before + 1000, 'The total takes the code off' );
 		answered = page.waitForResponse( ( r ) => r.url().includes( 'remove-coupon' ) );
@@ -148,6 +170,10 @@ async function exercise( browser, lang, width ) {
 		assert.match( page.url(), /step=payment/ );
 		assert.equal( loads, 0, 'Every answer came in place ' + urls.join( ', ' ) );
 		assert.deepEqual( errors, [] );
+	} catch ( error ) {
+		const code = await page.evaluate( () => [ ...document.querySelectorAll( 'input[name="coupon_code"]' ) ].map( ( i ) => ( { value: i.value, shown: i.getClientRects().length > 0, form: i.form?.innerText.slice( 0, 160 ), busy: i.form?.querySelector( 'button' )?.getAttribute( 'aria-busy' ) } ) ) ).catch( String );
+		console.error( JSON.stringify( { at: Date.now() - from, errors, code, focus: await page.evaluate( () => document.activeElement?.outerHTML.slice( 0, 160 ) ).catch( String ), pressed: await page.evaluate( () => window.pressed.slice( -30 ) ).catch( String ), asked: asked.slice( -12 ).map( ( a ) => `${ a.line }: ${ a.end }` ) }, null, 1 ) );
+		throw error;
 	} finally {
 		await context.close();
 	}

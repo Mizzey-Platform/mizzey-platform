@@ -8725,6 +8725,7 @@ msgstr ""
 
 #: mizzey-site/src/Security/Limiter.php:82
 msgid "Too many requests. Please try again in a few minutes."
+msgstr ""
 
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "Stop!"
@@ -8733,6 +8734,17 @@ msgstr ""
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
 msgstr ""
+
+#: mizzey-site/src/Security/CatalogueLimit.php
+msgid "Please wait a minute"
+msgstr ""
+
+#: mizzey-site/src/Security/CatalogueLimit.php
+msgid "Too many pages were opened from your network in a short time. Wait a minute, then open the page again."
+msgstr ""
+
+#: mizzey-site/src/Reviews/ReviewEligibility.php
+msgid "Too many reviews were sent. Please try again later."
 
 #: mizzey-site/src/Security/OrderLimits.php
 msgid "We can’t take a new order from you at the moment. Please try again later, or contact us."

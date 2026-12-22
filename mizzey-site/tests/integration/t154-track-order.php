@@ -11,6 +11,9 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Accounts\TrackOrder;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Security\Limiter;
+use MizzeySite\Security\LimitSettings;
+use MizzeySite\Security\RequestLimits;
 use MizzeySite\Security\WindowCounter;
 use MizzeySite\Shipping\BostaCarrier;
 use MizzeySite\Shipping\CarrierStatus;
@@ -22,11 +25,18 @@ use function MizzeySite\Theme\OrderStatus\status_timeline;
 
 require_once __DIR__ . '/_bootstrap.php';
 
-/** Removes this scenario's tracking counter row (reserved test addresses only). */
-function t154_clear(string $key): void
+/** Clears this scenario's tracking counts: a reserved test address, and the order numbers it asked for ($asked adds one). */
+function t154_clear(string $address, ?string $asked = null): void
 {
-    global $wpdb;
-    $wpdb->delete($wpdb->options, ['option_name' => WindowCounter::PREFIX . $key]); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    static $numbers = [];
+    if (null !== $asked) {
+        $numbers[$asked] = true;
+        return;
+    }
+    Limiter::forget(RequestLimits::TRACKING, $address);
+    foreach (array_keys($numbers) as $number) {
+        Limiter::forget(RequestLimits::TRACKED_ORDER, (string) $number);
+    }
 }
 
 function t154_order(Scenario $s, \WC_Product $product, array $route): \WC_Order
@@ -77,10 +87,14 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
         update_option(CarrierStatus::MAP, ['1541' => 'in-transit', '1542' => 'out-for-delivery'], false);
         $address = $_SERVER['REMOTE_ADDR'] ?? null;
         $_SERVER['REMOTE_ADDR'] = '198.51.100.154';
-        $key = TrackOrder::counter();
+        $key = '198.51.100.154';
+        // The scenario runs under WP-CLI, which the store never counts (specs/070): this one is counted.
+        $counted = static fn (): bool => false;
+        add_filter('mizzey_request_exempt', $counted);
         // This reserved test address is owned by this scenario; it never clears a real visitor's counter.
         t154_clear($key);
-        $s->on_finish(static function () use ($previous, $address, $key): void {
+        $s->on_finish(static function () use ($previous, $address, $key, $counted): void {
+            remove_filter('mizzey_request_exempt', $counted);
             wp_set_current_user($previous);
             if (null === $address) { unset($_SERVER['REMOTE_ADDR']); } else { $_SERVER['REMOTE_ADDR'] = $address; }
             t154_clear($key);
@@ -141,7 +155,8 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 $check(load_textdomain('mizzey-site', dirname(__DIR__, 2) . '/languages/mizzey-site-ar.mo', 'ar'), 'Arabic catalogue loads');
             }
             try {
-                $ask = static function (string $number, string $email = 'buyer154@example.invalid', ?string $nonce = null): array {
+                $ask = static function (string $number, string $email = 'buyer154@example.invalid', ?string $nonce = null) use ($key): array {
+                    t154_clear($key, $number);
                     return TrackOrder::answer(['orderid' => $number, 'order_email' => $email,
                         'woocommerce-order-tracking-nonce' => $nonce ?? wp_create_nonce('woocommerce-order_tracking')]);
                 };
@@ -247,20 +262,25 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 $check(null === $ask($shipped->get_order_number(), 'buyer154@example.invalid', 'bad-nonce')['order'], "$locale: invalid nonce discloses nothing");
                 t154_clear($key);
                 $lookups = 0;
-                $observe = static function ($id) use (&$lookups) { ++$lookups; return $id; };
-                add_filter('woocommerce_shortcode_order_tracking_order_id', $observe);
+                // The order's own query: the typed number is read before the count, the order never past it.
+                $observe = static function ($args) use (&$lookups) { $lookups += isset($args['post__in']) ? 1 : 0; return $args; };
+                add_filter('woocommerce_order_query_args', $observe);
                 try {
                     for ($i = 0; $i < 10; ++$i) {
                         $check($ask($shipped->get_order_number())['order'] instanceof \WC_Order, "$locale: lookup within limit succeeds");
                     }
-                    $before = WindowCounter::read($key, time(), TrackOrder::WINDOW);
+                    // Ten for one order number; the address itself has sixty (specs/070, FR-005).
+                    $limit = LimitSettings::get(RequestLimits::TRACKED_ORDER);
+                    $counter = Limiter::counter($limit, Limiter::identity($limit, $shipped->get_order_number()));
+                    $before = WindowCounter::read($counter, time(), $limit->window);
                     $refused = $ask($shipped->get_order_number());
                     $check(null === $refused['order'] && 10 === $lookups && 10 === $before['count']
                         && $before['until'] > time() && $before['until'] <= time() + 15 * MINUTE_IN_SECONDS
-                        && $before === WindowCounter::read($key, time(), TrackOrder::WINDOW)
-                        && str_contains(content($refused), failure_notice()), "$locale: eleventh lookup refused before resolution, fixed window unchanged");
+                        && $before === WindowCounter::read($counter, time(), $limit->window)
+                        && null !== $refused['refused'] && $refused['refused']->retryAfter > 0
+                        && str_contains(content($refused), failure_notice(false, true)) && ! str_contains(content($refused), failure_notice()), "$locale: eleventh lookup of one order refused, told to try later, the order never looked up, fixed window unchanged");
                 } finally {
-                    remove_filter('woocommerce_shortcode_order_tracking_order_id', $observe);
+                    remove_filter('woocommerce_order_query_args', $observe);
                 }
             } finally {
                 t154_clear($key);
@@ -305,13 +325,7 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 'billingEmail' => 'buyer154@example.invalid', 'statusText' => $status,
                 'privateText' => ['PrivateItem154', 'PrivateStreet154', '01015415415', '987.65', 'PrivatePerson154']];
         }
-        // The browser asks from 127.0.0.1: start its window empty and leave it empty.
-        $held = $_SERVER['REMOTE_ADDR'] ?? null;
-        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
-        $browserKey = TrackOrder::counter();
-        if (null === $held) { unset($_SERVER['REMOTE_ADDR']); } else { $_SERVER['REMOTE_ADDR'] = $held; }
-        t154_clear($browserKey);
-        $s->on_finish(static fn () => t154_clear($browserKey));
+        // The browser asks from 127.0.0.1, which is no visitor's address: nothing is counted for it.
         $file = wp_tempnam('t154-plan');
         file_put_contents($file, wp_json_encode($plan)); // phpcs:ignore WordPress.WP.AlternativeFunctions
         $output = [];

@@ -121,7 +121,7 @@ eval('namespace Corex; final class Boot {
 eval('namespace Corex\Config\Security\LoginProtection; interface LoginLockoutReader {}');
 require $argv[1] . '/../Accounts/CustomerKey.php';
 require $argv[1] . '/../Accounts/SignInLink.php';
-foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'LimitSettings', 'Limiter', 'LimitsScreen', 'SecurityAlerts', 'RefusalBurst', 'SecuritySummary'] as $file) {
+foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'RequestLimits', 'RequestCounts', 'LimitSettings', 'Limiter', 'LimitsScreen', 'SecurityAlerts', 'RefusalBurst', 'SecuritySummary'] as $file) {
     require $argv[1] . '/' . $file . '.php';
 }
 use MizzeySite\Security\{Limiter, LimitsScreen, RefusalBurst, RefusalLog, SecurityAlerts, SecuritySummary, WindowCounter};

@@ -16,6 +16,7 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Security\BaselineReport;
 use MizzeySite\Security\SignupCheck;
 
@@ -69,9 +70,9 @@ run(
 			wc_get_order( $delivered->get_id() )->update_status( $step );
 		}
 		$signed_in = array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $reviewer, time() + HOUR_IN_SECONDS, 'logged_in' ) ) ) );
-		// What the page's own form carries: its timing token and trap (specs/070 FR-013), sent no sooner than a person could.
+		// What the page's own form carries: its nonce, timing token and trap (specs/070 FR-011, FR-013), sent no sooner than a person could.
 		$form    = two_factor_http( 'GET', get_permalink( $product->get_id() ), array(), $signed_in )['body'];
-		$carried = array( SignupCheck::FIELD_TOKEN => two_factor_field( $form, SignupCheck::FIELD_TOKEN ), SignupCheck::FIELD_TRAP => two_factor_field( $form, SignupCheck::FIELD_TRAP ) );
+		$carried = array( ReviewEligibility::NONCE_FIELD => two_factor_field( $form, ReviewEligibility::NONCE_FIELD ), SignupCheck::FIELD_TOKEN => two_factor_field( $form, SignupCheck::FIELD_TOKEN ), SignupCheck::FIELD_TRAP => two_factor_field( $form, SignupCheck::FIELD_TRAP ) );
 		$check( '' !== $carried[ SignupCheck::FIELD_TOKEN ] && str_contains( $form, 'name="' . SignupCheck::FIELD_TRAP . '"' ), 'setup: the product page\'s review form carries the timing token and the trap' );
 		sleep( SignupCheck::MIN_AGE + 1 );
 		$review = $comment( $product->get_id(), 't41 review of a product', $signed_in, $carried );

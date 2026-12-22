@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Accounts;
 
+use MizzeySite\Security\InputLengths;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -231,7 +233,7 @@ final class CompleteProfile
     }
 
     /**
-     * The sentence under each name field left empty (C1-Sign-Up-Flow 4), or none.
+     * The sentence under each name field left empty (C1-Sign-Up-Flow 4) or too long, or none.
      *
      * @return array<string, string>
      */
@@ -240,9 +242,13 @@ final class CompleteProfile
         $missing = [];
         if ('' === $first) {
             $missing[self::FIRST] = RegistrationForm::firstMessage();
+        } elseif (InputLengths::tooLong($first, InputLengths::NAME)) {
+            $missing[self::FIRST] = InputLengths::message(InputLengths::NAME);
         }
         if ('' === $last) {
             $missing[self::LAST] = RegistrationForm::lastMessage();
+        } elseif (InputLengths::tooLong($last, InputLengths::NAME)) {
+            $missing[self::LAST] = InputLengths::message(InputLengths::NAME);
         }
         return $missing;
     }

@@ -79,7 +79,7 @@ run(
 		// Only this run's guest sessions and the local browser's address counters.
 		$before = array();
 		foreach ( array( '127.0.0.1', '::1' ) as $address ) {
-			foreach ( array( 'address' => 60, 'code_address_60' => 60, 'code_address_3600' => 3600 ) as $kind => $length ) {
+			foreach ( array( 'code_address_60' => 60, 'code_address_3600' => 3600 ) as $kind => $length ) {
 				$key = CartLimits::key( $kind, $address );
 				$before[ $key ] = WindowCounter::read( $key, time(), $length );
 				// The run starts with empty address windows (put back when it finishes): attempts left by an earlier run

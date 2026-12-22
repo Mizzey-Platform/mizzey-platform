@@ -62,6 +62,15 @@ final class InPlace
         return in_array(strtolower(rtrim($origin, '/')), [self::origin(home_url('/')), self::origin(site_url('/'))], true);
     }
 
+    /**
+     * The permission of the public REST writes that carry no nonce (a page from the page cache would hold a stale one):
+     * the request comes from the store's own pages (specs/070, FR-011).
+     */
+    public static function fromThisSite(): bool|\WP_Error
+    {
+        return self::sameOrigin() ? true : new \WP_Error('mizzey_other_site', __('Please reload the page and try again.', 'mizzey-site'), ['status' => 403]);
+    }
+
     /** Refuses a request marked in place from another site, before anything is done with it. */
     public static function guard(): void
     {
