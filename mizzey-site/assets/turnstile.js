@@ -9,15 +9,24 @@
  * shopper sent it. If Cloudflare's script cannot load, the form is sent without a token and the server decides: it
  * refuses while it can reach Cloudflare itself, and lets the form through when it cannot. A failed load is tried again
  * on the next focus or send, after a pause that doubles each time (BACKOFF, up to a minute), never given up for the
- * page. Checkout asks token( slot ) itself. After each send the widget is reset, since a token is good once.
+ * page. Checkout asks token( slot ) itself. A token is good once, so after a send the widget makes a new one, at the
+ * next step in the form: what is on screen never moves while a send is on its way.
+ *
+ * The slot is out of the form's flow (its own style, Turnstile.php) until Cloudflare asks the shopper to act, so the
+ * form keeps its height. A form that waits is told with `mizzey-hold` (its script shows its waiting button, or stops
+ * the send by preventing it), and with `mizzey-free` when the browser then refuses the send.
  */
 var API = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 var WAIT = 10000;
 var BACKOFF = 2000;
 var SLOT = '[data-mizzey-turnstile]';
+var UNSEEN = 'position:absolute;inline-size:0;overflow:hidden';
+// Cloudflare's frame stands on a line of text: with no line height the slot is as high as the widget.
+var SHOWN = 'line-height:0';
 var states = new WeakMap();
 var released = new WeakSet();
 var held = new WeakSet();
+var spent = new WeakSet();
 var loading = null;
 var failures = 0;
 var retryAt = 0;
@@ -83,8 +92,20 @@ function settle( found, token ) {
 	} );
 }
 
+/** The width the widget gets: the slot's own in the flow, measured without showing it. */
+function room( slot ) {
+	var style = slot.getAttribute( 'style' );
+	slot.setAttribute( 'style', SHOWN );
+	var width = slot.offsetWidth;
+	slot.setAttribute( 'style', style || SHOWN );
+	return width || window.innerWidth - 40;
+}
+
 export function start( slot ) {
 	var found = state( slot );
+	if ( spent.has( slot ) ) {
+		reset( slot );
+	}
 	if ( found.started && ! ( found.failed && ! waiting() ) ) {
 		return found.started;
 	}
@@ -101,7 +122,12 @@ export function start( slot ) {
 				action: slot.dataset.action,
 				language: slot.dataset.language || 'auto',
 				appearance: 'interaction-only',
-				size: 'flexible',
+				theme: 'light',
+				// The flexible widget is 300 wide at least.
+				size: room( slot ) < 300 ? 'compact' : 'flexible',
+				'before-interactive-callback': function () {
+					slot.setAttribute( 'style', SHOWN );
+				},
 				'refresh-expired': 'auto',
 				callback: function ( token ) {
 					settle( found, token );
@@ -145,13 +171,15 @@ export function token( slot ) {
 	} );
 }
 
-/** A token is good once: after a send the widget makes a new one. */
+/** A token is good once: the widget makes a new one, unseen again until Cloudflare asks. */
 export function reset( slot ) {
 	var found = slot ? states.get( slot ) : null;
+	spent.delete( slot );
 	if ( ! found || found.id === null || ! window.turnstile ) {
 		return;
 	}
 	found.token = '';
+	slot.setAttribute( 'style', UNSEEN );
 	try {
 		window.turnstile.reset( found.id );
 	} catch ( error ) {
@@ -174,10 +202,15 @@ function unseen() {
 
 function begin( event ) {
 	var slot = slotOf( event.target );
-	if ( slot ) {
+	// A press on the button leaves a shown, spent widget to the send itself: the button must not move under the press.
+	if ( slot && ! ( spent.has( slot ) && slot.getAttribute( 'style' ) === SHOWN && event.target.closest( '[type="submit"]' ) ) ) {
 		start( slot );
 	}
 	unseen();
+}
+
+function tell( form, name, submitter ) {
+	return form.dispatchEvent( new CustomEvent( name, { bubbles: true, cancelable: true, detail: { submitter: submitter } } ) );
 }
 
 document.addEventListener( 'focusin', begin, true );
@@ -192,11 +225,12 @@ document.addEventListener( 'submit', function ( event ) {
 		return;
 	}
 	var found = state( slot );
+	if ( spent.has( slot ) ) {
+		reset( slot );
+	}
 	if ( released.has( form ) || found.token || found.broken || ( found.failed && waiting() ) ) {
 		released.delete( form );
-		setTimeout( function () {
-			reset( slot );
-		}, 0 );
+		spent.add( slot );
 		return;
 	}
 	event.preventDefault();
@@ -205,8 +239,11 @@ document.addEventListener( 'submit', function ( event ) {
 	if ( held.has( form ) ) {
 		return;
 	}
-	held.add( form );
 	var submitter = event.submitter && event.submitter.form === form ? event.submitter : null;
+	if ( ! tell( form, 'mizzey-hold', submitter ) ) {
+		return;
+	}
+	held.add( form );
 	form.setAttribute( 'aria-busy', 'true' );
 	token( slot ).then( function () {
 		form.removeAttribute( 'aria-busy' );
@@ -214,6 +251,10 @@ document.addEventListener( 'submit', function ( event ) {
 		released.add( form );
 		if ( form.requestSubmit ) {
 			form.requestSubmit( submitter || undefined );
+			// The browser's own checks stopped it (a required field left empty): no submit event came.
+			if ( released.delete( form ) ) {
+				tell( form, 'mizzey-free', submitter );
+			}
 		} else {
 			form.submit();
 		}

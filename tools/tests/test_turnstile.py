@@ -33,7 +33,7 @@ THEME = ROOT / "mizzey-theme"
 PRELUDE = r"""
 define('ABSPATH', __DIR__);
 function apply_filters($name, $value) { return $value; }
-function __($text, $domain = '') { return $text; }
+function __($text, $domain = '') { return $GLOBALS['told'][$text] ?? $text; }
 function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function get_option($name, $default = false) { return $GLOBALS['option'] ?? $default; }
@@ -158,8 +158,19 @@ class Fr001Forms(unittest.TestCase):
 
     def test_fr001_with_script_off_the_slot_tells_the_shopper_to_turn_it_on(self) -> None:
         out = run(f"echo json_encode({TS}::markup('track-order', '1x00000000000000000000AA', 'en'));", None)
-        self.assertIn('<noscript><p class="mizzey-turnstile__noscript">Turn on JavaScript in your browser to continue.</p></noscript>', out)
+        # The store's helper text style, so it reads as the forms' other sentences, in the form's own gaps.
+        self.assertIn('<noscript><p class="mizzey-field__helper mizzey-turnstile__noscript" style="margin:0">Turn on JavaScript in your browser to continue.</p></noscript>', out)
         self.assertLess(out.index('data-mizzey-turnstile'), out.index('<noscript>'))
+
+    def test_fr001_an_empty_slot_is_out_of_the_flow_so_the_form_keeps_its_height(self) -> None:
+        out = run(f"echo json_encode({TS}::markup('review', '1x00000000000000000000AA', 'en'));", None)
+        self.assertRegex(out, r'^<div class="mizzey-turnstile" style="position:absolute;[^"]*"')
+
+    def test_fr001_with_script_off_the_sign_in_form_keeps_its_own_gaps(self) -> None:
+        # WooCommerce prints `.woocommerce-no-js form.woocommerce-form-login{display:block!important}`.
+        css = read(THEME / "assets" / "css" / "account.css")
+        rule = css.split(".mizzey-auth .mizzey-auth__card form.mizzey-auth__form {", 1)[1].split("}", 1)[0]
+        self.assertIn("display: grid !important;", rule)
 
     def test_fr001_an_unknown_form_prints_nothing(self) -> None:
         self.assertEqual("", run(f"echo json_encode({TS}::markup('newsletter', 'k', 'en'));", None))
@@ -176,6 +187,31 @@ class Fr001Wiring(unittest.TestCase):
         self.assertIn("Turnstile::slot('review')", read(SITE / "src" / "Storefront" / "ProductDetails.php"))
         self.assertIn("Turnstile::slot('track-order')", read(THEME / "inc" / "account-tracking.php"))
         self.assertIn("Turnstile::slot('checkout')", read(THEME / "inc" / "checkout-page.php"))
+
+    def test_fr001_the_slot_stands_directly_above_the_button_in_every_form(self) -> None:
+        """Between the slot and the button only hidden inputs are printed, so a widget has the form's gap on both sides."""
+        login = read(THEME / "woocommerce" / "myaccount" / "form-login.php")
+        sign_in = login[login.index('data-mizzey-auth-form="sign-in"'):login.index("form_hook('woocommerce_login_form_end')")]
+        self.assertLess(sign_in.index("mizzey-auth__forgot"), sign_in.index("do_action('woocommerce_login_form')"))
+        link = login[login.index('data-mizzey-auth-form="link"'):]
+        self.assertRegex(link[:link.index("</form>")], r"(?s)Turnstile::slot\('sign-in'\);[^\n]*\n\s*<\?php echo button\(")
+        register = login[login.index('data-mizzey-auth-form="register"'):]
+        self.assertLess(register.index("mizzey-auth__terms"), register.index("do_action('woocommerce_register_form')"))
+        turnstile = read(SECURITY / "Turnstile.php")
+        # After everything else on the hook: the news box (MarketingConsent, 20) and WooCommerce's privacy line (20).
+        self.assertRegex(turnstile, r"'woocommerce_register_form', static fn \(\) => self::show\('register'\), 100\)")
+        review = read(SITE / "src" / "Storefront" / "ProductDetails.php")
+        self.assertLess(review.index("mizzey-review-entry__error"), review.index("Turnstile::slot('review')"))
+        self.assertLess(review.index("Turnstile::slot('review')"), review.index("mizzey-review-entry__send"))
+        self.assertRegex(read(THEME / "inc" / "account-tracking.php"), r"Turnstile::slot\('track-order'\)\n\s*\. button\(")
+        checkout = read(THEME / "inc" / "checkout-page.php")
+        self.assertLess(checkout.index("'mizzey-checkout__terms'"), checkout.index("Turnstile::slot('checkout')"))
+
+    def test_fr001_a_refused_link_form_puts_the_focus_on_its_field(self) -> None:
+        """InPlace::focus() and the browser both follow autofocus; the sign-in form's refusal lands on its field too."""
+        login = read(THEME / "woocommerce" / "myaccount" / "form-login.php")
+        field = next(line for line in login.splitlines() if "'id' => 'mizzey_link_email'" in line)
+        self.assertIn("'autofocus' => 'request' !== $mizzey_link['state']", field)
 
     def test_fr001_each_form_checks_the_token_on_the_server(self) -> None:
         turnstile = read(SECURITY / "Turnstile.php")
@@ -321,18 +357,43 @@ function wp_hash($v) { return md5($v); }
         return run(body, payload or {})
 
     def test_fr001_a_token_is_checked_once_and_a_sign_in_token_never_passes_register(self) -> None:
-        out = self.verify(f"$out = [{TS}::verify('sign-in', 'tok'), {TS}::verify('sign-in', 'tok'), {TS}::verify('register', 'tok')];")
+        step = f"$GLOBALS['option']['secret'] = $input['secret']; $out = [{TS}::verify('sign-in', 'tok'), {TS}::verify('sign-in', 'tok'), {TS}::verify('register', 'tok')];"
+        passed = json.dumps({"success": True, "action": "sign-in", "hostname": "mizzey.com"})
+        out = self.verify(step, {"secret": REAL_SECRET, "code": 200, "body": passed})
         self.assertEqual([True, True, False], out["out"])
         self.assertEqual(["tok"], out["calls"], "siteverify was asked more than once for one token")
         self.assertEqual(["turnstile"], out["kept"])
 
     def test_fr001_a_token_claimed_by_another_request_is_refused_before_siteverify(self) -> None:
-        first = self.verify(f"$out = {TS}::verify('sign-in', 'tok');")
-        self.assertEqual(1, len(first["claims"]))
-        self.assertTrue(first["claims"][0].startswith("mizzey_turnstile_claim_"))
-        self.assertNotIn("tok", first["claims"][0])
-        again = self.verify(f"$out = {TS}::verify('sign-in', 'tok');", {"claims": {first["claims"][0]: "1"}})
-        self.assertEqual([False, []], [again["out"], again["calls"]])
+        # A real secret, and three that only look like Cloudflare's published test secrets, keep the one-use claim.
+        for secret in (REAL_SECRET, "4" + PASS_SECRET[1:], PASS_SECRET[:-3] + "AA", PASS_SECRET + "A"):
+            with self.subTest(secret=secret):
+                step = f"$GLOBALS['option']['secret'] = $input['secret']; $out = {TS}::verify('sign-in', 'tok');"
+                first = self.verify(step, {"secret": secret})
+                self.assertEqual(1, len(first["claims"]))
+                self.assertTrue(first["claims"][0].startswith("mizzey_turnstile_claim_"))
+                self.assertNotIn("tok", first["claims"][0])
+                again = self.verify(step, {"secret": secret, "claims": {first["claims"][0]: "1"}})
+                self.assertEqual([False, []], [again["out"], again["calls"]])
+
+    def test_fr001_cloudflares_published_test_secrets_claim_nothing_since_every_test_token_is_the_same(self) -> None:
+        claimed = {"mizzey_turnstile_claim_" + hashlib.sha256(b"tok").hexdigest()[:40]: "1"}
+        for digit in "123":
+            with self.subTest(digit=digit):
+                step = f"$GLOBALS['option']['secret'] = $input['secret']; $out = {TS}::verify('sign-in', 'tok');"
+                out = self.verify(step, {"secret": digit + PASS_SECRET[1:], "claims": claimed})
+                self.assertEqual([True, ["tok"], list(claimed)], [out["out"], out["calls"], out["claims"]])
+
+    def test_fr001_a_refused_sign_in_or_registration_reads_please_try_again_with_no_prefix(self) -> None:
+        """WooCommerce puts its bold "Error:" before both; only our own sentence is freed of it."""
+        self.assertIn("add_filter('woocommerce_add_error', [self::class, 'plain'])", read(SECURITY / "Turnstile.php"))
+        words = {"Error:": "خطأ:", "Please try again.": "يرجى المحاولة مرة أخرى."}
+        for told in ({}, words):
+            with self.subTest(language="ar" if told else "en"):
+                prefix, ours = (told.get(text, text) for text in ("Error:", "Please try again."))
+                given = [f"<strong>{prefix}</strong> {ours}", ours, f"<strong>{prefix}</strong> Another.", "Another."]
+                body = "$GLOBALS['told'] = $input['told'];" + f"echo json_encode(array_map([{TS}::class, 'plain'], $input['given']));"
+                self.assertEqual([ours, ours, given[2], given[3]], run(body, {"told": told, "given": given}))
 
     def test_edge_case_an_empty_token_is_refused_while_cloudflare_can_be_reached(self) -> None:
         out = self.verify(f"$out = {TS}::verify('sign-in', '');")
@@ -538,6 +599,17 @@ class Fr001Script(unittest.TestCase):
             start = script.index("// The bot check (specs/070, FR-001)")
             blocks.add(script[start:script.index("addEventListener( type, botCheck, true );", start)])
         self.assertEqual(1, len(blocks))
+
+    def test_fr001_every_forms_script_answers_the_hold_that_the_bot_check_puts_on_a_send(self) -> None:
+        for path in self.LOADERS:
+            with self.subTest(path=path.name):
+                script = read(path)
+                self.assertRegex(script, r"addEventListener\( ?'mizzey-hold'")
+                self.assertRegex(script, r"addEventListener\( ?'mizzey-free'")
+
+    def test_fr001_the_staff_door_carries_no_slot_so_its_button_is_busy_at_the_press_already(self) -> None:
+        self.assertNotIn("Turnstile::slot(", read(SECURITY / "StaffDoor.php"))
+        self.assertRegex(read(SITE / "assets" / "staff-door.js"), r"addEventListener\( ?'submit'[\s\S]*?press\(")
 
     def test_fr001_cloudflare_is_loaded_by_our_script_only_and_explicitly(self) -> None:
         self.assertIn("challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", read(SITE / "assets" / "turnstile.js"))
