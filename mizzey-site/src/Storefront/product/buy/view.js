@@ -984,8 +984,3 @@ const { state } = store( 'mizzey/buy', {
 		},
 	},
 } );
-
-// A first add begins the session the wishlist's nonce follows.
-document.addEventListener( 'mizzey-cart-changed', ( event ) => {
-	state.wishNonce = event.detail?.cart?.extensions?.mizzey?.wishlist_nonce || state.wishNonce;
-} );
