@@ -670,7 +670,7 @@ if (form) {
     // The invisible bot check's module (spec 070) comes on a guest's first focus or press here, not with the page;
     // Place order waits for it ten seconds at most (turnstile.js's WAIT), then goes and the server decides.
     const slot = root.querySelector('[data-mizzey-turnstile]');
-    const soon = (file, wait) => Promise.race([file, new Promise((go) => { setTimeout(go, wait); })]).catch(() => {});
+    const soon = (file, wait) => Promise.race([file, new Promise((go) => setTimeout(go, wait))]).catch(() => {});
     const robot = () => soon(import('mizzey-site/turnstile'), 10000);
     if (slot) { for (const type of ['focusin', 'pointerdown']) { root.addEventListener(type, robot, { once: true }); } }
     // Placing: both Place order buttons wait with the three marks, read as busy, and cannot be pressed twice.
@@ -699,7 +699,7 @@ if (form) {
     const placedOrder = async () => {
         try {
             const answer = await fetch(root.dataset.placed, { cache: 'no-store' });
-            return answer.ok ? String((await answer.json()).url ?? '') : null;
+            return answer.ok ? (await answer.json()).url || '' : null;
         } catch { return null; }
     };
     // The line under the Place order the shopper sees (the summary's, or the phone's bar).
@@ -731,8 +731,8 @@ if (form) {
         try {
             if (lost) {
                 const url = await placedOrder();
-                if (url) { leaving = true; location.assign(url); }
-                if (url === null) { offline(); return; }
+                if (url) { leaving = true; location.assign(url); return; }
+                if (url === null) { return offline(); }
                 lost = false;
             }
             // The addresses the server holds, read without drawing the summary again: the waiting button stays as it is.
@@ -767,7 +767,7 @@ if (form) {
             if (frame.state === 'busy' || body.code === 'woocommerce_rest_cart_empty') {
                 // Another tab is placing this cart, or an order already emptied it: that order, if made, is the way on.
                 const url = await placedOrder();
-                if (url) { leaving = true; location.assign(url); }
+                if (url) { leaving = true; location.assign(url); return; }
             }
             parts(body);
             if (frame.state === 'busy') {
@@ -786,7 +786,7 @@ if (form) {
             // A lost answer: the order, if it was made; otherwise the page stays and says the connection was lost.
             lost = true;
             const url = await placedOrder();
-            if (url) { leaving = true; location.assign(url); }
+            if (url) { leaving = true; location.assign(url); return; }
             offline();
         } finally {
             placing = leaving;
@@ -829,9 +829,9 @@ if (form) {
         if (!link || aside(event)) { return; }
         const press = event.type === 'click';
         if (press) {
-            if (keep || plain) { keep?.(root, link); return; }
+            if (!placing && (keep || plain)) { keep?.(root, link); return; }
             event.preventDefault();
-            if (pressed) { return; }
+            if (placing || pressed) { return; }
             pressed = true;
         }
         keep ??= (await soon(helper(), 1500))?.keep;

@@ -339,6 +339,54 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 					assert.deepEqual( [ tab.url(), server.pages ], [ home( from, 'review' ), [] ] );
 					await one.context.close();
 				} );
+				await check( `${ at }: a link pressed after Place order, its file here, does not leave the order`, async () => {
+					const one = await start( 'review' );
+					const { tab, server } = one;
+					await tab.locator( LINK ).focus();
+					await tab.waitForTimeout( 300 );
+					server.pages.length = 0;
+					await tab.route( ORIGIN + '/cart**', () => {} );
+					await tab.locator( '[name="terms"]' ).check();
+					await tab.locator( '[data-checkout-place]' ).click();
+					await ( touch ? tab.locator( LINK ).tap( { noWaitAfter: true } ) : tab.locator( LINK ).click( { noWaitAfter: true } ) );
+					await tab.waitForTimeout( 500 );
+					assert.deepEqual( [ tab.url(), server.pages ], [ home( from, 'review' ), [] ] );
+					await one.context.close();
+				} );
+				await check( `${ at }: an order found after a lost answer is gone to, with nothing sent or said while its page comes`, async () => {
+					const one = await start( 'review' );
+					const { tab } = one;
+					let placed = 0;
+					let made = false;
+					const looked = [];
+					await tab.route( ORIGIN + '/checkout', ( route ) => { placed++; return route.abort(); } );
+					await tab.route( ORIGIN + '/placed', ( route ) => {
+						looked.push( made );
+						return made ? route.fulfill( { contentType: 'application/json', body: JSON.stringify( { url: ORIGIN + '/order/' } ) } ) : route.abort();
+					} );
+					// The order's page is slow, and what the checkout says meanwhile is read by the page itself.
+					let arrive;
+					await tab.route( ORIGIN + '/order/', async ( route ) => { await new Promise( ( done ) => { arrive = done; } ); return route.fulfill( { contentType: 'text/html', body: '<title>Order</title>' } ).catch( () => {} ); } );
+					const said = [];
+					// The drawn offline line, as inc/checkout-page.php prints it for the script.
+					await tab.evaluate( () => document.querySelector( '[data-checkout]' ).insertAdjacentHTML( 'beforeend', '<template data-checkout-offline><p class="mizzey-offline">Offline</p></template>' ) );
+					await tab.exposeFunction( 'heard', ( text ) => { said.push( text ); } );
+					await tab.locator( '[name="terms"]' ).check();
+					await tab.locator( '[data-checkout-place]' ).click();
+					await tab.waitForSelector( '.mizzey-offline', { state: 'attached' } );
+					await tab.evaluate( () => {
+						document.querySelectorAll( '.mizzey-offline' ).forEach( ( line ) => line.remove() );
+						new MutationObserver( () => { if ( document.querySelector( '.mizzey-offline' ) ) { window.heard( 'offline' ); } } ).observe( document.body, { childList: true, subtree: true } );
+					} );
+					made = true;
+					await tab.locator( '[data-checkout-place]' ).click();
+					await tab.waitForTimeout( 900 );
+					assert.deepEqual( { placed, looked, said }, { placed: 1, looked: [ false, true ], said: [] } );
+					assert.ok( arrive, 'the order page was asked for' );
+					arrive();
+					await tab.waitForURL( ORIGIN + '/order/' );
+					await one.context.close();
+				} );
 				await check( `${ at }: a file that failed on the way to the link is asked for again by the press`, async () => {
 					const one = await start( 'address', { helper: 'once' } );
 					await one.tab.locator( '[name="full_name"]' ).fill( 'Mona Adel' );
