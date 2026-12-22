@@ -198,6 +198,8 @@ async function brand( page, name, l, w ) {
 	const n = await boxes( page, '.mizzey-term--brand', CARD );
 	const under = wide ? n.title.end <= n.picture.start + 1 && n.text.end <= n.picture.start + 1 : n.title.top >= n.picture.bottom - 24 && n.text.top >= n.picture.bottom;
 	check( n && under && near( n.title.h / n.title.lh, Math.min( 2, Math.round( n.title.h / n.title.lh ) ), 0.1 ), `${ what } 2: a long name and its text stand on the plain part, the name in two lines at most (${ Math.round( n.title.h / n.title.lh ) })` );
+	const fades = await page.$eval( '.mizzey-term__picture img', ( e ) => ( getComputedStyle( e ).maskImage.match( /linear-gradient/g ) || [] ).length );
+	check( fades === ( wide ? 1 : 2 ), `${ what } 2: the long brand's picture fades to the side${ wide ? '' : ' and over the words under it' } (${ fades })` );
 	if ( plan.shots ) {
 		await page.screenshot( { path: path.join( plan.shots, `brand-long-${ name }-${ l }-${ w }.png` ) } ).catch( () => {} );
 	}

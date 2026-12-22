@@ -394,7 +394,7 @@ run(
 		} );
 
 		// ---- D: the brand's picture ----------------------------------------------------------------------------------------------
-		$part( 'D', static function () use ( $s, $check, $tag, $get, $url, $brand, $wide, $plain, $coll, $art, $in, $link ): void {
+		$part( 'D', static function () use ( $s, $check, $tag, $get, $url, $brand, $wide, $plain, $coll, $art, $in, $link, $admin, $full ): void {
 			$of     = static fn ( string $html ): array => t136_find( $html, '//section[' . t136_class( 'mizzey-term--brand' ) . ']/*[' . t136_class( 'mizzey-term__picture' ) . ']' );
 			$before = $get( $url['plain']['en'] );
 			$check( array() === $of( $before ) && ! str_contains( $before, 'has-picture' ), 'D SSC-05 a brand with no picture: its card as it was' );
@@ -412,9 +412,28 @@ run(
 			$kept = static fn (): array => array_map( static fn ( string $l ): bool => str_contains( $get( $url['brand'][ $l ] ), PictureTurn::KEPT ), array( 'en', 'ar' ) );
 			$form = apply_filters( 'attachment_fields_to_edit', array(), get_post( $art ) );
 			$check( array( false, false ) === $kept() && str_contains( $form['mizzey_as_is']['html'] ?? '', "attachments[{$art}][mizzey_as_is]" ) && ! str_contains( $form['mizzey_as_is']['html'], 'checked' ), 'D SSC-12 a picture turns in Arabic unless staff say it has writing; the tick is beside the picture' );
-			apply_filters( 'attachment_fields_to_save', array( 'ID' => $art ), array( 'mizzey_as_is' => '1' ) );
+			$tick  = static function ( string $value, int $by ) use ( $art ): void {
+				wp_set_current_user( $by );
+				apply_filters( 'attachment_fields_to_save', array( 'ID' => $art ), array( 'mizzey_as_is' => $value ) );
+				wp_set_current_user( 0 );
+			};
+			// The three banners drawn from blocks, each with this picture: which of them are marked.
+			$drawn = static function () use ( $full, $art ): array {
+				$marked = array();
+				foreach ( array( 'mizzey/promo-strip' => array( 'imageId' => $art ) + $full, 'mizzey/offer-banner' => array( 'imageId' => $art, 'heading' => 'Offer', 'ctaLabel' => 'Go', 'ctaUrl' => home_url( '/shop/' ) ), 'mizzey/hero' => array( 'slides' => array( array( 'imageId' => $art, 'title' => 'Hero', 'ctaLabel' => 'Go', 'ctaUrl' => home_url( '/shop/' ) ) ) ) ) as $name => $attrs ) {
+					$img      = t136_find( render_block( array( 'blockName' => $name, 'attrs' => $attrs, 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() ) ), '//img' );
+					$marked[] = $img ? str_contains( $img[0]->getAttribute( 'class' ), PictureTurn::KEPT ) : null;
+				}
+				return $marked;
+			};
+			$check( array( false, false, false ) === $drawn(), 'D SSC-09 the strip, the offer and the hero print the picture unmarked: it turns' );
+			$tick( '1', 0 );
+			$check( array( false, false ) === $kept(), 'D SSC-12 only someone who may edit the picture can tick it' );
+			$tick( '1', $admin );
 			$check( array( true, true ) === $kept(), 'D SSC-12 ticked, the brand\'s picture is marked to stay as it is' );
-			apply_filters( 'attachment_fields_to_save', array( 'ID' => $art ), array( 'mizzey_as_is' => '0' ) );
+			$check( array( true, true, true ) === $drawn(), 'D SSC-09 ticked, so are the strip\'s, the offer\'s and the hero\'s' );
+			$check( true === ( rest_do_request( '/wp/v2/media/' . $art )->get_data()['mizzey_as_is'] ?? null ), 'D the editor is told, so its drawing does not turn it either' );
+			$tick( '0', $admin );
 			$check( array( false, false ) === $kept(), 'D SSC-12 unticked, it turns again' );
 			$a = $of( $get( $url['wide']['en'] ) );
 			$check( 1 === count( $a ) && 'a' === $a[0]->nodeName && home_url( '/shop/' ) === $a[0]->getAttribute( 'href' ) && str_contains( $a[0]->getAttribute( 'aria-label' ) . $a[0]->textContent, "{$tag} Laboratoire" ), 'D with its Banner link, the picture is the link, named for who cannot see it (' . ( $a ? $a[0]->getAttribute( 'aria-label' ) : 'none' ) . ')' );
