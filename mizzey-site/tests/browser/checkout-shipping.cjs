@@ -65,6 +65,13 @@ async function exercise( browser, lang, width ) {
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	let loads = 0;
 	const urls = [];
+	// What the page asked the store for and how each was answered, told with a step that fails.
+	const asked = [];
+	const from = Date.now();
+	page.on( 'request', ( request ) => { if ( /wc\/store|step=|checkout/.test( request.url() ) && request.resourceType() === 'fetch' ) { asked.push( { request, line: `${ Date.now() - from } ${ request.method() } ${ request.url().split( '/' ).slice( 3 ).join( '/' ) }`, end: 'waiting' } ); } } );
+	const ended = ( request, end ) => { const one = asked.find( ( a ) => a.request === request ); if ( one ) { one.end = `${ end } at ${ Date.now() - from }`; } };
+	page.on( 'response', ( response ) => ended( response.request(), response.status() ) );
+	page.on( 'requestfailed', ( request ) => ended( request, request.failure()?.errorText ) );
 	try {
 		await seed( context, lang );
 		await page.goto( plan[ lang ].checkout );
@@ -147,6 +154,10 @@ async function exercise( browser, lang, width ) {
 		assert.match( page.url(), /step=payment/ );
 		assert.equal( loads, 0, 'Every answer came in place ' + urls.join( ', ' ) );
 		assert.deepEqual( errors, [] );
+	} catch ( error ) {
+		const code = await page.evaluate( () => [ ...document.querySelectorAll( 'input[name="coupon_code"]' ) ].map( ( i ) => ( { value: i.value, shown: i.getClientRects().length > 0, form: i.form?.innerText.slice( 0, 160 ), busy: i.form?.querySelector( 'button' )?.getAttribute( 'aria-busy' ) } ) ) ).catch( String );
+		console.error( JSON.stringify( { at: Date.now() - from, errors, code, focus: await page.evaluate( () => document.activeElement?.outerHTML.slice( 0, 160 ) ).catch( String ), asked: asked.slice( -12 ).map( ( a ) => `${ a.line }: ${ a.end }` ) }, null, 1 ) );
+		throw error;
 	} finally {
 		await context.close();
 	}
