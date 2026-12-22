@@ -62,8 +62,14 @@ final class Turnstile
      */
     private const OURS = ['missing-input-secret', 'invalid-input-secret', 'internal-error'];
 
-    /** Cloudflare's published test secrets answer with no action and a test host: those checks are skipped. */
-    private const TEST_SECRET = '/^[123]x0{31}AA$/';
+    /**
+     * Cloudflare's published test secrets, exactly: they answer with no action and a test host, and every token made
+     * with the test site keys is the same one, so those checks and the one-use claim are skipped for them alone.
+     */
+    private const TEST_SECRET = '/\A[123]x0{31}AA\z/';
+
+    /** The empty slot takes no row and no gap of its form: turnstile.js puts it in the flow when a widget is shown. */
+    private const UNSEEN = 'position:absolute;inline-size:0;overflow:hidden';
 
     /** Where a token's claim is kept (a hash of it, never the token), and for how long: a token lives five minutes. */
     private const CLAIM     = 'mizzey_turnstile_claim_';
@@ -84,11 +90,13 @@ final class Turnstile
         TurnstileSettings::register();
         add_action('init', [self::class, 'module'], 9);
         add_action('woocommerce_login_form', static fn () => self::show('sign-in'));
-        add_action('woocommerce_register_form', static fn () => self::show('register'));
+        // After the news box (MarketingConsent, 20), so the slot stands directly above the button.
+        add_action('woocommerce_register_form', static fn () => self::show('register'), 100);
         add_action('woocommerce_lostpassword_form', static fn () => self::show('lost-password'));
 
         add_filter('woocommerce_process_login_errors', [self::class, 'signIn'], 1, 1);
         add_filter('woocommerce_process_registration_errors', [self::class, 'registration'], 1, 1);
+        add_filter('woocommerce_add_error', [self::class, 'plain']);
         add_action('lostpassword_post', [self::class, 'lostPassword'], 0, 1);
         // After ReviewEligibility::checkPost (5), so a shopper who may not review is told why, not "Please try again".
         add_filter('preprocess_comment', [self::class, 'review'], 6, 1);
@@ -158,7 +166,8 @@ final class Turnstile
 
     /**
      * The slot a form carries: our script renders Cloudflare's widget into it. It takes no focus of its own. With the
-     * keys set the challenged forms need script (a decided limit, spec 070), so the slot says so when script is off.
+     * keys set the challenged forms need script (a decided limit, spec 070), so the slot says so when script is off,
+     * in the store's helper text style.
      */
     public static function markup(string $form, string $siteKey, string $language): string
     {
@@ -167,13 +176,14 @@ final class Turnstile
         }
 
         return sprintf(
-            '<div class="mizzey-turnstile" data-mizzey-turnstile="%1$s" data-mode="%2$s" data-sitekey="%3$s" data-action="%1$s" data-language="%4$s"></div>'
-            . '<noscript><p class="mizzey-turnstile__noscript">%5$s</p></noscript>',
+            '<div class="mizzey-turnstile" style="%6$s" data-mizzey-turnstile="%1$s" data-mode="%2$s" data-sitekey="%3$s" data-action="%1$s" data-language="%4$s"></div>'
+            . '<noscript><p class="mizzey-field__helper mizzey-turnstile__noscript" style="margin:0">%5$s</p></noscript>',
             esc_attr($form),
             esc_attr(self::FORMS[$form]),
             esc_attr($siteKey),
             esc_attr($language),
-            esc_html(__('Turn on JavaScript in your browser to continue.', 'mizzey-site'))
+            esc_html(__('Turn on JavaScript in your browser to continue.', 'mizzey-site')),
+            esc_attr(self::UNSEEN)
         );
     }
 
@@ -248,7 +258,7 @@ final class Turnstile
         if (isset(self::$taken[$memo])) {
             return self::$taken[$memo];
         }
-        if (! self::claim($token)) {
+        if (preg_match(self::TEST_SECRET, $secret) !== 1 && ! self::claim($token)) {
             self::refused();
 
             return self::$taken[$memo] = false;
@@ -352,6 +362,20 @@ final class Turnstile
     public static function message(): string
     {
         return __('Please try again.', 'mizzey-site');
+    }
+
+    /**
+     * WooCommerce puts "Error:" before every refusal of its sign-in and registration checks. The store's other
+     * refusals answer without it, so this one does too: only this sentence, only with that exact prefix.
+     *
+     * @param mixed $message
+     * @return mixed
+     */
+    public static function plain($message)
+    {
+        // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's own word, matched as it wrote it.
+        $prefixed = '<strong>' . __('Error:', 'woocommerce') . '</strong> ' . self::message();
+        return $message === $prefixed ? self::message() : $message;
     }
 
     /** @param mixed $errors */
