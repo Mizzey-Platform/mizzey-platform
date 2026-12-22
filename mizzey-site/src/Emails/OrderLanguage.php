@@ -26,7 +26,6 @@ final class OrderLanguage
     public static function during(\WC_Order $order, callable $work)
     {
         $language = (string) $order->get_meta('wpml_language');
-        $current  = (string) apply_filters('wpml_current_language', null);
         $locale   = (string) (((array) apply_filters('wpml_active_languages', null))[$language]['default_locale'] ?? '');
         if ($language !== '') {
             do_action('wpml_switch_language', $language);
@@ -40,7 +39,10 @@ final class OrderLanguage
                 restore_previous_locale();
             }
             if ($language !== '') {
-                do_action('wpml_switch_language', $current !== '' ? $current : null);
+                // Null gives our switch back. Naming the language found would add another one: WooCommerce
+                // Multilingual, which has made its own switch around its emails, would then give back ours, and the
+                // rest of the page would stay in the order's language.
+                do_action('wpml_switch_language', null);
             }
         }
     }

@@ -75,7 +75,7 @@ class TheScriptShowsOnlyTheServersWords(unittest.TestCase):
         send = self.js[self.js.index("async function send"):]
         send = send[:send.index("\n}\n")]
         answered = send.index("response.json()")
-        for claim in ("classList.add( 'is-done' )", "mizzey-cart-changed", "toast( 'added' )", "cartLink.hidden = false"):
+        for claim in ("classList.add( 'is-done' )", "mizzey-cart-changed", "toast( 'added' )", "'.mizzey-buy-bar__cart' )?.removeAttribute( 'hidden' )"):
             self.assertGreater(send.index(claim), answered, f"{claim} only after the server answers")
 
 

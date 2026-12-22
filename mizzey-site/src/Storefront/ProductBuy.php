@@ -1088,11 +1088,13 @@ final class ProductBuy
         $share = (array) ($page['share'] ?? []);
         $links = (array) ($share['links'] ?? []);
         $names = ['whatsapp' => [__('WhatsApp', 'mizzey-site'), 'whatsapp'], 'facebook' => [__('Facebook', 'mizzey-site'), 'facebook'], 'x' => [__('X', 'mizzey-site'), 'x'], 'email' => [__('Email', 'mizzey-site'), 'mail']];
-        $items = self::el('button', ['type' => 'button', 'class' => ['mizzey-share__item', 'mizzey-share__copy'], 'data-url' => esc_url((string) ($share['url'] ?? '')), 'data-wp-on--click' => 'actions.copy'],
+        $items = self::el('button', ['type' => 'button', 'class' => ['mizzey-share__item', 'mizzey-share__copy'], 'data-url' => esc_url((string) ($share['url'] ?? '')), 'data-text' => (string) ($share['text'] ?? ''), 'data-wp-on--click' => 'actions.copy'],
             self::el('span', ['class' => 'mizzey-share__icon'], self::icon('link', 20)) . self::el('span', ['class' => 'mizzey-share__copy-label'], esc_html__('Copy link', 'mizzey-site')));
         foreach ($names as $key => [$label, $icon]) {
-            if (! empty($links[$key])) {
-                $items .= self::el('a', ['class' => 'mizzey-share__item', 'href' => esc_url((string) $links[$key], ['https', 'mailto']), 'target' => $key === 'email' ? null : '_blank', 'rel' => 'noopener'],
+            // ProductPage::share() builds these from fixed addresses with every part encoded, and el() escapes them:
+            // esc_url() would take the new line out of WhatsApp's words.
+            if (preg_match('#^(https://|mailto:)#', (string) ($links[$key] ?? ''))) {
+                $items .= self::el('a', ['class' => 'mizzey-share__item', 'href' => (string) $links[$key], 'target' => $key === 'email' ? null : '_blank', 'rel' => 'noopener'],
                     self::el('span', ['class' => 'mizzey-share__icon'], self::icon($icon, 20)) . self::el('span', [], esc_html($label)));
             }
         }
@@ -1141,6 +1143,8 @@ final class ProductBuy
             'zoomModule'  => esc_url_raw(add_query_arg('ver', (string) filemtime(__DIR__ . '/product/buy/zoom.js'), plugins_url('product/buy/zoom.js', __FILE__))),
             // The flight to the cart and the share popover's place, fetched on the first press.
             'motionModule' => esc_url_raw(add_query_arg('ver', (string) filemtime(__DIR__ . '/product/buy/motion.js'), plugins_url('product/buy/motion.js', __FILE__))),
+            // The magnifier (its stylesheet beside it), fetched as a mouse first comes over the photo, never on a phone.
+            'lensModule'  => esc_url_raw(add_query_arg('ver', (string) max((int) filemtime(__DIR__ . '/product/buy/lens.js'), (int) filemtime(__DIR__ . '/product/buy/lens.css')), plugins_url('product/buy/lens.js', __FILE__))),
             'wishlistApi' => esc_url_raw(rest_url(WishlistRoutes::NS . '/wishlist/items')),
             'words'       => [
                 'in'         => __('In stock', 'mizzey-site'),
@@ -1185,6 +1189,7 @@ final class ProductBuy
                 'wished'     => __('In your wishlist', 'mizzey-site'),
                 'copied'     => __('Link copied', 'mizzey-site'),
                 'copy'       => __('Copy link', 'mizzey-site'),
+                'uncopied'   => __('Link not copied', 'mizzey-site'),
                 'failed'     => __('This could not be added. Please try again.', 'mizzey-site'),
                 'wishFailed' => __('Your wishlist could not be changed. Please try again.', 'mizzey-site'),
             ],

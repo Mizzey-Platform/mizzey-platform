@@ -1,0 +1,59 @@
+/* The magnifier over a product's photo (lens.js, which loads this): a round glass of 160 with the primary colour's rim, a
+   thin line of the surface colour inside it, and a straight handle to the lower inline end with the accent at its tip.
+   Clipped by the photo's own edge. */
+.mizzey-lens {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	inline-size: calc(var(--mizzey-space-6) * 5);
+	block-size: calc(var(--mizzey-space-6) * 5);
+	opacity: 0;
+	pointer-events: none;
+}
+
+.mizzey-lens.is-on {
+	opacity: 1;
+}
+
+.mizzey-lens__glass {
+	position: absolute;
+	inset: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-surface);
+	background-repeat: no-repeat;
+	box-shadow: inset 0 0 0 var(--mizzey-space-1) var(--mizzey-color-role-primary), inset 0 0 0 calc(var(--mizzey-space-1) + var(--mizzey-border-control)) var(--mizzey-color-role-surface), var(--mizzey-elevation-3);
+}
+
+/* A bar down the middle of the glass, turned about its centre; only the end that passes the rim is drawn, under it. */
+.mizzey-lens__handle {
+	position: absolute;
+	inset-inline: calc(50% - var(--mizzey-space-3) / 2);
+	inset-block: calc(var(--mizzey-space-7) * -1);
+	rotate: -45deg;
+}
+
+[dir="rtl"] .mizzey-lens__handle {
+	rotate: 45deg;
+}
+
+.mizzey-lens__handle::after {
+	content: "";
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	block-size: calc(var(--mizzey-space-7) + var(--mizzey-space-1));
+	border-radius: var(--mizzey-radius-pill);
+	background: linear-gradient(to top, var(--mizzey-color-role-accent) var(--mizzey-space-3), var(--mizzey-color-role-primary) var(--mizzey-space-3));
+	box-shadow: var(--mizzey-elevation-3);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.mizzey-lens {
+		scale: var(--mizzey-motion-scale-press-icon);
+		transition: opacity var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out), scale var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+	}
+
+	.mizzey-lens.is-on {
+		scale: 1;
+	}
+}

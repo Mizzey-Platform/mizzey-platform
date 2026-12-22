@@ -2713,6 +2713,16 @@ msgid "Key features"
 msgstr "أهم المميزات"
 
 #: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Link not copied"
+msgstr "لم يتم نسخ الرابط"
+
+#. translators: %s: the product's name. Said before the product's link when a customer shares it.
+#: mizzey-site/src/Storefront/ProductPage.php
+#, php-format
+msgid "Found this on Mizzey: %s"
+msgstr "وجدت هذا على ميزي: %s"
+
+#: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Link copied"
 msgstr "تم نسخ الرابط"
 

@@ -2322,6 +2322,16 @@ msgid "Key features"
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Link not copied"
+msgstr ""
+
+#. translators: %s: the product's name. Said before the product's link when a customer shares it.
+#: mizzey-site/src/Storefront/ProductPage.php
+#, php-format
+msgid "Found this on Mizzey: %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Link copied"
 msgstr ""
 
