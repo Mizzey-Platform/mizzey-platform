@@ -255,7 +255,7 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
 - **FR-010**: The confirmation column MUST be 720 at 1440 with equal detail cards side by side, 358 at 390 with
   cards and account offer stacked, wrapping footer and no tab bar. The faint ZZ rises 16 and fades in over 560 ms.
   At 200 ms the disc appears over 360 ms and the tick draws over 320 ms. Heading, introduction and number rise 8
-  over 240 ms starting at 700, 740 and 780 ms. No expanding outline pulse. The celebration (owner, 22 December 2026, in place of the five dots that stayed around the disc): twenty of the logo's i-dots in Persimmon, Indigo and light Indigo burst once from behind the disc as paper confetti from 320 ms, turn, fall and fade, all gone by 2000 ms; off under reduced motion.
+  over 240 ms starting at 700, 740 and 780 ms. No expanding outline pulse. The celebration (owner, 22 December 2026, in place of the five dots that stayed around the disc): twenty of the logo's i-dots in Persimmon, Indigo and light Indigo burst once from behind the disc as paper confetti from 320 ms, turn, fall and fade, all gone by 2000 ms, never widening the page; off under reduced motion.
 - **FR-011**: The number panel MUST include Copy order number on both widths (C1-Motion-Moments 4.10). Copy only
   the displayed order number. Rest at 0 ms, press to 100 ms, tick and announced "Copied" to 1,100 ms, then reset.
   Reduced motion shows the tick at once for the same second.

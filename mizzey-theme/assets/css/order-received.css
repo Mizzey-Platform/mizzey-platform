@@ -272,20 +272,23 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 .mizzey-received.is-first .mizzey-received__number { animation-delay: calc(var(--mizzey-motion-delay-received) + 2 * var(--mizzey-motion-stagger-list)); }
 
 /* The celebration (owner, 22 December): the logo's i-dots as paper confetti. As the disc pops (320), each piece bursts
-   from behind it to its place (--x, --y in steps of 4, of 5 from 768) turning and flipping, then falls and fades, all gone by 2000. Persimmon,
-   Indigo and light Indigo in turn. The first view only, never under reduced motion. */
-.mizzey-received__dots { position: absolute; inset: 0; display: none; pointer-events: none; }
-.mizzey-received.is-first .mizzey-received__dots { --step: var(--mizzey-space-1); display: block; }
+   from behind it to its place (--x, --y in steps of 4, of 5 from 1024) turning and flipping, then falls and fades, all gone by 2000. Persimmon,
+   Indigo and light Indigo in turn. The first view only, never under reduced motion. A piece's box is the piece itself, so
+   one flying out never widens the page. */
+.mizzey-received__dots { --step: var(--mizzey-space-1); position: absolute; inset: 0; display: none; pointer-events: none; }
+.mizzey-received.is-first .mizzey-received__dots { display: block; }
 .mizzey-received__dot {
 	position: absolute;
 	inset: 0;
-	display: grid;
-	place-items: center;
+	display: flex;
+	inline-size: fit-content;
+	block-size: fit-content;
+	margin: auto;
 	color: var(--mizzey-color-role-accent);
 	animation: mizzey-received-burst calc(var(--mizzey-motion-loop-breathe) + var(--mizzey-received-late, 0) * var(--mizzey-motion-stagger-grid)) var(--mizzey-motion-duration-6) both;
 }
-.mizzey-received__dot:nth-child(3n + 2) { --mizzey-received-late: 2; color: var(--mizzey-color-role-primary); }
-.mizzey-received__dot:nth-child(3n) { --mizzey-received-late: 4; color: var(--mizzey-color-indigo-300); }
+.mizzey-received__dot:nth-child(3n + 2) { --mizzey-received-late: 1; color: var(--mizzey-color-role-primary); }
+.mizzey-received__dot:nth-child(3n) { --mizzey-received-late: 2.5; color: var(--mizzey-color-indigo-300); }
 .mizzey-received__dot:nth-child(even) .mizzey-received__paper { scale: .7; }
 .mizzey-received__paper { animation: mizzey-received-turn calc(var(--mizzey-motion-loop-breathe) + var(--mizzey-motion-duration-6)) var(--mizzey-motion-easing-account-press) var(--mizzey-motion-duration-6) both; }
 

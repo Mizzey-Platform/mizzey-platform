@@ -24,14 +24,14 @@ echo json_encode(['dots' => \\MizzeySite\\Theme\\OrderReceived\\dots(), 'zz' => 
 const html = JSON.parse( execFileSync( 'php', [ '-r', RENDER, '--', THEME ], { encoding: 'utf8' } ) );
 
 // The confirmed hero's art as order-received.php prints it: the ZZ, the confetti, the disc with its tick.
-const page = ( first ) => `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+const page = ( first, dir = 'ltr' ) => `<!doctype html><html lang="${ dir === 'rtl' ? 'ar' : 'en' }" dir="${ dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${ STYLES.map( ( name ) => `<link rel="stylesheet" href="/theme/assets/css/${ name }.css">` ).join( '' ) }</head>
 <body><main class="mizzey-received${ first ? ' is-first' : '' }"><div class="mizzey-received__hero"><span class="mizzey-received__art" role="img" aria-label="Order confirmed">
 <span class="mizzey-received__zz">${ html.zz }</span>${ html.dots }<span class="mizzey-received__disc is-done"><svg class="mizzey-received__tick" viewBox="0 0 24 24" width="40" height="40"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></span>
 <h1 class="mizzey-received__title mizzey-received__rise">Thank you, your order is confirmed</h1></div></main></body></html>`;
 
-async function open( browser, body, reducedMotion = 'no-preference' ) {
-	const context = await browser.newContext( { viewport: { width: 1440, height: 900 }, reducedMotion } );
+async function open( browser, body, reducedMotion = 'no-preference', width = 1440 ) {
+	const context = await browser.newContext( { viewport: { width, height: 900 }, reducedMotion } );
 	await context.route( '**/*', async ( route ) => {
 		const url = new URL( route.request().url() );
 		if ( url.origin !== ORIGIN ) {
@@ -108,10 +108,40 @@ async function check( name, run ) {
 		const { context, tab } = await open( browser, page( true ) );
 		const [ burst, falling ] = [ ( await pieces( tab, 1050 ) ).all, ( await pieces( tab, 1700 ) ).all ];
 		assert.ok( falling.every( ( piece, i ) => piece.y > burst[ i ].y + 10 ), JSON.stringify( falling ) );
-		await tab.evaluate( () => document.getAnimations().forEach( ( animation ) => animation.play() ) );
-		await tab.waitForTimeout( 2300 );
-		assert.deepEqual( ( await pieces( tab ) ).all.map( ( piece ) => piece.seen ), Array( 20 ).fill( 0 ) );
+		assert.deepEqual( ( await pieces( tab, 2000 ) ).all.map( ( piece ) => piece.seen ), Array( 20 ).fill( 0 ), 'all gone by 2000' );
 		await context.close();
+	} );
+
+	await check( 'at every width and in both directions the flying pieces never widen the page and never take a tap', async () => {
+		for ( const width of [ 320, 390, 768, 1023, 1440 ] ) {
+			for ( const dir of [ 'ltr', 'rtl' ] ) {
+				const { context, tab } = await open( browser, page( true, dir ), 'no-preference', width );
+				for ( const at of [ 1050, 1700, 4000 ] ) {
+					await pieces( tab, at );
+					const found = await tab.evaluate( () => {
+						const root = document.scrollingElement;
+						const piece = document.querySelector( '.mizzey-received__dot svg' ).getBoundingClientRect();
+						// Both ways: a page read right to left grows to the left, which scrollWidth counts too.
+						return { over: root.scrollWidth - root.clientWidth, out: [ ...document.querySelectorAll( '.mizzey-received__dot' ) ].filter( ( dot ) => { const box = dot.getBoundingClientRect(); return box.left < 0 || box.right > root.clientWidth; } ).length,
+							tap: document.elementFromPoint( piece.left + piece.width / 2, piece.top + piece.height / 2 )?.closest( '.mizzey-received__dot' ) };
+					} );
+					assert.equal( found.over, 0, `${ width } ${ dir } at ${ at }: ${ found.over } too wide` );
+					assert.equal( found.out, 0, `${ width } ${ dir } at ${ at }: ${ found.out } pieces past the edge` );
+					assert.equal( found.tap ?? null, null );
+				}
+				await context.close();
+			}
+		}
+	} );
+
+	await check( 'the burst opens wider on a desktop: a step of 4 below 1024, of 5 from there', async () => {
+		const reach = [];
+		for ( const width of [ 1023, 1024 ] ) {
+			const { context, tab } = await open( browser, page( true ), 'no-preference', width );
+			reach.push( Math.max( ...( await pieces( tab, 1050 ) ).all.map( ( piece ) => piece.x ) ) );
+			await context.close();
+		}
+		assert.ok( Math.abs( reach[ 1 ] / reach[ 0 ] - 1.25 ) < .03, reach.join( ' ' ) );
 	} );
 
 	await check( 'a revisit (no is-first) shows no confetti', async () => {
