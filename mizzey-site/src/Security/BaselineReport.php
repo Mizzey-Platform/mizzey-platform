@@ -43,6 +43,7 @@ final class BaselineReport
         'signup_check',
         'account_writers',
         'wordpress_registration',
+        'request_counts',
         'admin_constants',
     ];
 
@@ -82,6 +83,7 @@ final class BaselineReport
             self::row('signup_check', SignupRoutes::attached() && SignupRoutes::selfTest(), __('Account creation checked on the account page, the checkout, the order-received offer and WordPress registration; the check works', 'mizzey-site')),
             self::accountWriters(),
             self::row('wordpress_registration', self::wordpressRegistrationGuarded(), get_option('users_can_register') ? __('WordPress registration is open and checked', 'mizzey-site') : __('WordPress registration is closed', 'mizzey-site')),
+            self::row('request_counts', RequestCounts::present(), __('The table the request limits count in is there', 'mizzey-site')),
             [
                 'key'    => 'admin_constants',
                 'status' => self::adminConstants(wp_get_environment_type(), defined('DISALLOW_FILE_EDIT') && DISALLOW_FILE_EDIT, defined('DISALLOW_FILE_MODS') && DISALLOW_FILE_MODS),

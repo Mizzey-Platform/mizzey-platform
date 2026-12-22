@@ -16,9 +16,12 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Security\BaselineReport;
+use MizzeySite\Security\SignupCheck;
 
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_two_factor.php';
 
 run(
 	new Scenario( 't41-security-check', 'NFR-05: comments closed outside products; the security check reports the baseline' ),
@@ -46,8 +49,8 @@ run(
 		$check( ! comments_open( $closed->get_id() ), 'AC-7: a product with reviews off stays closed' );
 
 		// Over HTTP, as a visitor: the comment form endpoint and the trackback endpoint.
-		$comment = function ( int $post, string $text, array $cookies = array() ): int {
-			$r = wp_remote_post( site_url( '/wp-comments-post.php' ), array( 'timeout' => 30, 'redirection' => 0, 'cookies' => $cookies, 'body' => array( 'comment_post_ID' => $post, 'comment' => $text, 'author' => 't41 visitor', 'email' => 't41-' . wp_rand() . '@example.invalid', 'rating' => 5 ) ) );
+		$comment = function ( int $post, string $text, array $cookies = array(), array $carried = array() ): int {
+			$r = wp_remote_post( site_url( '/wp-comments-post.php' ), array( 'timeout' => 30, 'redirection' => 0, 'cookies' => $cookies, 'body' => $carried + array( 'comment_post_ID' => $post, 'comment' => $text, 'author' => 't41 visitor', 'email' => 't41-' . wp_rand() . '@example.invalid', 'rating' => 5 ) ) );
 			return is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
 		};
 		$on_post = $comment( $post_id, 't41 comment on a post' );
@@ -67,7 +70,12 @@ run(
 			wc_get_order( $delivered->get_id() )->update_status( $step );
 		}
 		$signed_in = array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $reviewer, time() + HOUR_IN_SECONDS, 'logged_in' ) ) ) );
-		$review    = $comment( $product->get_id(), 't41 review of a product', $signed_in );
+		// What the page's own form carries: its nonce, timing token and trap (specs/070 FR-011, FR-013), sent no sooner than a person could.
+		$form    = two_factor_http( 'GET', get_permalink( $product->get_id() ), array(), $signed_in )['body'];
+		$carried = array( ReviewEligibility::NONCE_FIELD => two_factor_field( $form, ReviewEligibility::NONCE_FIELD ), SignupCheck::FIELD_TOKEN => two_factor_field( $form, SignupCheck::FIELD_TOKEN ), SignupCheck::FIELD_TRAP => two_factor_field( $form, SignupCheck::FIELD_TRAP ) );
+		$check( '' !== $carried[ SignupCheck::FIELD_TOKEN ] && str_contains( $form, 'name="' . SignupCheck::FIELD_TRAP . '"' ), 'setup: the product page\'s review form carries the timing token and the trap' );
+		sleep( SignupCheck::MIN_AGE + 1 );
+		$review = $comment( $product->get_id(), 't41 review of a product', $signed_in, $carried );
 		$reviews = get_comments( array( 'post_id' => $product->get_id(), 'type' => 'review', 'status' => 'all' ) );
 		$check( 302 === $review && 1 === count( $reviews ) && 5 === (int) get_comment_meta( $reviews[0]->comment_ID, 'rating', true ), "AC-7 [HTTP] a product review is stored with rating 5 (status {$review})" );
 		$tb = wp_remote_post( add_query_arg( 'p', $post_id, site_url( '/wp-trackback.php' ) ), array( 'timeout' => 30, 'body' => array( 'url' => 'https://example.invalid/', 'title' => 't41', 'blog_name' => 't41' ) ) );

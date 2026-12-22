@@ -17,6 +17,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const checks = [];
@@ -398,5 +399,5 @@ async function noScript( browser ) {
 		check( false, `the WebKit run stopped: ${ String( e && e.stack ? e.stack : e ).slice( 0, 900 ) }` );
 	}
 	await webkit.close();
-	process.stdout.write( JSON.stringify( { checks } ) + '\n' );
-} )();
+	answer( { checks } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ] } ) );

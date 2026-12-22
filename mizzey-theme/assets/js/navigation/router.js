@@ -49,8 +49,9 @@ let shownKey = key;
 let token = 0;
 let request = null;
 let queue = Promise.resolve();
-const initialScroll = history.state?.navigationScroll;
-let lastScroll = initialScroll ?? scrollY;
+// Reloaded, or come back to, the page stands where it was left at once, not when its quiet refresh arrives.
+history.state?.navigationScroll && scrollTo( 0, history.state.navigationScroll );
+let lastScroll = scrollY;
 let scrolling = 0;
 let loading = '';
 let progress = null;
@@ -75,6 +76,8 @@ const cancel = () => {
 
 const saveScroll = () => {
 	clearTimeout( scrolling );
+	// Read here, not from the scroll event: a page left before its next frame never sends it.
+	if ( ! loading ) { lastScroll = scrollY; }
 	if ( key !== shownKey ) { return; }
 	positions.set( key, lastScroll );
 	if ( history.state?.navigationKey === key ) {
@@ -151,7 +154,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 		end();
 		if ( mine === token ) {
 			emit( 'failed', { url: href, reason: String( error?.message || error ) } );
-			push ? location.assign( href ) : location.reload();
+			push ? location.assign( href ) : ( quiet && router.typed ) || location.reload();
 		}
 	};
 	loading = href;
@@ -229,7 +232,7 @@ if ( api && mainOf( document ) ) {
 	history.scrollRestoration = 'manual';
 	history.replaceState( { ...history.state, navigationKey: key }, '' );
 	addEventListener( 'scroll', () => {
-		if ( ! loading ) { lastScroll = scrollY; clearTimeout( scrolling ); scrolling = setTimeout( saveScroll, 150 ); }
+		if ( ! loading ) { clearTimeout( scrolling ); scrolling = setTimeout( saveScroll, 150 ); }
 	}, { passive: true } );
 	addEventListener( 'pagehide', saveScroll );
 	document.addEventListener( 'click', ( event ) => {
@@ -264,8 +267,8 @@ if ( api && mainOf( document ) ) {
 		go( location.href, { push: false, scroll: positions.get( key ) ?? event.state?.navigationScroll ?? 0 } );
 	} );
 	// A page shown again by Back or Forward from the browser's caches may be from before a sign-in, a sign-out or a cart
-	// change: it is asked for again and, quietly, put where it is.
-	addEventListener( 'pageshow', ( event ) => ( event.persisted || /^(back_forward|reload)$/.test( performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type ) ) && go( location.href, { push: false, scroll: ( event.persisted ? history.state?.navigationScroll : initialScroll ) ?? scrollY, quiet: true } ) );
+	// change: it is asked for again and, quietly, put where the shopper is. The test reads the load's type: back_forward or reload.
+	addEventListener( 'pageshow', ( event ) => ( event.persisted || /^[br]/.test( performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type ) ) && go( location.href, { push: false, scroll: scrollY, quiet: true } ) );
 	html.dataset.navigationState = 'ready';
 	// The rest (the swap, prefetch, the memory cache, speculation rules) after the page has loaded, on idle, or after
 	// two seconds on a page never idle.

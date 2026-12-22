@@ -11,6 +11,7 @@
  */
 
 const readline = require('node:readline');
+const { say } = require( './_answer.cjs' );
 
 const input = readline.createInterface({ input: process.stdin });
 const lines = [];
@@ -735,6 +736,6 @@ async function withoutScript(browser, plan) {
 		}
 		results.touchLetter = await touchedLetter(shared, plan).catch((error) => ({ error: String(error && error.message ? error.message : error).slice(0, 400) }));
 	}
-	process.stdout.write('RESULT ' + JSON.stringify(results) + '\n');
 	input.close();
-})();
+	say('RESULT ' + JSON.stringify(results));
+})().catch((error) => say('RESULT ' + JSON.stringify({ error: String(error && error.stack ? error.stack : error) })));

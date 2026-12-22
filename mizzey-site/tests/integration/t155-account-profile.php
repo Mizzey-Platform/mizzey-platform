@@ -257,6 +257,20 @@ function t155_review(Scenario $s, string $url, string $lang, callable $check): v
             && ! str_contains($answer['body'], '<span>' . esc_html(t155_say($lang, 'Saved')) . '</span>'),
             "$lang: a news post with " . ($value ?? 'no value') . ' is refused and records nothing');
     }
+    // specs/070 FR-011: a first name of 101 is refused and nothing changes; two names of 100 and both as the shown name save.
+    $was = get_userdata($id)->display_name;
+    $over = ['account_first_name' => str_repeat('n', 101)] + t155_fields(t155_http($url, $cookies)['body'], $user->user_email);
+    $answer = t155_http($url, $cookies, $over, true);
+    clean_user_cache($id);
+    $check(str_contains($answer['body'], 'data-mizzey-profile-notice') && $was === get_userdata($id)->display_name && 101 !== strlen(get_userdata($id)->first_name),
+        "$lang: a first name of 101 characters is refused and nothing is saved");
+    [$one, $two] = [str_repeat('n', 100), str_repeat('h', 100)];
+    $full = ['account_first_name' => $one, 'account_last_name' => $two, 'account_display_name' => "$one $two"]
+        + t155_fields(t155_http($url, $cookies)['body'], $user->user_email);
+    $answer = t155_http($url, $cookies, $full, true);
+    clean_user_cache($id);
+    $check("$one $two" === get_userdata($id)->display_name && $one === get_userdata($id)->first_name,
+        "$lang: two names of the longest length, shown together, are saved" . t155_marks($answer['body']));
     // 4: only the Sign-in card judges or writes the phone; Personal details saves beside a saved number it would refuse.
     update_user_meta($id, 'billing_phone', '12345');
     $details = t155_fields(t155_http($url, $cookies)['body'], $user->user_email);

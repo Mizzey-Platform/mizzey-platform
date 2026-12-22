@@ -151,12 +151,17 @@ run(
 		WindowCounter::forget( CheckoutAddress::key() );
 		WindowCounter::forget( CheckoutAddress::key( true ) );
 
-		// The note (the owner's ruling of 14 December 2026): not on Shipping; kept, cleaned, capped, and on the order once.
+		// The note (the owner's ruling of 14 December 2026): not on Shipping; kept, cleaned, never cut (070 FR-011), and on the order once.
 		$check( ! str_contains( \MizzeySite\Theme\Checkout\shipping( true ), 'name="note"' ) && ! str_contains( \MizzeySite\Theme\Checkout\shipping( true ), 'Order notes' ), 'the Shipping step carries no note card' );
 		$long = '<b>Ring twice</b> ' . str_repeat( 'a', 1200 );
 		CheckoutShipping::keep( $long );
+		$check( '' === CheckoutShipping::note(), 'FR-011 a note over ' . CheckoutShipping::NOTE_MAX . ' characters is not kept and not cut' );
+		CheckoutShipping::keep( "Floor <3, ring\r\ntwice" );
+		$check( str_contains( CheckoutShipping::note(), '3, ring' ) && str_contains( CheckoutShipping::note(), 'twice' ), 'FR-011 a note with one "<" is kept, not lost (' . CheckoutShipping::note() . ')' );
+		$long = '<b>Ring twice</b> ' . str_repeat( 'a', CheckoutShipping::NOTE_MAX - 11 );
+		CheckoutShipping::keep( $long );
 		$note = CheckoutShipping::note();
-		$check( str_starts_with( $note, 'Ring twice' ) && ! str_contains( $note, '<b>' ) && CheckoutShipping::NOTE_MAX === mb_strlen( $note ), 'the note is kept without markup and capped at ' . CheckoutShipping::NOTE_MAX );
+		$check( str_starts_with( $note, 'Ring twice' ) && ! str_contains( $note, '<b>' ) && CheckoutShipping::NOTE_MAX === mb_strlen( $note ), 'the note is kept without markup, up to ' . CheckoutShipping::NOTE_MAX );
 		$check( str_contains( \MizzeySite\Theme\Checkout\note(), 'Ring twice' ) && str_contains( \MizzeySite\Theme\Checkout\note(), 'Anything the courier should know?' ) && str_contains( \MizzeySite\Theme\Checkout\note(), 'for="mizzey-checkout-note"' ), 'note_entered: the drawn label and field show the kept note, with its drawn placeholder' );
 		$order = wc_create_order();
 		CheckoutShipping::toOrder( $order );

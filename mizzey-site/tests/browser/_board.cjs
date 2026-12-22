@@ -1607,8 +1607,9 @@ module.exports = { board, BOARD, railEdges, oneSlide, pageEdges, pressed, bottom
 
 // Run by a scenario: `node _board.cjs <plan.json>` with { part, urls }; prints one JSON line, { checks }.
 if ( require.main === module ) {
+	const { answer } = require( './_answer.cjs' );
 	const plan = JSON.parse( require( 'node:fs' ).readFileSync( process.argv[ 2 ], 'utf8' ) );
 	board( plan.part, plan.urls )
-		.then( ( checks ) => console.log( JSON.stringify( { checks } ) ) )
-		.catch( ( error ) => console.log( JSON.stringify( { error: String( error && error.stack ) } ) ) );
+		.then( ( checks ) => answer( { checks } ) )
+		.catch( ( error ) => answer( { error: String( error && error.stack ) } ) );
 }

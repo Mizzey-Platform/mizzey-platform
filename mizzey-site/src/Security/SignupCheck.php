@@ -27,7 +27,7 @@ final class SignupCheck
 {
     public const FIELD_TOKEN = 'mizzey_signup_token';
     public const FIELD_TRAP  = 'mizzey_signup_extra';
-    public const ROUTES      = ['account', 'checkout', 'order-received', 'wordpress'];
+    public const ROUTES      = ['account', 'checkout', 'order-received', 'wordpress', 'review'];
     public const MIN_AGE     = 3;
     public const MAX_AGE     = 7200;
 
@@ -60,6 +60,27 @@ final class SignupCheck
      */
     public static function inspect(string $route, mixed $token, mixed $trap, ?int $now = null): ?array
     {
+        $signed = self::signed($route, $token, $trap);
+        $age    = $signed === null ? 0 : ($now ?? time()) - $signed['issued'];
+
+        return $signed === null || $age < self::MIN_AGE || $age > self::MAX_AGE ? null : $signed;
+    }
+
+    /** Whether the token is ours, for this route, and only too old: the page was open too long, so a reload helps. */
+    public static function expired(string $route, mixed $token, mixed $trap, ?int $now = null): bool
+    {
+        $signed = self::signed($route, $token, $trap);
+
+        return $signed !== null && ($now ?? time()) - $signed['issued'] > self::MAX_AGE;
+    }
+
+    /**
+     * The token's nonce and issue time, whatever its age.
+     *
+     * @return array{nonce:string,issued:int}|null
+     */
+    private static function signed(string $route, mixed $token, mixed $trap): ?array
+    {
         if (! is_string($token) || $token === '' || strlen($token) > self::MAX_LENGTH) {
             return null;
         }
@@ -82,10 +103,6 @@ final class SignupCheck
             || ! is_int($data['t'] ?? null)
             || ! is_string($data['n'] ?? null) || preg_match('/^[0-9a-f]{32}$/', $data['n']) !== 1
         ) {
-            return null;
-        }
-        $age = ($now ?? time()) - $data['t'];
-        if ($age < self::MIN_AGE || $age > self::MAX_AGE) {
             return null;
         }
 

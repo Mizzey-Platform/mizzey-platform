@@ -237,7 +237,7 @@ const body = () => panel.lastElementChild;
 let lent = [];
 async function becomeCart( cart, id, picked, from ) {
 	const mini = document.getElementById( 'mizzey-mini-cart' );
-	const parts = mini && [ '.mizzey-minicart__body', '.mizzey-minicart__foot', '.mizzey-minicart__count' ].map( ( s ) => mini.querySelector( s ) );
+	const parts = mini && [ '.mizzey-minicart__body', '.mizzey-minicart__foot', '.mizzey-minicart__count', '.mizzey-minicart__saved' ].map( ( s ) => mini.querySelector( s ) );
 	if ( ! parts || parts.includes( null ) ) {
 		return false;
 	}
@@ -262,7 +262,9 @@ async function becomeCart( cart, id, picked, from ) {
 	const title = panel.querySelector( '#mizzey-look-title' );
 	const words = mini.querySelector( '#mizzey-mini-cart-title' ).firstChild.textContent.trim();
 	dialog.classList.add( 'is-cart', 'mizzey-minicart' );
-	fill( parts[ 0 ], parts[ 1 ] );
+	// The saved row (specs/076) comes along after the footer, in the mini cart's own reading order (16a); the
+	// stylesheet draws the footer last, so it still stands on the footer.
+	fill( parts[ 0 ], parts[ 1 ], parts[ 3 ] );
 	title.replaceChildren( words, ' ', parts[ 2 ] );
 	title.tabIndex = -1;
 	// The new heading is said: the focus goes to it, with no ring after a tap.
@@ -342,7 +344,10 @@ function fill( ...nodes ) {
 // How it was opened: the keyboard's rings show from the start.
 let how = 'pointer';
 
-/** The loading frame: the panel at once, its close control working, and the skeleton of what comes (sf-quick-look). */
+/**
+ * The loading frame: the panel at once, its close control working, and the skeleton of what comes (sf-quick-look), with
+ * the popup's marks (the owner's word of 22 December 2026): the ZZ in the photo's place, the dots beside their words.
+ */
 function waiting() {
 	const wait = make( 'div', 'mizzey-overlay__body mizzey-look__body mizzey-look__wait' );
 	wait.setAttribute( 'role', 'status' );
@@ -351,8 +356,17 @@ function waiting() {
 		bone.setAttribute( 'aria-hidden', 'true' );
 		where.append( bone );
 	} );
-	wait.append( make( 'span', 'mizzey-visually-hidden', data.words.loading ) );
-	bones( wait, [ 'well', 'name', 'name-end', 'price', 'qty', 'trust' ] );
+	const mark = ( tag, name, html ) => {
+		const el = make( tag, name );
+		el.setAttribute( 'aria-hidden', 'true' );
+		el.innerHTML = html || ''; // a page printed before this script's release has no marks
+		return el;
+	};
+	wait.append( mark( 'span', 'mizzey-look__bone mizzey-look__bone--well', data.zz ) );
+	bones( wait, [ 'name', 'name-end', 'price', 'qty' ] );
+	const say = make( 'p', 'mizzey-look__loading' );
+	say.append( mark( 'span', 'mizzey-look__dots', data.dots ), make( 'span', '', data.words.loading ) );
+	wait.append( say );
 	const foot = make( 'div', 'mizzey-overlay__footer mizzey-look__foot' );
 	bones( foot, [ 'add' ] );
 	return [ wait, foot ];

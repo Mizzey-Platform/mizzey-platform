@@ -389,14 +389,17 @@ run(
 		$check( array() === ( $odd['products'] ?? null ) && array() === $completed( $odd ), 'SRCH-03 a quote, a percent sign or a placeholder is only a letter of the question' );
 
 		// The limit: a visitor past it gets the empty answer, never an error, and nothing that names him is kept.
-		$counter = SearchSuggestions::counter( '127.0.0.1' );
-		$s->on_finish( static function () use ( $counter ): void {
-			WindowCounter::forget( $counter );
+		// This machine calls the site from either of its own addresses, so the one the question was counted under is used.
+		$own     = array( '127.0.0.1' => SearchSuggestions::counter( '127.0.0.1' ), '::1' => SearchSuggestions::counter( '::1' ) );
+		$counter = $own['127.0.0.1'];
+		$s->on_finish( static function () use ( $own ): void {
+			array_map( array( WindowCounter::class, 'forget' ), $own );
 		} );
-		$kept_row = static fn (): ?string => $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", WindowCounter::PREFIX . $counter ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		WindowCounter::forget( $counter );
+		$kept_row = static fn ( string $counter ): ?string => $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", WindowCounter::PREFIX . $counter ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		array_map( array( WindowCounter::class, 'forget' ), $own );
 		$suggest( "{$word} hai", 'en' );
-		$check( 1 === preg_match( '/^1:\d+$/', (string) $kept_row() ) && ! str_contains( $counter, '127.0.0.1' ) && SearchSuggestions::PER_WINDOW >= 2 * SearchSuggestions::WINDOW * 1000 / 200, 'SRCH-03 the limit: each question is counted under a keyed hash of the network address, a count and an end only; it is at least twice what the panel can ask without a pause (one each 200 ms)' );
+		$counter = null === $kept_row( $own['::1'] ) ? $own['127.0.0.1'] : $own['::1'];
+		$check( 1 === preg_match( '/^1:\d+$/', (string) $kept_row( $counter ) ) && ! str_contains( $counter, '127.0.0.1' ) && ! str_contains( $counter, '::1' ) && SearchSuggestions::PER_WINDOW >= 2 * SearchSuggestions::WINDOW * 1000 / 200, 'SRCH-03 the limit: each question is counted under a keyed hash of the network address, a count and an end only; it is at least twice what the panel can ask without a pause (one each 200 ms)' );
 		WindowCounter::write( $counter, SearchSuggestions::PER_WINDOW - 1, time() + SearchSuggestions::WINDOW );
 		$last = $suggest( "{$word} hai", 'en' );
 		$r    = wp_remote_get( $route . '?' . http_build_query( array( 'q' => "{$word} hai" ) ), array( 'timeout' => 60 ) ); // storefront-guard: exempt, REST JSON.

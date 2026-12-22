@@ -104,7 +104,7 @@ const STATE = { cartApi: ORIGIN + '/wp-json/wc/store/v1/cart/add-item', zoomModu
 	words: { in: 'In stock', inWhich: 'In stock in %s', lowWhich: 'Only a few left in %s', low: 'Only a few left', out: 'Out of stock', unknown: 'Availability is being confirmed', combo: '%1$s in %2$s', or: '%1$s or %2$s', soldOut: '%1$s is sold out. Choose another %2$s.', notMade: '%1$s is not made. Choose another %2$s.', chooseShort: 'Choose a %s', unknownShort: 'Availability being confirmed', choose: 'Choose a %s to add this to your cart.', chooseBtn: 'Choose options', add: 'Add to cart', sep: ', ', counter: '%1$d / %2$d', counterOf: ' · %s', showing: 'Showing %s', photoShown: 'Photo %d, shown', photo: 'Photo %d', more: 'Show full name', less: 'Show less', wish: 'Add to wishlist', wished: 'In your wishlist', copied: 'Link copied', copy: 'Copy link', failed: 'This could not be added. Please try again.', wishFailed: 'x' } };
 const DATA = {
 	url: ORIGIN + '/wp-json/mizzey/v1/quick-look/', css: ORIGIN + '/mizzey-site/src/Storefront/quick-look/look.css', buy: ORIGIN + '/mizzey-site/src/Storefront/product/buy/style.css',
-	eye: svg( 20 ), close: svg( 24 ), zz: '', dots: '',
+	eye: svg( 20 ), close: svg( 24 ), zz: '<svg class="mizzey-zz"></svg>', dots: '<span class="mizzey-loader"></span>',
 	words: { open: 'Quick look', openOf: 'Quick look: %s', close: 'Close quick look', loading: 'Loading the product', failed: 'This product could not be loaded.', again: 'Try again', details: 'View full details' },
 };
 // real: the product page's own script (view.js) in place of the stub, for the choices, the price and the cart.
@@ -138,6 +138,9 @@ function rest_url($p) { return '${ ORIGIN }/wp-json/' . $p; }
 function get_option($o) { return 'excl'; }
 function home_url($p = '') { return '/'; }
 function wp_enqueue_style($s) {}
+// Saved for later's part of the mini cart state (specs/076): a guest, with a made-up REST nonce.
+function wp_create_nonce($a) { return 'rest-nonce'; }
+function is_user_logged_in() { return false; }
 function wp_interactivity_state($s, $st) { $GLOBALS['mini_state'] = $st; }
 require $argv[1] . '/mizzey-theme/inc/icons.php';
 require $argv[1] . '/mizzey-theme/inc/components.php';
@@ -313,7 +316,8 @@ const equal = ( got, want, what ) => {
 		await ( 'tap' === how ? control.tap() : control.click() );
 		await page.waitForSelector( 'dialog.mizzey-look[open] .mizzey-overlay__panel' );
 	};
-	const settle = ( page ) => page.evaluate( () => Promise.all( document.getAnimations().map( ( a ) => a.finished.catch( () => {} ) ) ) );
+	// The mark's breathing lasts until the answer: what never ends is not waited for.
+	const settle = ( page ) => page.evaluate( () => Promise.all( document.getAnimations().filter( ( a ) => Infinity !== a.effect.getComputedTiming().endTime ).map( ( a ) => a.finished.catch( () => {} ) ) ) );
 	const box = ( page, selector ) => page.evaluate( ( s ) => {
 		const panel = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
 		const el = document.querySelector( 'dialog.mizzey-look ' + s );
@@ -357,6 +361,10 @@ const equal = ( got, want, what ) => {
 			equal( panel.duration, '0.32s', 'the panel comes in over' );
 			equal( panel.easing, 'cubic-bezier(0.22, 1, 0.36, 1)', 'its easing' );
 			equal( panel.status, true, 'the loading words are read out' );
+			equal( await page.evaluate( () => {
+				const words = document.querySelector( 'dialog.mizzey-look .mizzey-look__loading' );
+				return [ !! document.querySelector( 'dialog.mizzey-look .mizzey-look__bone--well .mizzey-zz' ), !! words?.querySelector( '.mizzey-look__dots .mizzey-loader' ), words?.innerText.trim(), document.querySelectorAll( 'dialog.mizzey-look .mizzey-look__wait [role="status"]' ).length ];
+			} ), [ true, true, 'Loading the product', 0 ], 'the mark in the photo\'s place, the dots beside words that are seen, announced once' );
 			await settle( page );
 			if ( b.waitTop ) {
 				await have( page, '.mizzey-look__bone--well', { w: b.wait.well.w, h: b.wait.well.h }, 'the photo bone' );
@@ -1010,6 +1018,18 @@ const equal = ( got, want, what ) => {
 			return { cart: d.classList.contains( 'is-cart' ), product: !! d.querySelector( '.mizzey-look__product' ), lines: d.querySelectorAll( '.mizzey-minicart__line' ).length };
 		} );
 		equal( got, { cart: false, product: true, lines: 0 }, 'after the refusal' );
+		await page.context().close();
+	} );
+	await check( '076 16a: the saved row is lent in the mini cart\'s own order (after the footer) and goes home after it', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		await add( page, 'desktop' );
+		await carted( page );
+		const lent = await page.evaluate( () => [ ...document.querySelector( 'dialog.mizzey-look .mizzey-minicart__body' ).parentNode.children ].map( ( n ) => n.className.split( ' ' )[ 0 ] ) );
+		equal( lent, [ 'mizzey-minicart__body', 'mizzey-minicart__foot', 'mizzey-minicart__saved' ], 'the panel\'s order' );
+		await page.goBack();
+		await shut( page );
+		await page.waitForFunction( () => ! document.querySelector( 'dialog.mizzey-look' ).classList.contains( 'is-cart' ), null, { timeout: 3000 } ).catch( () => {} );
+		equal( await page.evaluate( () => !! document.querySelector( '#mizzey-mini-cart .mizzey-minicart__body + .mizzey-minicart__foot + .mizzey-minicart__saved' ) ), true, 'home in its order' );
 		await page.context().close();
 	} );
 	await check( 'AC-6 one Back closes the cart panel, the page stays, the mini cart\'s parts go home, and the next Quick Look is the product again', async () => {

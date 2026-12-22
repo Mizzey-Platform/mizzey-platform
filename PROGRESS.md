@@ -13,8 +13,8 @@ Live status. First action each session: read this, then continue from **Next**.
   scraping and order limits, longest inputs, the daily summary: #687, #689, #693, #698, #699, #701); the order confirmed
   page and the invoice's address (#700); the Wishlist in place when signed in and the no-results page (#690); typing kept
   on return (#696); the Wishlist and address repairs (#695); the courier's status table and reviews (#694); the console
-  warning (085, #685); scenario repairs (#686, #688, #691). Save for later (076, #697) is change request
-  MS-CHG-2026-028, not Stage 3 work. D-48 to D-50 record the rulings.
+  warning (085, #685); scenario repairs (#686, #688, #691); Quick Look's loading frame (#702). Save for later (076, #697) is change request
+  MS-CHG-2026-028, not Stage 3 work. D-48 to D-51 record the rulings.
 - **Staging:** v0.1.52 (19 December: accounts, sign-in and the PayTabs card method). The rest of the Stage 3 work is not
   on staging yet.
 
@@ -568,7 +568,7 @@ outside Stage 1, #318 and #319, hold rows the register itself stages "Per PRE-09
 | Content or client input | D-242-1 to D-242-4, the page copy for IA-24 to IA-32, the final Arabic endpoint slug wording | Client |
 | Content or client input | OD-08 return window; OD-09 VAT and invoicing; OD-13 authenticity and warranty policy; CR-08 / OD-26 image and content rights | Client |
 | Vendor or account input | The Paymob merchant account and wallet approval; the carrier account, API key and rate card | Client and provider |
-| Vendor or account input | Bosta status code legend (SHIP-14, ADR-0002); COD remittance cycle OD-20 (SHIP-16) | Client or Bosta |
+| Vendor or account input | COD remittance cycle OD-20 (SHIP-16). The Bosta status code legend (SHIP-14, ADR-0002) is settled by D-47 (20 December 2026) | Client or Bosta |
 | Vendor or account input | The Google, Meta and TikTok accounts | Client |
 | ERP input | PRE-09 ERP Integration Specification (the 19 P1-E rows, MIG-14 among them) and AC-246-11. The ERP requirements were sent on 21 October 2026 and forwarded on 22 October; PRE-09 is not yet written | Joint meeting and ERP responses; then preparation and client approval of PRE-09 |
 | Configurable working default | OD-03, OD-04, OD-05, OD-15, OD-19, OD-21: owner decisions, **not client-confirmed** | Client confirmation, at any time |

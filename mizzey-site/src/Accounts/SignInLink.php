@@ -12,6 +12,7 @@ use MizzeySite\Emails\LetterMail;
 use MizzeySite\Security\EmailCap;
 use MizzeySite\Security\RecoveryLimiter;
 use MizzeySite\Security\TooManyRequests;
+use MizzeySite\Security\Turnstile;
 use MizzeySite\Signups\Welcome;
 
 defined('ABSPATH') || exit;
@@ -72,7 +73,7 @@ final class SignInLink
         register_rest_route('mizzey/v1', '/sign-in-link', [
             'methods'             => 'POST',
             'callback'            => [self::class, 'requestRoute'],
-            'permission_callback' => '__return_true',
+            'permission_callback' => [InPlace::class, 'fromThisSite'],
             'args'                => ['email' => ['type' => 'string', 'required' => true]],
         ]);
     }
@@ -80,11 +81,16 @@ final class SignInLink
     /** @var list<string> Emails asked for in this request, handled after the answer is sent. */
     private static array $queued = [];
 
-    public static function requestRoute(\WP_REST_Request $request): \WP_REST_Response
+    public static function requestRoute(\WP_REST_Request $request): \WP_REST_Response|\WP_Error
     {
         // FR-004 (spec 070): past the store-wide cap the request is refused for everyone alike, so it reveals no account.
         if (! EmailCap::open()) {
             return TooManyRequests::response(EmailCap::verdict());
+        }
+        // The bot check (spec 070 FR-001): the sign-in card's token, checked here so the route is no way around it.
+        $token = $request->get_param(Turnstile::FIELD);
+        if (! Turnstile::verify('sign-in', is_string($token) ? $token : null)) {
+            return new \WP_Error('mizzey_turnstile', Turnstile::message(), ['status' => 403]);
         }
         if (self::$queued === []) {
             add_action('shutdown', [self::class, 'afterAnswer'], 0);

@@ -77,7 +77,7 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 		} );
 		await check( 'C1-Sign-In: at 1440 the sign-in panel keeps its own height and sticks one gap under the whole header, only when the window holds it', async () => {
 			const css = [ 'tokens.css', 'account.css' ].map( ( name ) => fs.readFileSync( path.join( THEME, 'assets', 'css', name ), 'utf8' ) ).join( '\n' );
-			const html = `<!doctype html><html lang="en"><head><style>${ css }</style></head><body style="margin:0">
+			const html = `<!doctype html><html lang="en" style="--mizzey-header-visible-bottom:128px"><head><style>${ css }</style></head><body style="margin:0">
 <header class="wp-block-template-part" style="position:sticky;top:0;block-size:128px;background:#fff;z-index:2"><div class="mizzey-header">header</div></header>
 <main class="mizzey-auth"><aside class="mizzey-auth__aside" style="block-size:560px"><p class="mizzey-auth__aside-title">Welcome</p></aside>
 <div class="mizzey-auth__card" style="block-size:2400px">form</div></main>${ IMPORT_MAP }<script type="module" src="${ ORIGIN }/account.js"></script></body></html>`;
@@ -101,20 +101,22 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			const wide = await measure( 1440, 900 );
 			assert.ok( wide.before.card > 2000 && wide.before.height < 800, 'the panel is not stretched to the form, nor the form to the panel: ' + JSON.stringify( wide ) );
 			assert.equal( wide.after.height, wide.before.height );
-			assert.equal( wide.after.top, 128 + 24, 'stuck under the measured header (128) and one gap (24)' );
+			assert.equal( wide.after.top, 128 + 24, 'stuck under the header (128) and one gap (24)' );
 			const short = await measure( 1440, 700 );
 			assert.ok( short.after.top < 0, 'a window shorter than header, gap, panel and gap lets the panel scroll: ' + JSON.stringify( short ) );
 			const phone = await measure( 390, 900 );
 			assert.ok( phone.after.top < 0, 'the phone panel scrolls away as before' );
 		} );
-		// Motion 4.6: the profile is saved; the answer's form carries the success notice.
+		// Motion 5.4: the profile is saved; the answer's form carries the success notice.
 		const saved = ( reduce ) => async () => {
 			const page = await browser.newPage( { reducedMotion: reduce ? 'reduce' : 'no-preference' } );
 			const answer = `<section data-mizzey-profile data-mizzey-auth data-messages="{}">
-<form action="${ ORIGIN }/my-account/edit-account/" method="post" data-mizzey-auth-form="profile"><div data-mizzey-profile-success>Your details are saved.</div>
+<form action="${ ORIGIN }/my-account/edit-account/" method="post" data-mizzey-auth-form="profile" data-mizzey-profile-form="details" data-mizzey-profile-card="details"><div data-mizzey-profile-success>Your details are saved.</div>
 <input id="account_first_name" name="account_first_name" value="Noura"><input id="account_email" name="account_email" value="nour@example.com">
-<button type="submit" class="mizzey-button mizzey-button--primary" name="save_account_details" value="1"><span class="mizzey-button__label">Save changes</span></button></form></section>`;
-			const form = PROFILE.replace( '<input id="account_display_name" name="account_display_name" value="Mona">', '<input id="account_first_name" name="account_first_name" value="Nour"><input id="account_email" name="account_email" value="nour@example.com">' );
+<button type="submit" class="mizzey-button mizzey-button--primary" name="save_account_details" value="1" data-mizzey-profile-save><span class="mizzey-button__label">Save changes</span></button></form></section>`;
+			const form = PROFILE.replace( '<input id="account_display_name" name="account_display_name" value="Mona">', '<input id="account_first_name" name="account_first_name" value="Nour"><input id="account_email" name="account_email" value="nour@example.com">' )
+				.replace( 'data-mizzey-auth-form="profile"', 'data-mizzey-auth-form="profile" data-mizzey-profile-form="details" data-mizzey-profile-card="details"' )
+				.replace( 'value="1">Save changes', 'value="1" data-mizzey-profile-save>Save changes' );
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const request = route.request();
 				if ( MODULES[ new URL( request.url() ).pathname ] ) {
@@ -134,20 +136,20 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 				email: document.querySelector( '#account_email' ).classList.contains( 'is-saved' ),
 			} ) );
 			const during = await state();
-			await page.waitForTimeout( 1400 );
+			await page.waitForTimeout( 1800 ); // the word is back by 1,500 ms (board 5.4)
 			const after = await state();
 			await page.close();
 			return { during, after };
 		};
-		await check( 'motion 4.6: the button turns to a tick and back, only the changed field glows', async () => {
+		await check( 'motion 5.4: the button turns to a tick and back, only the changed field glows', async () => {
 			const { during, after } = await saved( false )();
 			assert.deepEqual( during, { tick: true, first: true, email: false } );
 			// The ring ends with its own animation (account-profile.css, not loaded here); the words are back.
 			assert.equal( after.tick, false );
 		} );
-		await check( 'motion 4.6 reduced: simply the final state, the notice and no ring', async () => {
+		await check( 'motion 5.4 reduced: the tick and the notice, no ring', async () => {
 			const { during } = await saved( true )();
-			assert.deepEqual( during, { tick: false, first: false, email: false } );
+			assert.deepEqual( during, { tick: true, first: false, email: false } );
 		} );
 		// Motion 4.5: an address is saved; the list comes back with the card marked saved and the notice.
 		const ADDRESSES = fs.readFileSync( path.join( THEME, 'assets', 'js', 'account-addresses.js' ), 'utf8' );

@@ -8,7 +8,14 @@ declare(strict_types=1);
 
 namespace MizzeySite\Reviews;
 
+use MizzeySite\Accounts\InPlace;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Security\InputLengths;
+use MizzeySite\Security\LimitVerdict;
+use MizzeySite\Security\RequestLimits;
+use MizzeySite\Security\TooManyRequests;
+use MizzeySite\Security\SignupCheck;
+use MizzeySite\Security\Turnstile;
 
 defined('ABSPATH') || exit;
 
@@ -37,6 +44,7 @@ final class ReviewEligibility
 
     public static function register(): void
     {
+        add_action('pre_comment_on_post', [self::class, 'checkForm'], 5, 1);
         add_filter('preprocess_comment', [self::class, 'checkPost'], 5, 1);
         add_filter('rest_pre_insert_comment', [self::class, 'checkRest'], 10, 2);
         add_action('rest_insert_comment', [self::class, 'restRating'], 10, 3);
@@ -73,6 +81,34 @@ final class ReviewEligibility
             : __('Only customers whose order for this product has been delivered can review it.', 'mizzey-site');
     }
 
+    /** The nonce the product page's form carries: its page is drawn for a signed-in customer, so it is never cached. */
+    public const NONCE       = 'mizzey_review_form';
+    public const NONCE_FIELD = '_mizzey_review';
+
+    /** The form's hidden nonce field, without a referer field or an id. */
+    public static function nonceField(): string
+    {
+        return sprintf('<input type="hidden" name="%s" value="%s">', self::NONCE_FIELD, esc_attr(wp_create_nonce(self::NONCE)));
+    }
+
+    /**
+     * A post of the comment form for a product, before WordPress reads it (only wp-comments-post.php runs this, never
+     * XML-RPC or an answer staff write in the admin). A page elsewhere could post it with the customer's cookies: it, and
+     * a form without its nonce, goes back to the product, whose form says to reload (specs/070, FR-011).
+     *
+     * @param mixed $postId
+     */
+    public static function checkForm($postId): void
+    {
+        if (get_post_type((int) $postId) !== 'product') {
+            return;
+        }
+        $nonce = $_POST[self::NONCE_FIELD] ?? '';
+        if (! InPlace::sameOrigin() || (is_user_logged_in() && ! wp_verify_nonce(is_string($nonce) ? sanitize_text_field(wp_unslash($nonce)) : '', self::NONCE))) {
+            self::sendBack((int) $postId, self::AGAIN);
+        }
+    }
+
     /**
      * @param mixed $data
      * @return mixed
@@ -82,6 +118,10 @@ final class ReviewEligibility
         if (! is_array($data) || ! self::isReview($data)) {
             return $data;
         }
+        // The form was checked, with its nonce, by checkForm(); this holds the doors that do not run it.
+        if (! InPlace::sameOrigin()) {
+            self::sendBack((int) $data['comment_post_ID'], self::AGAIN);
+        }
         $userId = (int) ($data['user_id'] ?? $data['user_ID'] ?? 0);
         $reason = self::reasonFor($userId, (int) $data['comment_post_ID']);
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the comment form's own checks apply; this reads the rating.
@@ -90,6 +130,10 @@ final class ReviewEligibility
         }
         if ($reason !== null) {
             wp_die(esc_html(self::message($reason)), esc_html__('Review not accepted', 'mizzey-site'), ['response' => 403, 'back_link' => true]);
+        }
+        $refused = self::tooMuch($userId, (string) ($data['comment_content'] ?? ''));
+        if ($refused !== null) {
+            self::sendBack((int) $data['comment_post_ID'], $refused);
         }
 
         return self::authored($data, $userId);
@@ -114,10 +158,81 @@ final class ReviewEligibility
         if ($reason !== null) {
             return new \WP_Error('mizzey_review_' . $reason, self::message($reason), ['status' => $reason === self::NO_RATING ? 400 : 403]);
         }
+        $refused = self::tooMuch($userId, (string) ($prepared['comment_content'] ?? ''));
+        if ($refused !== null) {
+            return self::refusedError($refused);
+        }
+        // The product page's script posts here what its form carries: the signup token and trap and the bot check's
+        // token (specs/070 FR-001, FR-013), checked as wp-comments-post.php checks them. Staff who moderate are not.
+        $param = static fn (string $name) => $request instanceof \WP_REST_Request ? $request->get_param($name) : null;
+        if (! self::moderator($userId) && ! Turnstile::reviewHolds($param(SignupCheck::FIELD_TOKEN), $param(SignupCheck::FIELD_TRAP), $param(Turnstile::FIELD))) {
+            return new \WP_Error('mizzey_turnstile', Turnstile::reviewMessage($param(SignupCheck::FIELD_TOKEN), $param(SignupCheck::FIELD_TRAP)), ['status' => 403]);
+        }
         // A review of a product, as WooCommerce counts reviews for the average.
         $prepared['comment_type'] = 'review';
 
         return self::authored($prepared, $userId);
+    }
+
+    /** The query argument, and its values, that bring a refused form post back to the product page. */
+    public const BACK    = 'mizzey_review';
+    public const LONG    = 'long';
+    public const LIMITED = 'limited';
+    public const AGAIN   = 'again';
+
+    /**
+     * A review its writer may send, refused for its length or because the account, or then its network address, sent too
+     * many (specs/070, FR-005 and FR-011): LONG, the limit's verdict, or null. Staff who moderate are left out, as everywhere here.
+     */
+    private static function tooMuch(int $userId, string $text): string|LimitVerdict|null
+    {
+        if (self::moderator($userId)) {
+            return null;
+        }
+        $refused = InputLengths::tooLong(wp_unslash($text), InputLengths::REVIEW) ? self::LONG : null;
+        if ($refused === null) {
+            $verdict = RequestLimits::attempt(RequestLimits::ACCOUNT_REVIEWS, (string) $userId);
+            $verdict = $verdict->allowed ? RequestLimits::attempt(RequestLimits::REVIEWS) : $verdict;
+            $refused = $verdict->allowed ? null : $verdict;
+        }
+        if ($refused !== null) {
+            // Nothing will be stored, so the customer's lock is not kept for it.
+            self::unlock();
+        }
+
+        return $refused;
+    }
+
+    private static function refusedError(string|LimitVerdict $refused): \WP_Error
+    {
+        return $refused instanceof LimitVerdict
+            ? TooManyRequests::error($refused)
+            : new \WP_Error('mizzey_review_' . self::LONG, self::backMessage(self::LONG), ['status' => 400]);
+    }
+
+    /** The sentence the product page shows beside the form when a form post was sent back, '' for anything else. */
+    public static function backMessage(string $value): string
+    {
+        return match ($value) {
+            self::LONG    => InputLengths::message(InputLengths::REVIEW),
+            self::LIMITED => __('Too many reviews were sent. Please try again later.', 'mizzey-site'),
+            self::AGAIN   => __('Please reload the page and try again.', 'mizzey-site'),
+            default       => '',
+        };
+    }
+
+    /** The form post without a script: back to the product, where the form says why (XML-RPC has no page to go to). */
+    private static function sendBack(int $productId, string|LimitVerdict $refused): void
+    {
+        $value = $refused instanceof LimitVerdict ? self::LIMITED : $refused;
+        $page = get_permalink($productId);
+        if ((defined('XMLRPC_REQUEST') && XMLRPC_REQUEST) || ! is_string($page)) {
+            $status = [self::LONG => 400, self::AGAIN => 403][$value] ?? TooManyRequests::STATUS;
+            wp_die(esc_html(self::backMessage($value)), '', ['response' => $status]);
+        }
+        nocache_headers();
+        wp_safe_redirect(add_query_arg(self::BACK, $value, $page) . '#mizzey-review-entry', 303);
+        exit;
     }
 
     /**
@@ -175,6 +290,10 @@ final class ReviewEligibility
         }
         if ($reason !== null) {
             return new \WP_Error('mizzey_review_' . $reason, self::message($reason), ['status' => 403]);
+        }
+        $refused = self::tooMuch(get_current_user_id(), (string) ($prepared['comment_content'] ?? ''));
+        if ($refused !== null) {
+            return self::refusedError($refused);
         }
         // The review is the signed-in customer's, under their own name and email, not one the request makes up.
         $user                             = wp_get_current_user();
@@ -318,11 +437,13 @@ final class ReviewEligibility
     public static function formArgs($args)
     {
         $postId = (int) get_the_ID();
-        if (! is_array($args) || get_post_type($postId) !== 'product' || current_user_can('moderate_comments')) {
+        if (! is_array($args) || get_post_type($postId) !== 'product') {
             return $args;
         }
-        $reason = self::refusal(get_current_user_id(), $postId);
+        $reason = current_user_can('moderate_comments') ? null : self::refusal(get_current_user_id(), $postId);
         if ($reason === null) {
+            $args['comment_field'] = ($args['comment_field'] ?? '') . (is_user_logged_in() ? self::nonceField() : '');
+
             return $args;
         }
 

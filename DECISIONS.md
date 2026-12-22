@@ -2577,7 +2577,7 @@ ruling departs from a closed board, the ruling wins and the board is not redrawn
 | Passwords (7 Dec, 13 Dec, 14 Dec) | At least 10 characters, judged by strength (zxcvbn score 3 or more) with "mizzey" and the account's own email, name and phone counted against; no composition rules; on registration, reset, edit account and checkout. A live four-segment meter; red for Weak, amber for Fair, green for Good and Strong (14 Dec, departs from the board's single colour). The server's score decides |
 | Sign-up (13 Dec) | Email, password and consent only; the email code first, then "Complete your profile" (name and phone), which can be skipped and returns the shopper where they were going. A card with no name shows "Member since" only; no part of the email is ever shown as a name |
 | The name at sign-up (14 Dec) | Required: "Complete your profile" asks for the first and last name and cannot skip them; the phone stays optional. AUTH-01 asks only for email and password, so this adds a field and departs from nothing contracted |
-| The checkout's frame (14 Dec) | The secure header and no footer, as the board draws it |
+| The checkout's frame (14 Dec) | The secure header and no footer, as the board draws it (the footer: replaced by D-51 on 22 December) |
 | Bosta (14 Dec) | The account and its mode are the owner's to settle with Bosta; nothing Bosta is switched off. Placing an order never waits on Bosta: a slow or failed courier call leaves the order placed and is retried |
 | Keep me signed in (7 Dec) | On the sign-in form, unticked by default |
 | My Account (7 Dec) | The Wishlist opens inside My Account; the header's account icon opens a small menu with Sign out; the first pill is "Overview"; the greeting uses the first name or a plain "Hello"; the Overview shows the section links like every inner page |
@@ -2712,6 +2712,21 @@ change no fee, stage or date.
 | Emails with pictures blocked (spec 077, #680) | Emails keep their drawn layout when pictures are blocked: fixed picture sizes and alt text, and no lazy loading in email |
 | Page changes for staff (spec 071, #674) | The in-place router runs for staff with the WordPress toolbar showing. This reverses the earlier exclusion of that case |
 
+## 2026-12-20 - D-47: Bosta status legend default
+
+Follows the owner's rulings of 20 December 2026 (take the recommended option) and 4 November 2026 (staff run the store
+from the admin screens after handover). Settles I-08 (specs/041-bosta).
+
+| Question | Ruling or decision |
+|---|---|
+| The legend (I-08) | A default map from Bosta's published state codes (docs.bosta.co, "Get Shipment Status via Webhook"): 21, 22, 23, 24, 25, 30 in transit; 41 out for delivery; 45 delivered (cash: COD Collected); 10, 11, 20, 40 informational |
+| Returned to business (46) | Always needs review. Bosta's page lists 46 only for Exchange, Customer return pickup and RTO, never for Send (a failed Send comes back as RTO), and its plugin stores no delivery type |
+| Codes with no default | 46, 47, 48, 49, 60, 100 to 105 (returned to business, exception, terminated, cancelled, returned to stock, lost, damaged, investigation, awaiting action, archived, on hold): review, so staff look at each |
+| A delivery while a review is open | It is never lost. After a failed attempt (47) alone it closes the review and applies. Behind any other review it is held, named in the review, and applied on the save where staff mark the order reviewed. Other later codes do not clear a review |
+| Repeats and order of codes | A second code joins the open review, which mapping closes only when every code in it is mapped. A code Bosta sends again after staff cleared its review opens a new one; a plain save does not. A late code never moves an order back from where the carrier or staff put it |
+| Known limit | With the default table no code sets Delivery Failed by itself: staff set it after a review, and the failed delivery limit (specs/070) counts only that. A parcel the courier lost or damaged (100, 101) should not be set to it |
+| Staff control | The default applies while no table is saved and is shown on WooCommerce, Settings, Shipping, Carrier statuses as the starting values; once staff save the screen, their table wins entirely, a blank row included. Applied once, never backwards, never delivered without a mapping, unchanged |
+
 ## 2026-12-22 - D-48: a Change Request the owner releases may be built before its paperwork
 
 **Status: approved by the owner on 22 December 2026.** It amends M-1 of the
@@ -2752,3 +2767,23 @@ fee, stage or date.
 |---|---|
 | The order confirmed page's celebration (spec 074 FR-010) | A short burst of paper pieces from behind the mark, which falls and is gone in about two seconds. It replaces the board's "brand dots", which stayed on the page; the owner's newer word wins over the drawn option. With reduced motion there is no burst |
 | Where a customer finds what they saved for later (spec 076 FR-010, change request MS-CHG-2026-028) | "Saved for later" and its number follow Wishlist in the account menu and in My Account, while there is something saved. A guest reaches the list from the cart and the mini cart |
+
+## 2026-12-22 - D-51: presses, the checkout's footer, signing out, turned pictures and shared links
+
+**Status: decided by the owner on 22 December 2026, the details marked "build" taken in the build under the owner's word to take
+the recommended option. `client_confirmed: false`.** It adds no register row and changes no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| A press (spec 071 FR-018 to FR-024) | Every press answers at once and stays drawn while the next page is on its way. In the menu only the line marks the place, with no round ground behind it. The heart and the cart move when pressed. Moving between My Account's sections shows the section's skeleton |
+| The end of the checkout (spec 074 FR-016) | Every step ends with the compact footer of Order confirmed and Pay for your order. Its Privacy and Terms open the terms popup; its other pages open a new tab, so nothing typed is left behind (build). It replaces the 14 December line "no footer" |
+| Signing out (spec 069 FR-013) | A customer lands on the home page in the shopper's language |
+| The staff sign-in address (spec 070 FR-001a, build) | No page, redirect or letter tells a visitor or a customer the staff address. WordPress's usual address keeps working by specs/009 FR-001 and FR-002; blocking it is the owner's switch |
+| Quick Look while it loads (spec 075) | The side panel shows the same loading frame as the popup |
+| The product page's photo (spec 055, a recorded gift with D-26) | A mouse over the photo shows the magnifier beside the zoom window that a press opens; the cursor is Mizzey's own magnifying glass, in both places |
+| A shared product (spec 055) | A sentence goes before the link: "Found this on Mizzey: " and the product's name, in the shopper's language, on WhatsApp, X, email, the phone's share sheet and Copy link. Facebook takes no words from a site |
+| Pictures in Arabic (spec 066) | Banner and brand pictures turn with their words. A picture marked "Has writing" in the media library never turns |
+| Save for later's motion (spec 076, change request MS-CHG-2026-028) | The item travels as one object, as drawn. The page never scrolls by itself: what the shopper is looking at keeps its place (build) |
+
+**Known limits, recorded and not fixed.** In Safari a full page load shows the browser's own bar, not the store's line. The
+development tools name one advisory, in PHPUnit's own tree (random_compat); it is a test dependency and is not shipped.

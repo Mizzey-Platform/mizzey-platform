@@ -14,6 +14,8 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\DisplayName;
+use MizzeySite\Reviews\ReviewEligibility;
+use MizzeySite\Security\SignupCheck;
 use MizzeySite\Security\WindowCounter;
 
 require_once __DIR__ . '/_bootstrap.php';
@@ -113,21 +115,31 @@ run(
 		t166_delivered( $s, $rest_user, $product );
 		$check( $arabic > 0 && $form_user->display_name === $form_user->user_login, 'setup: the product has its Arabic record; a nameless account\'s display name is its login, the email\'s local part (' . $form_user->display_name . ')' );
 
-		// Through the product page's form, as the browser posts it.
-		$signed = sign_in_account( 'en', $form_user->user_login, $password );
-		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 'Soft and light.', 'rating' => '5', 'comment_parent' => '0' ), $signed['cookies'] );
+		// Through the product page's form, as the browser posts it with script off: what the drawn form carries,
+		// its timing token and trap included (specs/070 FR-013), sent no sooner than a person could.
+		$signed   = sign_in_account( 'en', $form_user->user_login, $password );
+		$page     = two_factor_http( 'GET', get_permalink( $product->get_id() ), array(), $signed['cookies'] );
+		$carried  = two_factor_field( $page['body'], SignupCheck::FIELD_TOKEN );
+		$rest_in  = sign_in_account( 'en', $rest_user->user_login, $password );
+		$rest_pg  = two_factor_http( 'GET', get_permalink( $product->get_id() ), array(), $rest_in['cookies'] );
+		$rest_tok = two_factor_field( $rest_pg['body'], SignupCheck::FIELD_TOKEN );
+		$check( '' !== $carried && '' !== $rest_tok && str_contains( $page['body'], 'name="' . SignupCheck::FIELD_TRAP . '"' ), 'setup: the product page\'s review form carries the timing token and the trap' );
+		sleep( SignupCheck::MIN_AGE + 1 );
+		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 'Soft and light.', 'rating' => '5', 'comment_parent' => '0', ReviewEligibility::NONCE_FIELD => two_factor_field( $page['body'], ReviewEligibility::NONCE_FIELD ), SignupCheck::FIELD_TOKEN => $carried, SignupCheck::FIELD_TRAP => two_factor_field( $page['body'], SignupCheck::FIELD_TRAP ) ), $signed['cookies'] );
 		$by_form = get_comments( array( 'post_id' => $product->get_id(), 'user_id' => $form_user->ID, 'status' => 'all' ) );
 		$form_id = $by_form ? (int) $by_form[0]->comment_ID : 0;
 		if ( $form_id ) {
 			$comments[] = $form_id;
 		}
 
-		// Through the REST comments endpoint, as the signed-in account.
+		// Through the REST comments endpoint, as the signed-in account, carrying what the form's script sends with it.
 		wp_set_current_user( $rest_user->ID );
 		$request = new \WP_REST_Request( 'POST', '/wp/v2/comments' );
 		$request->set_param( 'post', $product->get_id() );
 		$request->set_param( 'content', 'Through the API, rated.' );
 		$request->set_param( 'rating', 4 );
+		$request->set_param( SignupCheck::FIELD_TOKEN, $rest_tok );
+		$request->set_param( SignupCheck::FIELD_TRAP, '' );
 		$rest    = rest_do_request( $request );
 		wp_set_current_user( 0 );
 		$rest_id = (int) ( $rest->get_data()['id'] ?? 0 );

@@ -1124,7 +1124,7 @@ final class ProductBuy
             return;
         }
         self::$stated = true;
-        wp_interactivity_state(self::STORE, self::script() + ['storeNonce' => wp_create_nonce('wc_store_api'), 'restNonce' => wp_create_nonce('wp_rest')]);
+        wp_interactivity_state(self::STORE, self::script() + ['storeNonce' => wp_create_nonce('wc_store_api'), 'restNonce' => wp_create_nonce('wp_rest'), 'wishNonce' => WishlistRoutes::nonce()]);
         add_action('wp_footer', [self::class, 'toasts']);
     }
 

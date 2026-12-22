@@ -15,6 +15,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -29,8 +30,7 @@ const check = ( ok, what ) => {
 // A step that never returns ends the run with what it has, named, rather than holding the scenario open.
 setTimeout( () => {
 	checks.push( { ok: false, what: `the browser run timed out after: ${ step }` } );
-	console.log( JSON.stringify( { checks, cart: null, wishlist: null, shots } ) );
-	process.exit( 0 );
+	answer( { checks, cart: null, wishlist: null, shots } );
 }, 15 * 60000 ).unref();
 const TIMEOUT = 60000;
 const near = ( a, b, tolerance = 1 ) => typeof a === 'number' && Math.abs( a - b ) <= tolerance;
@@ -234,7 +234,7 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 ( async () => {
 	const playwright = loadPlaywright();
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { error: 'Playwright was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' } ) );
+		answer( { error: 'Playwright was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' } );
 		return;
 	}
 	const browser = await playwright.pw.chromium.launch( playwright.launch );
@@ -666,5 +666,5 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks, cart, wishlist, shots } ) );
-} )();
+	answer( { checks, cart, wishlist, shots } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ], cart: null, wishlist: null, shots } ) );

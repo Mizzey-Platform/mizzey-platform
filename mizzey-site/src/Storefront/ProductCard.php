@@ -720,6 +720,7 @@ final class ProductCard
             'storeNonce'  => wp_create_nonce('wc_store_api'),
             'wishlistApi' => esc_url_raw(rest_url(WishlistRoutes::NS . '/wishlist/items')),
             'restNonce'   => wp_create_nonce('wp_rest'),
+            'wishNonce'   => WishlistRoutes::nonce(),
             'words'       => [
                 'failed'     => __('This could not be added. Please try again.', 'mizzey-site'),
                 'wishFailed' => __('Your wishlist could not be changed. Please try again.', 'mizzey-site'),
