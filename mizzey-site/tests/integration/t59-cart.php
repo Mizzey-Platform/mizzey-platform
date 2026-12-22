@@ -287,6 +287,34 @@ run(
 		$check( 30 === $days && 7 === $seven && GuestCartRetention::DEFAULT === $fallback && in_array( GuestCartRetention::OPTION, $settings, true ) && WEEK_IN_SECONDS === $signed_in, "[HTTP] CART-16 a guest's session cookie lasts the 30 days set ({$days}); the setting is in WooCommerce's general settings, a bad value falls back to 30, and a signed-in customer's session is unchanged" );
 
 		// CART-07: what is still needed for free shipping.
+		// The checks below measure this scenario's own promotions alone, with promotions not combining unless a step says
+		// otherwise. Any other automatic promotion published on the site (one left by a stopped run of another scenario
+		// included) would compete at the target and rightly keep the item target unpromised, so it is switched off for
+		// this part and put back after.
+		AutomaticPromotions::forget();
+		$others_on = array_values( array_filter( array_map( 'wc_get_coupon_id_by_code', AutomaticPromotions::codes() ) ) );
+		$combine_at_start = get_option( \MizzeySite\Promotions\Combination::OPTION );
+		$restore_others = static function () use ( $others_on, $combine_at_start ): void {
+			foreach ( $others_on as $id ) {
+				if ( get_post( $id ) && 'no' === get_post_meta( $id, PromotionSettings::AUTOMATIC, true ) ) {
+					update_post_meta( $id, PromotionSettings::AUTOMATIC, 'yes' );
+				}
+			}
+			if ( false === $combine_at_start ) {
+				delete_option( \MizzeySite\Promotions\Combination::OPTION );
+			} else {
+				update_option( \MizzeySite\Promotions\Combination::OPTION, $combine_at_start );
+			}
+			AutomaticPromotions::forget();
+		};
+		$s->on_finish( $restore_others );
+		// A fatal error skips the finishers; the promotions still come back.
+		register_shutdown_function( $restore_others );
+		foreach ( $others_on as $id ) {
+			update_post_meta( $id, PromotionSettings::AUTOMATIC, 'no' );
+		}
+		update_option( \MizzeySite\Promotions\Combination::OPTION, 'no' );
+		AutomaticPromotions::forget();
 		$zone = new \WC_Shipping_Zone();
 		$zone->set_zone_name( "{$tag} Egypt" );
 		$zone->set_zone_order( 0 );

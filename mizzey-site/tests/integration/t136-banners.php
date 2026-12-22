@@ -90,6 +90,12 @@ run(
 			Promotions::forget();
 		} );
 		$admin = (int) ( get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) )[0] ?? 0 );
+		// Staff are enrolled in two-factor sign-in where it is enforced (as t180 does): an administrator who is not can
+		// be locked when the grace period ends, and the lock destroys every session, so the cookie below would be a guest.
+		if ( $admin > 0 && class_exists( '\WP2FA\Methods\TOTP' ) ) {
+			require_once __DIR__ . '/_two_factor.php';
+			two_factor_enrol( get_userdata( $admin ) );
+		}
 		do_action( 'wpml_switch_language', 'en' );
 		foreach ( get_posts( array( 'post_type' => Promotions::TYPE, 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids', 'suppress_filters' => true ) ) as $id ) {
 			$held[ $id ] = get_post_meta( $id, Promotions::TARGETS, true );
@@ -143,6 +149,29 @@ run(
 		};
 		$para  = static fn ( string $t ): string => "<!-- wp:paragraph --><p>{$t}</p><!-- /wp:paragraph -->";
 		$strip = static fn ( array $a ): string => '<!-- wp:mizzey/promo-strip ' . serialize_block_attributes( $a ) . ' /-->';
+		// Its own front page with a hero, in both languages. The front page template prints only the page's content, so
+		// the hero is there only as a stored block; the test baseline's home page holds a placeholder paragraph
+		// (baseline/setup.php) and only the staging seed (tests/staging/seed/60-home-page.php) writes a hero.
+		$hero  = serialize_blocks( array( array( 'blockName' => 'mizzey/hero', 'attrs' => array( 'slides' => array( array( 'imageId' => $art, 'imageAlt' => '', 'tone' => 'light', 'title' => "{$tag} Hero", 'line' => '', 'ctaLabel' => 'Go', 'ctaUrl' => home_url( '/shop/' ) ) ) ), 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() ) ) );
+		$front = $make( "{$tag} Home", $hero );
+		$was   = array( 'show_on_front' => get_option( 'show_on_front' ), 'page_on_front' => get_option( 'page_on_front' ) );
+		$s->on_finish(
+			static function () use ( $was ): void {
+				update_option( 'show_on_front', $was['show_on_front'] );
+				update_option( 'page_on_front', $was['page_on_front'] );
+			}
+		);
+		// A site-wide setting other runs share: put back even if this process dies before the finishers run.
+		register_shutdown_function(
+			static function () use ( $was, $front ): void {
+				if ( (int) get_option( 'page_on_front' ) === $front['en'] ) {
+					update_option( 'show_on_front', $was['show_on_front'] );
+					update_option( 'page_on_front', $was['page_on_front'] );
+				}
+			}
+		);
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $front['en'] );
 		$page  = $make( "{$tag} Offers", $para( "{$tag} page body" ) );
 		$h1    = $make( "{$tag} Titled", "<!-- wp:heading {\"level\":1} --><h1 class=\"wp-block-heading\">{$tag} own title</h1><!-- /wp:heading -->" . $para( "{$tag} after" ) );
 		$hand  = $make( "{$tag} By hand", $para( "{$tag} before" ) . '<!-- wp:mizzey/promo-banners /-->' . $para( "{$tag} after" ) );
@@ -186,7 +215,7 @@ run(
 		}
 
 		// ---- A: the places -------------------------------------------------------------------------------------------------
-		$part( 'A', static function () use ( $check, $tag, $get, $has, $says, $first, $url, $link, $perm, $cat, $other, $coll, $brand, $page, $h1, $hand, $one, $two, $to, $here, $product, $in ): void {
+		$part( 'A', static function () use ( $check, $tag, $get, $has, $says, $first, $url, $link, $perm, $cat, $other, $coll, $brand, $page, $h1, $hand, $one, $two, $to, $here, $product, $in, $para ): void {
 			$body = $get( $url['cat']['en'] );
 			$after = t136_find( $body, '//*[' . t136_class( 'mizzey-listing__banner' ) . ']/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']/section' );
 			$check( 1 === count( $after ) && 1 === count( $has( $body ) ), 'A SSC-09 a category: one strip, straight after its title card' );
@@ -223,10 +252,14 @@ run(
 			}
 			$home = (int) get_option( 'page_on_front' );
 			$kept = (string) get_post_field( 'post_content', $home, 'raw' );
-			wp_update_post( array( 'ID' => $home, 'post_content' => wp_slash( $kept . '<!-- wp:mizzey/promo-banners /-->' ) ) );
+			// Placed after a paragraph of its own, so "there" and "under the hero" are two different places: this front page
+			// holds only its hero, and a block put straight after it would stand under the hero by the staff's own hand.
+			wp_update_post( array( 'ID' => $home, 'post_content' => wp_slash( $kept . $para( "{$tag} home words" ) . '<!-- wp:mizzey/promo-banners /-->' ) ) );
 			$body = $get( $url['home']['en'] );
 			wp_update_post( array( 'ID' => $home, 'post_content' => wp_slash( $kept ) ) );
-			$check( 1 === count( $has( $body ) ) && array() === t136_find( $body, '//section[' . t136_class( 'mizzey-hero' ) . ']/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']' ), 'A a home page that places the block itself shows it there, not under the hero' );
+			$there = t136_find( $body, '//p[contains(., "' . $tag . ' home words")]/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']' );
+			$under = t136_find( $body, '//section[' . t136_class( 'mizzey-hero' ) . ']/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']' );
+			$check( 1 === count( $has( $body ) ) && 1 === count( $there ) && array() === $under, 'A a home page that places the block itself shows it there, not under the hero (' . count( $has( $body ) ) . ' strips, ' . count( $there ) . ' there, ' . count( $under ) . ' under the hero)' );
 			$check( in_array( 'mizzey/promo-banners', (array) apply_filters( 'allowed_block_types_all', true, new \WP_Block_Editor_Context( array( 'post' => get_post( $home ) ) ) ), true ), 'A and its editor offers the block beside the sections' );
 
 			$to( $one, array( 'all' ) );
