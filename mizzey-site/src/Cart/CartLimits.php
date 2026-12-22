@@ -1,5 +1,9 @@
 <?php
-/** Every cart write shares one window per session (072 FR-012) and one per network address (specs/070, FR-005). */
+/**
+ * Every cart write shares one window per session (072 FR-012) and one per network address (specs/070, FR-005).
+ * Saved-for-later writes have their own two: 30 a minute for each account or guest key and 60 for each network address
+ * (076 FR-008).
+ */
 declare(strict_types=1);
 
 namespace MizzeySite\Cart;
@@ -18,6 +22,11 @@ final class CartLimits
     /** Failed code attempts, per session and per address: a tighter pair of windows of their own. */
     public const CODE_MINUTE = 10;
     public const CODE_HOUR = 30;
+    private const SAVED_OWNER = 30;
+    private const SAVED_ADDRESS = 60;
+    /** Reads of the saved list per network address a minute: generous, as the mini cart and the cart page both read it. */
+    private const SAVED_READS = 120;
+    private const SAVED_ROUTE = '~^/mizzey/v1/saved(?:/.*)?$~i';
 
     /**
      * The session one code attempt of this request was charged to on entry, and the code tried, as WooCommerce formats
@@ -186,17 +195,38 @@ final class CartLimits
             }
         }
         return self::locked(static function () use ($limits, $session, $code): int {
-            [$retry, $windows] = self::over($limits, time());
-            if (! $retry) {
-                foreach ($windows as $key => $window) {
-                    WindowCounter::write($key, $window['count'] + 1, $window['until']);
-                }
-                if (null !== $code) {
-                    self::$charged = ['session' => $session, 'code' => $code];
-                }
+            $retry = self::charge($limits);
+            if (! $retry && null !== $code) {
+                self::$charged = ['session' => $session, 'code' => $code];
             }
             return $retry;
         });
+    }
+
+    /** The saved-for-later windows: the account or guest key, and the network address. */
+    private static function savedWait(): int
+    {
+        $limits = [
+            self::key('saved_owner', SavedForLater::identity()) => [self::SAVED_OWNER, MINUTE_IN_SECONDS],
+            self::key('saved_address', RecoveryLimiter::address()) => [self::SAVED_ADDRESS, MINUTE_IN_SECONDS],
+        ];
+        return self::locked(static fn (): int => self::charge($limits));
+    }
+
+    /**
+     * Under the lock: seconds to wait when any window is full, else 0 after counting one write in every window.
+     *
+     * @param array<string, array{0: int, 1: int}> $limits each window's number and length
+     */
+    private static function charge(array $limits): int
+    {
+        [$retry, $windows] = self::over($limits, time());
+        if (! $retry) {
+            foreach ($windows as $key => $window) {
+                WindowCounter::write($key, $window['count'] + 1, $window['until']);
+            }
+        }
+        return $retry;
     }
 
     /**
@@ -315,6 +345,11 @@ final class CartLimits
             : __('Please wait a minute before changing your cart again.', 'mizzey-site');
     }
 
+    private static function savedMessage(): string
+    {
+        return __('Please wait a minute before changing your saved items again.', 'mizzey-site');
+    }
+
     /**
      * The batch's sub-request paths that reach the Store API, however they are spelt: every one of a Store API batch,
      * those naming the Store API in a core batch. Core batches of the block editor (widgets, menus) carry none.
@@ -337,8 +372,24 @@ final class CartLimits
 
     public static function rest($response, $server, \WP_REST_Request $request)
     {
-        if ($response !== null || ! function_exists('WC') || in_array($request->get_method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
+        if ($response !== null || ! function_exists('WC')) {
             return $response;
+        }
+        if (in_array($request->get_method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
+            // WordPress answers HEAD with the GET handler, so a HEAD read is charged as a GET read.
+            if ('OPTIONS' === $request->get_method() || ! preg_match(self::SAVED_ROUTE, $request->get_route())) {
+                return $response;
+            }
+            // Reads count by network address only: no session is started for them.
+            $wait = self::locked(static fn (): int => self::charge([self::key('saved_reads', RecoveryLimiter::address()) => [self::SAVED_READS, MINUTE_IN_SECONDS]]));
+            return $wait ? new \WP_REST_Response(['code' => 'mizzey_saved_limit', 'message' => self::savedMessage()], 429, ['Retry-After' => (string) $wait]) : $response;
+        }
+        if (preg_match(self::SAVED_ROUTE, $request->get_route())) {
+            if (! WC()->session) {
+                wc_load_cart();
+            }
+            $wait = self::savedWait();
+            return $wait ? new \WP_REST_Response(['code' => 'mizzey_saved_limit', 'message' => self::savedMessage()], 429, ['Retry-After' => (string) $wait]) : $response;
         }
         // A Store API batch, or a core one carrying a Store API request, is one cart change, and one that carries a code
         // never answers for it (validation runs before this filter reaches its sub-requests): the same refusal whatever
@@ -385,6 +436,11 @@ final class CartLimits
 
     public static function form(): void
     {
+        if (isset($_POST['mizzey_saved']) && function_exists('WC') && WC()->session && self::savedWait()) {
+            unset($_REQUEST['mizzey_saved'], $_POST['mizzey_saved'], $_GET['mizzey_saved']);
+            wc_add_notice(self::savedMessage(), 'error');
+            // No return: a cart action posted with it is still counted, and stopped, by the cart's own window.
+        }
         $fields = ['update_cart', 'remove_item', 'undo_item', 'apply_coupon', 'remove_coupon', 'proceed', 'mizzey_clear', 'mizzey_move', 'mizzey_restore', 'add-to-cart', 'order_again'];
         if (! array_intersect($fields, array_keys($_REQUEST)) || ! function_exists('WC') || ! WC()->session) {
             return;

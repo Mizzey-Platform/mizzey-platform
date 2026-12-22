@@ -20,7 +20,8 @@ defined('ABSPATH') || exit;
  * - `POST mizzey/v1/wishlist/items`              `{ "id": n }` saves a product or variation
  * - `DELETE mizzey/v1/wishlist/items/{id}`       removes one
  * - `POST mizzey/v1/wishlist/items/{id}/cart`    moves one to the cart, or says why it stays (409); a product with
- *                                                options names its `variation` (and the open `attributes`)
+ *                                                options names its `variation` (and the open `attributes`);
+ *                                                the answer carries the cart's `count` for the header
  * - `POST mizzey/v1/wishlist/from-cart`          `{ "key": "..." }` moves a cart line to the wishlist (CART-04)
  * - `GET  mizzey/v1/recently-viewed`             recently viewed products
  * - `POST mizzey/v1/recently-viewed`             `{ "id": n }` records a guest's view, sent by the product page (RecentlyViewed)
@@ -75,7 +76,7 @@ final class WishlistRoutes
     {
         $moved = Wishlist::moveToCart((int) $request['id'], (int) ($request['variation'] ?? 0), (array) ($request['attributes'] ?? []));
 
-        return $moved === true ? new \WP_REST_Response(['items' => self::items(Wishlist::ids())], 200) : $moved;
+        return $moved === true ? new \WP_REST_Response(['items' => self::items(Wishlist::ids()), 'count' => (int) WC()->cart->get_cart_contents_count()], 200) : $moved;
     }
 
     /** Starts with "woocommerce", so WooCommerce ties a guest's nonce to their session (`nonce_user_logged_out`). */

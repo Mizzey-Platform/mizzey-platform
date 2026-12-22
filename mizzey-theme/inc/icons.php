@@ -94,6 +94,11 @@ function shapes(): array
         'plus'         => '<path d="M12 5.5v13M5.5 12h13"/>',
         'minus'        => '<path d="M5.5 12h13"/>',
         'check'        => '<path d="m6 12.5 4 4 8-9"/>',
+        // Saved for later (C1-Save-For-Later): its notice's bookmark, and the 16 marks of a card's state.
+        'bookmark'     => '<path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.8L6 20V5.5a1 1 0 0 1 1-1z"/>',
+        'rose'         => '<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>',
+        'barred'       => '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+        'returned'     => '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
         'tick'         => '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
         'alert'        => '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5v.01"/>',
         'image'        => '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.75"/>'

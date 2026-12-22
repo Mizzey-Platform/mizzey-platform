@@ -56,8 +56,8 @@ final class TransitionGuard
      */
     public static function screen(int $orderId): void
     {
-        // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified woocommerce_meta_nonce before this action.
-        if (! isset($_POST['order_status'])) {
+        $to = self::postedStatus();
+        if ($to === null) {
             return;
         }
         $order = wc_get_order($orderId);
@@ -65,8 +65,7 @@ final class TransitionGuard
             return;
         }
         $from   = self::storedStatus($order);
-        $to     = StatusModel::bare(wc_clean(wp_unslash((string) $_POST['order_status'])));
-        $reason = sanitize_textarea_field(wp_unslash((string) ($_POST[CancellationField::FIELD] ?? '')));
+        $reason = self::postedReason();
         if ($from === $to) {
             return;
         }
@@ -77,11 +76,24 @@ final class TransitionGuard
 
             return;
         }
-        // phpcs:enable WordPress.Security.NonceVerification.Missing
         if ($to === 'cancelled') {
             self::$reasons[$orderId] = $reason;
         }
     }
+
+    // phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified woocommerce_meta_nonce before this action.
+    /** The status the order screen posted, or null when it posted none. */
+    public static function postedStatus(): ?string
+    {
+        return isset($_POST['order_status']) ? StatusModel::bare(wc_clean(wp_unslash((string) $_POST['order_status']))) : null;
+    }
+
+    /** The cancellation reason the order screen posted ('' for none). */
+    public static function postedReason(): string
+    {
+        return sanitize_textarea_field(wp_unslash((string) ($_POST[CancellationField::FIELD] ?? '')));
+    }
+    // phpcs:enable WordPress.Security.NonceVerification.Missing
 
     /**
      * The status buttons in the order list (`woocommerce_mark_order_status`). Checked before WooCommerce's own handler

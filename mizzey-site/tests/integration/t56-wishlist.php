@@ -305,6 +305,7 @@ run(
 		$expect  = array( $en, $c );
 		sort( $expect );
 		$check( 201 === (int) wp_remote_retrieve_response_code( $add_r ) && $expect === $lines, '[HTTP] moving an item into a cart that already holds one keeps both (' . implode( ',', $lines ) . ')' );
+		$check( 2 === ( $moved['body']['count'] ?? null ), '[HTTP] the move answers with the cart\'s count for the header (' . wp_json_encode( $moved['body']['count'] ?? null ) . ')' );
 		$sold    = t56_http( 'POST', $base . 'wishlist/items', $moved['cookies'], array( 'id' => $gone ) );
 		$refusal = t56_http( 'POST', $base . "wishlist/items/{$gone}/cart", $sold['cookies'] );
 		$removed = t56_http( 'DELETE', $base . "wishlist/items/{$gone}", $refusal['cookies'] );
