@@ -78,6 +78,10 @@ function t119_browser( array $plan ): array {
 			proc_terminate( $proc );
 			break;
 		}
+		// Both engines together sign up more often than one network may in ten minutes (SignupService::limits(), which
+		// has its own checks): the browsers' counter is emptied as they go.
+		SignupService::forget( '127.0.0.1' );
+		SignupService::forget( '::1' );
 		usleep( 200000 );
 	}
 	proc_close( $proc );
@@ -419,7 +423,12 @@ run(
 		$check( array( 100, 100, 5 ) === $parts, 'the welcomes owed are queued 100 at a time, each part with the next as its own action, until none is left (' . implode( ', ', $parts ) . ')' );
 
 		// ---- The whole cycle (_signup-cycle.php) --------------------------------------------------------------------
-			t119_cycle( $check, $tag, $address );
+			$release = t119_hold_queue();
+			try {
+				t119_cycle( $check, $tag, $address );
+			} finally {
+				$release();
+			}
 
 			// ---- The list screen ----------------------------------------------------------------------------------------
 		$roles = array();
