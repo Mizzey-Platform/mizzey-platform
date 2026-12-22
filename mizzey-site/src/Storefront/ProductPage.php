@@ -299,7 +299,11 @@ final class ProductPage
         $latin = ! preg_match('/\p{Arabic}/u', $name);
         $mark  = is_rtl() === $latin ? ($latin ? "\u{200E}" : "\u{200F}") : '';
         /* translators: %s: the product's name. Said before the product's link when a customer shares it. */
-        $text = sprintf(__('Found this on Mizzey: %s', 'mizzey-site'), $mark . $name . $mark);
+        $said = __('Found this on Mizzey: %s', 'mizzey-site');
+        $text = sprintf($said, $mark . $name . $mark);
+        // Chrome on Windows drops an email address over 2,048 characters without a word, and an Arabic letter takes six:
+        // the subject says the start of a long name, the letter the whole of it.
+        $subject = sprintf($said, $mark . mb_strimwidth($name, 0, 50, '…', 'UTF-8') . $mark);
 
         return [
             'url'   => $url,
@@ -308,7 +312,7 @@ final class ProductPage
                 'whatsapp' => 'https://wa.me/?text=' . rawurlencode($text . "\n" . $url),
                 'facebook' => 'https://www.facebook.com/sharer/sharer.php?u=' . rawurlencode($url),
                 'x'        => 'https://x.com/intent/post?url=' . rawurlencode($url) . '&text=' . rawurlencode($text),
-                'email'    => 'mailto:?subject=' . rawurlencode($text) . '&body=' . rawurlencode($text . "\r\n\r\n" . $url),
+                'email'    => 'mailto:?subject=' . rawurlencode($subject) . '&body=' . rawurlencode($text . "\r\n\r\n" . $url),
             ],
         ];
     }

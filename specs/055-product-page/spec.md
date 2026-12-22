@@ -49,7 +49,7 @@ Stories US-04-02, US-04-04, US-04-06 and US-04-10 (Functional Specification MS-S
 | AC-2 | Buy Now adds the product or the chosen variation, with its quantity, to the cart and takes the visitor to checkout | PDP-09 | final |
 | AC-3 | A delivery estimate is stated for the customer's shipping zone where the address is known and the admin set one, otherwise the admin's default, in working days, as an estimate and never as a date | PDP-14 | final |
 | AC-4 | A returns summary and an authenticity statement are stated in the page's language, as the admin wrote them, each linking to its page in that language | PDP-15, PDP-16 | provisional |
-| AC-5 | Share links for WhatsApp, Facebook, X and email carry the product's address, and the product page carries Open Graph tags so a shared link shows its title, image and price. Before the link, WhatsApp, X, email, a phone's share sheet and the copied text say "Found this on Mizzey: [product name]" in the page's language (22 December 2026) | PDP-21 | final |
+| AC-5 | Share links for WhatsApp, Facebook, X and email carry the product's address, and the product page carries Open Graph tags so a shared link shows its title, image and price. Before the link, WhatsApp, X, email, a phone's share sheet and the copied text say "Found this on Mizzey: [product name]" in the page's language (22 December 2026); the email's subject cuts a name over 50 characters | PDP-21 | final |
 
 AC-4 is provisional: the summary must agree with the return window approved under OD-08.
 

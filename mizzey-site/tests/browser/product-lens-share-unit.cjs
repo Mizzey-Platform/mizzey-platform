@@ -362,6 +362,13 @@ const equal = ( got, want, what ) => {
 		equal( product( 'en', 'صابون' ).share.text, 'Found this on Mizzey: \u200Fصابون\u200F', 'in English' );
 		equal( product( 'ar', 'صابون' ).share.text, 'وجدت هذا على ميزي: صابون', 'in Arabic' );
 	} );
+	await check( 'PDP-21 AC-5 a very long Arabic name keeps the email link short enough for Windows, whole in the letter', async () => {
+		const name = 'كريم مرطب للبشرة الجافة '.repeat( 9 ).slice( 0, 200 ).trim();
+		const mail = product( 'ar', name ).share.links.email;
+		// 2,048 is the limit; a real Arabic address takes up to 400 of it, this made-up one 40.
+		equal( mail.length < 1690, true, `the email link is ${ mail.length } long, its length` );
+		equal( decodeURIComponent( mail.split( '&body=' )[ 1 ] ).includes( name ), true, 'the whole name in the letter' );
+	} );
 	await check( 'PDP-21 AC-5 a phone\'s share sheet gets the name, the sentence and the link, the link once', async ( open ) => {
 		const page = await open( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: 'chromium' === engine, before: "Object.defineProperty( navigator, 'share', { configurable: true, value: ( d ) => { window.shared = d; return Promise.resolve(); } } );" } );
 		await page.click( '.mizzey-buy__share' );
