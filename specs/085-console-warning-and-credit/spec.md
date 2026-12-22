@@ -72,7 +72,7 @@ The rows this work must keep whole. None of them asks for the warning or the cre
 
 | # | Criterion | Traces | Status |
 |---|---|---|---|
-| AC-1 | With the warning in place, every storefront and My Account page still loads with no added request and no added dependency, and every page's scripts stay inside the byte budgets that stand on main | NFR-02 | provisional |
+| AC-1 | With the warning in place, every storefront and My Account page still loads with no added request and no added dependency before its load event (the warning's module is fetched after it), and every page's scripts stay inside the byte budgets that stand on main | NFR-02 | provisional |
 | AC-2 | The warning's headline and sentence are translatable strings of the site, printed in English on an English page and in Arabic on an Arabic page | NFR-04a | provisional |
 | AC-3 | On current Chrome, Safari, Edge and Firefox and on mobile browsers the console script never throws and never changes what the page does, with the console open, closed, missing or replaced | NFR-14 | provisional |
 | AC-4 | The credit setting is changed only by an Administrator, through WordPress's own settings save with its nonce; its text and link are validated on save, and nothing typed there can run as script or break out of where it is printed | NFR-05, ROLE-08 | provisional |
@@ -121,7 +121,7 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
 
 - **Text that looks like code.** A credit of `</script><script>alert(1)</script>` or one holding `%c`, quotes or a
   line break is stored as plain text on one line and printed as plain text. It is passed to the console as a value,
-  never as the format string, and is encoded so it cannot close the script tag (FR-012).
+  never as the format string, and is encoded so it cannot close the data tag (FR-012).
 - **A link that is not a web address.** Only `http` and `https` are kept. `mailto:`, `tel:`, `javascript:` and
   anything else are saved as empty, so the credit cannot become a contact (FR-009).
 - **Too long.** The text is cut at 120 characters on save; a link longer than 200 characters is emptied, since a cut
@@ -153,16 +153,21 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
 
 **The warning (slice 1)**
 
-- **FR-001 Where it prints.** `MizzeySite\Security\ConsoleNotice` prints one inline script, `id="mizzey-console"`,
-  on `wp_footer` at a late priority, on every page the theme renders: the storefront, cart, checkout and My Account.
-  It hooks nothing in wp-admin, on `login_footer`, in REST, feeds or emails (AC-5).
-- **FR-002 The script.** The source is `mizzey-site/assets/console-warning.js`, read by PHP and printed with
-  `wp_print_inline_script_tag`, the pattern of F-2. PHP replaces three placeholders: the data (headline, sentence,
-  and the credit line or an empty string), and the two colours. The script has no import, no dependency and no
-  network call (AC-1).
+- **FR-001 Where it prints.** `MizzeySite\Security\ConsoleNotice` registers one script module,
+  `mizzey-site/console`, on `wp_enqueue_scripts`, and never enqueues it. The theme names it as a dynamic import of
+  `mizzey-theme/ui`, its every-page module, so it is in the import map of every page the theme renders (the
+  storefront, cart, checkout and My Account) and loaded with none of them; `ui.js` imports it in a timer after the
+  page's load event, with the phone's feel. Its words are the module's data (`script_module_data_mizzey-site/console`),
+  which WordPress prints as a JSON tag, `id="wp-script-module-data-mizzey-site/console"`. Nothing is registered or
+  printed in wp-admin, on `login_footer`, in REST, feeds or emails (AC-5). The warning prints a moment after the page
+  has loaded (22 December 2026: printed inline, it put the home, product and term pages over their D-21 budgets).
+- **FR-002 The script.** The source is `mizzey-site/assets/console-warning.js`, a module with no import and no
+  export. It reads the three values (headline, sentence, and the credit line or an empty string) from its own data
+  tag, and holds the two colours. It has no dependency and no network call of its own (AC-1).
 - **FR-003 It never throws and never blocks.** The whole body is inside `try` and `catch`, it returns at once when
-  `window.console` or its `log` is missing, and the printing itself runs in a `setTimeout` so it happens after the
-  page's own work. It reads nothing from the page and writes nothing to it but one flag (AC-3).
+  its data, `window.console` or its `log` is missing, and it runs only after the page's load event, in a timer, so
+  after the page's own work. It reads nothing from the page but its data tag and writes nothing to it but one flag
+  (AC-3).
 - **FR-004 Once per document.** It sets `window.mizzeyConsole` and does nothing when the flag is already set, so an
   in-place page change does not print the warning again (F-8).
 - **FR-005 The words.** Two strings in the `mizzey-site` text domain, with their Arabic in the plugin's language
@@ -172,13 +177,14 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
   language only, so a page carries one language (AC-2).
 - **FR-006 The look.** The headline is printed with the console's `%c` style: Persimmon `#FF6A4A` bold text at 40 px
   on a Royal Indigo `#263B73` ground with padding, so it reads the same on a light and a dark console. The sentence
-  is printed at 16 px in the console's own text colour. The two colour values are constants in `ConsoleNotice`, and
-  a unit test fails when they differ from `--mizzey-color-brand-persimmon` and `--mizzey-color-brand-royal-indigo`
+  is printed at 16 px in the console's own text colour. The two colour values are written in `console-warning.js`,
+  and a unit test fails when they differ from `--mizzey-color-brand-persimmon` and `--mizzey-color-brand-royal-indigo`
   in `mizzey-theme/assets/css/tokens.css`. Headline and sentence are passed as values after the format string
   (`'%c%s'`), never joined into it.
 - **FR-007 Size.** `console-warning.js` as shipped is at most 512 bytes and at most 320 bytes gzip-compressed. It
-  is added to the "every page" script list of `tools/tests/test_byte_budgets.py`, and no budget number is changed.
-  The printed tag with the Arabic strings and no credit is at most 1,024 bytes (AC-1).
+  is in no page's script list of `tools/tests/test_byte_budgets.py` but on its own "console warning" budget, as the
+  other modules fetched after the page are, and no page's budget number is changed. The data tag with the Arabic
+  strings and no credit is at most 1,024 bytes (AC-1).
 - **FR-008 No switch.** The warning has no setting. It is printed on every store that runs this plugin.
 
 **The credit (slice 2)**
@@ -196,8 +202,8 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
   is optional. While it is not live, no credit is printed anywhere and `/humans.txt` is a missing page.
 - **FR-011 The console line.** While live, the credit is one more `console.log` after the sentence: the text, then
   a space and the link when there is one, in the console's default style.
-- **FR-012 Safe printing.** The data is encoded with `wp_json_encode` and the flags that escape `<`, `>`, `&` and
-  quotes, so no value can end the script tag. The credit is passed to `console.log` as a value after a `'%s'`
+- **FR-012 Safe printing.** The data is encoded by WordPress's script module data printer with `JSON_HEX_TAG`, so
+  no value can end the data tag, and read with `JSON.parse`. The credit is passed to `console.log` as a value after a `'%s'`
   format, so `%c`, `%s` or `%o` typed in the setting print as typed (AC-4).
 - **FR-013 The humans file.** While live, a GET or HEAD for exactly `/humans.txt` under the home address answers
   200 with `Content-Type: text/plain; charset=utf-8`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`
@@ -224,7 +230,7 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
 
 | Change | Hook or mechanism | Ours or theirs |
 |---|---|---|
-| The console script | `wp_footer` (action), late priority | WordPress's hook, our callback |
+| The console script | `wp_enqueue_scripts` (register the module), `script_module_data_mizzey-site/console` (its words); the theme's `mizzey-theme/ui` names it as a dynamic import | WordPress's script modules, our callbacks |
 | The setting's page | `admin_menu` with `add_options_page`, `admin_init` with `register_setting` | WordPress's Settings API |
 | `/humans.txt` | `parse_request` (action), early, exact path match, then the answer and exit | WordPress's hook, our callback |
 | Dropping stored pages on save | None added: `PageCachePurge` on a saved option | Existing |
@@ -241,7 +247,7 @@ DT so these are not read as entries of `DECISIONS.md`.
 
 | # | Decision | Reason |
 |---|---|---|
-| DT-1 | The script is printed inline in the footer, not loaded as a file | No request, no handle, no dependency, and it is the house pattern for tiny scripts (F-2). No policy header forbids inline scripts today (F-1) |
+| DT-1 | The script is a module `ui.js` imports after the load event, its words a module data tag (22 December 2026; it was printed inline in the footer) | Printed inline it cost every page about 300 bytes of script and put the home, product and term pages over the D-21 budgets after main moved on; imported after the load event it costs the first paint nothing, and no budget is raised. The data tag is WordPress's own way to give a module its values |
 | DT-2 | PHP prints the strings of the page's language only | The page carries about half the bytes, and the wording stays an ordinary translatable string instead of text fixed in a script |
 | DT-3 | Headline in Persimmon on a Royal Indigo ground; the sentence in the console's own colour | Indigo text alone is unreadable on a dark console. A headline that brings its own ground reads on both, and the pair measures about 3.8 to 1, enough for large bold text. The sentence must be readable above all, so it takes the colour the console already chose |
 | DT-4 | The colours are constants checked against the theme tokens by a test, not read from the page's styles | Reading a custom property at run time costs bytes and touches layout. The test keeps the two in step |
@@ -266,9 +272,10 @@ DT so these are not read as entries of `DECISIONS.md`.
 - The register has no row for a credit on the store. The setting ships off and empty, and this spec does not turn
   it on anywhere: not on a test site's default, not on staging, not in a release step. Turning it on is a decision
   made on the site, by its Administrator.
-- While the credit is on, its words are in each page's source inside the console script. They are not content, a
+- While the credit is on, its words are in each page's source inside the console module's data tag. They are not content, a
   link or metadata, and they are in no other place.
-- The product page keeps about 150 bytes of script budget after this (471 less up to 320).
+- The warning is in no page's load, so no page's script budget changes; the module's own budget is 18 KB with the
+  Interactivity runtime, as every budget counts it.
 
 ## Optional safeguards (not owed)
 
@@ -278,7 +285,7 @@ None beyond the warning itself, which is recorded above as our addition.
 
 | Item | Where it sits |
 |---|---|
-| A `Content-Security-Policy` header for the storefront | Not in this spec. If one is added later, this inline script takes its nonce like the other inline scripts of F-2 |
+| A `Content-Security-Policy` header for the storefront | Not in this spec. If one is added later, the module and its data tag follow WordPress's script modules |
 | A credit in the footer, the page or the emails | Not built and not offered by the setting |
 | A warning in the wp-admin console | Not requested. Staff see the warning on the storefront |
 
@@ -288,7 +295,7 @@ None beyond the warning itself, which is recorded above as our addition.
   language, once, and no error.
 - **SC-002**: On a fresh site the credit appears nowhere and `/humans.txt` is 404; after an Administrator fills and
   ticks the setting, the console line and the file appear, and they go again when it is unticked.
-- **SC-003**: `python -m unittest tools.tests.test_byte_budgets` passes with no budget number changed.
+- **SC-003**: `python -m unittest tools.tests.test_byte_budgets` passes with no page's budget number changed.
 - **SC-004**: A search of the repository for the credit's name or link finds nothing, because none was written.
 
 ## Delivery stage
@@ -309,21 +316,24 @@ Criteria: AC-1, AC-2, AC-3, AC-5. FR-001 to FR-008.
 
 Files: `mizzey-site/src/Security/ConsoleNotice.php`, `mizzey-site/assets/console-warning.js`,
 `mizzey-site/mizzey-site.php` (require and register), `mizzey-site/languages/` (the two strings and their Arabic,
-regenerated the way the plugin's other strings are), `tools/tests/test_byte_budgets.py` (the file joins the "every
-page" list), `tools/tests/test_console_notice.py`, t182 part A.
+regenerated the way the plugin's other strings are), `tools/tests/test_byte_budgets.py` (the file gets its own
+"console warning" budget), `mizzey-theme/assets/js/ui.js` and `mizzey-theme/functions.php` (the import after load),
+`tools/tests/test_console_notice.py`, t182 part A.
 
-- Unit (harness, no site): the printed tag holds the English strings under an English locale and the Arabic under
+- Unit (harness, no site): the module's data tag holds the English strings under an English locale and the Arabic under
   an Arabic one, and never both; the two colour constants equal the theme tokens; the file is at most 512 bytes and
   320 gzip, has no `import`, `fetch`, `XMLHttpRequest`, `console.warn` or `console.error`, and its whole body is in
-  `try` and `catch`; the printed tag with the Arabic strings is at most 1,024 bytes; strings holding `</script>` or
-  `%c` come out encoded and as values; the class adds no hook for `admin_footer` or `login_footer`.
+  `try` and `catch`; the data tag with the Arabic strings is at most 1,024 bytes; strings holding `</script>` or
+  `%c` come out encoded and as values; the module is registered and never enqueued, not in wp-admin, and the theme imports it only in `ui.js`'s after-load
+  timer; it is on its own budget and in no page's list.
 - Unit (script, in Node's `vm` with a stub `window`): with a console it logs twice, headline then sentence; run
   twice it logs twice in all; with no console, with a console lacking `log`, and with a `log` that throws, it
   returns without an error.
 - Site (t182 A, over HTTP): the home page, a product page, the cart and My Account carry exactly one
-  `#mizzey-console` script, in each language with that language's strings; a wp-admin screen and `wp-login.php`
-  carry none; no page gained a `<script src>` or a generator mark.
-- Browser check at 1440 and 390, both languages: the console shows the headline and the sentence once, a second
+  `wp-script-module-data-mizzey-site/console` data tag, in each language with that language's strings, and name the
+  module in their import map; no page loads `console-warning.js` with it (no `<script src>` or `<link>` for it), and
+  none gains a generator mark; a wp-admin screen and `wp-login.php` carry no data tag.
+- Browser check at 1440 and 390, both languages: the console shows the headline and the sentence once, a moment after the page has loaded, a second
   page reached in place adds nothing, and no page error is recorded.
 
 Run: `python -m unittest tools.tests.test_console_notice tools.tests.test_byte_budgets`; on a test site,
@@ -374,4 +384,4 @@ stay green.
   reaches the callback.
 - The page's language is the one WPML reports for the request, as for every other string of the plugin.
 - No `Content-Security-Policy` header is set by the server or the CDN in front of the store. If one is, the inline
-  scripts of F-2 need the same treatment and this one follows them.
+  scripts of F-2 and WordPress's module tags need the same treatment, and this module follows them.

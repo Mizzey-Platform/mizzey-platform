@@ -60,7 +60,7 @@ switch ($args['case']) {
         $GLOBALS['errors'] = []; SiteCredit::get(); SiteCredit::line(); $out[] = $GLOBALS['errors'];
         break;
     case 'state':
-        $out = ['live' => SiteCredit::live(), 'line' => SiteCredit::line(), 'humans' => SiteCredit::humans(), 'script' => \MizzeySite\Security\ConsoleNotice::script()];
+        $out = ['live' => SiteCredit::live(), 'line' => SiteCredit::line(), 'humans' => SiteCredit::humans(), 'script' => json_encode(\MizzeySite\Security\ConsoleNotice::data(), JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS)];
         break;
     case 'answer':
         foreach ($args['requests'] as [$method, $uri]) { $out[] = SiteCredit::answer($method, $uri); }
@@ -175,7 +175,9 @@ class TheCreditIsLiveOnlyWhenOnAndWritten(unittest.TestCase):
         got = run("state", **saved(text="%c Example </script><script>alert(1)</script> & 'co'", link=LINK))
         self.assertNotIn("</script", got["script"].lower())
         self.assertNotIn("<script", got["script"].lower())
-        self.assertIn("c.log('%s',d[2])", re.sub(r"\s+", "", got["script"]))
+        self.assertEqual("%c Example & 'co' " + LINK, json.loads(got["script"])[2])
+        script = (ROOT / "mizzey-site" / "assets" / "console-warning.js").read_text(encoding="utf-8")
+        self.assertIn("c.log('%s',d[2])", re.sub(r"\s+", "", script))
 
     def test_fr013_the_humans_body_for_text_alone_and_with_a_link(self) -> None:
         self.assertEqual("/* TEAM */\n" + LINE + "\n" + LINK + "\n", run("state", **saved())["humans"])

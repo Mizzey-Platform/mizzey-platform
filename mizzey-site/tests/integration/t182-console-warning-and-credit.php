@@ -2,9 +2,10 @@
 /**
  * t182, specs/085-console-warning-and-credit, over HTTP as a browser does.
  *
- * Part A (slice 1, the warning): the home page, a product page, the cart and My Account carry exactly one
- * `#mizzey-console` script, in each language with that language's strings; a wp-admin screen and wp-login.php carry
- * none; no page gained a script file or a generator mark.
+ * Part A (slice 1, the warning): the home page, a product page, the cart and My Account carry exactly one data tag
+ * of the `mizzey-site/console` script module, in each language with that language's strings, and name the module in
+ * their import map without loading it (ui.js imports it after the load event); a wp-admin screen and wp-login.php
+ * carry none; no page gained a script file or a generator mark.
  *
  * Part B (slice 2, the credit): on a fresh site /humans.txt is 404 and the script holds an empty credit; an
  * Administrator saving the setting on with a made-up line makes /humans.txt answer 200 in plain text with noindex and
@@ -68,15 +69,16 @@ function t182_get( string $url, string $method = 'GET' ): array {
 }
 
 /**
- * The console scripts on a page, each as its three values (headline, sentence, credit), or null when unreadable.
+ * The console module's data tags on a page, each as its three values (headline, sentence, credit), or null when
+ * unreadable.
  *
  * @return list<?array>
  */
 function t182_scripts( string $html ): array {
-	preg_match_all( '/<script[^>]*\bid=["\']mizzey-console["\'][^>]*>(.*?)<\/script>/s', $html, $m );
+	preg_match_all( '/<script[^>]*\bid=["\']wp-script-module-data-mizzey-site\/console["\'][^>]*>(.*?)<\/script>/s', $html, $m );
 	$out = array();
 	foreach ( $m[1] as $code ) {
-		$data  = preg_match( '/\}\)\(window,\s*(\[.*\])\);\s*$/s', trim( $code ), $d ) ? json_decode( $d[1], true ) : null;
+		$data  = json_decode( trim( $code ), true );
 		$out[] = is_array( $data ) && 3 === count( $data ) ? $data : null;
 	}
 	return $out;
@@ -129,7 +131,8 @@ $t182_part_a = static function ( Scenario $s ): bool {
 			$check( 1 === count( $scripts ), "FR-001 {$name} ({$lang}) carries exactly one console script (" . count( $scripts ) . ')' );
 			$data = $scripts[0] ?? null;
 			$check( is_array( $data ) && $words[ $lang ][0] === $data[0] && str_starts_with( (string) $data[1], $words[ $lang ][1] ), "AC-2 {$name} ({$lang}) holds that language's headline and sentence (" . wp_json_encode( $data, JSON_UNESCAPED_UNICODE ) . ')' );
-			$check( ! str_contains( $page['body'], 'console-warning.js' ), "AC-1 {$name} ({$lang}) gained no script file" );
+			$check( 1 === preg_match( '/<script[^>]*type=["\']importmap["\'][^>]*>[^<]*"mizzey-site(?:\\\\)?\/console":"[^"]*console-warning\.js/', $page['body'] ), "FR-001 {$name} ({$lang}) names the module in its import map" );
+			$check( 0 === preg_match( '/<(?:script|link)\b[^>]*console-warning\.js/', $page['body'] ), "AC-1 {$name} ({$lang}) loads no console script with the page" );
 			$check( 0 === preg_match( '/<meta[^>]+name=["\']generator["\']/i', $page['body'] ), "AC-5 {$name} ({$lang}) carries no generator mark at all" );
 		}
 	}

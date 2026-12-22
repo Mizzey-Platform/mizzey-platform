@@ -121,7 +121,9 @@ add_action(
         );
         $lazy = ['id' => 'mizzey-theme/overlay-motion', 'import' => 'dynamic'];
         // The steppers' feel, and the phone's (haptics, on a touch screen only): imported by ui.js once the page has
-        // loaded, and by what shows a stepper; the toasts', by what shows one (D-21).
+        // loaded, and by what shows a stepper; the toasts', by what shows one (D-21). The site plugin's console
+        // warning (mizzey-site/console, specs/085) is imported by ui.js at the same moment; WordPress leaves it out of
+        // the import map when the plugin has not registered it, and the import's refusal is caught.
         foreach (['stepper', 'haptics', 'toast'] as $name) {
             $feel = get_theme_file_path('assets/js/' . $name . '.js');
             wp_register_script_module('mizzey-theme/' . $name, get_theme_file_uri('assets/js/' . $name . '.js'), [], is_file($feel) ? (string) filemtime($feel) : false);
@@ -130,7 +132,7 @@ add_action(
         wp_register_script_module(
             'mizzey-theme/ui',
             get_theme_file_uri('assets/js/ui.js'),
-            [['id' => '@wordpress/interactivity', 'import' => 'static'], $lazy, ['id' => 'mizzey-theme/stepper', 'import' => 'dynamic'], ['id' => 'mizzey-theme/haptics', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']],
+            [['id' => '@wordpress/interactivity', 'import' => 'static'], $lazy, ['id' => 'mizzey-theme/stepper', 'import' => 'dynamic'], ['id' => 'mizzey-theme/haptics', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-site/console', 'import' => 'dynamic']],
             is_file($file) ? (string) filemtime($file) : false
         );
         // The scroll reveal (the owner's ruling of 25 November 2026): library sections below the first screen fade in
