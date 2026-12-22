@@ -8752,3 +8752,11 @@ msgstr "طلبات كثيرة. يرجى المحاولة مرة أخرى بعد 
 #: mizzey-site/src/Security/LimitSettings.php:46
 msgid "Please try again in a few minutes."
 msgstr "يرجى المحاولة مرة أخرى بعد بضع دقائق."
+
+#: mizzey-site/src/Security/ConsoleNotice.php
+msgid "Stop!"
+msgstr "توقّف!"
+
+#: mizzey-site/src/Security/ConsoleNotice.php
+msgid "This is a browser feature for developers. If someone told you to copy and paste something here, it is a scam and could give them access to your account."
+msgstr "هذه أداة في المتصفح مخصّصة للمطوّرين. إذا طلب منك أحد أن تنسخ شيئًا وتلصقه هنا، فهذه عملية احتيال وقد تمنحه الدخول إلى حسابك."

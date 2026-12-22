@@ -108,6 +108,7 @@ final class WordsList
         'src/Security/LimitsScreen.php',
         'src/Security/Cli/',
         'src/Security/Monitoring.php',
+        'src/Security/SiteCredit.php',
         'src/Security/StaffActivityScreen.php',
         'src/Security/TwoFactor.php',
         'src/Security/XmlRpc.php',

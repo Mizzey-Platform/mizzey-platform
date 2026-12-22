@@ -153,6 +153,8 @@ require_once __DIR__ . '/src/Security/SignInNetwork.php';
 require_once __DIR__ . '/src/Security/EmailCap.php';
 require_once __DIR__ . '/src/Security/ReservedUsernames.php';
 register_deactivation_hook(__FILE__, [MizzeySite\Security\RefusalLog::class, 'unschedule']);
+require_once __DIR__ . '/src/Security/SiteCredit.php';
+require_once __DIR__ . '/src/Security/ConsoleNotice.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteRefused.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteGuard.php';
 require_once __DIR__ . '/src/Catalogue/Import/ExportReader.php';
@@ -497,6 +499,8 @@ MizzeySite\Catalogue\Import\CatalogueLoad::register();
 
 // Errors and failed scheduled actions logged and raised: NFR-10. See specs/039-observability.
 MizzeySite\Security\Monitoring::register();
+MizzeySite\Security\ConsoleNotice::register();
+MizzeySite\Security\SiteCredit::register();
 
 // The contracted order status model: the statuses, the allowed moves, the first entry into each status and the
 // cancellation reason. ORD-01 to ORD-14, ADM-86, ADM-87, specs/010-order-status-model.
