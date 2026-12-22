@@ -238,13 +238,11 @@ if ( api && mainOf( document ) ) {
 			event.preventDefault();
 			press( link );
 			// The page shown, or the one loading, is not asked for again.
-			if ( page( new URL( link.href ) ) === shown && ! new URL( link.href ).hash && loading !== link.href ) {
-				cancel();
-				scrollTo( 0, 0 );
-				press( null );
-			} else if ( loading !== link.href ) {
-				// A link in an open overlay waits for the overlay to take its history entry back (overlay-motion).
-				const run = () => go( link.href );
+			const same = page( new URL( link.href ) ) === shown && ! new URL( link.href ).hash && loading !== link.href;
+			if ( same || loading !== link.href ) {
+				const run = same ? () => { cancel(); scrollTo( 0, 0 ); press( null ); } : () => go( link.href );
+				// A link in an open overlay waits for the overlay to take its history entry back (overlay-motion),
+				// whose popstate listener runs after this module's: a static module listens before a dynamic import.
 				if ( ! link.closest( 'dialog[open]' ) || document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: { url: link.href, go: run } } ) ) ) {
 					run();
 				}

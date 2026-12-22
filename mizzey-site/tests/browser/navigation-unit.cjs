@@ -156,6 +156,21 @@ test( 'a link inside an open overlay lets the overlay take its history entry bac
 	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
 } );
 
+test( 'a link to the page shown, inside an open overlay, still lets the overlay close and take its entry back', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	const asked = [];
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = ( event ) => { asked.push( event ); return false; };
+	const link = Object.assign( f.anchor( f.location.href ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, f.commits.length ], [ 1, 'mizzey-leave', 0 ] );
+	asked[ 0 ].detail.go();
+	await pause( 20 );
+	assert.equal( f.commits.length, 0, 'the page shown is not asked for again' );
+} );
+
 test( 'a link inside an overlay with no history entry of its own changes the page at once', async ( t ) => {
 	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
 	f.router.take = () => Promise.resolve( { status: 200 } );
