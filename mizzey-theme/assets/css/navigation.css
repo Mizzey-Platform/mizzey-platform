@@ -75,10 +75,16 @@
 	min-inline-size: 0;
 }
 
-/* A region that keeps the page's margins itself: the skeleton in it has none of its own. */
-.mizzey-page > .mizzey-nav-skeleton,
-main.has-global-padding > .mizzey-nav-skeleton {
+/* The skeleton stands where the page it goes to will: the region of the page being left gives up its own space above
+   and beside while it shows, and the skeleton brings the next page's. */
+.wp-site-blocks main.mizzey-nav-busy.mizzey-nav-busy[aria-busy="true"] {
+	margin-block-start: 0;
 	padding-inline: 0;
+}
+
+main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
+	inline-size: 100%;
+	max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-phone) * 2);
 }
 
 /* The page head and lines of text. */
@@ -168,7 +174,12 @@ main.has-global-padding > .mizzey-nav-skeleton {
 	flex-shrink: 0;
 }
 
-/* A product: the gallery (square, the block radius), the title in two lines, the price and the two buttons. */
+/* A product: under the line that leads back, the gallery (square, the block radius), the title in two lines, the price
+   and the two buttons. */
+.mizzey-nav-skeleton[data-type="product"] {
+	padding-block-start: var(--mizzey-control-target-min);
+}
+
 .mizzey-nav-skeleton__gallery {
 	--mizzey-skeleton-block: auto;
 	aspect-ratio: 1;
@@ -236,6 +247,29 @@ main.has-global-padding > .mizzey-nav-skeleton {
 	border-radius: var(--mizzey-radius-pill);
 }
 
+/* Each link as wide as its word: Overview, Orders, Addresses, Wishlist, Profile. */
+.mizzey-nav-skeleton__pill:nth-child(1) {
+	--mizzey-skeleton-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-6));
+}
+
+.mizzey-nav-skeleton__pill:nth-child(2),
+.mizzey-nav-skeleton__pill:nth-child(5) {
+	--mizzey-skeleton-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-2));
+}
+
+.mizzey-nav-skeleton__pill:nth-child(3) {
+	--mizzey-skeleton-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-6) + var(--mizzey-space-1));
+}
+
+.mizzey-nav-skeleton__pill:nth-child(4),
+.mizzey-nav-skeleton__pill:nth-child(3):lang(ar) {
+	--mizzey-skeleton-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-4));
+}
+
+.mizzey-nav-skeleton__pill:nth-child(5):lang(ar) {
+	--mizzey-skeleton-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-8) + var(--mizzey-space-2));
+}
+
 .mizzey-nav-skeleton__crumb {
 	display: none;
 }
@@ -243,6 +277,12 @@ main.has-global-padding > .mizzey-nav-skeleton {
 .mizzey-nav-skeleton__account-title {
 	--mizzey-skeleton-inline: min(60%, calc(var(--mizzey-space-9) * 3));
 	--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height));
+}
+
+/* An order, the Overview and Profile are drawn whole, so the page is as long as the one that lands; a list is not. */
+.mizzey-nav-skeleton:is([data-type="order"], [data-type="overview"], [data-type="profile"]) {
+	block-size: auto;
+	min-block-size: calc(var(--mizzey-overlay-sheet-max) / 90 * 100);
 }
 
 /* The greeting is its title and one line of words. */
@@ -273,6 +313,11 @@ main.has-global-padding > .mizzey-nav-skeleton {
    Wishlist, Orders, the address, Profile. */
 .mizzey-nav-skeleton__hub-tile {
 	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-4));
+}
+
+/* 16 shorter in Arabic (as the next cards' own heights below, it gives way to them). */
+.mizzey-nav-skeleton__hub-tile:where(:lang(ar)) {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 3);
 }
 
 .mizzey-nav-skeleton__hub-tile--wide {
@@ -419,7 +464,7 @@ main.has-global-padding > .mizzey-nav-skeleton {
 }
 
 .mizzey-nav-skeleton__address-card:lang(ar) {
-	min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-control-target-min) + var(--mizzey-space-5));
+	min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-control-target-min) + var(--mizzey-space-4));
 }
 
 /* One order: All orders above the member card on a phone, and the date's line under the title. */
@@ -480,6 +525,7 @@ main.has-global-padding > .mizzey-nav-skeleton {
 
 .mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__card {
 	min-block-size: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-7) + var(--mizzey-border-control));
+	padding: var(--mizzey-space-3);
 }
 
 .mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__well {
@@ -487,12 +533,12 @@ main.has-global-padding > .mizzey-nav-skeleton {
 	aspect-ratio: auto;
 }
 
-/* The foot 56 high, 4 in from the card's words (60 and none on a wide screen). */
+/* The foot 56 high (60 on a wide screen), as wide as the card's words. */
 .mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__foot {
 	box-sizing: border-box;
 	min-block-size: calc(var(--mizzey-control-target-min) + var(--mizzey-space-3));
 	margin-block-start: auto;
-	padding-inline: var(--mizzey-space-1);
+	padding-inline: 0;
 }
 
 .mizzey-nav-skeleton__blank {
@@ -536,15 +582,11 @@ body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-ic
 	display: none;
 }
 
-/* A whole account page: as the real one starts, at the region's edge (the Overview 8 nearer the header on a phone).
-   The account's region is .mizzey-page, which keeps a space above it, as a product's does; the home page, a listing and
-   the other pages have none, so the account's comes with it. */
-.mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
-	padding-block-start: 0;
-}
-
-main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton:is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+/* A whole account page: as the real one starts, at the region's edge (the Overview 8 nearer the header on a phone),
+   with the space the account keeps above it (.mizzey-page); a listing and a product have none. */
+main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
 	margin-block-start: var(--mizzey-space-5);
+	padding-block-start: 0;
 }
 
 /* Inner sections: 12 from the title to the first card on a phone (account-hub.css). */
@@ -574,6 +616,15 @@ main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton:is([data-typ
 		margin-block-start: calc(var(--mizzey-space-8) - var(--mizzey-border-control));
 	}
 
+	.mizzey-nav-skeleton__profile-card:lang(ar) > .mizzey-nav-skeleton__field:nth-last-child(2) {
+		margin-block-start: calc(var(--mizzey-space-8) + var(--mizzey-space-2) - var(--mizzey-border-control));
+	}
+
+	/* Its second field has no help above it. */
+	.mizzey-nav-skeleton__profile-card--signin:lang(ar) > .mizzey-nav-skeleton__field:nth-last-child(2) {
+		margin-block-start: calc(var(--mizzey-space-6) + var(--mizzey-space-1));
+	}
+
 	.mizzey-account:not(:has(.mizzey-profile)) .mizzey-nav-skeleton--panel[data-type="profile"] {
 		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-3));
 	}
@@ -586,11 +637,7 @@ main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton:is([data-typ
 		gap: var(--mizzey-space-account-head);
 	}
 
-	.mizzey-nav-skeleton[data-type="overview"] {
-		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
-	}
-
-	main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton[data-type="overview"] {
+	main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		margin-block-start: var(--mizzey-space-4);
 	}
 }
@@ -613,19 +660,27 @@ main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton:is([data-typ
 }
 
 @media (min-width: 600px) {
-	.mizzey-nav-skeleton:not(.mizzey-page > *, .has-global-padding > *, .mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+	.mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
 		padding-inline: var(--mizzey-layout-margin-tablet);
 	}
 }
 
 @media (min-width: 1024px) {
 	.mizzey-nav-skeleton {
-		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
 		padding: var(--mizzey-space-7) var(--mizzey-layout-margin-desktop);
 	}
 
-	.mizzey-nav-skeleton:not(.mizzey-page > *, .has-global-padding > *, .mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+	main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
+		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
+	}
+
+	.mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
 		padding-inline: var(--mizzey-layout-margin-desktop);
+	}
+
+	/* The Overview starts 8 lower than the other sections (32 under the header). */
+	main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
+		margin-block-start: var(--mizzey-space-6);
 	}
 
 	.mizzey-nav-skeleton__body {
@@ -649,8 +704,17 @@ main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton:is([data-typ
 	}
 
 	.mizzey-nav-skeleton__product {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--mizzey-space-7);
+		grid-template-columns: minmax(0, 732fr) minmax(0, 516fr);
+		gap: var(--mizzey-layout-gutter-desktop);
+	}
+
+	.mizzey-nav-skeleton__gallery {
+		aspect-ratio: 732 / 560;
+	}
+
+	/* The brand stands over the name there. */
+	.mizzey-nav-skeleton__details {
+		padding-block-start: var(--mizzey-control-target-min);
 	}
 
 	.mizzey-nav-skeleton:is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
@@ -711,6 +775,11 @@ main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton:is([data-typ
 		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-6));
 	}
 
+	.mizzey-nav-skeleton__hub-tile:where(:lang(ar)) {
+		--mizzey-skeleton-block: 100%;
+		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-4));
+	}
+
 	.mizzey-nav-skeleton__hub-tile--wide {
 		min-block-size: calc(var(--mizzey-space-9) * 5 - var(--mizzey-space-4));
 		grid-column: span 2;
@@ -742,9 +811,16 @@ main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton:is([data-typ
 		padding: var(--mizzey-space-6);
 	}
 
-	.mizzey-nav-skeleton__address-card,
-	.mizzey-nav-skeleton__address-card:lang(ar) {
+	.mizzey-nav-skeleton__addresses > .mizzey-nav-skeleton__action:lang(ar) {
+		--mizzey-skeleton-inline: calc(var(--mizzey-control-button-min) + var(--mizzey-space-6) + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__address-card {
 		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-3));
+	}
+
+	.mizzey-nav-skeleton__address-card:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 3);
 	}
 
 	.mizzey-nav-skeleton__profile {
@@ -827,7 +903,6 @@ main:not(.mizzey-page, .mizzey-product-page) > .mizzey-nav-skeleton:is([data-typ
 
 	.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__foot {
 		min-block-size: calc(var(--mizzey-control-target-min) + var(--mizzey-space-4));
-		padding-inline: 0;
 	}
 
 	.mizzey-nav-skeleton__blank {

@@ -16,9 +16,9 @@ Spec: `specs/071-in-place-navigation` (FR-001 to FR-017). Configuration and enqu
 | `events.js` | with index | The four events |
 | `progress.js` | on idle or the first change | The loading look: its timing, the line, the skeleton's stylesheet (the theme's `assets/css/navigation.css`) |
 | `router.js` | where pages change in place | Which links change in place, the fetch, history, scroll, the loading state |
-| `swap.js` | after the page, on idle (at most two seconds after it, or at the first change) | Fetches and checks the page, puts it on screen (region, head, scripts, styles, Interactivity, focus, transition), and draws the region's skeleton |
+| `swap.js` | after the page, on idle (at most two seconds after it, or at the first change) | Fetches and checks the page, puts it on screen (region, head, scripts, styles, Interactivity, focus, transition), and draws the region's skeleton. Asks for the Interactivity runtime's own calls: without them it sets `router.off`, and links load in full |
 | `prefetch.js` | after the page, on idle (at most two seconds after it) | Intent and idle prefetch, speculation rules |
-| `cache.js` | with prefetch | The memory cache |
+| `cache.js` | with prefetch | The memory cache, and `router.load`, the fetch of a page into it |
 
 Only index, lifecycle, events and the router count towards the first load; the rest come after it. The first change
 waits for progress before starting its request; its 300 ms clock starts with that request.
@@ -101,7 +101,8 @@ count until Show products applies them. The theme's `mizzey-leave` event accepts
 apply in place instead of the overlay performing a full load. The router sends every in-place link through the same
 event; overlay-motion cancels it only while an overlay holds a history entry, so Back and Forward skip that entry.
 A link to a part of the page shown (`#main`) is the browser's own, also at an address the page's script set with
-`pushState`: nothing is fetched, then or on Back. While Back or Forward loads, the address is another entry's, so such
+`pushState`: nothing is fetched, then, on Back or on Forward (its history entry carries the Interactivity runtime's
+own mark, or that runtime would load the page again). While Back or Forward loads, the address is another entry's, so such
 a link does not make it the page shown and never stops the load. A hash set by a script with no link pressed is not covered.
 
 Overlay-motion's popstate listener runs after the router's (a static module listens before a dynamic import), which
@@ -129,7 +130,7 @@ custom property, read as the page computes it.
 | `region` | `main` | The content region that changes |
 | `persist` | `header` | The persistent parts whose current item follows the page; with the toolbar shown, the toolbar is added |
 | `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account; the toolbar's menus, matched by id) |
-| `form` (site) | none | `{ root, prefix, part, needs, without }`: a persistent part drawn in a form of its own on some pages. `root` takes the new page's class starting with `prefix`, and gains or loses `part`; the element itself, its state and its other classes stay. A root printed without the control `needs` takes the form named `without` for a form that has it |
+| `form` (site) | none | `{ root, prefix, part, needs, without, beside }`: a persistent part drawn in a form of its own on some pages. `root` takes the new page's class starting with `prefix`, and gains or loses `part`; the element itself, its state and its other classes stay. A root printed without the control `needs` takes the form named `without` for a form that has it |
 | `links` | `''` | Links outside the region whose address is copied from the new page (the language switch), matched by class and `hreflang` |
 | `head` | meta, canonical, alternates | What of the head changes with the page |
 | `pressed` | `is-pressed` | The class of the tapped link while its page loads |
@@ -147,6 +148,14 @@ custom property, read as the page computes it.
 
 A page changes in place only where the server runs the router: `in_place_navigation_runs` (this site leaves the
 checkout, the cart and the signed-out account pages out).
+
+## The parts around the region
+
+`form.beside` names the parts next to the header that some pages print and others do not (Mizzey: the tab bar and the
+categories row). Each follows the page that lands: added where the first page printed none, hidden where the next page
+has none. The region is replaced as the whole element the page printed, with its own classes, so its offset under the
+header is the landing page's. The skeleton stands in a frame of its own (`navigation.css`) and takes no offset or width
+from the page it covers.
 
 ## The loading look
 
@@ -181,6 +190,9 @@ content under it does not move when the page lands. The exception is a page with
 While Chromium's view transition draws a landing it covers the page. A finger or a pen then ends the drawing, and its
 tap goes once to the link or button under it (`tappable`, swap.js). A tap before the page has landed is not passed on,
 and the link shows no press before the tap lands. The mouse and the keyboard are unchanged; WebKit has no transition.
+
+WebKit's arrival starts with the frame that first shows the page, and only fades where a skeleton stood: the content
+is already in its place, and nothing moves after a landing.
 
 The page type is, in this order: the tapped link's (or an ancestor's) `data-navigation-skeleton`; the first key of
 `progress.types` whose `paths` appear in the address or whose `params` it has; else `page`.

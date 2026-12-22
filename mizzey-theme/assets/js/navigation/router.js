@@ -1,7 +1,7 @@
 /**
  * The router (README.md, "How a change runs"): a link to a page of this site changes the content region in place;
  * the persistent parts stay, with what the new page changes in them. Loaded only on pages the server lets change in
- * place; should the Interactivity runtime's calls be missing, nothing is intercepted and every link loads in full.
+ * place; should the Interactivity runtime's calls be missing (swap.js asks for them), every link loads in full.
  *
  * - The page is fetched as a browser loads it, with the visitor's cookies, revalidated with the server, from this
  *   origin only. A drawn 404 or 410 page shows in place at its address, a drawn 500 page at the address shown; any
@@ -22,7 +22,7 @@
  *   speculation rules) load after the page, on idle, or at the first change if it comes sooner.
  */
 
-import { privateApis } from '@wordpress/interactivity';
+import '@wordpress/interactivity';
 import { config, router } from 'in-place-navigation';
 import { emit } from 'in-place-navigation/events';
 
@@ -30,12 +30,8 @@ const html = document.documentElement;
 const list = config.fullLoad || {};
 const REGION = config.region || 'main';
 
-let api = null;
-try {
-	api = privateApis( 'I acknowledge that using private APIs means my theme or plugin will inevitably break in the next version of WordPress.' );
-} catch ( error ) {
-	// The runtime's calls are missing: every link loads in full.
-}
+// The runtime's own mark on this load's history entries: it loads an entry without it in full.
+const session = history.state?.wpInteractivityId;
 
 const mainOf = ( doc ) => doc.querySelector( REGION );
 const languageOf = ( url ) => ( ( list.languages || [] ).includes( url.pathname.split( '/' )[ 1 ] ) ? url.pathname.split( '/' )[ 1 ] : '' );
@@ -103,7 +99,7 @@ const press = ( link ) => {
 
 /** Whether a link changes the page in place (README.md, "What loads in full"). */
 function inPlace( link, event ) {
-	if ( ! api || ! mainOf( document ) || ! ( link instanceof HTMLAnchorElement ) || ! link.href || link.closest( '[data-navigation="off"]' ) ) {
+	if ( router.off || ! mainOf( document ) || ! ( link instanceof HTMLAnchorElement ) || ! link.href || link.closest( '[data-navigation="off"]' ) ) {
 		return false;
 	}
 	if ( event && ( event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) ) {
@@ -124,9 +120,6 @@ function inPlace( link, event ) {
 		( file.includes( '.' ) && ( list.extensions || [] ).includes( file.split( '.' ).pop().toLowerCase() ) )
 	);
 }
-
-/** Fetch a page as a browser loads it: { status, ok, url, redirected, type, control, text }. */
-const load = ( ...args ) => import( 'in-place-navigation/swap' ).then( ( module ) => module.load( ...args ) );
 
 /**
  * Go to an address in place (README.md, "go"). push: a new history entry (a link); otherwise the entry is there
@@ -175,15 +168,9 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	let url;
 	let status;
 	try {
-		if ( delay ) {
-			await new Promise( ( resolve ) => {
-				const rest = setTimeout( resolve, delay );
-				signal.addEventListener( 'abort', () => { clearTimeout( rest ); resolve(); } );
-			} );
-		}
-		signal.throwIfAborted();
-		( { progress } = await until( import( 'in-place-navigation/progress' ), signal ) );
 		const renderer = await until( swapping, signal );
+		delay && await until( renderer.rest( delay ), signal );
+		( { progress } = await until( import( 'in-place-navigation/progress' ), signal ) );
 		// progress.js owns the timing, counted from here, after an action's own delay (the line and the skeletons after
 		// config.wait); a quiet refresh shows none.
 		quiet || progress.start( href, pressed, !! feedback );
@@ -206,12 +193,12 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 			if ( push && 500 !== status ) {
 				saveScroll();
 				key = Date.now() + Math.random().toString( 36 ).slice( 2, 6 );
-				history.pushState( { wpInteractivityId: api.sessionId, navigationKey: key, navigationScroll: scroll || 0 }, '', url.href );
+				history.pushState( { wpInteractivityId: session, navigationKey: key, navigationScroll: scroll || 0 }, '', url.href );
 			}
 			shown = page( location );
 			shownKey = key;
 			lastScroll = scroll || 0;
-			! quiet && config.analytics && window[ config.analytics ]?.( { url: location.href, title: doc.title } );
+			quiet || ( config.analytics && window[ config.analytics ]?.( { url: location.href, title: doc.title } ) );
 		};
 		try {
 			const fresh = await until( ( await swapping ).show( doc, url, scroll, silent, { feedback, current: () => mine === token && ! signal.aborted, commit, refresh: quiet, signal } ), signal );
@@ -227,8 +214,8 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	return queue;
 }
 
-if ( api && mainOf( document ) ) {
-	Object.assign( router, { api, go, inPlace, load, cancel, shown: () => shown, busy: () => !! loading } );
+if ( mainOf( document ) ) {
+	Object.assign( router, { go, inPlace, cancel, shown: () => shown, busy: () => !! loading } );
 	history.scrollRestoration = 'manual';
 	history.replaceState( { ...history.state, navigationKey: key }, '' );
 	addEventListener( 'scroll', () => {
@@ -257,11 +244,12 @@ if ( api && mainOf( document ) ) {
 	} );
 	addEventListener( 'popstate', ( event ) => {
 		// A link to a part of this page: an entry of the browser's own, which it puts in place itself (WebKit before this
-		// event). It gets a key; the entry left keeps the scroll it had.
+		// event). It gets a key and the runtime's own mark (without it, the
+		// runtime loads the entry in full); the entry left keeps the scroll it had.
 		if ( ! event.state && page( location ) === shown ) {
 			stay();
 			positions.set( shownKey, lastScroll );
-			history.replaceState( { navigationKey: key = shownKey = String( Date.now() ) }, '' );
+			history.replaceState( { wpInteractivityId: session, navigationKey: key = shownKey = String( Date.now() ) }, '' );
 			return;
 		}
 		saveScroll();
@@ -276,7 +264,7 @@ if ( api && mainOf( document ) ) {
 			scrollTo( 0, lastScroll );
 			return;
 		}
-		if ( event.state?.wpInteractivityId && event.state.wpInteractivityId !== api.sessionId ) {
+		if ( event.state?.wpInteractivityId && event.state.wpInteractivityId !== session ) {
 			return cancel();
 		}
 		go( location.href, { push: false, scroll: positions.get( key ) ?? event.state?.navigationScroll ?? 0 } );

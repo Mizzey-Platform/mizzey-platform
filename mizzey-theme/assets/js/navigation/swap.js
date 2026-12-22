@@ -17,17 +17,33 @@
  *   view transition cannot be used; none under reduced motion.
  */
 
+import { privateApis } from '@wordpress/interactivity';
 import { config, read, router } from 'in-place-navigation';
 import { mountAll, unmountAll } from 'in-place-navigation/lifecycle';
 import { emit } from 'in-place-navigation/events';
 
-const api = router.api;
+let api;
+try {
+	api = privateApis( 'I acknowledge that using private APIs means my theme or plugin will inevitably break in the next version of WordPress.' );
+} catch ( error ) {
+	// The runtime's calls are missing: from here no link is taken, and the one that asked loads in full.
+	router.off = true;
+	throw error;
+}
 const look = config.transition || {};
 const ISLAND = '[data-wp-interactive]';
 // WebKit renders a same-document view transition that swaps the region badly (seen 7 December 2026): it is told
 // apart by a value only it supports, and drawn on the region instead.
 const WEBKIT = CSS.supports( 'background', '-webkit-named-image(i)' );
 const mainOf = ( doc ) => doc.querySelector( config.region || 'main' );
+// What stands around the region at the top of the page: a product's region is in a wrapper of WooCommerce's, every other
+// one stands there itself. It is the element beside the persistent parts; a page without them has the region alone.
+const frameOf = ( doc ) => {
+	const [ main, kept ] = [ mainOf( doc ), config.persist && doc.querySelector( config.persist ) ];
+	let frame = main;
+	while ( kept && frame.parentElement && ! frame.parentElement.contains( kept ) ) { frame = frame.parentElement; }
+	return frame;
+};
 const words = ( text ) => text.split( /\s+/ ).filter( Boolean );
 const ms = ( value ) => parseFloat( read( value ) ) || 0;
 // The body classes the server gave the page on screen.
@@ -49,6 +65,9 @@ export async function load( href, signal, prefetch = false ) {
 	const head = ( name ) => response.headers.get( name ) || '';
 	return { status: response.status, ok: response.ok, url: response.url || href, redirected: response.redirected, type: head( 'content-type' ), control: head( 'cache-control' ), text: await response.text() };
 }
+
+/** An action's own wait before it asks (router.js, go: delay). */
+export const rest = ( delay ) => new Promise( ( done ) => setTimeout( done, delay ) );
 
 /** A fetched answer ({ status, ok, url, redirected, type, text }) as the page to show, { doc, url }, or an error. */
 export function parse( got, href ) {
@@ -285,9 +304,10 @@ export function reconcile( mine, theirs ) {
 /**
  * The persistent parts as the new page draws them: the current item of each menu, taken from the new page's markup
  * (by class and address, wherever a script moved it), config.form (what the header is by page) and config.sync (pairs,
- * reconcile). Only what differs is written.
+ * reconcile). Only what differs is written. Returns the parts the header has now and had not.
  */
 function marks( doc ) {
+	const added = [];
 	const within = ( root, selector ) => [ ...root.querySelectorAll( `:is(${ config.persist }) :is(${ selector })` ) ];
 	const id = ( el ) => el.className.replace( /\s*is-[\w-]+/g, '' ) + el.getAttribute( 'href' );
 	const current = new Map( within( doc, '[aria-current]' ).map( ( el ) => [ id( el ), el.getAttribute( 'aria-current' ) ] ) );
@@ -306,7 +326,7 @@ function marks( doc ) {
 	if ( config.form ) {
 		// The header's form by page: its class and the part only one form has. A form whose control this header was not
 		// printed with (nothing would answer it) is not taken: the form without that control is.
-		const { root, prefix, part, needs, without } = config.form;
+		const { root, prefix, part, needs, without, beside } = config.form;
 		const [ [ live ], [ their ] ] = [ within( document, root ), within( doc, root ) ];
 		const named = ( el ) => [ ...el.classList ].find( ( name ) => name.startsWith( prefix ) );
 		const form = live && their && ( their.querySelector( needs ) && ! live.querySelector( needs ) ? prefix + without : named( their ) );
@@ -316,12 +336,24 @@ function marks( doc ) {
 			const fresh = their.querySelector( part );
 			fresh && live.insertBefore( document.importNode( fresh, true ), live.children[ [ ...their.children ].indexOf( fresh ) ] || null );
 		}
+		// The parts beside it that only some headers are printed with (the tab bar): one this page has not is added, one
+		// the new page has not is hidden.
+		const [ mine, next ] = [ document, doc ].map( ( from ) => ( beside ? within( from, beside ) : [] ) );
+		const like = ( all, el ) => all.find( ( one ) => one.classList[ 0 ] === el.classList[ 0 ] );
+		mine.forEach( ( el ) => ( el.hidden = like( next, el )?.hidden ?? true ) );
+		live && next.forEach( ( el ) => {
+			if ( like( mine, el ) ) { return; }
+			const copy = document.importNode( el, true );
+			live.parentElement.insertBefore( copy, live.parentElement.children[ [ ...el.parentElement.children ].indexOf( el ) ] || null );
+			added.push( copy );
+		} );
 	}
 	if ( config.sync ) {
 		pairs( within( document, config.sync ), within( doc, config.sync ) ).forEach( ( [ el, their ] ) => {
 			their && ( el.id ? reconcile( el, their ) : their.outerHTML !== el.outerHTML.replace( /\s*is-[\w-]+/g, '' ) && el.replaceWith( their ) );
 		} );
 	}
+	return added;
 }
 
 // A quiet refresh never replaces a region whose form is in use: typed in since the page was shown (before this loaded
@@ -338,9 +370,10 @@ addEventListener( 'pageshow', () => ( chosen = false ) );
 
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
- * stylesheets change with it, inside the transition, so nothing changes before the old page is captured.
+ * stylesheets change with it, inside the transition, so nothing changes before the old page is captured. arrive runs
+ * as the region stands in the page, before the browser draws it.
  */
-async function swap( doc, url, scroll, current, commit, quiet ) {
+async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const old = mainOf( document );
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
@@ -361,11 +394,13 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 		}
 	} );
 	const parts = surroundings( doc, next );
-	const fresh = document.adoptNode( next );
+	const [ was, frame ] = [ frameOf( document ), frameOf( doc ) ];
+	const fresh = next;
 	fresh.id ||= old.id;
-	old.replaceWith( fresh );
+	was.replaceWith( document.adoptNode( frame ) );
+	arrive?.();
 	router.typed = chosen = false;
-	marks( doc );
+	parts.push( ...marks( doc ) );
 	document.title = doc.title;
 	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );
 	part && null === scroll ? part.scrollIntoView() : scrollTo( 0, scroll || 0 );
@@ -431,7 +466,7 @@ async function transition( update, signal, both ) {
 	if ( ! WEBKIT && document.startViewTransition ) {
 		// A transition the browser gives up on (a DOM update over its time limit on a slow device) still shows the page:
 		// its promises are answered, so nothing is reported as an error.
-		const moving = document.startViewTransition( update );
+		const moving = document.startViewTransition( () => update() );
 		moving.finished.catch( () => {} );
 		// From here the new page is drawn; before, a tap would be meant for the old one.
 		moving.ready.then( () => tappable( moving ), () => {} );
@@ -442,24 +477,26 @@ async function transition( update, signal, both ) {
 	const leaving = part( document ).animate( { opacity: [ getComputedStyle( part( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
 	const stop = () => leaving.cancel();
 	signal?.addEventListener( 'abort', stop, { once: true } );
+	// Drawn in from the first frame the new page has: its scripts still take their time, and a page seen at rest would hop.
+	// Where a placeholder stood nothing rises either: the page takes its place.
+	const arrive = () => part( document ).animate(
+		{ opacity: [ 0, 1 ], ...( covered ? {} : { transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] } ) },
+		{ duration: ms( look.enter ), delay: ms( look.enterDelay ), easing: read( look.enterEasing ), fill: 'backwards' }
+	);
 	try {
 		await leaving.finished.catch( () => null );
-		if ( ! await update() ) { return; }
+		await update( arrive );
 	} finally {
 		signal?.removeEventListener( 'abort', stop );
 		stop();
 	}
-	part( document ).animate(
-		{ opacity: [ 0, 1 ], transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] },
-		{ duration: ms( look.enter ), delay: ms( look.enterDelay ), easing: read( look.enterEasing ), fill: 'backwards' }
-	);
 }
 
 /** Put a fetched page on screen, with its motion and, unless quiet (a refresh where it is), the focus moved. */
 export async function show( doc, url, scroll, quiet, { feedback = null, current = () => true, commit = () => {}, refresh = false, signal } = {} ) {
 	if ( refresh && doc.refused ) { return null; }
 	let fresh = null;
-	const update = async () => ( fresh = await swap( doc, url, scroll, current, commit, refresh ) );
+	const update = async ( arrive ) => ( fresh = await swap( doc, url, scroll, current, commit, refresh, arrive ) );
 	await ( quiet ? update() : transition( update, signal, panelOf( document ) && panelOf( doc ) ) );
 	if ( ! fresh || ! current() ) { return fresh; }
 	if ( feedback ) {

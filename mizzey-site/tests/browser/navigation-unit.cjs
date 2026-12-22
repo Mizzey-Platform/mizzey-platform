@@ -248,6 +248,16 @@ test( 'failed idle imports do not surface as script errors', async ( t ) => {
 	assert.equal( f.assigned.length, 0 );
 } );
 
+test( 'without the Interactivity runtime\'s own calls the link that asks loads in full, and no later one is taken', async ( t ) => {
+	const f = await fixture(); t.after( f.cleanup );
+	const swap = new vm.SourceTextModule( fs.readFileSync( path.join( directory, 'swap.js' ), 'utf8' ), { context: vm.createContext( { document: { querySelector: () => null, body: { className: '' } }, CSS: { supports: () => false } } ) } );
+	const given = { '@wordpress/interactivity': { privateApis() { throw new Error( 'Forbidden access.' ); } }, 'in-place-navigation': { config: f.config, read: ( n ) => n, router: f.router }, 'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} }, 'in-place-navigation/events': { emit() {} } };
+	await swap.link( ( id ) => new vm.SyntheticModule( Object.keys( given[ id ] ), function () { Object.entries( given[ id ] ).forEach( ( [ key, value ] ) => this.setExport( key, value ) ); }, { context: swap.context } ) );
+	assert.equal( f.router.inPlace( f.anchor( 'https://store.test/category/' ) ), true );
+	await assert.rejects( swap.evaluate(), /Forbidden/ );
+	assert.equal( f.router.inPlace( f.anchor( 'https://store.test/category/' ) ), false );
+} );
+
 test( 'a module rejected during an action delay falls back without an unhandled rejection', async ( t ) => {
 	const f = await fixture( { rejectImports: [ 'in-place-navigation/swap' ], config: { timeout: 500 } } ); t.after( f.cleanup );
 	await f.router.go( 'https://store.test/category/', { delay: 30 } );
@@ -529,6 +539,7 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 	} );
 	const exportsById = {
 		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: {} },
+		'@wordpress/interactivity': { privateApis: () => ( {} ) },
 		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
 		'in-place-navigation/events': { emit() {} },
 	};
@@ -599,6 +610,7 @@ async function swapModule( { document = {}, parsed = null, listen = () => {}, co
 	} );
 	const exportsById = {
 		'in-place-navigation': { config: { region: 'main', ...config }, read: ( n ) => n, router: { inPlace: () => true } },
+		'@wordpress/interactivity': { privateApis: () => ( {} ) },
 		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
 		'in-place-navigation/events': { emit() {} },
 	};

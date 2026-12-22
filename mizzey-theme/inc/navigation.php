@@ -151,7 +151,7 @@ namespace InPlaceNavigation {
             // The router where pages change in place; the swap, prefetch and the memory cache come after the page, on
             // idle, or at the first change (dynamic).
             module(MODULE . '/progress', 'progress.js', $static(MODULE, MODULE . '/events', MODULE . '/swap'));
-            module(MODULE . '/swap', 'swap.js', $static(MODULE, MODULE . '/lifecycle', MODULE . '/events'));
+            module(MODULE . '/swap', 'swap.js', $static('@wordpress/interactivity', MODULE, MODULE . '/lifecycle', MODULE . '/events'));
             module(MODULE . '/cache', 'cache.js', $static(MODULE));
             module(MODULE . '/prefetch', 'prefetch.js', $static(MODULE, MODULE . '/cache'));
             module(MODULE . '/router', 'router.js', array_merge(
@@ -224,8 +224,9 @@ namespace MizzeySite\Theme\Navigation {
                 'persist'    => '.wp-site-blocks>header',
                 'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-item,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
                 // The home page's chips row, and the search row a product page keeps behind a control (inc/header.php);
-                // a header printed without that control takes the form without it.
-                'form'       => ['root' => '.mizzey-header', 'prefix' => 'mizzey-header--form-', 'part' => '.mizzey-header__chips', 'needs' => '.mizzey-header__search-toggle', 'without' => 'listing'],
+                // a header printed without that control takes the form without it. The tab bar and its
+                // Categories panel, which a product's header is printed without, come and go with the page.
+                'form'       => ['root' => '.mizzey-header', 'prefix' => 'mizzey-header--form-', 'part' => '.mizzey-header__chips', 'needs' => '.mizzey-header__search-toggle', 'without' => 'listing', 'beside' => '.mizzey-tabbar,.mizzey-categories'],
                 'links'      => 'a[href*="mizzey_language="]',
                 'hidden'     => 'mizzey-visually-hidden',
                 'analytics'  => 'mizzeyNavigationPageView',
