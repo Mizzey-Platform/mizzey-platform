@@ -189,6 +189,11 @@ header; a normal browsing session never reaches it.
 
 **Sign-in and accounts**
 
+- **FR-001a**: The staff sign-in page's private address is given to staff only (22 December 2026). No page, redirect or
+  letter of a visitor or a customer carries it: their sign-in address is My Account, a redirect that only mentions
+  `wp-login.php` is not moved to it, and a customer's reset, set-password and request-confirmation letters lead to My
+  Account, which confirms an export or erasure request by WordPress's own key (`Security/PrivateDoor.php`, t176).
+  Known limit: a password-protected page would print the address, so none is published while the protection is on.
 - **FR-002**: A network-wide sign-in limit on top of the per-account lockout: 50 failed sign-ins from one network
   address (an IPv6 /64 counts as one) in 15 minutes locks that address out of sign-in for 15 minutes.
 - **FR-003**: No account may be created or renamed to a reserved username (admin, administrator, root, mizzey,

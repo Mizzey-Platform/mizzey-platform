@@ -133,8 +133,8 @@ should be easy to reach.
 2. **Given** the menu open, **When** they press Escape, choose outside it or change page, **Then** it closes, and
    Escape returns focus to the account control.
 3. **Given** Sign out in the menu, **Then** the customer is signed out as the hub's Sign out does (WooCommerce's
-   sign-out address with its nonce) and lands on the home page in their language. A customer's page never carries
-   the staff sign-in address, which WordPress's own sign-out link does.
+   sign-out address with its nonce) and lands on the home page in their language. The link never
+   carries the staff sign-in address, as WordPress's own would (specs/070 FR-001a).
 4. **Given** a signed-in customer, **When** they choose the Wishlist pill, the header's heart or the phone's Wishlist
    tab, **Then** their list opens inside My Account: the member card, the section pills with Wishlist current, the
    breadcrumbs on desktop and the inner title, with the list itself as the wishlist draws it.

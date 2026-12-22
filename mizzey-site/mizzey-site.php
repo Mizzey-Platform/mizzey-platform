@@ -129,6 +129,7 @@ require_once __DIR__ . '/src/Security/CommentSurface.php';
 require_once __DIR__ . '/src/Security/TwoFactor.php';
 require_once __DIR__ . '/src/Security/TwoFactorIssuer.php';
 require_once __DIR__ . '/src/Security/StaffDoor.php';
+require_once __DIR__ . '/src/Security/PrivateDoor.php';
 require_once __DIR__ . '/src/Security/StaffChallenge.php';
 require_once __DIR__ . '/src/Security/StaffReset.php';
 require_once __DIR__ . '/src/Security/SignupCheck.php';
@@ -606,6 +607,7 @@ MizzeySite\Accounts\RegistrationForm::register();
 MizzeySite\Accounts\PasswordRules::register();
 MizzeySite\Accounts\CompleteProfile::register();
 MizzeySite\Accounts\AccountAccess::register();
+MizzeySite\Security\PrivateDoor::register();
 MizzeySite\Accounts\DisplayName::register();
 // The drawn reset screens: one password field, the address on the confirmation, expired told from used (specs/068).
 MizzeySite\Accounts\PasswordResetForm::register();

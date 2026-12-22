@@ -192,6 +192,20 @@ run(
 		$back  = '' !== $to_en ? two_factor_http( 'GET', $to_en, array(), $ar_door['cookies'] ) : array( 'status' => 0, 'body' => '' );
 		$check( 200 === $back['status'] && false !== strpos( $back['body'], 'Staff entrance' ) && false === strpos( $back['body'], 'dir="rtl"' ), "U1 the Arabic door's language link comes back to the English door ($to_en)" );
 
+		// ---- The address is private: no shopper's page and no redirect gives it (specs/070, PrivateDoor) ------------
+		list( $shopper ) = $make( 'customer', false );
+		$signed          = array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $shopper->ID, time() + HOUR_IN_SECONDS, 'logged_in' ) ) ) );
+		foreach ( array( 'a guest' => array(), 'a customer' => $signed ) as $who => $cookies ) {
+			foreach ( array( home_url( '/' ), $account( 'en' ), $account( 'ar' ) ) as $page ) {
+				$seen = two_factor_http( 'GET', $page, array(), $cookies );
+				$check( 200 === $seen['status'] && '' !== $seen['body'] && false === strpos( $seen['body'], 'corex-login' ), "FR-001 $who's page never carries the staff address ($page)" );
+			}
+			foreach ( array( '/wp-admin/', '/wp-admin/options.php', '/shop?x=wp-login.php', '/index.php?x=wp-login.php' ) as $path ) {
+				$sent = two_factor_http( 'GET', home_url( $path ), array(), $cookies );
+				$check( $sent['status'] > 0 && false === strpos( $sent['location'] . $sent['body'], 'corex-login' ), "FR-001 $who who asks for $path is never sent to the staff address ({$sent['status']} {$sent['location']})" );
+			}
+		}
+
 		// ---- AC-3: one notice for every refusal, no account named ------------------------------------------------
 		list( $manager, $manager_pass ) = $make( 'shop_manager', true );
 		$unknown                        = 'nobody-' . wp_generate_password( 8, false ) . '@example.com';
