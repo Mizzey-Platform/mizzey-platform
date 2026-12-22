@@ -251,10 +251,23 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
   - The mini cart keeps the refusal sentence and offers no stepper: its board draws only "Qty 2".
   - The notice words name the item: "[name] saved for later." and "[name] removed from your saved items.", each
     with Undo.
-  - Motion (C1-Account-Motion-Additions 5.1, 5.2): Save for later lifts the line and carries it onto the box's lid
-    (which lifts 4) while the line's place closes and what is under it follows; Move to cart carries the card to its
-    new line at the end of the cart while the box below moves down; no one-frame jump. Reduced motion: the line
-    fades in place and nothing travels.
+  - Motion (C1-Account-Motion-Additions 5.1, 5.2):
+    - Save for later lifts the line and carries it to where it will be: it lands as a card where the box is open, and
+      on the box's lid, which lifts 4, where the box is closed. The line's place closes and what is under it follows.
+      Move to cart carries the card to its new line at the end of the cart while the box below moves down.
+    - The new line or box is brought into view, smoothly, when it is out of it; a shopper who scrolls keeps the page.
+      The page holds its place on every repaint of the cart, whatever changed it: a quantity, a code, a removal, an
+      Undo or a refusal. A removed line or saved card closes its place gently, and its Undo opens it the same way.
+    - In the drawer, Move to cart takes the card up to its line while the cart is read again. The answer is a notice
+      over the drawer, clear of what is round it, which moves nothing. A drawer closed in mid-flight leaves nothing.
+    - The request goes with the press and never depends on the motion. The cart is held from the press (busy, and
+      Checkout waits for it), its motion is loaded when the page is idle or at the first touch of the cart, and the
+      answer waits for a slow one at most 1 second. If the motion fails, the line goes and the save is made.
+    - Reduced motion: the line fades in place and nothing travels.
+    - Limits. A motion that could not be loaded in that second is not shown: the cart is repainted in one step. A save
+      pressed while an earlier change is still on its way waits for it, so another link followed in that time (not
+      Checkout, which waits) can lose it, as before. In the drawer, a removal and its Undo still move what is under
+      them in one step.
   - Second fix round of the day. The options of a save are one list of label and value pairs at both ends, shown as
     "Colour: Beige". An Undo of Save for later puts the line back in its old place in the cart, on the page and in the
     mini cart. A name in a notice is shortened, and the sentence takes two lines at most. The 50 item note is a notice

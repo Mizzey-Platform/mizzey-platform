@@ -628,7 +628,7 @@ function savesLook() {
 
 let savedNonce = '';
 let noteTimer;
-const receipt = () => '10000000-1000-4000-8000-100000000000'.replace( /[018]/g, ( n ) => ( n ^ crypto.getRandomValues( new Uint8Array( 1 ) )[ 0 ] & 15 >> n / 4 ).toString( 16 ) );
+const receipt = () => [ ...crypto.getRandomValues( new Uint8Array( 36 ) ) ].map( ( n ) => ( n % 16 ).toString( 16 ) ).join( '' );
 
 /** How many are saved, wherever the drawer says it; "See all" only where there is more than one. */
 function total( count, none ) {
@@ -668,7 +668,7 @@ async function write( id, kind, token ) {
 	// The click cannot tell a key from a tap: a tap is answered by a script's click (early-taps.js), without a pointer count.
 	const keyed = document.querySelector( ':focus-visible' );
 	state.savedBusy = id;
-	const move = kind === 'cart' && import( 'mizzey-theme/mini-cart-saves' ).catch( () => 0 );
+	const move = kind === 'cart' && import( 'mizzey-theme/mini-cart-saves' ).catch( () => {} );
 	let answer;
 	try {
 		const response = await fetch( state.site + 'saved/' + id + '/' + kind, {
@@ -682,7 +682,10 @@ async function write( id, kind, token ) {
 		}
 		const read = load( 1 );
 		// The card is on its way while the cart is read, so its line arrives as it goes; a read that fails brings it back.
-		( await move ).leave?.();
+		// Its own catch: a picture that cannot be drawn is no refusal.
+		try {
+			( await move ).leave();
+		} catch {}
 		if ( /cart|undo/.test( kind ) ) {
 			await read;
 		} else {

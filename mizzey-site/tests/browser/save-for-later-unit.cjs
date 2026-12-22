@@ -78,7 +78,7 @@ FILES[ '/toast.js' ] = [ 'text/javascript', read( 'js', 'toast.js' ) ];
 
 /** A cart line as line() prints it, with its picture, name, stepper and links (Save for later posts value "save"). */
 const cartLine = ( w, key ) => `<li class="mizzey-cart__line" data-key="${ key }" style="padding-block:16px;border-block-end:1px solid #ccc"><a class="mizzey-cart__tile" href="#t" tabindex="-1" aria-hidden="true"><img alt="" width="96" height="96" loading="lazy" sizes="auto, 80px" srcset="/coming-soon.webp 112w" src="/coming-soon.webp"></a>
-<div><a class="mizzey-cart__name" href="#t">Tea ${ key }</a><form class="mizzey-cart__form" method="post"><span class="mizzey-stepper"><button class="mizzey-stepper__button mizzey-cart__more" type="submit" name="q" value="more">+</button></span><div class="mizzey-cart__links"><button class="mizzey-cart__link mizzey-cart__save" type="submit" name="mizzey_line" value="save">${ w.save }</button></div></form></div></li>`;
+<div><a class="mizzey-cart__name" href="#t">Tea ${ key }</a><form class="mizzey-cart__form" method="post"><span class="mizzey-stepper"><button class="mizzey-stepper__button mizzey-cart__more" type="submit" name="q" value="more">+</button></span><div class="mizzey-cart__links">${ w.takes ? `<a class="mizzey-cart__link" href="#r">${ w.remove }</a>` : '' }<button class="mizzey-cart__link mizzey-cart__save" type="submit" name="mizzey_line" value="save">${ w.save }</button></div></form></div></li>`;
 const grid = ( w, keys, count, ids = undefined, boxed = count ) => `<div class="mizzey-cart__grid"><section class="mizzey-cart__lines"><ul role="list" style="list-style:none;margin:0;padding:0">${ keys.map( ( key ) => cartLine( w, key ) ).join( '' ) }</ul><div class="mizzey-cart__toasts-spot"></div><a class="mizzey-cart__continue" href="#shop">Continue shopping</a></section>${ w.summary || '' }${ boxed ? box( w, count, [ '' ], ids ) : '' }</div>`;
 /** The page's inside as the server prints it: the lines and the box, or the empty cart (no lines) with the box under it. */
 const inside = ( w, keys, count, ids = undefined, boxed = count ) => keys.length ? '<h1 tabindex="-1">Cart</h1>' + grid( w, keys, count, ids, boxed )
@@ -100,8 +100,8 @@ async function openMoves( browser, w, keys, count, options = {} ) {
 <script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/toast.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js","mizzey-theme/saved-flight":"/saved-flight.js"}}</script></head><body style="margin:0">
 <div class="mizzey-cart-page"><main class="mizzey-cart${ keys.length ? '' : ' mizzey-cart--empty' }" style="max-inline-size:840px;padding:16px;margin-inline:auto">${ inside( w, keys, count ).replace( '<div class="mizzey-cart__grid">', '$&' + above( options.above ) ) }${ w.rail || '' }</main></div>
 ${ options.real ? toasts( w, { site: '/wp-json/mizzey/v1/', store: '/wp-json/wc/store/v1/cart', failed: FAILED, note: options.arrived || '' } ) : `<div class="mizzey-cart-toasts" aria-live="polite"></div>
-<div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart","failed":"${ FAILED }"}' role="status"></div>` }
-${ options.real ? '' : [ 'saved', 'unsaved', 'note', 'moved' ].map( ( kind ) => `<template id="mizzey-cart-toast-${ kind }"><div class="mizzey-notice" role="status"><p class="mizzey-notice__text"></p><a class="mizzey-notice__action" href="#undo">Undo</a></div></template>` ).join( '' ) }
+<div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart","failed":"${ FAILED }","removed":"%s removed"}' role="status"></div>` }
+${ options.real ? '' : [ 'saved', 'unsaved', 'note', 'moved', 'removed' ].map( ( kind ) => `<template id="mizzey-cart-toast-${ kind }"><div class="mizzey-notice" role="status"><p class="mizzey-notice__text"></p><a class="mizzey-notice__action" href="#undo">Undo</a></div></template>` ).join( '' ) }
 <template id="mizzey-cart-updating"><span class="mizzey-loader" role="img" aria-label="Updating"><i></i><i></i><i></i></span></template>
 <template id="mizzey-cart-error"><p class="mizzey-cart__error" role="alert"><svg width="20" height="20"></svg><span></span></p></template>
 <script type="module" src="/cart-page.js"></script></body></html>`;
@@ -112,7 +112,9 @@ ${ options.real ? '' : [ 'saved', 'unsaved', 'note', 'moved' ].map( ( kind ) => 
 		// A failed download of saved-moves.js (a dropped connection).
 		if ( options.noMoves && url.pathname === '/saved-moves.js' ) return route.abort();
 		const file = FILES[ url.pathname ];
-		if ( file ) return route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } );
+		// A slow connection: the motion's two modules take their time.
+		if ( options.slow && /saved-(moves|flight)\.js$/.test( url.pathname ) ) await new Promise( ( done ) => setTimeout( done, options.slow ) );
+		if ( file ) return route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } ).catch( () => null );
 		if ( ! url.pathname.startsWith( '/wp-json/' ) ) return route.fulfill( { contentType: 'text/html', body: html } );
 		const json = ( body ) => route.fulfill( { contentType: 'application/json', body } );
 		// The read after a refused write: the cart as the server has it.
@@ -121,7 +123,18 @@ ${ options.real ? '' : [ 'saved', 'unsaved', 'note', 'moved' ].map( ( kind ) => 
 		state.sent.push( url.pathname );
 		// The server takes a moment, as it does (`delay`, 150 ms unless a check says otherwise).
 		await new Promise( ( done ) => setTimeout( done, options.delay ?? 150 ) );
-		if ( options.refuse === id ) return route.fulfill( { status: 409, contentType: 'application/json', body: JSON.stringify( { message: REFUSED, code: 'mizzey_saved_refused' } ) } );
+		if ( options.refuse ? options.refuse === id : options.refuseRemove ) return route.fulfill( { status: 409, contentType: 'application/json', body: JSON.stringify( { message: REFUSED, code: 'mizzey_saved_refused' } ) } );
+		// The cart's own Remove and its Undo.
+		if ( url.pathname.endsWith( 'remove-item' ) ) {
+			state.took = JSON.parse( route.request().postData() ).key;
+			state.was = state.keys.indexOf( state.took );
+			state.keys = state.keys.filter( ( one ) => one !== state.took );
+			return json( answer( {} ) );
+		}
+		if ( url.pathname.endsWith( 'cart/undo' ) ) {
+			state.keys.splice( state.was, 0, state.took );
+			return json( answer( {} ) );
+		}
 		if ( id === 'save' ) {
 			const { key } = JSON.parse( route.request().postData() );
 			state.was = state.keys.indexOf( key );
@@ -184,7 +197,9 @@ const trackBox = ( tab, selector ) => tab.evaluate( ( one ) => {
 const watch = ( tab, from, to, ms = 2600 ) => tab.evaluate( ( [ from, to, ms ] ) => {
 	const start = performance.now();
 	const seen = window.watched_ = { pictures: [], jumps: [], veil: 0, scroll: [], empty: [] };
-	const was = new Map();
+	// By what each one is, not by its element: a repaint makes new elements, and its jump is the one to see.
+	const named = ( el ) => el.dataset.key ? 'line ' + el.dataset.key : el.dataset.saved ? 'card ' + el.dataset.saved : el.classList[ 0 ] || el.tagName;
+	let was = new Map();
 	const shows = ( el ) => {
 		let light = 1;
 		for ( let at = el; at && at.nodeType === 1; at = at.parentElement ) {
@@ -211,12 +226,15 @@ const watch = ( tab, from, to, ms = 2600 ) => tab.evaluate( ( [ from, to, ms ] )
 		if ( veil && shows( veil ) < 1 ) seen.veil++;
 		const none = document.querySelector( '.mizzey-cart__empty' );
 		if ( none ) seen.empty.push( shows( none ) );
+		const stands = new Map();
 		for ( const el of document.querySelectorAll( 'main > h1, .mizzey-cart__line, .mizzey-saved__row, .mizzey-saved__summary, .mizzey-cart__continue, .mizzey-saved__box' ) ) {
 			if ( el.closest( '[inert]' ) || ! shows( el ) ) continue;
-			const y = el.getBoundingClientRect().y + scrollY, before = was.get( el );
-			if ( before !== undefined && Math.abs( y - before ) > 40 && ! moved( el ) ) seen.jumps.push( [ now, el.className || el.tagName, Math.round( before ), Math.round( y ) ] );
-			was.set( el, y );
+			const box = el.getBoundingClientRect(), name = named( el ), before = was.get( name );
+			const at = [ box.x, box.y + scrollY ];
+			if ( before && Math.hypot( at[ 0 ] - before[ 0 ], at[ 1 ] - before[ 1 ] ) > 40 && ! moved( el ) ) seen.jumps.push( [ now, name, before.map( Math.round ).join(), at.map( Math.round ).join() ] );
+			stands.set( name, at );
 		}
+		was = stands;
 		if ( now < ms ) requestAnimationFrame( loop );
 	};
 	requestAnimationFrame( loop );
@@ -1222,6 +1240,131 @@ async function touchNotes( browser, name, check ) {
 		await made.close();
 	} );
 
+	const PARTS = '.mizzey-cart--flight, .mizzey-cart--veil, .mizzey-saved--place, .is-landing, .is-saving, [data-saved="0"]';
+	const PAYS = '<aside class="mizzey-cart__summary"><a class="mizzey-cart__checkout" href="/checkout/">Checkout</a> <a class="mizzey-cart__away" href="/shop/">Shop</a></aside>';
+	for ( const [ way, selector ] of [ [ 'Checkout', '.mizzey-cart__checkout' ], [ 'another link', '.mizzey-cart__away' ] ] ) {
+		await check( `hold, the motion is still downloading (1.5 s), then ${ way } at 300 ms: the save has gone to the server`, async () => {
+			const { made, tab, state } = await openMoves( chromium, { ...EN, summary: PAYS }, [ 'k1', 'k2' ], 2, { slow: 1500, delay: 500 } );
+			await tab.evaluate( () => {
+				const own = window.fetch;
+				window.fetch = ( url, init ) => own( url, init, sessionStorage.setItem( 'kept', Boolean( init?.keepalive ) ) );
+			} );
+			await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+			assert.equal( await tab.locator( 'main' ).getAttribute( 'aria-busy' ), 'true', 'The cart is held from the press' );
+			await tab.waitForTimeout( 300 );
+			await tab.locator( selector ).click( { noWaitAfter: true } );
+			await tab.waitForURL( /\/(checkout|shop)\/$/, { timeout: 4000 } );
+			assert.deepEqual( state.sent, [ '/wp-json/mizzey/v1/saved/save' ], 'Sent once' );
+			// The browser finishes a kept request after the page has gone.
+			assert.equal( await tab.evaluate( () => sessionStorage.getItem( 'kept' ) ), 'true', 'And kept alive past the page' );
+			if ( way === 'Checkout' ) assert.deepEqual( state.keys, [ 'k2' ], 'Checkout opens without the item' );
+			await made.close();
+		} );
+	}
+	await check( 'hold, Move to cart with the motion still downloading, then Checkout: the item is in the order', async () => {
+		const { made, tab, state } = await openMoves( chromium, { ...EN, summary: PAYS }, [ 'k1' ], 2, { slow: 900 } );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).click();
+		await tab.waitForTimeout( 300 );
+		await tab.locator( '.mizzey-cart__checkout' ).click( { noWaitAfter: true } );
+		await tab.waitForURL( /\/checkout\/$/, { timeout: 5000 } );
+		assert.deepEqual( state.keys, [ 'k1', 'k2' ] );
+		await made.close();
+	} );
+	await check( 'the motion is there before the press: both modules come once the page is idle, the cart is held no longer than its answer', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 2 );
+		await tab.waitForFunction( () => [ '/saved-moves.js', '/saved-flight.js' ].every( ( name ) => performance.getEntriesByType( 'resource' ).some( ( e ) => e.name.endsWith( name ) ) ), null, { timeout: 5000 } );
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+		await tab.waitForFunction( () => ! document.querySelector( 'main' ).hasAttribute( 'aria-busy' ), null, { timeout: 2000 } );
+		await made.close();
+	} );
+	for ( const late of [ false, true ] ) await check( `the motion throws ${ late ? 'as the answer lands' : 'at the press' }: the save and the move go through, and nothing of the flight stays`, async () => {
+		const { made, tab, state } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 2, { delay: 400 } );
+		const broken = () => tab.evaluate( () => { window.whole ||= Element.prototype.animate; Element.prototype.animate = () => { throw new Error( 'No motion here' ); }; } );
+		if ( ! late ) await broken();
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+		await tab.waitForTimeout( 200 );
+		if ( late ) await broken();
+		else assert.equal( await tab.locator( 'main [data-key="k1"]' ).isVisible(), false, 'The line is out of sight at once' );
+		await tab.locator( '.mizzey-cart-toasts .mizzey-notice' ).first().waitFor( { timeout: 4000 } );
+		await tab.waitForTimeout( 300 );
+		assert.deepEqual( state.keys, [ 'k2' ], 'Saved' );
+		assert.equal( await tab.locator( PARTS ).count(), 0, 'Nothing of the flight stays' );
+		assert.equal( await tab.locator( 'main' ).getAttribute( 'aria-busy' ), null, 'The cart is free again' );
+		if ( late ) await tab.evaluate( () => { Element.prototype.animate = window.whole; } );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).click();
+		if ( late ) await broken();
+		await tab.waitForTimeout( 900 );
+		assert.deepEqual( state.keys, [ 'k2', 'k2' ], 'Moved back' );
+		assert.equal( await tab.locator( PARTS ).count(), 0, 'Nothing of the move stays' );
+		await made.close();
+	} );
+
+	for ( const [ width, count ] of [ [ 1440, 4 ], [ 390, 2 ] ] ) await check( `gap, ${ width }: Remove of a saved card and its Undo glide, nothing jumps`, async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1' ], count, { context: { viewport: { width, height: 1400 } } } );
+		if ( width < 768 ) await tab.locator( '.mizzey-saved__summary' ).click();
+		await tab.waitForTimeout( 400 );
+		await watch( tab, '[data-saved="1"]', '[data-saved="1"]', 1200 );
+		await tab.locator( '[data-saved="1"] .mizzey-saved__remove' ).click();
+		await tab.waitForTimeout( 1300 );
+		await flown( tab, 'Remove' );
+		await watch( tab, '[data-saved="1"]', '[data-saved="1"]', 1200 );
+		await track( tab, [ '.mizzey-saved__kept' ] );
+		await tab.locator( '.mizzey-notice__action' ).last().click();
+		await tab.waitForTimeout( 1300 );
+		await flown( tab, 'Undo' );
+		smooth( await tab.evaluate( () => window.frames_ ), 0, 'What stands under the cards' );
+		await made.close();
+	} );
+	for ( const w of [ EN, AR ] ) await check( `gap, ${ w.lang }: Remove of a cart line and its Undo close and open it gently, with a quick and a slow server`, async () => {
+		for ( const delay of [ 60, 500 ] ) {
+			const { made, tab, state } = await openMoves( chromium, { ...w, takes: 1 }, [ 'k1', 'k2', 'k3' ], 2, { delay } );
+			await tab.waitForTimeout( 400 );
+			for ( const [ name, selector, left ] of [ [ 'Remove', '[data-key="k1"] a.mizzey-cart__link', 2 ], [ 'Undo', '.mizzey-notice__action', 3 ] ] ) {
+				await watch( tab, '[data-key="k1"]', '[data-key="k1"]', 1200 );
+				await track( tab, [ '.mizzey-cart__continue' ] );
+				await tab.locator( selector ).last().click();
+				await tab.waitForTimeout( 1300 );
+				await flown( tab, `${ name }, ${ delay } ms` );
+				smooth( await tab.evaluate( () => window.frames_ ), 0, `${ name }, ${ delay } ms: Continue shopping` );
+				assert.equal( await tab.locator( '[data-key]:visible' ).count(), left );
+			}
+			assert.deepEqual( state.keys, [ 'k1', 'k2', 'k3' ] );
+			await made.close();
+		}
+	} );
+	await check( 'gap: a refused Remove opens the gap again gently, the line is back with the sentence', async () => {
+		const { made, tab, state } = await openMoves( chromium, { ...EN, takes: 1 }, [ 'k1', 'k2', 'k3' ], 2, { refuseRemove: true, delay: 500 } );
+		await tab.waitForTimeout( 400 );
+		await tab.locator( '[data-key="k1"] a.mizzey-cart__link' ).click();
+		await tab.waitForTimeout( 450 );
+		await watch( tab, '[data-key="k1"]', '[data-key="k1"]', 1000 );
+		await track( tab, [ '.mizzey-cart__continue' ] );
+		await tab.waitForTimeout( 1200 );
+		await flown( tab, 'Refused' );
+		smooth( await tab.evaluate( () => window.frames_ ), 0, 'Continue shopping' );
+		assert.equal( await tab.locator( '[data-key="k1"] .mizzey-cart__error' ).count(), 1, 'The sentence is on the line' );
+		assert.deepEqual( state.keys, [ 'k1', 'k2', 'k3' ] );
+		await made.close();
+	} );
+	await check( 'gap, reduced motion: Remove of a cart line and its Undo move nothing, what changed place fades in', async () => {
+		const { made, tab } = await openMoves( chromium, { ...EN, takes: 1 }, [ 'k1', 'k2', 'k3' ], 2, { context: { reducedMotion: 'reduce' } } );
+		await tab.waitForTimeout( 400 );
+		await tab.evaluate( () => {
+			window.kinds_ = [];
+			const own = Element.prototype.animate;
+			Element.prototype.animate = function ( frames, ...rest ) {
+				window.kinds_.push( ...Object.keys( frames ) );
+				return own.call( this, frames, ...rest );
+			};
+		} );
+		await tab.locator( '[data-key="k1"] a.mizzey-cart__link' ).click();
+		await tab.waitForTimeout( 500 );
+		await tab.locator( '.mizzey-notice__action' ).click();
+		await tab.waitForTimeout( 500 );
+		assert.deepEqual( [ ...new Set( await tab.evaluate( () => window.kinds_ ) ) ], [ 'opacity' ] );
+		await made.close();
+	} );
+
 	await check( 'two quick saves: each line lands in the box, no ghost stays, Continue shopping never jumps', async () => {
 		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2', 'k3' ], 2 );
 		await track( tab, [ '.mizzey-cart__continue' ] );
@@ -1806,6 +1949,50 @@ async function touchNotes( browser, name, check ) {
 			await made.close();
 		} );
 
+		for ( const at of [ 'the read', 'the landing', 'the way to its line' ] ) await check( `mini cart: the drawer is closed in mid-flight, during ${ at }: nothing of it stays, and it opens whole again`, async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { slow: 400 } );
+			const wrong = [];
+			tab.on( 'pageerror', ( error ) => wrong.push( error.message ) );
+			await tab.evaluate( ( when ) => {
+				const drawer = document.getElementById( 'mizzey-mini-cart' );
+				window.scales_ = [];
+				const own = Element.prototype.animate;
+				Element.prototype.animate = function ( frames, ...rest ) {
+					window.scales_.push( JSON.stringify( frames ) );
+					return own.call( this, frames, ...rest );
+				};
+				new MutationObserver( ( _, me ) => {
+					const copies = drawer.querySelectorAll( '.mizzey-minicart__old' ).length;
+					const line = drawer.querySelector( 'li.mizzey-minicart__line' );
+					if ( when === 'the read' ? copies : when === 'the landing' ? copies && line : copies > 1 ) {
+						me.disconnect();
+						window.closed_ = true;
+						drawer.close();
+					}
+				} ).observe( drawer, { childList: true, subtree: true } );
+			}, at );
+			await tab.locator( '.mizzey-minicart__card-cart' ).first().click();
+			await tab.waitForFunction( () => window.closed_, null, { timeout: 4000 } );
+			await tab.waitForTimeout( 1200 );
+			assert.deepEqual( wrong, [], 'No error' );
+			assert.equal( await tab.locator( '.mizzey-minicart__old' ).count(), 0, 'No picture stays' );
+			assert.deepEqual( ( await tab.evaluate( () => window.scales_ ) ).filter( ( one ) => /NaN|Infinity/.test( one ) ), [], 'Nothing is measured on a closed drawer' );
+			await tab.evaluate( () => window.openMini() );
+			await tab.waitForTimeout( 800 );
+			assert.equal( await tab.locator( 'li.mizzey-minicart__line' ).first().isVisible(), true );
+			assert.equal( await tab.locator( 'li.mizzey-minicart__line img' ).first().evaluate( ( el ) => getComputedStyle( el ).opacity ), '1', 'The line\'s picture shows' );
+			await made.close();
+		} );
+		await check( 'mini cart: the motion throws, the move goes through and says so', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440 );
+			await tab.evaluate( () => { Element.prototype.animate = () => { throw new Error( 'No motion here' ); }; } );
+			await tab.locator( '.mizzey-minicart__card-cart' ).first().click();
+			await tab.locator( 'li.mizzey-minicart__line' ).waitFor( { timeout: 4000 } );
+			await tab.waitForTimeout( 600 );
+			assert.match( await tab.locator( '.mizzey-minicart__note-box' ).textContent(), /Moved to your cart/, 'The server\'s word, not ours for an error' );
+			assert.equal( await tab.locator( '.mizzey-minicart__old' ).count(), 0, 'No picture stays over the cart' );
+			await made.close();
+		} );
 		await check( 'AC-4, mini cart: an Undo that drops the oldest other save says so', async () => {
 			const { made, tab } = await openMini( chromium, EN, 1440, { undoNote: NEWEST.en } );
 			await tab.locator( '.mizzey-minicart__card-link' ).first().click();
