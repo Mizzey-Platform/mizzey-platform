@@ -8781,6 +8781,13 @@ msgid "Turn on JavaScript in your browser to continue."
 msgid "Please try again in a few minutes."
 msgstr ""
 
+#: mizzey-site/src/Security/PrivateDoor.php
+msgid "Your request is confirmed. We will email you when it is done."
+msgstr ""
+
+#: mizzey-site/src/Security/PrivateDoor.php
+msgid "This link has expired or was already used. Ask for a new one from your profile."
+
 #: mizzey-site/src/Storefront/PictureTurn.php
 msgid "Has writing"
 msgstr ""
