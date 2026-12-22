@@ -104,6 +104,20 @@ Then check: open WooCommerce > Orders (`admin.php?page=wc-orders`) as an Adminis
 `paymob-admin-css` stylesheet and no `paymob-for-woocommerce/assets/css/admin.css`, and the list has no Paymob
 column. `wp plugin is-installed paymob-for-woocommerce` now exits non-zero.
 
+## After a deploy: the store's address list
+
+Refresh the address list from the courier after every deploy, so the store never answers a shopper from the bundled
+list while it waits for the courier's (specs/080, FR-009). An order sent to the courier before that refresh lands goes
+without the courier's district id; its district is in the notes.
+
+```bash
+wp cron event run mizzey_address_directory_refresh
+```
+
+Then check WooCommerce, Settings, Shipping, Address list: Last attempt says Updated and Source says bosta. If the
+courier does not answer at deploy, the bundled list stays, the refresh tries once more 15 minutes later and then
+daily; run the command again when the courier answers. Each result is also logged (`mizzey-address-list`).
+
 ## The translation plugin family
 
 `mizzey-release.json` lists the five plugins under `plugins.server_supplied`, each with its folder, the version

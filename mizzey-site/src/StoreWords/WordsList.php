@@ -112,6 +112,7 @@ final class WordsList
         'src/Seo/SeoFields.php',
         'src/Shipping/CarrierStatus.php',
         'src/Shipping/CodReconciliation.php',
+        'src/Shipping/BostaQueue.php::sync',
         'src/Shipping/DeliveryDates.php::checkCutoff',
         'src/Shipping/DeliveryDates.php::settings',
         'src/Shipping/DeliveryEstimate.php',
