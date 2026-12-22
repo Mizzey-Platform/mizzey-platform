@@ -50,8 +50,9 @@ run(
 			$check( 302 === $orders['status'] && false !== strpos( $orders['location'], 'show=wp-2fa-setup' ), "AC-3 [{$label}] the orders screen sends to set-up (status {$orders['status']})" );
 			foreach ( array( 'page=wc-settings', 'import=wordpress' ) as $dispatch ) {
 				$sneak = two_factor_http( 'GET', admin_url( 'profile.php?show=wp-2fa-setup&' . $dispatch ), array(), $cookies );
-				// Sent to set-up, or refused by WordPress's own menu check first: either way the other screen never runs.
-				$not_dispatched = 403 === $sneak['status'] || ( 302 === $sneak['status'] && false !== strpos( $sneak['location'], 'show=wp-2fa-setup' ) );
+				// Sent to set-up, or refused by WordPress's own menu check first, which CoreX answers with its not-found page:
+				// either way the other screen never runs.
+				$not_dispatched = in_array( $sneak['status'], array( 403, 404 ), true ) || ( 302 === $sneak['status'] && false !== strpos( $sneak['location'], 'show=wp-2fa-setup' ) );
 				$check( $not_dispatched && false === strpos( $sneak['body'], 'woocommerce-settings' ), "AC-3 [{$label}] the set-up exception cannot dispatch {$dispatch} (status {$sneak['status']})" );
 			}
 			$setup = two_factor_http( 'GET', admin_url( 'profile.php?show=wp-2fa-setup' ), array(), $cookies );
