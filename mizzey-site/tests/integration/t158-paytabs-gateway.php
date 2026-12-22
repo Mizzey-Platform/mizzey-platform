@@ -369,6 +369,10 @@ run(new Scenario('t158-paytabs-gateway', '073 AC-01, AC-02, AC-06, AC-08: hosted
         $age($open);
         $check($changed['redirect'] !== $start($open)['redirect'] && $sent + 3 === count($pages), 'FR-004 an old open page is not reused');
 
+        // Paying the Arabic order above left this process in Arabic (its emails); the sentences below are read in English.
+        do_action('wpml_switch_language', 'en');
+        switch_to_locale('en_US');
+        unload_textdomain('mizzey-site', true);
         $visitor();
         $sent = count($pages);
         $limited = $order();
