@@ -148,7 +148,7 @@ run(
 		$page   = $spoken();
 		$arabic = t62_walk( $arabic, 'preparing' );
 		$left   = $spoken();
-		$check( array( 'en_US', 'en' ) === $page && $page === $left, 'D6 an English page that sends an Arabic order\'s emails stays English after them (' . implode( ' ', $page ) . ', then ' . implode( ' ', $left ) . ')' );
+		$check( array( 'en_US', 'en' ) === $page && $page === $left, 'AC-4 an English page that sends an Arabic order\'s emails stays English after them (' . implode( ' ', $page ) . ', then ' . implode( ' ', $left ) . ')' );
 		$arabic->update_status( 'shipped' );
 		$after_locale = get_locale();
 		$arabic_mails = array_values( array_filter( $to( "{$tag}-ar@example.invalid" ), static fn ( $m ) => false !== strpos( (string) ( $m['message'] ?? '' ), 'شركة الشحن' ) || false !== strpos( (string) ( $m['message'] ?? '' ), 'التتبع' ) ) );
