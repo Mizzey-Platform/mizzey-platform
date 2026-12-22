@@ -592,7 +592,7 @@ function gallery( root, ctx, signal ) {
 		}
 		const back = getComputedStyle( row ).direction === 'rtl' ? dx < 0 : dx > 0;
 		const at = Math.abs( row.scrollLeft );
-		if ( ( back && at <= 1 ) || ( ! back && at >= row.scrollWidth - row.clientWidth - 1 ) ) {
+		if ( back ? at <= 1 : at >= row.scrollWidth - row.clientWidth - 1 ) {
 			e.preventDefault();
 		}
 	}, { passive: false } );
@@ -619,7 +619,7 @@ function bar( root, signal ) {
 		}
 		el.classList.toggle( 'is-shown', up );
 		el.inert = ! up;
-		el.setAttribute( 'aria-hidden', up ? 'false' : 'true' );
+		el.setAttribute( 'aria-hidden', ! up );
 		document.body.classList.toggle( 'has-buy-bar', up );
 	};
 	const ask = () => {
