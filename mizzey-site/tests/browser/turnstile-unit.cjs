@@ -33,7 +33,7 @@ const UNSEEN = source( 'mizzey-site', 'src', 'Security', 'Turnstile.php' ).match
 const LAST = 'document.addEventListener( type, botCheck, true );\n}';
 const LOADER = ACCOUNT.slice( ACCOUNT.indexOf( '// The bot check (specs/070, FR-001)' ), ACCOUNT.indexOf( LAST ) + LAST.length );
 // The checkout's own import of the module, waited for by Place order.
-const ROBOT = fs.readFileSync( path.join( REPO, 'mizzey-theme', 'assets', 'js', 'checkout-page.js' ), 'utf8' ).match( /^ *(const robot = .*)$/m )[ 1 ];
+const ROBOT = fs.readFileSync( path.join( REPO, 'mizzey-theme', 'assets', 'js', 'checkout-page.js' ), 'utf8' ).match( /^ *(const soon = .*\n *const robot = .*)$/m )[ 1 ];
 
 // Cloudflare's api.js, as far as our script uses it: render() adds the hidden field and calls back with a token, and
 // reset() makes a new one. window.__mode: 'asks' shows a widget (65 high) and waits for window.__solve(); 'never' answers nothing.
