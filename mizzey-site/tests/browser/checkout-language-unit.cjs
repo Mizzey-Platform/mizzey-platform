@@ -67,7 +67,7 @@ ${ line( 'district', ` data-parent-hint="Choose a city first." data-unlisted-hin
 ${ text( 'address_1' ) }<div data-checkout-flat>${ text( 'building' ) }${ text( 'floor' ) }${ text( 'apartment' ) }</div><div data-checkout-villa hidden>${ text( 'villa' ) }</div>${ text( 'landmark' ) }
 ${ text( 'phone', held.phone, ' data-mizzey-phone inputmode="tel"' ) }${ text( 'email', held.email ) }
 <input type="password" name="account_password"><input type="text" name="card_number" autocomplete="cc-number"><input type="text" name="otp" autocomplete="one-time-code"></div>
-<button type="submit" data-checkout-continue>Continue</button></div></section></form>
+<button type="submit" data-checkout-continue data-mizzey-busy="Saving">Continue</button></div></section></form>
 <section data-checkout-shipping${ hidden( 'shipping' ) }><h2 id="mizzey-checkout-shipping-title" tabindex="-1">Shipping</h2><form data-checkout-shipping-form><input type="hidden" name="_mizzey_shipping" value="nonce-of-shipping"><div role="radiogroup">${ [ 'flat:1', 'fast:2' ].map( ( rate ) => radio( 'rate', rate, server.rate ) ).join( '' ) }</div><button data-checkout-to-payment>Continue</button></form></section>
 <section data-checkout-payment${ hidden( 'payment' ) }><h2 id="mizzey-checkout-payment-title" tabindex="-1">Payment</h2><form data-checkout-payment-form><input type="hidden" name="_mizzey_payment" value="nonce-of-payment"><div role="radiogroup">${ [ 'card', 'cod', 'wallet' ].map( ( method ) => radio( 'method', method, server.method ) ).join( '' ) }</div><button data-checkout-to-review>Continue</button></form></section>
 <section data-checkout-review${ hidden( 'review' ) }><h2 id="mizzey-checkout-review-title" tabindex="-1">Review</h2><div data-checkout-note><textarea id="mizzey-checkout-note" name="note" rows="3" form="mizzey-checkout-place-form"></textarea></div>
@@ -113,7 +113,7 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 				/** A tab of its own with its own small server. */
 				const start = async ( step, options = {}, init = '' ) => {
 					const context = await browser.newContext( { viewport: { width, height }, ...( touch ? { hasTouch: true, isMobile: true } : {} ) } );
-					const server = { held: {}, shopper: 'one', rate: 'flat:1', method: 'card', saved: false, helper: 'on', asked: [], pages: [], ...options };
+					const server = { held: {}, shopper: 'one', rate: 'flat:1', method: 'card', saved: false, helper: 'on', asked: [], posts: [], pages: [], ...options };
 					const tab = await context.newPage();
 					tab.setDefaultTimeout( 5000 );
 					const errors = [];
@@ -143,9 +143,13 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 						if ( request.method() === 'POST' ) {
 							const body = request.postData() || '';
 							if ( server.lists === 'down' ) { return route.abort(); }
-							if ( server.lists === 'held' ) { await new Promise( ( done ) => { server.release = done; } ); }
-							if ( ! body.includes( 'name="mizzey_checkout_refresh"' ) ) { return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { ok: false, errors: server.refuse } ) } ); }
 							const field = ( name ) => ( body.match( new RegExp( `name="${ name }"\\r\\n\\r\\n([^\\r]*)` ) ) || [] )[ 1 ] || '';
+							if ( ! body.includes( 'name="mizzey_checkout_refresh"' ) ) {
+								server.posts.push( `${ field( 'state' ) } ${ field( 'city' ) } ${ field( 'district' ) }`.trim() );
+								return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { ok: false, errors: server.refuse, message: server.message } ) } );
+							}
+							if ( server.lists === 'lost' ) { return route.abort(); }
+							if ( server.lists === 'held' ) { await new Promise( ( done ) => { server.release = done; } ); }
 							const names = PLACES[ url.pathname.startsWith( '/ar/' ) ? 'ar' : 'en' ];
 							server.asked.push( `lists ${ field( 'state' ) } ${ field( 'city' ) }`.trim() );
 							return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { city: names.city[ field( 'state' ) ] || {}, district: names.district[ field( 'city' ) ] || {}, search: {} } ) } );
@@ -214,7 +218,7 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 					assert.match( phone, /^\d+ \d+ \d+$/, 'the number stays grouped as the field draws it' );
 					has( got, { account_password: '', card_number: '', otp: '', coupon_code: '', terms: false } );
 					quiet( got, errors );
-					assert.deepEqual( one.server.asked, [ 'lists EGC', 'lists EGC c1' ], 'the lists are asked for in order, once' );
+					assert.deepEqual( one.server.asked, [ 'lists EGC c1' ], 'both lists come in one answer' );
 					assert.equal( await tab.locator( 'label[for="mizzey-checkout-apartment"]' ).textContent(), 'Office', 'the page answers the kind of place' );
 					for ( const secret of [ ...Object.values( SECRETS ), 'nonce', 'terms' ] ) { assert.ok( ! got.waiting.includes( secret ), `${ secret } was kept` ); }
 					assert.ok( ! got.waiting.includes( PLACES[ from ].state.EGC ) && ! got.waiting.includes( PLACES[ from ].city.EGC.c1 ), 'places go by code' );
@@ -261,8 +265,113 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 					await cross( one );
 					const got = await read( one.tab );
 					has( got, { state: 'EGGZ', city: 'c3', city_shown: PLACES[ to ].city.EGGZ.c3, district: PLACES[ to ].district.c3.d4 } );
-					assert.deepEqual( one.server.asked, [ 'lists EGGZ', 'lists EGGZ c3' ] );
+					assert.deepEqual( one.server.asked, [ 'lists EGGZ c3' ] );
 					quiet( got, one.errors );
+					await one.context.close();
+				} );
+				await check( `${ at }: Continue pressed while the kept places are on their way waits for them, and its refusal is said`, async () => {
+					const one = await start( 'address', { refuse: { phone: 'Enter a mobile number.' } } );
+					const { tab, server, errors } = one;
+					await fill( tab, from );
+					server.lists = 'held';
+					await cross( one );
+					has( await read( tab ), { state: 'EGC', district: '' } );
+					const button = tab.locator( '[data-checkout-continue]' );
+					// The second press meets a busy button: it is forced, or the test would wait for the button instead.
+					for ( const force of [ false, true ] ) { await ( touch ? button.tap( { force } ) : button.click( { force } ) ); }
+					await tab.waitForTimeout( 300 );
+					assert.deepEqual( server.posts, [], 'nothing goes without the places' );
+					assert.equal( await button.getAttribute( 'aria-busy' ), 'true', 'the button waits' );
+					server.release();
+					await tab.waitForFunction( () => ! document.querySelector( '[data-checkout-continue]' ).hasAttribute( 'aria-busy' ) );
+					assert.deepEqual( server.posts, [ `EGC c1 ${ PLACES[ to ].district.c1.d2 }` ], 'one step, with the places' );
+					const got = await read( tab );
+					has( got, { ...shown( to ), wrong: 2, focused: got.focused } );
+					assert.equal( await tab.locator( '#mizzey-checkout-phone-message' ).textContent(), 'Enter a mobile number.' );
+					assert.equal( await tab.evaluate( () => document.activeElement.name ), 'phone' );
+					assert.deepEqual( errors, [] );
+					await one.context.close();
+				} );
+				// Real seconds, so one language pair at both widths.
+				if ( from === 'en' ) await check( `${ at }: kept places whose list hangs hold Continue five seconds at most, and the late list still fills them`, async () => {
+					const one = await start( 'address', { refuse: { city: 'Choose a city.', district: 'Choose a district.' } } );
+					const { tab, server, errors } = one;
+					await fill( tab, from );
+					server.lists = 'held';
+					await cross( one );
+					const button = tab.locator( '[data-checkout-continue]' );
+					const began = Date.now();
+					const went = tab.waitForRequest( ( request ) => request.method() === 'POST', { timeout: 8000 } );
+					await ( touch ? button.tap() : button.click() );
+					await went;
+					const took = Date.now() - began;
+					assert.ok( took >= 4500 && took < 7000, `the step went after ${ took } ms` );
+					await tab.waitForFunction( () => ! document.querySelector( '[data-checkout-continue]' ).hasAttribute( 'aria-busy' ) );
+					assert.deepEqual( server.posts, [ 'EGC' ], 'the server decides' );
+					assert.equal( await tab.locator( '#mizzey-checkout-city-message' ).textContent(), 'Choose a city.' );
+					server.release();
+					await tab.waitForFunction( () => document.querySelector( '[name="city"]' ).value === 'c1' && document.querySelector( '[name="district"]' ).value );
+					has( await read( tab ), { ...shown( to ), wrong: 0 } );
+					assert.deepEqual( errors, [] );
+					await one.context.close();
+				} );
+				await check( `${ at }: places chosen by hand while the kept ones hang end the wait`, async () => {
+					// Pressed after the choice, then before it: the shopper's own places go, never the kept ones.
+					for ( const first of [ false, true ] ) {
+						const one = await start( 'address', { refuse: { phone: 'Enter a mobile number.' } } );
+						const { tab, server, errors } = one;
+						await fill( tab, from );
+						server.lists = 'held';
+						await cross( one );
+						server.lists = '';
+						const button = tab.locator( '[data-checkout-continue]' );
+						const went = tab.waitForRequest( ( request ) => request.method() === 'POST' && ! ( request.postData() || '' ).includes( 'mizzey_checkout_refresh' ), { timeout: 4000 } );
+						const press = () => ( touch ? button.tap() : button.click() );
+						if ( first ) { await press(); }
+						await pick( tab, 'state', PLACES[ to ].state.EGGZ );
+						const chosen = Date.now();
+						if ( ! first ) {
+							await pick( tab, 'city', PLACES[ to ].city.EGGZ.c3 );
+							await pick( tab, 'district', PLACES[ to ].district.c3.d4 );
+							await press();
+						}
+						await went;
+						assert.ok( ! first || Date.now() - chosen < 1000, 'the choice ends the wait' );
+						await tab.waitForFunction( () => ! document.querySelector( '[data-checkout-continue]' ).hasAttribute( 'aria-busy' ) );
+						assert.deepEqual( server.posts, [ first ? 'EGGZ' : `EGGZ c3 ${ PLACES[ to ].district.c3.d4 }` ] );
+						server.release();
+						await tab.waitForTimeout( 200 );
+						assert.equal( ( await read( tab ) ).state, 'EGGZ', 'the late answer changes nothing' );
+						assert.deepEqual( errors, [] );
+						await one.context.close();
+					}
+				} );
+				await check( `${ at }: kept places whose list is lost never hold Continue, and a refusal with no field is said`, async () => {
+					const one = await start( 'address' );
+					const { tab, server } = one;
+					await fill( tab, from );
+					server.lists = 'lost';
+					await cross( one );
+					assert.equal( await tab.locator( '#mizzey-checkout-city-message' ).textContent(), MESSAGES.failed );
+					server.lists = '';
+					const press = async ( message ) => {
+						server.message = message;
+						await tab.locator( '[data-checkout-continue]' ).click();
+						await tab.waitForFunction( () => ! document.querySelector( '[data-checkout-continue]' ).hasAttribute( 'aria-busy' ) );
+					};
+					await press( 'Your session has expired.' );
+					assert.deepEqual( server.posts, [ 'EGC' ] );
+					assert.equal( await tab.evaluate( () => document.activeElement.id ), 'mizzey-checkout-city-search', 'the first field in error' );
+					// Its focus asks for the list again, and it is picked by hand; a refusal that names no field is said above.
+					await tab.waitForFunction( () => document.querySelectorAll( '[name="city"] option' ).length > 1 );
+					await tab.keyboard.press( 'Escape' );
+					await pick( tab, 'city', PLACES[ to ].city.EGC.c1 );
+					await pick( tab, 'district', PLACES[ to ].district.c1.d2 );
+					for ( const [ message, said ] of [ [ 'Your session has expired.', 'Your session has expired.' ], [ undefined, MESSAGES.failed ] ] ) {
+						await press( message );
+						assert.equal( await tab.locator( '[data-checkout-alert]' ).isVisible(), true );
+						assert.equal( await tab.locator( '[data-checkout-alert-text]' ).textContent(), said );
+					}
 					await one.context.close();
 				} );
 				await check( `${ at }: Continue's own sentence stays while a list that failed is asked for again`, async () => {

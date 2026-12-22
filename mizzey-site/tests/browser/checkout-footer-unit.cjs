@@ -141,7 +141,7 @@ ${ FOOTERS[ lang ] }</div></main></body></html>`;
 				} );
 				if ( phone ) {
 					await check( `${ at }: 48 between the copyright line and the bar on every step, Review too (point 13)`, async () => {
-						for ( const step of [ 'address', 'review' ] ) {
+						for ( const step of [ 'address', 'shipping', 'payment', 'review' ] ) {
 							tall = 1600;
 							await tab.goto( ORIGIN + '/checkout/', { waitUntil: 'load' } );
 							const gap = await tab.evaluate( ( name ) => {
@@ -151,7 +151,7 @@ ${ FOOTERS[ lang ] }</div></main></body></html>`;
 								return document.querySelector( '.mizzey-checkout-bar' ).getBoundingClientRect().top - document.querySelector( '.mizzey-after__legal' ).getBoundingClientRect().bottom;
 							}, step );
 							console.log( `   ${ step }: ${ gap }` );
-							assert.ok( Math.abs( gap - 48 ) <= 2, `${ step }: ${ gap }` );
+							assert.ok( Math.abs( gap - 48 ) <= 0.5, `${ step }: ${ gap }` );
 						}
 					} );
 				}

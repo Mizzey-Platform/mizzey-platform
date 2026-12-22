@@ -50,6 +50,7 @@ const BLOCK = 'mizzey/checkout';
 add_action('init', __NAMESPACE__ . '\\register');
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 add_filter('rest_request_after_callbacks', __NAMESPACE__ . '\\fragment', 20, 3);
+add_filter('rest_post_dispatch', __NAMESPACE__ . '\\code_refused', 100, 3);
 add_filter('mizzey_checkout_parts', __NAMESPACE__ . '\\parts', 10, 3);
 add_action('template_redirect', __NAMESPACE__ . '\\away');
 
@@ -1104,6 +1105,27 @@ function parts($parts, $cart, array $lines = [])
     $cart->calculate_totals();
 
     return ['summary' => summary($cart, $lines, true), 'bar' => bar($cart, true), 'disclosure' => disclosure($cart), 'payment' => payment(false)];
+}
+
+/**
+ * A discount code or a delivery method refused to the checkout page (X-Mizzey-Checkout), by WooCommerce or by a limit,
+ * is served as a 200 that carries the refusal and its status in `mizzey_refused`: the page says it in place, and the
+ * browser writes no failed request in its console. It is the last word on the answer: the request is checked, counted
+ * and worded before (specs/072), and Retry-After stays. Every other request keeps its status, and so do Place order
+ * (/checkout) and a failed nonce (401, 403) (specs/074 FR-022).
+ */
+function code_refused($response, $server, \WP_REST_Request $request)
+{
+    if ('1' !== $request->get_header('X-Mizzey-Checkout') || ! $response instanceof \WP_REST_Response || ! in_array($response->get_status(), [400, 429], true)
+        || ! preg_match('~^/wc/store/v1/cart/(?:(?:apply|remove)-coupon|select-shipping-rate)/?$~', $request->get_route())) {
+        return $response;
+    }
+    $response->set_data((array) $response->get_data() + ['mizzey_refused' => $response->get_status()]);
+    $response->set_status(200);
+    // A limit's refusal is answered before WooCommerce, which would have said no-store; nothing may keep it.
+    $response->header('Cache-Control', 'no-store');
+
+    return $response;
 }
 
 /**

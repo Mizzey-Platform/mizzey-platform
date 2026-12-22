@@ -205,6 +205,35 @@ const BOARD = {
 				} );
 				await tab.close();
 			}
+			if ( 390 === width ) {
+				const tab = await serve( chromium, 'buying-shipping', lang, options );
+				await check( `${ tag } review: what delivery costs stays under its row, 8 below it, as on the desktop (FR-020)`, async () => {
+					// The summary inside the Review card, as checkout-page.js puts it there on the phone.
+					const seen = await tab.evaluate( () => {
+						document.querySelector( '.mizzey-checkout' ).dataset.step = 'review';
+						document.querySelector( '.mizzey-checkout__main' ).insertAdjacentHTML( 'beforeend', '<section class="mizzey-checkout__section mizzey-checkout__review is-summary-in"></section>' );
+						document.querySelector( '.mizzey-checkout__review' ).append( document.querySelector( '.mizzey-checkout__summary-host' ) );
+						const later = document.querySelector( '.mizzey-checkout__later' );
+						const look = getComputedStyle( later );
+						const row = document.querySelector( '.mizzey-checkout__sum-delivery' );
+						const at = later.getBoundingClientRect();
+						return { high: Math.round( at.height ), under: Math.round( at.top - row.querySelector( 'dt' ).getBoundingClientRect().bottom ), type: [ look.fontSize, Math.round( parseFloat( look.lineHeight ) ), look.color ],
+							starts: Math.round( 'rtl' === document.dir ? row.getBoundingClientRect().right - at.right : at.left - row.getBoundingClientRect().left ), over: at.bottom <= document.querySelector( '.mizzey-cart__sum--total' ).getBoundingClientRect().top };
+					} );
+					const line = 'ar' === lang ? 22 : 20;
+					assert.ok( Math.abs( seen.under - 8 ) <= 1, `${ seen.under } under its row` );
+					assert.deepEqual( { ...seen, under: 8 }, { high: line, under: 8, type: [ 'ar' === lang ? '14px' : '13px', line, 'rgb(91, 100, 128)' ], starts: 0, over: true } );
+				} );
+				await check( `${ tag } WooCommerce's own empty checkout stays inside the window`, async () => {
+					// The frame WooCommerce draws when it shows no steps, with the two of its rules that size it.
+					const wide = await tab.evaluate( () => {
+						document.body.innerHTML = '<style>body{margin:0}.wc-block-checkout-empty{padding:48px;text-align:center;width:100%}</style><main class="mizzey-checkout-page"><div class="wc-block-checkout-empty">Your cart is currently empty!</div></main>';
+						return [ document.documentElement.scrollWidth, document.querySelector( '.wc-block-checkout-empty' ).getBoundingClientRect().width ];
+					} );
+					assert.deepEqual( wide, [ 390, 390 ] );
+				} );
+				await tab.close();
+			}
 		}
 	}
 	await chromium.close();

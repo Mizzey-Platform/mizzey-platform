@@ -324,6 +324,13 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   another closes stays open. Only the newest governorate or city is answered; a list that does not come says so in
   its own field, and choosing again or opening that field asks again. My Account's address form uses the same picker.
   Without script they stay native fields with the "My area is not listed" box.
+- **FR-022**: A refusal the checkout page receives in place (a step's own check or limit, a code or a delivery method
+  refused or limited) MUST be said on the page, in the refused field or as the step's sentence, and MUST write no
+  failed request in the browser's console: those answers are 200 with the refusal in the body, the same Retry-After
+  and no caching. Place order and a failed nonce (401 or 403) keep their status. Without script a step keeps its 400
+  or 429 and the page's own notice. Continue on Address waits, busy, while the places kept through the language link
+  are put back, five seconds at most: then the step goes as it stands and the server answers it. Another governorate
+  or city chosen by hand ends that wait at once.
 
 ### Key Entities
 

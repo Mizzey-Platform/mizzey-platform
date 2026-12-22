@@ -52,10 +52,13 @@ foreach (AddressDirectory::governorates() as $code => $governorate) {
         }
     }
 }
-$out['area'] = [];
+$out['area'] = $out['line'] = [];
+$places = [['city' => '6 October', 'district' => 'Abu Rawash'], ['city' => '٦ اكتوبر', 'district' => 'ابو رواش'], ['city' => 'My town', 'district' => 'My corner']];
 foreach ([false, true] as $ar) {
     $GLOBALS['ar'] = $ar;
     $out['area'][] = CheckoutAddress::area(['state' => 'EG-02']);
+    // The done Address line and the saved cards hold the places as they were stored, in either language.
+    foreach ($places as $kept) { $out['line'][] = CheckoutAddress::line($kept + ['full_name' => 'Salma', 'place' => 'villa', 'building' => '14', 'address_1' => 'Nile St', 'state' => 'EG-25']); }
 }
 $out['wrong'] = array_slice($out['wrong'], 0, 5);
 echo json_encode($out, JSON_UNESCAPED_UNICODE);
@@ -76,6 +79,12 @@ class AddressNames(unittest.TestCase):
 
     def test_the_governorate_does_not_follow_woocommerces_first_read(self):
         self.assertEqual(["Alexandria", "الإسكندرية"], self.out["area"])
+
+    def test_the_address_line_prints_the_city_and_district_in_the_page_language_too(self):
+        english = "Salma, Villa 14, Nile St, Abu Rawash, 6 October, Giza"
+        arabic = "Salma, Villa 14, Nile St, ابو رواش, ٦ اكتوبر, الجيزة"
+        self.assertEqual([english, english, "Salma, Villa 14, Nile St, My corner, My town, Giza",
+                          arabic, arabic, "Salma, Villa 14, Nile St, My corner, My town, الجيزة"], self.out["line"])
 
     def test_a_governorate_the_list_does_not_hold_keeps_woocommerces_name(self):
         self.assertEqual(("Only WooCommerce", ""), (self.out["unknown"], self.out["none"]))

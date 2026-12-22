@@ -353,6 +353,10 @@ once, on the shared service: slice 4 moved 069's lookup limit onto it, so a look
   fails closed (refuses for three seconds) when a lock cannot be taken.
 - A Store API batch request carries each refused sub-request's 429 and Retry-After only inside the batch body; the
   batch answer itself is not 429 and has no Retry-After header.
+- The checkout page's own in-place calls (its steps, a delivery method it chooses, and a code it applies or removes, marked by
+  `X-Mizzey-Checkout`)
+  carry a refusal, a limit's included, as a 200 whose body says it, with the same Retry-After and `Cache-Control:
+  no-store`; the limit counts and refuses exactly as before (specs/074 FR-022). Every other caller keeps the 429.
 - A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 answers a
   refused page with the theme's drawn not-found page and its own words (status 429), and a refused form or
   link with the notice its page already draws.

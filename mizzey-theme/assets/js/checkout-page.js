@@ -37,7 +37,7 @@ if (form) {
     const icons = form.querySelector('[data-checkout-icons]')?.content;
     const show = (name, message) => {
         const input = node(name);
-        if (input instanceof HTMLElement) { mark(input, message); }
+        if (input) { mark(input, message); }
     };
     // One field in the house error style, as field() draws it (the discount code uses it too), or back to rest.
     const mark = (input, message) => {
@@ -75,16 +75,17 @@ if (form) {
         line.className = line.dataset.hint ? 'mizzey-field__helper' : 'mizzey-field__message';
     };
 
+    const some = (v) => v.trim() !== '';
     const rules = {
-        full_name: (v) => v.trim() !== '',
-        state: (v) => v.trim() !== '',
-        place: (v) => v.trim() !== '',
-        city: (v) => v.trim() !== '',
-        district: (v) => v.trim() !== '',
-        address_1: (v) => v.trim() !== '',
-        building: (v) => v.trim() !== '',
-        floor: (v) => villa() || v.trim() !== '',
-        apartment: (v) => villa() || v.trim() !== '',
+        full_name: some,
+        state: some,
+        place: some,
+        city: some,
+        district: some,
+        address_1: some,
+        building: some,
+        floor: (v) => villa() || some(v),
+        apartment: (v) => villa() || some(v),
         phone: mobile,
         email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),
     };
@@ -93,11 +94,12 @@ if (form) {
     const check = (name) => {
         const input = node(name);
         if (!input || input.disabled || input.closest('[hidden]')) { return true; }
-        const ok = rules[name](control(name)?.value ?? '');
+        const value = control(name)?.value ?? '';
+        const ok = rules[name](value);
         let message = messages[name];
         if (name === 'building' && villa()) { message = messages.villa; }
         if (name === 'apartment' && office()) { message = messages.office; }
-        if (name === 'phone' && network(control(name)?.value ?? '')) { message = messages.phoneNetwork; }
+        if (name === 'phone' && network(value)) { message = messages.phoneNetwork; }
         show(name, ok ? '' : message);
         return ok;
     };
@@ -204,7 +206,7 @@ if (form) {
         const at = document.activeElement;
         for (const name of ['summary', 'bar', 'disclosure']) {
             const host = root.querySelector(`[data-checkout-part="${name}"]`);
-            if (host && typeof html[name] === 'string') { host.innerHTML = html[name]; }
+            if (host && name in html) { host.innerHTML = html[name]; }
         }
         const step = root.querySelector('[data-checkout-shipping]');
         if (step && html.shipping && !(keep && kept(step, html.shipping))) {
@@ -238,11 +240,14 @@ if (form) {
         const answer = await ask(root.dataset.cart + path, data);
         const body = await answer.json().catch(() => ({}));
         const stale = mine !== latest;
-        if (answer.ok && !stale) {
+        // A refused code or method comes as a 200 that says so (code_refused(), inc/checkout-page.php), so the console stays clean.
+        const status = body.mizzey_refused ?? answer.status;
+        const ok = status < 400;
+        if (ok && !stale) {
             parts(body, keep);
             store()?.receiveCart?.(body);
         }
-        return { ok: answer.ok, status: answer.status, body, stale };
+        return { ok, status, body, stale };
     };
     const reload = async (customer) => {
         try {
@@ -264,7 +269,8 @@ if (form) {
     // opened: the governorate, the city or the district touched again asks again.
     let sent = 0;
     let missing = '';
-    const refresh = async (next) => {
+    // `keep` is the city the language link brought back (checkout-language.js): one answer then fills both lists.
+    const refresh = async (next, keep = '') => {
         const mine = ++sent;
         const { city } = form.elements;
         const body = new FormData(form);
@@ -273,14 +279,14 @@ if (form) {
         if (under(missing)?.textContent === messages.failed) { show(missing, ''); }
         missing = '';
         if (next === 'city') {
-            body.set('city', '');
+            body.set('city', keep);
             city.length = 1;
         }
         const lists = await post(form, body).then((answer) => answer.ok && answer.json()).catch(() => {});
         if (mine !== sent) { return; }
         if (next === 'city') {
             for (const [value, label] of Object.entries(lists?.city || '')) {
-                const option = new Option(label, value);
+                const option = new Option(label, value, false, value === keep);
                 option.dataset.search = lists.search?.city?.[value] ?? '';
                 city.add(option);
             }
@@ -477,14 +483,17 @@ if (form) {
         const text = root.querySelector(`[data-checkout-done-line="${name}"]`);
         if (card && text) { text.textContent = words(card); }
     };
-    // A step's Continue: its button waits, the server answers in place, and a lost connection says so under the button.
+    // A step's Continue: its button waits, for what the language link brings back too (five seconds at most, then the
+    // step goes as it stands), the server answers in place (a refusal too is a 200, `ok` false:
+    // CheckoutAddress::reply()), and a lost connection says so under the button.
+    let restored;
     const send = async (step, button, then) => {
         if (held(button)) { return; }
         hold(button);
         calm();
         try {
-            const answer = await post(step);
-            await then(await answer.json(), answer);
+            await soon(restored, 5000);
+            await then(await (await post(step)).json());
         } catch {
             unreachable(button);
         } finally {
@@ -494,13 +503,13 @@ if (form) {
     // The code's sentence goes as soon as the shopper types again.
     root.addEventListener('input', (event) => {
         const input = event.target;
-        if (input instanceof HTMLInputElement && input.name === 'coupon_code' && input.getAttribute('aria-invalid') === 'true') { mark(input, ''); }
+        if (input.name === 'coupon_code' && input.getAttribute('aria-invalid') === 'true') { mark(input, ''); }
     });
 
     // Choosing a method answers in place: the server works out delivery and every total again.
     root.addEventListener('change', async (event) => {
         const input = event.target;
-        if (!(input instanceof HTMLInputElement) || input.name !== 'rate' || !input.closest('[data-checkout-shipping]')) { return; }
+        if (input.name !== 'rate' || !input.closest('[data-checkout-shipping]')) { return; }
         try {
             const answer = await write('/select-shipping-rate', { package_id: 0, rate_id: input.value }, true);
             if (!answer.ok && !answer.stale) { say(root.querySelector('[data-checkout-shipping]'), why(answer)); }
@@ -510,25 +519,24 @@ if (form) {
     // Continue to payment: the method, checked by the server, then the Payment step in place.
     root.addEventListener('submit', async (event) => {
         const step = event.target;
-        if (!(step instanceof HTMLFormElement)) { return; }
         if (step.matches('[data-checkout-shipping-form]')) {
             event.preventDefault();
-            await send(step, step.querySelector('[data-checkout-to-payment]'), async (body, answer) => {
-                if (answer.ok && body.ok) {
+            await send(step, step.querySelector('[data-checkout-to-payment]'), async (body) => {
+                if (body.ok) {
                     line(step, 'shipping', (card) => card.dataset.checkoutLine ?? '');
                     go('payment', body.url);
                     await reload({});
                     return;
                 }
-                say(root.querySelector('[data-checkout-shipping]'), why({ status: answer.status, body }));
+                say(root.querySelector('[data-checkout-shipping]'), why({ body }));
             });
             return;
         }
         // Continue to review: the method, checked by the server, then the Review step in place.
         if (step.matches('[data-checkout-payment-form]')) {
             event.preventDefault();
-            await send(step, step.querySelector('[data-checkout-to-review]'), (body, answer) => {
-                if (answer.ok && body.ok) {
+            await send(step, step.querySelector('[data-checkout-to-review]'), (body) => {
+                if (body.ok) {
                     line(step, 'payment', (card) => card.querySelector('.mizzey-checkout__method-name').textContent);
                     root.dataset.method = body.method;
                     go('review', body.url);
@@ -542,7 +550,7 @@ if (form) {
                     say(root.querySelector('[data-checkout-shipping]'), why({ body }));
                     return;
                 }
-                say(root.querySelector('[data-checkout-payment]'), why({ status: answer.status, body }));
+                say(root.querySelector('[data-checkout-payment]'), why({ body }));
             });
             return;
         }
@@ -564,11 +572,11 @@ if (form) {
             calm();
             try {
                 const answer = await write('/apply-coupon', { code });
-                if (answer.ok && !answer.stale) {
+                if (answer.stale) { return; }
+                if (answer.ok) {
                     root.querySelector('[data-checkout-part="summary"] .mizzey-cart__code-chip')?.focus();
                     announce(messages.applied);
-                }
-                if (!answer.ok && !answer.stale) { say(step, why(answer)); field?.focus(); }
+                } else { say(step, why(answer)); field?.focus(); }
             } catch { unreachable(step); } finally { release(apply); }
         }
     });
@@ -621,7 +629,7 @@ if (form) {
                 return;
             }
             for (const name in body.errors) { touched.add(name); show(name, body.errors[name]); }
-            if (!first()) { notice(body.message); }
+            if (!first()) { notice(why({ body })); }
         });
     });
 
@@ -642,6 +650,7 @@ if (form) {
         const box = terms();
         if (line) { line.textContent = text; }
         if (box) { attr(box, 'aria-invalid', text && 'true'); }
+        if (text) { box?.focus(); }
         root.querySelector('[data-checkout-terms]')?.classList.toggle('is-error', Boolean(text));
     };
     root.addEventListener('change', (event) => { if (event.target === terms() && terms().checked) { unticked(''); } });
@@ -730,7 +739,6 @@ if (form) {
         if (placing || root.dataset.step !== 'review') { return; }
         if (!terms()?.checked) {
             unticked(messages.terms);
-            terms()?.focus();
             return;
         }
         placing = true;
@@ -784,7 +792,7 @@ if (form) {
                 problem({ title: frame.title, text: frame.text || messages.failed });
                 return;
             }
-            if (frame.state === 'terms') { unticked(frame.text); terms()?.focus(); return; }
+            if (frame.state === 'terms') { unticked(frame.text); return; }
             if (['address', 'shipping', 'payment'].includes(frame.state)) {
                 go(frame.state, `?step=${frame.state}`);
                 say(root.querySelector(`[data-checkout-${frame.state}]`) ?? root, frame.text);
@@ -821,7 +829,7 @@ if (form) {
     // The order note grows with what is typed, from its three drawn rows.
     root.addEventListener('input', (event) => {
         const note = event.target;
-        if (!(note instanceof HTMLTextAreaElement) || note.name !== 'note') { return; }
+        if (note.name !== 'note') { return; }
         note.style.blockSize = '';
         if (note.scrollHeight > note.clientHeight) { note.style.blockSize = `${note.scrollHeight + note.offsetHeight - note.clientHeight}px`; }
     });
@@ -853,7 +861,7 @@ if (form) {
     };
     for (const type of ['pointerover', 'focusin', 'click']) { root.addEventListener(type, language); }
     try {
-        if (sessionStorage.mizzeyCheckoutLanguage) { helper().then((file) => file.restore(root)).catch(() => {}); }
+        if (sessionStorage.mizzeyCheckoutLanguage) { restored = helper().then((file) => file.restore(root, refresh)).catch(() => {}); }
     } catch {
         // No storage: nothing was kept.
     }
@@ -893,7 +901,7 @@ if (back) {
     });
     back.addEventListener('submit', async (event) => {
         const retry = event.target;
-        if (!(retry instanceof HTMLFormElement) || !retry.matches('[data-return-retry]')) { return; }
+        if (!retry.matches('[data-return-retry]')) { return; }
         event.preventDefault();
         const button = retry.querySelector('button');
         if (button.disabled) { return; }

@@ -52,40 +52,30 @@ const type = (input, value) => {
 };
 const has = (select, value) => Boolean(value) && [...select.options].some((option) => option.value === value);
 const changed = (input) => input.dispatchEvent(new Event('change', { bubbles: true }));
-// A list is emptied when it is asked for and filled when it comes: only the filling answers.
-const listed = (list, ready = () => true) => new Promise((resolve) => {
-    new MutationObserver((records, watch) => { if (ready()) { watch.disconnect(); resolve(); } }).observe(list, { childList: true });
-});
+// Its picker shows it; the page's own answer to a choice (a message, a list asked for) is for the shopper's.
+const put = (select, value) => { select.value = value; select.dispatchEvent(new Event('mizzey-picker-sync')); };
 
 // The option the server drew, still picked: no choice was made here while this file was on its way.
 const drawn = (select) => select.selectedOptions[0] === ([...select.options].find((option) => option.defaultSelected) ?? select.options[0]);
 
-// The governorate, the city and the district in their order, through the page's own change handlers; a list is asked
-// for only when the choice before it is not the one the server drew. A shopper who chooses meanwhile is left alone.
-const places = async (root, values) => {
+// The governorate, the city and the district. A list is asked for only when the choice before it is not the one the
+// server drew, and one answer brings both (`refresh`, checkout-page.js); it always ends, also when no list came, which
+// it says in the field. A shopper who chooses meanwhile is left alone, and that choice ends the wait at once.
+const places = async (root, values, refresh) => {
     const [state] = all(root, 'state');
     const [city] = all(root, 'city');
     const [district] = all(root, 'district');
-    const list = document.getElementById('mizzey-checkout-district-list');
-    if (!state || !city || !district || !list) { return; }
+    if (!state || !city || !district) { return; }
     if (!drawn(state) || !drawn(city) || district.value !== district.defaultValue) { return; }
     // A choice this page does not offer is not made: it would only raise its message.
-    if (state.value !== values.state) {
-        if (!has(state, values.state)) { return; }
-        const cities = listed(city, () => city.length > 1);
-        state.value = values.state;
-        changed(state);
-        if (!values.city) { return; }
-        await cities;
-        if (state.value !== values.state || city.value) { return; }
-    }
-    if (city.value !== values.city) {
-        if (!has(city, values.city)) { return; }
-        const districts = listed(list);
-        city.value = values.city;
-        changed(city);
-        await districts;
-        if (city.value !== values.city || district.value) { return; }
+    const moved = state.value !== values.state;
+    if (moved || city.value !== values.city) {
+        if (!has(...(moved ? [state, values.state] : [city, values.city]))) { return; }
+        district.value = '';
+        if (moved) { put(state, values.state); put(city, ''); } else { put(city, values.city); }
+        const own = new Promise((done) => { for (const select of [state, city]) { select.addEventListener('change', done, { once: true }); } });
+        if (await Promise.race([refresh(moved ? 'city' : 'district', values.city), own])) { return; }
+        if (!values.city || state.value !== values.state || city.value !== values.city || district.value) { return; }
     }
     if (values.unlisted) {
         const [box] = all(root, 'district_unlisted');
@@ -98,7 +88,7 @@ const places = async (root, values) => {
     if (item.textContent !== district.value) { item.click(); }
 };
 
-export const restore = async (root) => {
+export const restore = async (root, refresh) => {
     let copy;
     try {
         copy = JSON.parse(sessionStorage.getItem(KEY));
@@ -116,7 +106,11 @@ export const restore = async (root) => {
     }
     for (const name of [...TEXT, 'note']) { type(all(root, name)[0], values[name]); }
     if (step !== 'address') { return; }
-    // The pickers answer once their own script has run.
-    if (!window.mizzeyPicker && document.readyState !== 'complete') { await new Promise((resolve) => { addEventListener('load', resolve, { once: true }); }); }
-    await places(root, values);
+    // The pickers answer once their own script has run: it is deferred, so before DOMContentLoaded, not the pictures' load.
+    if (!window.mizzeyPicker && document.readyState !== 'complete') {
+        await new Promise((resolve) => { for (const name of ['DOMContentLoaded', 'load']) { addEventListener(name, resolve, { once: true }); } });
+    }
+    await places(root, values, refresh);
+    // Continue may have gone and been refused before a late list came: a field filled since is checked as on leaving it.
+    for (const input of root.querySelectorAll('[name="city"][aria-invalid], [name="district"][aria-invalid]')) { input.dispatchEvent(new Event('focusout', { bubbles: true })); }
 };

@@ -277,10 +277,7 @@ final class CheckoutShipping
         $input = (array) wp_unslash($_POST); // phpcs:ignore WordPress.Security.NonceVerification -- submit() verifies the nonce.
         if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             $answer = self::submit($input);
-            foreach ($answer['headers'] as $name => $value) {
-                header($name . ': ' . $value);
-            }
-            wp_send_json($answer['body'], $answer['status']);
+            CheckoutAddress::reply($answer);
         }
         $url = self::noscript($input);
         if (null !== $url) {
