@@ -244,7 +244,7 @@ run(
 		// page's fields with a token, so the refusal is the challenge's and nothing else's.
 		$cookies = array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( (int) $customer, time() + HOUR_IN_SECONDS, 'logged_in' ) ) ) );
 		$page    = two_factor_http( 'GET', get_permalink( $product->get_id() ), array(), $cookies );
-		$fields  = array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 't184: with script off.', 'rating' => '5', 'comment_parent' => '0', SignupCheck::FIELD_TOKEN => two_factor_field( $page['body'], SignupCheck::FIELD_TOKEN ), SignupCheck::FIELD_TRAP => two_factor_field( $page['body'], SignupCheck::FIELD_TRAP ) );
+		$fields  = array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 't184: with script off.', 'rating' => '5', 'comment_parent' => '0', SignupCheck::FIELD_TOKEN => two_factor_field( $page['body'], SignupCheck::FIELD_TOKEN ), SignupCheck::FIELD_TRAP => two_factor_field( $page['body'], SignupCheck::FIELD_TRAP ), ReviewEligibility::NONCE_FIELD => two_factor_field( $page['body'], ReviewEligibility::NONCE_FIELD ) );
 		$kept    = static function () use ( $product ): array {
 			wp_cache_set_last_changed( 'comment' ); // The review is stored by another process: this one's kept answer is stale.
 			return get_comments( array( 'post_id' => $product->get_id(), 'status' => 'all', 'fields' => 'ids' ) );

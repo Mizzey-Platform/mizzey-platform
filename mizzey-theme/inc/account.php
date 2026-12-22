@@ -106,9 +106,10 @@ function field_errors(): array
     // WooCommerce's own words, matched: they are not ours, so they stay out of the store words list.
     $woo_email    = __('Please provide a valid email address.', 'woocommerce'); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's own words, matched.
     $woo_password = __('Please create a password for your account.', 'woocommerce'); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- as above.
+    $names        = class_exists(RegistrationForm::class) ? RegistrationForm::nameMessages() : ['first' => '', 'last' => ''];
     $fields       = [
-        'reg_mizzey_first_name' => class_exists(RegistrationForm::class) ? [RegistrationForm::firstMessage()] : [],
-        'reg_mizzey_last_name'  => class_exists(RegistrationForm::class) ? [RegistrationForm::lastMessage()] : [],
+        'reg_mizzey_first_name' => array_filter([$names['first']]),
+        'reg_mizzey_last_name'  => array_filter([$names['last']]),
         'reg_mizzey_terms'  => class_exists(RegistrationForm::class) ? [RegistrationForm::termsMessage()] : [],
         'reg_email'         => [$woo_email],
         'reg_password'      => array_merge(
@@ -124,9 +125,12 @@ function field_errors(): array
         $plain = trim((string) preg_replace('/^\s*' . preg_quote(__('Error:', 'woocommerce'), '/') . '\s*/u', '', html_entity_decode(wp_strip_all_tags($text), ENT_QUOTES))); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's prefix, matched.
         $field = '';
         foreach ($fields as $id => $messages) {
+            // Two names too long have the same sentence: the second goes under the field still without one.
             if (in_array($plain, $messages, true)) {
                 $field = $id;
-                break;
+                if (! isset($found[$id])) {
+                    break;
+                }
             }
         }
         if ('' === $field || isset($found[$field])) {

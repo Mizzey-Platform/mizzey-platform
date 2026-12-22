@@ -133,18 +133,25 @@ final class RegistrationForm
         if (! $errors instanceof \WP_Error) {
             return $errors;
         }
-        $names = self::postedNames();
-        if ('' === $names['first']) {
-            $errors->add(CompleteProfile::FIRST, self::firstMessage());
-        } elseif (InputLengths::tooLong($names['first'], self::NAME_MAX)) {
-            $errors->add(CompleteProfile::FIRST, InputLengths::message(self::NAME_MAX));
-        }
-        if ('' === $names['last']) {
-            $errors->add(CompleteProfile::LAST, self::lastMessage());
-        } elseif (InputLengths::tooLong($names['last'], self::NAME_MAX)) {
-            $errors->add(CompleteProfile::LAST, InputLengths::message(self::NAME_MAX));
+        foreach (array_filter(self::nameMessages()) as $part => $message) {
+            $errors->add('first' === $part ? CompleteProfile::FIRST : CompleteProfile::LAST, $message);
         }
         return $errors;
+    }
+
+    /**
+     * What is wrong with each posted name, for the line under its field; '' when nothing is.
+     *
+     * @return array{first:string,last:string}
+     */
+    public static function nameMessages(): array
+    {
+        $names = self::postedNames();
+        $long  = static fn (string $name): string => InputLengths::tooLong($name, self::NAME_MAX) ? InputLengths::message(self::NAME_MAX) : '';
+        return [
+            'first' => '' === $names['first'] ? self::firstMessage() : $long($names['first']),
+            'last'  => '' === $names['last'] ? self::lastMessage() : $long($names['last']),
+        ];
     }
 
     /** The drawn message for a registration without the terms box. */
