@@ -293,13 +293,15 @@ run(
 		$again = static function ( int $id, string $method ) use ( $unlimit ): array {
 			$unlimit();
 			$made    = wc_get_order( $id );
+			// The address as the store reads it back: with its own parts (type of place, building), which this route asks for.
+			$parts   = \Automattic\WooCommerce\Blocks\Package::container()->get( \Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields::class )->get_all_fields_from_object( $made, 'billing' );
 			$request = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout/' . $id );
 			$request->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
 			$request->set_header( 'Content-Type', 'application/json' );
 			$request->set_body( (string) wp_json_encode( array(
 				'key'             => $made->get_order_key(),
 				'billing_email'   => $made->get_billing_email(),
-				'billing_address' => $made->get_address( 'billing' ),
+				'billing_address' => $parts + $made->get_address( 'billing' ),
 				'payment_method'  => $method,
 				'payment_data'    => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ) ),
 			) ) );
