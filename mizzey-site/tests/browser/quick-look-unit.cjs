@@ -316,7 +316,7 @@ const equal = ( got, want, what ) => {
 		await ( 'tap' === how ? control.tap() : control.click() );
 		await page.waitForSelector( 'dialog.mizzey-look[open] .mizzey-overlay__panel' );
 	};
-	// The loading dots never finish: they are not waited for.
+	// The mark's breathing lasts until the answer: what never ends is not waited for.
 	const settle = ( page ) => page.evaluate( () => Promise.all( document.getAnimations().filter( ( a ) => Infinity !== a.effect.getComputedTiming().endTime ).map( ( a ) => a.finished.catch( () => {} ) ) ) );
 	const box = ( page, selector ) => page.evaluate( ( s ) => {
 		const panel = document.querySelector( 'dialog.mizzey-look .mizzey-overlay__panel' ).getBoundingClientRect();
