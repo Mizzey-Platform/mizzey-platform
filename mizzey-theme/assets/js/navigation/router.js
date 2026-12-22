@@ -186,6 +186,8 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 		quiet || progress.start( href, pressed, !! feedback );
 		// Actions revalidate. History is a page change and may use a valid cached page.
 		const got = await until( given || ( ! feedback && router.take?.( href, signal ) ) || renderer.load( href, signal ), signal );
+		// Answered: the page was not left.
+		left = false;
 		status = got.status;
 		// What the answer is checked by (swap.js, parse), loaded after the page: not in the first load.
 		( { doc, url } = renderer.parse( got, href ) );
@@ -229,7 +231,8 @@ if ( api && mainOf( document ) ) {
 	addEventListener( 'scroll', () => {
 		if ( ! loading ) { clearTimeout( scrolling ); scrolling = setTimeout( saveScroll, 150 ); }
 	}, { passive: true } );
-	addEventListener( 'pagehide', saveScroll );
+	// Kept whole by the browser, it would come back with the change it was left in.
+	addEventListener( 'pagehide', () => { saveScroll(); cancel(); } );
 	document.addEventListener( 'click', ( event ) => {
 		const link = event.target.closest?.( 'a[href]' );
 		// A part of the page shown: the browser goes there, and Back returns to here.
@@ -273,7 +276,7 @@ if ( api && mainOf( document ) ) {
 	} );
 	// A page shown again by Back or Forward from the browser's caches may be from before a sign-in, a sign-out or a cart
 	// change: it is asked for again and, quietly, put where the shopper is. The test reads the load's type: back_forward or reload.
-	addEventListener( 'pageshow', ( event ) => ( event.persisted || /^[br]/.test( performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type ) ) && go( location.href, { push: false, scroll: scrollY, quiet: true } ) );
+	addEventListener( 'pageshow', ( event ) => ( event.persisted || /^[br]/.test( performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type ) ) && go( location.href.split( '#' )[ 0 ], { push: false, scroll: scrollY, quiet: true } ) );
 	html.dataset.navigationState = 'ready';
 	// The rest (the swap, prefetch, the memory cache, speculation rules) after the page has loaded, on idle, or after
 	// two seconds on a page never idle.

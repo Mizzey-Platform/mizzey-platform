@@ -176,6 +176,50 @@ test( 'FR-025 a move on the page shown never ends its own quiet refresh: what it
 	}
 } );
 
+test( 'FR-025 a page left while a change or its refresh is in flight asks for itself again when it is shown again', async ( t ) => {
+	for ( const refreshing of [ false, true ] ) {
+		const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+		const asked = [];
+		const answers = [];
+		f.router.take = ( href ) => { asked.push( href ); return new Promise( ( resolve ) => answers.push( resolve ) ); };
+		if ( refreshing ) { f.event( 'pageshow', { persisted: true } ); } else { void f.router.go( 'https://store.test/category/' ); }
+		await pause( 10 );
+		// Left by the browser's own buttons, and kept whole.
+		f.event( 'beforeunload' );
+		f.event( 'pagehide', { persisted: true } );
+		f.event( 'pageshow', { persisted: true } );
+		await pause( 10 );
+		answers.forEach( ( answer ) => answer( { status: 200 } ) );
+		await pause( 20 );
+		assert.deepEqual( [ asked.length, asked[ 1 ], f.commits.map( ( one ) => one.url ) ], [ 2, 'https://store.test/product/', [ 'https://store.test/product/' ] ], refreshing ? 'its refresh' : 'a change' );
+	}
+} );
+
+test( 'FR-025 a refresh that cannot be shown loads the page in full, also after a press that left nothing', async ( t ) => {
+	const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+	let reloads = 0;
+	f.location.reload = () => { reloads++; };
+	let answer;
+	f.router.take = () => new Promise( ( resolve ) => { answer = resolve; } );
+	f.router.keep = () => { throw new Error( 'an answer for another page' ); };
+	f.event( 'pageshow', { persisted: true } );
+	await pause( 10 );
+	f.event( 'beforeunload' ); // an address of an email
+	answer( { status: 200 } );
+	await pause( 20 );
+	assert.equal( reloads, 1 );
+} );
+
+test( 'FR-025 a page shown again at one of its parts is asked for too, and stays where it is', async ( t ) => {
+	const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+	const asked = [];
+	f.router.take = ( href ) => { asked.push( href ); return Promise.resolve( { status: 200 } ); };
+	f.location.href = 'https://store.test/product/#part';
+	f.event( 'pageshow', { persisted: true } );
+	await pause( 20 );
+	assert.deepEqual( [ asked, f.commits.length, f.assigned ], [ [ 'https://store.test/product/' ], 1, [] ] );
+} );
+
 test( 'Back from a part of the page returns to where the link was pressed, also at once after scrolling and while the page is refreshed', async ( t ) => {
 	for ( const refreshing of [ false, true ] ) {
 		const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
@@ -547,7 +591,7 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 
 /** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
 async function swapModule( { document = {}, parsed = null, listen = () => {}, at = 'https://store.test/a/' } = {} ) {
-	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
+	const page = { body: { className: '', children: [] }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
 		document: page, location: new URL( at ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
 		matchMedia: () => ( { matches: true } ),
@@ -569,12 +613,15 @@ async function swapModule( { document = {}, parsed = null, listen = () => {}, at
 
 test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and a page shown again do not hold it', async () => {
 	const field = ( inside, value = '' ) => { const el = { inside, value, defaultValue: '', closest: ( selector ) => ( selector.includes( 'input' ) ? el : null ) }; return el; };
-	const kept = async ( { before = [], active = null, then = () => {}, at } ) => {
+	const kept = async ( { before = [], active = null, then = () => {}, at, moved = false } ) => {
 		const heard = {};
-		const region = { querySelectorAll: () => before, contains: ( el ) => !! el?.inside };
-		const module = await swapModule( { at, listen: ( name, callback ) => { const all = heard[ name ]; heard[ name ] = ( event ) => { all?.( event ); callback( event ); }; }, document: { activeElement: active, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		const region = { querySelectorAll: () => before, contains: ( el ) => !! el?.inside, matches: () => false, replaceWith() { left = true; } };
+		let left = false;
+		const module = await swapModule( { at, listen: ( name, callback ) => { const all = heard[ name ]; heard[ name ] = ( event ) => { all?.( event ); callback( event ); }; }, document: { body: { className: '', append() {} }, activeElement: active, adoptNode: ( node ) => node, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
 		then( heard );
-		const fetched = { scripts: [], querySelector: () => ( {} ), querySelectorAll: () => [] };
+		const fetched = { scripts: [], body: { className: '', children: [] }, querySelector: () => ( {} ), querySelectorAll: () => [] };
+		// A change in place first: the sandbox ends it once the old region has gone.
+		if ( moved ) { await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true ).catch( ( error ) => { if ( ! left ) { throw error; } } ); assert.ok( left ); }
 		let replaced = false;
 		// Past the check the swap commits first: stopped there, it has been let through.
 		await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true, { refresh: true, commit() { replaced = true; throw new Error( 'let through' ); } } ).catch( ( error ) => { if ( ! replaced ) { throw error; } } );
@@ -586,6 +633,7 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 	assert.equal( await kept( { then: press( true ) } ), true, 'the first of two options chosen: not in the address yet' );
 	assert.equal( await kept( { then: press( false ) } ), false, 'a button of the header' );
 	assert.equal( await kept( { then: ( heard ) => { press( true )( heard ); heard.pageshow( { persisted: true } ); } } ), false, 'chosen before, and the page shown again by Back' );
+	assert.equal( await kept( { then: press( true ), moved: true } ), false, 'chosen on a page left since, in place' );
 	assert.equal( await kept( { at: 'https://store.test/a/?attribute_size=20' } ), true, 'an option chosen since' );
 	assert.equal( await kept( { at: 'https://store.test/a/#reviews' } ), false, 'a part of the page gone to' );
 	assert.equal( await kept( { before: [ field( true, 'sara@' ) ] } ), true, 'typed before the script loaded' );

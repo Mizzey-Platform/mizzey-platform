@@ -327,7 +327,7 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const fresh = document.adoptNode( next );
 	fresh.id ||= old.id;
 	old.replaceWith( fresh );
-	router.typed = false;
+	router.typed = chosen = false;
 	marks( doc );
 	document.title = doc.title;
 	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );
