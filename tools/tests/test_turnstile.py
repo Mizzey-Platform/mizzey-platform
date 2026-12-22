@@ -399,7 +399,7 @@ class WP_REST_Request implements ArrayAccess {
     public function offsetSet($k, $v): void { $this->params[$k] = $v; }
     public function offsetUnset($k): void {}
 }
-class WP_REST_Response { public function __construct(public $data = null, public $status = 200) {} }
+class WP_REST_Response { public function __construct(public $data = null, public $status = 200) {} public function get_status() { return $this->status; } }
 class Gone extends Exception {}
 $GLOBALS['error'] = [];
 function add_action($h, ...$a) { $GLOBALS['hooks'][] = $h; }
@@ -414,6 +414,8 @@ function wp_safe_redirect($u) { throw new Gone(); }
 function add_query_arg($a, $u) { return $u; }
 function wc_get_page_permalink($p) { return 'https://mizzey.com/my-account/'; }
 eval('namespace MizzeySite\Accounts; final class AccountAccess { public static function returnTo() { return ""; } }');
+eval('namespace MizzeySite\Security; final class EmailCap { public static bool $open = true; public static function open() { return self::$open; } public static function verdict() { return null; } }');
+eval('namespace MizzeySite\Security; final class TooManyRequests { public static function response($v) { return new \WP_REST_Response(null, 429); } }');
 $accounts = dirname($argv[1]) . '/Accounts';
 require $accounts . '/SignInLink.php';
 require $accounts . '/LinkRequestForm.php';
@@ -438,6 +440,15 @@ $ask = static function (?string $token) {
             try { \MizzeySite\Accounts\LinkRequestForm::handle(); } catch (Gone $e) { $sent = true; }
             echo json_encode([$refused, $sent, $queued()]);""", {})
         self.assertEqual([[{"state": "refused", "email": "nour@example.com"}, []], True, ["nour@example.com"]], out)
+
+    def test_fr004_a_full_email_cap_answers_before_the_bot_check_and_the_form_says_busy(self) -> None:
+        out = run(self.BODY + r"""
+            \MizzeySite\Security\EmailCap::$open = false;
+            $answer = $ask(null);
+            $_POST = ['mizzey_link_email' => 'nour@example.com', 'mizzey-link-nonce' => 'n'];
+            \MizzeySite\Accounts\LinkRequestForm::handle();
+            echo json_encode([$answer, \MizzeySite\Accounts\LinkRequestForm::state(), $queued()]);""", {})
+        self.assertEqual([False, {"state": "busy", "email": "nour@example.com"}, []], out)
 
 
 class Sc003NoSecret(unittest.TestCase):
