@@ -548,7 +548,12 @@ async function phone( browser, l, engine ) {
 	await Promise.all( [ page.waitForNavigation( { timeout: 30000 } ).catch( () => {} ), page.tap( '.mizzey-suggest__group--terms .mizzey-suggest__option' ).catch( () => {} ) ] );
 	await page.waitForLoadState( 'domcontentloaded' ).catch( () => {} );
 	check( '' !== text && new URL( page.url() ).searchParams.get( 's' ) === text, `${ L }: a tapped suggestion searches it on the first tap (${ text })` );
-	check( ! ( await focusRing( page ) ), `${ L }: after the tap, no focus ring` );
+	// The results can still be on their way in when the address already says so: read the page that stays.
+	const ring = await focusRing( page ).catch( async () => {
+		await page.waitForLoadState( 'load' );
+		return focusRing( page );
+	} );
+	check( ! ring, `${ L }: after the tap, no focus ring` );
 
 	// The results page and its drawer.
 	if ( 'chromium' === engine ) {
