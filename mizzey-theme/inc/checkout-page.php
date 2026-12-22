@@ -630,7 +630,8 @@ function district(array $districts, array $v, string $error, array $search = [])
             $control
             . element('span', ['class' => 'mizzey-picker__chevron', 'aria-hidden' => 'true'], icon('down'))
             . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true'])
-            . element('button', ['type' => 'button', 'class' => 'mizzey-picker__back'], esc_html__('Choose from the list', 'mizzey-site'))
+            // It shows only while the district is typed, a plain text field then, so the list it opens is closed.
+            . element('button', ['type' => 'button', 'class' => 'mizzey-picker__back', 'aria-haspopup' => 'dialog', 'aria-expanded' => 'false', 'aria-controls' => $id . '-popup'], esc_html__('Choose from the list', 'mizzey-site'))
             . address_picker_popup($id, 'district', CheckoutAddress::label('district'), $options))
         . element('span', ['class' => '' !== $error ? 'mizzey-field__message' : 'mizzey-field__helper', 'id' => $id . '-message', 'data-hint' => '' === $error ? $hint : null, 'data-parent-hint' => __('Choose a city first.', 'mizzey-site'), 'data-unlisted-hint' => $typing, 'data-unlisted-label' => $notListed], '' !== $error ? said($error) : esc_html($hint))
         // "Not listed" without script; with it, the list's last row ticks this box and the field's button unticks it.

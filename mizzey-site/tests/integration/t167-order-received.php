@@ -399,6 +399,8 @@ run(
 		$classic = new \WC_Order();
 		CheckoutPayment::classicConsent( $classic );
 		$check( is_array( $classic->get_meta( CheckoutPayment::CONSENT ) ) && '' !== (string) ( $classic->get_meta( CheckoutPayment::CONSENT )['at'] ?? '' ), 'review 7 the classic form\'s order carries the consent before it is saved' );
+		// The steps are drawn for a cart with a line; an empty one goes back to the cart.
+		$fetch( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), $pay_jar );
 		[ , $steps ] = $fetch( wc_get_checkout_url(), $pay_jar );
 		$check( 1 === preg_match_all( '~<footer [^>]*class="mizzey-after"[^>]*aria-label="Site footer"~', $steps ) && str_contains( $steps, 'compact-footer.css' ), 'FR-016 the checkout ends with the same compact footer, once, and its stylesheet' );
 		$check( 1 === substr_count( $steps, 'data-mizzey-consent-open="1"' ) && ! str_contains( $steps, '<p class="mizzey-cookie-settings">' ), 'FR-016 the checkout has one Cookie settings link, in that footer' );

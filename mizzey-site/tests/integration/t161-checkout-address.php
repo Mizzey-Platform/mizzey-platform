@@ -22,7 +22,7 @@ run(
 			$ok = $ok && $pass;
 		};
 		// The theme's checkout markup is checked whether or not the theme is the active one (fix 17): its parts load here.
-		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'compact-footer', 'cart-page', 'checkout-page' ) as $part ) {
 			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
 		}
 		$good = array(
@@ -323,7 +323,7 @@ run(
 		// A 13 prefix takes the network sentence (line above, ruling of 14 December); a short mobile takes the length one.
 		$refused_phone = CheckoutAddress::submit( array( 'phone' => '10 1699 970', '_mizzey_checkout' => $nonce ) + $good );
 		$check( 400 === $refused_phone['status'] && 'Enter the 10 digits after +20.' === ( $refused_phone['body']['errors']['phone'] ?? '' ), 'phone ruling: an invalid number is refused with the field\'s wording' );
-		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'compact-footer', 'cart-page', 'checkout-page' ) as $part ) {
 			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
 		}
 		CheckoutAddress::submit( array( 'phone' => '+2001016999700', '_mizzey_checkout' => $nonce ) + $good );

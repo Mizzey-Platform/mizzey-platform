@@ -156,11 +156,15 @@ async function exercise( browser, lang, width, place ) {
 			return [ input.hasAttribute( 'aria-invalid' ), input.closest( '.mizzey-field' ).classList.contains( 'is-error' ), line.className, line.textContent === line.dataset.unlistedHint ];
 		} ), [ false, false, 'mizzey-field__helper', true ], 'not listed leaves no district error' );
 		const listed = page.locator( '.mizzey-checkout__district .mizzey-picker__back' );
-		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
+		// A typed district is a plain text field, no combobox, so it has no list to call open or closed; the button that
+		// opens the list says it is closed.
+		const plain = () => box.evaluate( ( node ) => [ 'role', 'aria-haspopup', 'aria-controls', 'aria-expanded' ].filter( ( name ) => node.hasAttribute( name ) ) );
+		assert.deepEqual( await plain(), [], 'the typed field is a plain text field' );
+		assert.deepEqual( [ await listed.getAttribute( 'aria-expanded' ), await listed.getAttribute( 'aria-controls' ) ], [ 'false', 'mizzey-checkout-district-popup' ], 'the way back says its list is closed' );
 		assert.ok( await listed.isVisible() && await page.locator( 'input[name="district_unlisted"]' ).isChecked(), 'the typed field offers the list again' );
 		assert.equal( await box.evaluate( ( node ) => document.activeElement === node ), true, 'the field keeps the focus' );
 		await box.pressSequentially( 'ewfwef' );
-		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false', 'a typed district opens no list' );
+		assert.deepEqual( [ await plain(), await page.evaluate( () => document.querySelector( '#mizzey-checkout-district-popup' ).open ) ], [ [], false ], 'a typed district opens no list' );
 		assert.equal( await box.inputValue(), 'ewfwef' );
 		await page.waitForFunction( () => document.querySelector( '[data-checkout-district-status]' ).textContent.trim() !== '' );
 		await tap( listed );

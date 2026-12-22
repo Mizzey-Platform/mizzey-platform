@@ -72,7 +72,7 @@ ${ select( 'mizzey-checkout-city', 'city', lang === 'ar' ? 'المدينة' : 'C
 <span class="mizzey-field__box">
 <input type="text" class="mizzey-field__control mizzey-picker__control" id="mizzey-checkout-district" name="district" placeholder="Choose a district" data-choose="Choose a district" data-type="Type your district or area" data-picker="">
 <span class="mizzey-picker__chevron" aria-hidden="true">${ ICON }</span><span class="mizzey-field__line" aria-hidden="true"></span>
-<button type="button" class="mizzey-picker__back">Choose from the list</button>
+<button type="button" class="mizzey-picker__back" aria-haspopup="dialog" aria-expanded="false" aria-controls="mizzey-checkout-district-popup">Choose from the list</button>
 ${ popup( 'mizzey-checkout-district', 'District', 'Search districts', NO_DISTRICT, `<li class="mizzey-picker__option" role="option" id="d-0" aria-selected="false" data-value="Maadi" data-search="Maadi|المعادي">Maadi</li>
 <li class="mizzey-picker__option" role="option" id="d-1" aria-selected="false" data-value="Zamalek" data-search="Zamalek|الزمالك">Zamalek</li>
 <li class="mizzey-picker__option mizzey-picker__option--unlisted" role="option" id="d-u" aria-selected="false" data-value="__unlisted" data-unlisted="">My area is not listed</li>` ) }</span>
@@ -564,7 +564,8 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 				await search( tab, DISTRICT ).fill( 'ewfwef' );
 				await tab.locator( '#d-u' ).click();
 				await shut( tab, DISTRICT );
-				assert.equal( await input.getAttribute( 'aria-expanded' ), null, 'a plain text field now' );
+				assert.deepEqual( await input.evaluate( ( node ) => [ 'role', 'aria-haspopup', 'aria-controls', 'aria-expanded' ].map( ( name ) => node.getAttribute( name ) ) ), [ null, null, null, null ], 'a plain text field now' );
+				assert.ok( await tab.getByRole( 'button', { name: 'Choose from the list', expanded: false } ).isVisible(), 'the way back says its list is closed' );
 				assert.equal( await input.inputValue(), 'ewfwef', 'the typed words are the district' );
 				assert.equal( await flag.isChecked(), true );
 				assert.equal( await tab.locator( '.mizzey-checkout__unlisted .mizzey-check' ).isVisible(), false, 'the box is the way without script' );
@@ -591,6 +592,7 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 				await back.click();
 				assert.equal( await flag.isChecked(), false );
 				assert.equal( await input.getAttribute( 'aria-expanded' ), 'true', 'the list opens again' );
+				assert.equal( await back.isVisible(), false, 'the button that said closed is gone while the list is open' );
 				assert.deepEqual( await listed( tab, DISTRICT ), [ 'Maadi', 'Zamalek', 'My area is not listed' ] );
 				assert.equal( ( await tab.locator( '#mizzey-checkout-district-message' ).textContent() ).trim(), '' );
 				await tab.locator( '#d-0' ).click();
