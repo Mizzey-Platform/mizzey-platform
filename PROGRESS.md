@@ -2,7 +2,16 @@
 
 Live status. First action each session: read this, then continue from **Next**.
 
-## Now (3 December 2026)
+## Now (22 December 2026)
+
+- **Stage 3 is mostly merged.** Sign-in and account (068, 069), the cart (072, parts 1 to 4), checkout (074), the
+  PayTabs card method (073, slices 1 to 3), Quick Look (075), in-place navigation (071, slices 1 to 3, now also for
+  staff with the toolbar), the emails and the invoice (077), staff sign-in (078), the ERP stock exchange on our side
+  (079), checkout that never waits on the courier (080), the orders admin (084, #679), the drawn busy buttons and the
+  storefront text check that reads strings (#683). D-41 to D-46 record the rulings.
+- **Staging:** the last staging release is v0.1.50 (3 December). None of the Stage 3 work after it is on staging yet.
+
+## Now (3 December 2026): history
 
 - **Staging runs v0.1.50** (3 December): the shop front never shows a stock number (#600) and each category has its
   own menu picture (#601), both seen in English and Arabic. Backup `20261203-180255-before-v0.1.50`; check 6 of 6;
@@ -51,7 +60,14 @@ Live status. First action each session: read this, then continue from **Next**.
   the home page (#566). Staging runs v0.1.31 with staging-only sample content (home page, menus, strip, logo); the
   logo files sit on the server, not in this repository.
 
-## Next (3 December 2026)
+## Next (22 December 2026)
+
+1. Finish Stage 3: save for later (076), the baseline scenario fixes and the remaining scenario failures.
+2. The Stage 3 staging release.
+3. Stage 4: the payment sandbox on staging, the courier proof, SEO, and analytics last.
+4. The full regression across the four stages.
+
+## Next (3 December 2026): history
 
 1. 068 slice 1 to a PR, then slices 2 to 5, one at a time, each checked against its board.
 2. The owner's review of #605 (launch security), then its slices; the server list only with his OK each time.
