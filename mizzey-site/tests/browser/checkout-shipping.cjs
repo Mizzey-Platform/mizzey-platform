@@ -60,6 +60,13 @@ async function exercise( browser, lang, width ) {
 	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
+	// The keys pressed in the code field and what came of them, told with a step that fails.
+	await page.addInitScript( () => {
+		window.pressed = [];
+		for ( const type of [ 'keydown', 'keyup', 'submit', 'focusin', 'input' ] ) {
+			addEventListener( type, ( event ) => window.pressed.push( [ Math.round( performance.now() ), type, event.key ?? '', event.target.name || event.target.className || event.target.nodeName, event.target.value ?? event.target.elements?.coupon_code?.value ?? '', event.target.querySelector?.( '.mizzey-cart__code-apply' )?.getAttribute( 'aria-busy' ) ?? '' ].join( ' ' ) ), true );
+		}
+	} );
 	const errors = [];
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
@@ -156,7 +163,7 @@ async function exercise( browser, lang, width ) {
 		assert.deepEqual( errors, [] );
 	} catch ( error ) {
 		const code = await page.evaluate( () => [ ...document.querySelectorAll( 'input[name="coupon_code"]' ) ].map( ( i ) => ( { value: i.value, shown: i.getClientRects().length > 0, form: i.form?.innerText.slice( 0, 160 ), busy: i.form?.querySelector( 'button' )?.getAttribute( 'aria-busy' ) } ) ) ).catch( String );
-		console.error( JSON.stringify( { at: Date.now() - from, errors, code, focus: await page.evaluate( () => document.activeElement?.outerHTML.slice( 0, 160 ) ).catch( String ), asked: asked.slice( -12 ).map( ( a ) => `${ a.line }: ${ a.end }` ) }, null, 1 ) );
+		console.error( JSON.stringify( { at: Date.now() - from, errors, code, focus: await page.evaluate( () => document.activeElement?.outerHTML.slice( 0, 160 ) ).catch( String ), pressed: await page.evaluate( () => window.pressed.slice( -30 ) ).catch( String ), asked: asked.slice( -12 ).map( ( a ) => `${ a.line }: ${ a.end }` ) }, null, 1 ) );
 		throw error;
 	} finally {
 		await context.close();
