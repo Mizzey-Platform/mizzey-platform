@@ -2714,7 +2714,7 @@ change no fee, stage or date.
 
 ## 2026-12-22 - D-48: a Change Request the owner releases may be built before its paperwork
 
-**Status: proposed for the owner's approval; it takes effect when its pull request merges.** It amends M-1 of the
+**Status: approved by the owner on 22 December 2026.** It amends M-1 of the
 constitution (version 2.1.0). It adds no register row and changes no fee, stage or date.
 
 | Question | Ruling or decision |
