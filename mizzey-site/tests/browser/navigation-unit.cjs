@@ -301,22 +301,6 @@ test( 'a quiet refresh does not take over a pending change', async ( t ) => {
 	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
 } );
 
-test( 'a quiet refresh is dropped once the page changed its own address (an option cleared), and kept for a part of it', async ( t ) => {
-	for ( const [ now, shows ] of [ [ 'https://store.test/product/', 0 ], [ 'https://store.test/product/?attribute_flavour=Vanilla#reviews', 1 ] ] ) {
-		const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
-		f.location.href = 'https://store.test/product/?attribute_flavour=Vanilla';
-		let answer;
-		const done = f.router.go( f.location.href, { quiet: true, push: false, given: new Promise( ( resolve ) => { answer = resolve; } ) } );
-		await pause( 5 );
-		f.location.href = now;
-		answer( { status: 200 } );
-		await done;
-		assert.equal( f.commits.length, shows, now );
-		assert.equal( f.html.dataset.navigationState, 'ready' );
-		assert.deepEqual( f.assigned, [] );
-	}
-} );
-
 test( 'a quiet refresh that fails reloads the page, but never one typed in', async ( t ) => {
 	for ( const typed of [ false, true ] ) {
 		const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
@@ -504,10 +488,10 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 } );
 
 /** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
-async function swapModule( { document = {}, parsed = null, listen = () => {}, config = {} } = {} ) {
+async function swapModule( { document = {}, parsed = null, listen = () => {}, config = {}, at = 'https://store.test/a/' } = {} ) {
 	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
-		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
+		document: page, location: new URL( at ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
 		matchMedia: () => ( { matches: true } ),
 		DOMParser: class { parseFromString() { return parsed; } },
 	} );
@@ -527,10 +511,10 @@ async function swapModule( { document = {}, parsed = null, listen = () => {}, co
 
 test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and a page shown again do not hold it', async () => {
 	const field = ( inside, value = '' ) => { const el = { inside, value, defaultValue: '', closest: ( selector ) => ( selector.includes( 'input' ) ? el : null ) }; return el; };
-	const kept = async ( { before = [], active = null, then = () => {} } ) => {
+	const kept = async ( { before = [], active = null, then = () => {}, at } ) => {
 		const heard = {};
 		const region = { querySelectorAll: () => before, contains: ( el ) => !! el?.inside };
-		const module = await swapModule( { listen: ( name, callback ) => ( heard[ name ] = callback ), document: { activeElement: active, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		const module = await swapModule( { at, listen: ( name, callback ) => ( heard[ name ] = callback ), document: { activeElement: active, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
 		then( heard );
 		const fetched = { scripts: [], querySelector: () => ( {} ), querySelectorAll: () => [] };
 		let replaced = false;
@@ -540,6 +524,8 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 	};
 	assert.equal( await kept( { then: ( heard ) => heard.input( { target: field( true ) } ) } ), true, 'typed in' );
 	assert.equal( await kept( { active: field( true ) } ), true, 'a field has the focus' );
+	assert.equal( await kept( { at: 'https://store.test/a/?attribute_size=20' } ), true, 'an option chosen since' );
+	assert.equal( await kept( { at: 'https://store.test/a/#reviews' } ), false, 'a part of the page gone to' );
 	assert.equal( await kept( { before: [ field( true, 'sara@' ) ] } ), true, 'typed before the script loaded' );
 	assert.equal( await kept( { before: [ field( true ) ] } ), false, 'nothing typed' );
 	assert.equal( await kept( { active: field( false ), then: ( heard ) => heard.input( { target: field( false ) } ) } ), false, 'the header search' );

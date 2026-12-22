@@ -323,7 +323,8 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
 	await styles( doc );
-	if ( ! current() || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
+	// A quiet refresh is dropped too once the page changed its own address meanwhile (an option chosen or cleared).
+	if ( ! current() || ( quiet && ( url.search !== location.search || router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
 	// A quiet refresh keeps the shopper where they have scrolled to by now (read first: the emptied islands shorten the page).
 	if ( quiet ) { scroll = scrollY; }
 	emit( 'before-leave', { root: old, url: location.href } );
