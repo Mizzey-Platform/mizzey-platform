@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Accounts;
 
+use MizzeySite\Security\StaffActivityLog;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -19,7 +21,9 @@ defined('ABSPATH') || exit;
  * - returnTo(): the return address the card was opened with, checked to be on this site; empty otherwise. WooCommerce
  *   checks it again (wp_validate_redirect) when it redirects after a sign-in or a registration;
  * - mayViewOrder(): whether the signed-in shopper may open an order (WooCommerce's own `view_order` capability). Another
- *   account's order and one that does not exist get the same answer.
+ *   account's order and one that does not exist get the same answer;
+ * - logoutUrl() and afterSignOut(): a customer signs out through the store's own address, never the staff sign-in page's,
+ *   and lands on the home page in their language (specs/069, FR-013).
  *
  * Register ids: AUTH-01. See specs/068-email-code-sign-in.
  */
@@ -27,6 +31,34 @@ final class AccountAccess
 {
     /** The account endpoints that are the card's own pages, not pages that need sign-in. */
     private const OPEN = ['', 'lost-password', 'customer-logout'];
+
+    public static function register(): void
+    {
+        // After CoreX (20), which writes the staff sign-in address into every sign-out link.
+        add_filter('logout_url', [self::class, 'logoutUrl'], 30);
+        add_filter('woocommerce_logout_default_redirect_url', [self::class, 'afterSignOut']);
+    }
+
+    /**
+     * WordPress signs out on its sign-in page, whose address is private to staff: a customer's link is My Account's.
+     *
+     * @param mixed $url
+     * @return mixed
+     */
+    public static function logoutUrl($url)
+    {
+        $user = wp_get_current_user();
+        if ($user->ID <= 0 || StaffActivityLog::isStaff($user) || ! function_exists('wc_get_account_endpoint_url')) {
+            return $url;
+        }
+
+        return wc_get_account_endpoint_url('customer-logout');
+    }
+
+    public static function afterSignOut(): string
+    {
+        return (string) apply_filters('wpml_home_url', home_url('/'));
+    }
 
     public static function protectedPage(): string
     {
