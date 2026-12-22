@@ -348,6 +348,7 @@ run(
 		$check( EmailCap::closed( EmailCap::SIGNUP ) && null !== PendingRegistration::held( $lastmail ) && str_contains( $last_step['body'], CodeStep::NONCE ) && 0 === preg_match( '/data-mizzey-code-notice="busy"/', $last_step['body'] ), 'the sign-up that takes the last allowance of the cap does not read busy' );
 		PendingRegistration::forget( $lastmail );
 		EmailCode::forgetAddress( $lastmail );
+		foreach ( array( 'icons', 'components', 'account' ) as $part ) { require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php"; } // the runner skips the theme
 		$card = \MizzeySite\Theme\Account\code_card( array( 'view' => 'expired', 'notice' => 'busy', 'wait' => 0, 'typed' => '', 'masked' => 'x', 'locked' => 0, 'tries' => 0 ), false );
 		$check( str_contains( $card, esc_html( $busy ) ) && ! str_contains( $card, esc_html( CodeStep::noticeMessage( 'expired' ) ) ), 'N7 a busy notice is not hidden behind an expired code' );
 		$empty();
