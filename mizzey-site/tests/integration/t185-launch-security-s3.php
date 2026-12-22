@@ -193,7 +193,7 @@ run(
 		$said  = static function ( string $state, string $name ) use ( &$alerts ): int {
 			return count( array_filter( $alerts, static fn ( array $a ): bool => 'limit' === $a['kind'] && EmailCap::where( $state, $name ) === $a['where'] ) );
 		};
-		$kept  = static fn ( string $name ): int => RefusalLog::ready() ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . RefusalLog::table() . ' WHERE limit_name = %s', $name ) ) : 0; // phpcs:ignore WordPress.DB
+		$kept  = static fn ( string $name ): int => RefusalLog::ready() ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(SUM(refusals), 0) FROM ' . RefusalLog::table() . ' WHERE limit_name = %s', $name ) ) : 0; // phpcs:ignore WordPress.DB
 		Monitoring::$sink = static function ( array $entry ) use ( &$alerts ): void {
 			$alerts[] = $entry;
 		};
@@ -206,7 +206,7 @@ run(
 		$before = $kept( EmailCap::LIMIT );
 		$check( ! EmailCap::take() && EmailCap::refused() && 1 === $said( 'reached', EmailCap::LIMIT ), 'K-1 past the cap the next email is refused, and staff are alerted that the cap was reached' );
 		$check( 300 === EmailCap::verdict()->retryAfter, 'a refused email waits a flat 300 seconds, whatever is left of the window' );
-		$check( ! EmailCap::open() && $kept( EmailCap::LIMIT ) >= $before + 2, 'a refused take and a refused check are both kept in the refusal record' );
+		$check( ! EmailCap::open() && $before + 2 === $kept( EmailCap::LIMIT ), 'a refused take and a refused check are both kept in the refusal record' );
 		$check( 1 === $said( 'reached', EmailCap::LIMIT ), 'the reached alert and its log line stay quiet for the hour' );
 		$check( EmailCap::open( EmailCap::SIGNUP ), 'one cap full does not close the other' );
 		$fill( EmailCap::SIGNUP, 2 );
@@ -235,7 +235,8 @@ run(
 		$check( EmailCap::open() && EmailCap::open( EmailCap::SIGNUP ), 'K-1 once the window starts again an email is served' );
 
 		// A closed cap never lets one network fill the holds table: the network is counted before the cap is asked, so
-		// past PER_NETWORK hold() writes nothing (second review, finding 1).
+		// past PER_NETWORK hold() writes nothing (second review, finding 1). The request that reaches PER_NETWORK is itself
+		// refused by the cap, and the network is spent by then, so it writes none either.
 		$fill( EmailCap::SIGNUP, 2 );
 		$flood_net              = sprintf( '2001:4860:%x:%x', wp_rand( 1, 65535 ), wp_rand( 1, 65535 ) );
 		$_SERVER['REMOTE_ADDR'] = $flood_net . '::7';
@@ -247,7 +248,7 @@ run(
 			$answer    = PendingRegistration::hold( array( 'email' => $address, 'password' => 'Pw1-' . wp_generate_password( 18, false ), 'first_name' => 'Flood', 'last_name' => 'Test' ) );
 			$holds    += is_string( $answer ) && null !== PendingRegistration::held( $address ) ? 1 : 0;
 		}
-		$check( EmailCode::PER_NETWORK === $holds && null === PendingRegistration::held( (string) end( $flooded ) ), 'with the sign-up cap closed one network writes no hold past PER_NETWORK (' . $holds . ' holds for ' . count( $flooded ) . ' requests, ' . EmailCode::PER_NETWORK . ' allowed)' );
+		$check( EmailCode::PER_NETWORK - 1 === $holds && null === PendingRegistration::held( (string) end( $flooded ) ), 'with the sign-up cap closed one network writes no hold past PER_NETWORK (' . $holds . ' holds for ' . count( $flooded ) . ' requests, ' . ( EmailCode::PER_NETWORK - 1 ) . ' expected)' );
 		foreach ( $flooded as $address ) {
 			PendingRegistration::forget( $address );
 			EmailCode::forgetAddress( $address );
@@ -326,6 +327,27 @@ run(
 		$check( null !== PendingRegistration::held( $heldmail ) && 1 === preg_match( '/data-mizzey-code-notice="busy"/', $other_step['body'] ) && ! str_contains( $other_step['body'], esc_html( CodeStep::noticeMessage( 'sent' ) ) ), 'past the cap an address with another browser\'s live hold reads busy, the same as a fresh address' );
 		PendingRegistration::forget( $heldmail );
 		EmailCode::forgetAddress( $heldmail );
+		// The sign-up that takes the cap's last allowance was sent its code, so it does not read busy.
+		$fill( EmailCap::SIGNUP, 1 );
+		$lastmail = $tag . 'last@example.invalid';
+		$register = two_factor_http( 'GET', add_query_arg( 'tab', 'register', $account ) );
+		$posted   = two_factor_http(
+			'POST',
+			$account,
+			array_merge(
+				$parts,
+				array(
+					'email'                      => $lastmail,
+					'woocommerce-register-nonce' => two_factor_field( $register['body'], 'woocommerce-register-nonce' ),
+					'mizzey_signup_token'        => SignupCheck::issue( 'account', time() - 10 ),
+				)
+			),
+			sign_in_jar( $register['cookies'] )
+		);
+		$last_step = '' === $posted['location'] ? $posted : two_factor_http( 'GET', $posted['location'], array(), sign_in_jar( $posted['cookies'] ) );
+		$check( EmailCap::closed( EmailCap::SIGNUP ) && null !== PendingRegistration::held( $lastmail ) && str_contains( $last_step['body'], CodeStep::NONCE ) && 0 === preg_match( '/data-mizzey-code-notice="busy"/', $last_step['body'] ), 'the sign-up that takes the last allowance of the cap does not read busy' );
+		PendingRegistration::forget( $lastmail );
+		EmailCode::forgetAddress( $lastmail );
 		$card = \MizzeySite\Theme\Account\code_card( array( 'view' => 'expired', 'notice' => 'busy', 'wait' => 0, 'typed' => '', 'masked' => 'x', 'locked' => 0, 'tries' => 0 ), false );
 		$check( str_contains( $card, esc_html( $busy ) ) && ! str_contains( $card, esc_html( CodeStep::noticeMessage( 'expired' ) ) ), 'N7 a busy notice is not hidden behind an expired code' );
 		$empty();

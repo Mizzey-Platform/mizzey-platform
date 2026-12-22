@@ -194,7 +194,8 @@ class Fr004EmailCap(unittest.TestCase):
         self.assertEqual(2, recovery.count("VisitorAddress::network($address)"))
 
     def test_fr004_a_sign_up_past_the_cap_reads_busy_with_or_without_a_live_hold(self) -> None:
-        self.assertIn("EmailCap::closed(EmailCap::SIGNUP)", source("src/Accounts/CodeStep.php"))
+        self.assertRegex(source("src/Accounts/CodeStep.php"),
+                         r"(?s)\$closed\s*= EmailCap::closed\(EmailCap::SIGNUP\);\s*\$token\s*= PendingRegistration::hold\(.*EmailCap::refused\(\) \|\| \$closed")
         self.assertRegex(source("src/Security/EmailCap.php"),
                          r"function closed\(string \$limit = self::LIMIT\): bool\s*\{\s*return ! Limiter::check\(\$limit\)->allowed;")
 

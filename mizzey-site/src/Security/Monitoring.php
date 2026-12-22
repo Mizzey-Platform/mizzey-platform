@@ -248,7 +248,7 @@ final class Monitoring
             'fatal'       => __('The site hit a fatal error', 'mizzey-site'),
             'scheduled'   => __('A scheduled task failed', 'mizzey-site'),
             'integration' => __('An integration reported an error', 'mizzey-site'),
-            'limit'       => __('A store limit was reached', 'mizzey-site'),
+            'limit'       => __('A store limit needs attention', 'mizzey-site'),
         ];
         \Corex\Boot::app()->container()->make(\Corex\Notifications\NotificationService::class)->publish(\Corex\Notifications\Notification::create(
             type: self::TYPE . '.' . $entry['kind'],

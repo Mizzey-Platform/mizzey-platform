@@ -98,6 +98,8 @@ final class CodeStep
         $name    = trim($names['first'] . ' ' . $names['last']);
         $phone   = '';
         $step    = self::step();
+        // Asked before hold(), so the request that takes the cap's last allowance still reads as sent.
+        $closed  = EmailCap::closed(EmailCap::SIGNUP);
         $token   = PendingRegistration::hold([
             'email'      => $address,
             'password'   => is_string($password) ? $password : '',
@@ -121,7 +123,7 @@ final class CodeStep
             'at'     => EmailCode::now(),
             'return' => $return,
             'kept'   => ['email' => $address, 'name' => $name, 'first' => $names['first'], 'last' => $names['last'], 'phone' => $phone, 'consent' => $consent],
-        ] + (EmailCap::refused() || EmailCap::closed(EmailCap::SIGNUP) ? ['notice' => ['kind' => 'busy']] : []));
+        ] + (EmailCap::refused() || $closed ? ['notice' => ['kind' => 'busy']] : []));
         wp_safe_redirect(self::url($return));
         exit;
     }

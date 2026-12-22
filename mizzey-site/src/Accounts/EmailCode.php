@@ -27,8 +27,9 @@ defined('ABSPATH') || exit;
  *   code for an address and purpose works: issuing one replaces the record.
  * - Five wrong codes end the code and lock the address for 15 minutes: no code is checked and none is sent until then.
  * - A new code waits 60 seconds after the last, unless the last has expired. An address gets at most 5 codes an hour
- *   and a network address may ask for at most 10 in 15 minutes. A refused request is not counted, and the callers
- *   answer it exactly as a sent one, so the answer says nothing about an address.
+ *   and a network address may ask for at most 10 in 15 minutes. A request refused for its address is
+ *   not counted, and the callers answer it exactly as a sent one, so the answer says nothing about an address. A
+ *   request the store-wide cap refuses (EmailCap) still counts against its network, and is answered as refused.
  * - The code leaves only through the `mizzey_email_code_issued` action, which the code email (slice 2) answers. It is
  *   never logged, written to an order note, or sent to analytics.
  *
@@ -279,6 +280,7 @@ final class EmailCode
     /** Forgets a network address's request count. For the scenarios. */
     public static function forgetNetwork(string $network): void
     {
+        $network = VisitorAddress::network($network);
         WindowCounter::forget(self::key('network', $network));
         WindowCounter::forget(self::key('lookup', $network));
     }

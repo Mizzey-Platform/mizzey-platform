@@ -12,7 +12,7 @@ defined('ABSPATH') || exit;
 
 /**
  * The store-wide caps on the emails a request can make the store send (spec 070, FR-004), split by who asks so one
- * host cannot close them for the whole store (the owner's ruling of 22 December 2026):
+ * host cannot close them for the whole store (decided on 22 December 2026):
  *
  * - `email_sends_signup` (200 an hour): sign-up codes, asked by visitors with no account;
  * - `email_sends` (300 an hour): sign-in links and email change codes, which only reach accounts and are already bound
