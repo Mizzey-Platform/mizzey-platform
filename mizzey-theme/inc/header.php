@@ -24,7 +24,8 @@
  *
  * The phone header takes the form the board gives each page: the home page and the not-found page carry the search
  * row and the chips ("home"); a product, the cart and checkout carry a search control instead of the row ("compact"),
- * and no tab bar, because their action bar takes its place; every other page carries the search row ("listing").
+ * and no tab bar, because their action bar takes its place (the empty cart
+ * has it); every other page carries the search row ("listing").
  *
  * Behaviour is in assets/js/header.js (store `mizzey/header`), the drawer's opening, modal focus and return in
  * assets/js/ui.js (store `mizzey/ui`); the look in assets/css/header.css.
