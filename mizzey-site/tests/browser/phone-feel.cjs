@@ -599,7 +599,8 @@ async function cart( lang ) {
 	await press( page, more );
 	await page.waitForTimeout( 200 );
 	const cap = await page.evaluate( ( r ) => ( document.querySelector( r ).closest( '.mizzey-buy__form, .mizzey-card-picker, .mizzey-minicart__main' ).querySelector( '.mizzey-limit.is-shown' ) || {} ).textContent?.trim(), root );
-	check( cap === L.limit && limit.value === '12' && ( await number( page, qty ) ) === '12', `1 ${ where } cart: held to the stock it stops at 12, and + pressed there says so (${ limit.value }, ${ cap })` );
+	// The cart's own words (msgctxt cart, mini-cart.php).
+	check( cap === L.cartLimit && limit.value === '12' && ( await number( page, qty ) ) === '12', `1 ${ where } cart: held to the stock it stops at 12, and + pressed there says so (${ limit.value }, ${ cap })` );
 	const look = await page.evaluate( ( b ) => { const s = getComputedStyle( document.querySelector( b ) ); return [ s.backgroundColor, document.querySelector( b ).getAttribute( 'aria-disabled' ), document.querySelector( b ).disabled ]; }, more );
 	check( requests.length === 0 && look[ 1 ] === 'true' && look[ 2 ] === false && look[ 0 ] === 'rgb(238, 241, 250)', `1 ${ where } cart: at the limit + is off to look at, asks nothing, and can be pressed (${ J( look ) })` );
 	const line = () => page.evaluate( ( r ) => { const c = document.querySelector( r ).closest( '.mizzey-minicart__main' ).querySelector( '.mizzey-limit' ); return [ c.textContent.trim(), Math.round( c.getBoundingClientRect().height ) ]; }, root );
@@ -610,7 +611,7 @@ async function cart( lang ) {
 	await page.waitForTimeout( 600 );
 	release();
 	const gone = await line();
-	check( stays[ 0 ] === L.limit && stays[ 1 ] >= 18 && figure === '1' && gone[ 0 ] === '' && gone[ 1 ] === 0, `1 ${ where } cart: the line stays, with no number, and goes when the number goes down (${ J( [ stays, figure, gone ] ) })` );
+	check( stays[ 0 ] === L.cartLimit && stays[ 1 ] >= 18 && figure === '1' && gone[ 0 ] === '' && gone[ 1 ] === 0, `1 ${ where } cart: the line stays, with no number, and goes when the number goes down (${ J( [ stays, figure, gone ] ) })` );
 	check( page.errors.length === 0, `1 ${ where } cart: no script error (${ page.errors.join( '; ' ) })` );
 	await ctx.close();
 }
