@@ -136,7 +136,7 @@ final class CodeEmail extends \WC_Email
             . Layout::heading($language, $heading)
             . Layout::text($language, self::lead($purpose), 'lead', 12, 0, 0)
             . sprintf('<div class="mz-box" dir="ltr" style="margin-top:24px;padding:20px 8px;border-radius:16px;background:%s;text-align:center;unicode-bidi:isolate;">', Layout::QUIET)
-            . sprintf('<span class="mz-code" style="font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:40px;line-height:48px;font-weight:900;letter-spacing:.3em;margin-inline-end:-.3em;color:%s;font-variant-numeric:tabular-nums;-webkit-user-select:all;user-select:all;">%s</span></div>', Layout::INDIGO, esc_html($code))
+            . sprintf('<span class="mz-code" style="white-space:nowrap;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:32px;line-height:40px;font-weight:900;letter-spacing:.3em;margin-inline-end:-.3em;color:%s;font-variant-numeric:tabular-nums;-webkit-user-select:all;user-select:all;">%s</span></div>', Layout::INDIGO, esc_html($code))
             . Layout::text($language, self::lifetime($seconds), 'small', 16, 0, 0)
             . Layout::text($language, self::ignore(), 'small', 12, 0, 0);
 

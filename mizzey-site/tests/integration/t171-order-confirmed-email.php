@@ -76,7 +76,7 @@ run(
 			$subject = '' === (string) $email->get_option( 'subject', '' ) ? $email->format_string( $email->get_default_subject() ) : $email->get_subject();
 			$check( $subject === (string) ( $sent[0]['subject'] ?? '' ), 'the subject is WooCommerce\'s own (' . $subject . ')' );
 		}
-		foreach ( array( 'Your order is confirmed.', 'Cash on delivery', 'Quantity 2', 'Total', '<span dir="ltr">' . $order->get_order_number() . '</span>' ) as $part ) {
+		foreach ( array( 'Your order is confirmed.', 'Cash on delivery', 'Quantity 2', 'Total', '<span dir="ltr" style="white-space:nowrap;">' . $order->get_order_number() . '</span>' ) as $part ) {
 			$check( str_contains( $html, $part ), 'the email says ' . $part );
 		}
 		$check( ! preg_match( '/\bpaid\b/i', wp_strip_all_tags( $html ) ), 'a cash order is never called paid' );
