@@ -41,7 +41,7 @@ $door = 'https://store.test/private-door/';
 $who = ['guest' => new WP_User(0), 'customer' => new WP_User(7, ['read']), 'staff' => new WP_User(3, ['edit_shop_orders'])];
 $out = [];
 foreach ($who as $name => $GLOBALS['me']) {
-    $out['address'][$name] = [Door::address($door . '?redirect_to=x&reauth=1'), Door::address('https://store.test/wp-login.php')];
+    $out['address'][$name] = [Door::address($door . '?redirect_to=x&reauth=1'), Door::address('https://store.test/wp-login.php'), Door::address($door . '?redirect_to=options.php%3Fx%3Dwp-login.php')];
 }
 $GLOBALS['me'] = $who['guest'];
 $GLOBALS['pagenow'] = 'wp-login.php';
@@ -53,7 +53,7 @@ $send = static function (string $to, bool $protected = true) use ($door): string
     Door::asked($to);
     return Door::redirect($core);
 };
-$asked = ['https://store.test/shop/?x=wp-login.php', '/wp-login.php', 'https://store.test/wp-login.php?removed_item=1', 'https://store.test/cart/'];
+$asked = ['https://store.test/shop/?x=wp-login.php', '/wp-login.php', 'https://store.test/wp-login.php?removed_item=1', 'https://store.test/cart/', '/wp-login.php?x=wp-login.php'];
 $out['redirect'] = array_map($send, $asked);
 $out['unprotected'] = $send('/wp-login.php', false);
 $GLOBALS['me'] = $who['staff'];
@@ -63,6 +63,9 @@ Door::step(null, null, new WP_REST_Request('/wp-2fa-methods/v1/login/validate'))
 $out['second_step'] = Door::address($door);
 Door::step(null, null, new WP_REST_Request('/wc/store/v1/cart'));
 $out['other_route'] = Door::address($door);
+Door::step(null, null, new WP_REST_Request('/wp-2fa-methods/v1/login/validate'));
+Door::stepped(null);
+$out['after_step'] = Door::address($door);
 $reset = $door . '?login=l%40x&key=K3y%2B1&action=rp&wp_lang=en_US';
 $confirm = $door . '?action=confirmaction&request_id=12&confirm_key=k3y';
 $out['letters'] = ['customer' => Door::letterLink($reset, $who['customer'], 'ar'), 'staff' => Door::letterLink($reset, $who['staff'], 'en'), 'confirm' => Door::letterLink($confirm, $who['customer'], 'en'), 'no_account' => Door::letterLink($confirm, null, 'ar'), 'confirm_staff' => Door::letterLink($confirm, $who['staff'], 'en'), 'unknown' => Door::letterLink($door, $who['customer'], 'en')];
@@ -88,20 +91,20 @@ class PrivateDoor(unittest.TestCase):
 
     def test_only_staff_are_given_the_private_address(self) -> None:
         public = "https://store.test/wp-login.php"
-        self.assertEqual([ACCOUNT, public], self.out["address"]["guest"])
-        self.assertEqual([ACCOUNT, public], self.out["address"]["customer"])
-        self.assertEqual(["https://store.test/private-door/?redirect_to=x&reauth=1", public], self.out["address"]["staff"])
+        self.assertEqual([ACCOUNT, public, ACCOUNT], self.out["address"]["guest"])
+        self.assertEqual([ACCOUNT, public, ACCOUNT], self.out["address"]["customer"])
+        self.assertEqual(["https://store.test/private-door/?redirect_to=x&reauth=1", public], self.out["address"]["staff"][:2])
         self.assertEqual("https://store.test/private-door/", self.out["on_the_door"], "the sign-in page's own links stay")
 
     def test_no_redirect_of_a_visitor_leads_to_the_private_address(self) -> None:
-        self.assertEqual(["https://store.test/shop/?x=wp-login.php", ACCOUNT, ACCOUNT, "https://store.test/cart/"], self.out["redirect"])
+        self.assertEqual(["https://store.test/shop/?x=wp-login.php", ACCOUNT, ACCOUNT, "https://store.test/cart/", ACCOUNT], self.out["redirect"])
         self.assertEqual("/wp-login.php", self.out["unprotected"], "without the protection nothing changes")
 
     def test_staff_still_reach_the_sign_in_page(self) -> None:
         door = "https://store.test/private-door/?"
-        self.assertEqual(["https://store.test/shop/?x=wp-login.php", door, door + "removed_item=1", "https://store.test/cart/"], self.out["redirect_staff"])
+        self.assertEqual(["https://store.test/shop/?x=wp-login.php", door, door + "removed_item=1", "https://store.test/cart/", door + "x=wp-login.php"], self.out["redirect_staff"])
         self.assertEqual("https://store.test/private-door/", self.out["second_step"], "a lock at the second step leads back to it")
-        self.assertEqual(ACCOUNT, self.out["other_route"])
+        self.assertEqual([ACCOUNT, ACCOUNT], [self.out["other_route"], self.out["after_step"]])
 
     def test_a_customers_letters_lead_to_my_account_and_staff_keep_wordpress_s(self) -> None:
         letters = self.out["letters"]

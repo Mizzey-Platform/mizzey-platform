@@ -200,7 +200,7 @@ run(
 				$seen = two_factor_http( 'GET', $page, array(), $cookies );
 				$check( 200 === $seen['status'] && '' !== $seen['body'] && false === strpos( $seen['body'], 'corex-login' ), "FR-001 $who's page never carries the staff address ($page)" );
 			}
-			foreach ( array( '/wp-admin/', '/wp-admin/options.php', '/shop?x=wp-login.php', '/index.php?x=wp-login.php' ) as $path ) {
+			foreach ( array( '/wp-admin/', '/wp-admin/options.php', '/wp-admin/options.php?x=wp-login.php', '/shop?x=wp-login.php', '/index.php?x=wp-login.php' ) as $path ) {
 				$sent = two_factor_http( 'GET', home_url( $path ), array(), $cookies );
 				$check( $sent['status'] > 0 && false === strpos( $sent['location'] . $sent['body'], 'corex-login' ), "FR-001 $who who asks for $path is never sent to the staff address ({$sent['status']} {$sent['location']})" );
 				$next = '' === $sent['location'] ? array( 'location' => '' ) : two_factor_http( 'GET', $sent['location'], array(), $cookies );

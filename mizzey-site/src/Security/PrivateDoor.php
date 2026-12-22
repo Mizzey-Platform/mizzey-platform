@@ -13,9 +13,8 @@ use MizzeySite\Signups\Welcome;
 defined('ABSPATH') || exit;
 
 /**
- * The staff sign-in page has a private address (CoreX's login protection), which hides it only while no page, redirect
- * or letter tells it. CoreX writes it wherever WordPress builds a sign-in address, so here everyone but staff is given
- * the store's own page instead:
+ * The staff sign-in page's own address (CoreX's login protection) is told to staff only. CoreX writes it wherever
+ * WordPress builds a sign-in address, so here everyone but staff is given the store's own page instead:
  *
  * - the sign-in and registration addresses are My Account's: on every page, and in the redirect of a visitor who asks
  *   for the administration (options.php signed out, or with a customer's cookie);
@@ -45,6 +44,7 @@ final class PrivateDoor
         add_filter('wp_redirect', [self::class, 'asked'], 19);
         add_filter('wp_redirect', [self::class, 'redirect'], 21);
         add_filter('rest_request_before_callbacks', [self::class, 'step'], 10, 3);
+        add_filter('rest_request_after_callbacks', [self::class, 'stepped'], 10, 1);
         add_action('template_redirect', [self::class, 'confirm'], 5);
     }
 
@@ -54,7 +54,7 @@ final class PrivateDoor
      */
     public static function address($url)
     {
-        $public = ! is_string($url) || str_contains($url, self::LOGIN);
+        $public = ! is_string($url) || self::isDoor($url);
         if ($public || self::$onStep || self::LOGIN === ($GLOBALS['pagenow'] ?? '') || (defined('WP_CLI') && WP_CLI) || StaffActivityLog::isStaff(wp_get_current_user())) {
             return $url;
         }
@@ -88,7 +88,7 @@ final class PrivateDoor
         if (! is_string($asked) || $url === $asked || ! str_contains($asked, self::LOGIN)) {
             return $url;
         }
-        if (self::LOGIN !== basename((string) wp_parse_url($asked, PHP_URL_PATH))) {
+        if (! self::isDoor($asked)) {
             return $asked;
         }
 
@@ -107,6 +107,17 @@ final class PrivateDoor
     public static function step($answer, $handler, $request)
     {
         self::$onStep = $request instanceof \WP_REST_Request && self::STEP === $request->get_route();
+
+        return $answer;
+    }
+
+    /**
+     * @param mixed $answer
+     * @return mixed
+     */
+    public static function stepped($answer)
+    {
+        self::$onStep = false;
 
         return $answer;
     }
@@ -157,6 +168,12 @@ final class PrivateDoor
         );
         wp_safe_redirect(self::account());
         exit;
+    }
+
+    /** Whether an address is WordPress's own sign-in page; one that only mentions it in its query is not. */
+    private static function isDoor(string $url): bool
+    {
+        return self::LOGIN === basename((string) wp_parse_url($url, PHP_URL_PATH));
     }
 
     /** My Account's address, in a language or in the request's. */
