@@ -286,9 +286,11 @@ function marks( doc ) {
 	}
 }
 
-// A quiet refresh never replaces a form in use, nor does its failure reload it (router.js): typed in since the page was
-// shown, or a field has the focus.
-addEventListener( 'input', () => ( router.typed = true ), true );
+// A quiet refresh never replaces a region whose form is in use: typed in since the page was shown (before this loaded
+// too), or a field has the focus. One typed in is not reloaded either when the refresh fails (router.js). The header's
+// fields stay through a change, so they never hold it.
+router.typed = [ ...mainOf( document )?.querySelectorAll( 'input[type="text"], input[type="email"], input[type="tel"], textarea' ) || [] ].some( ( field ) => field.value !== field.defaultValue );
+addEventListener( 'input', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target ) ), true );
 addEventListener( 'pageshow', () => ( router.typed = false ) );
 
 /**
@@ -300,7 +302,7 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
 	await styles( doc );
-	if ( ! current() || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) || document.activeElement?.closest?.( 'input, select, textarea' ) ) ) ) { return null; }
+	if ( ! current() || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
 	emit( 'before-leave', { root: old, url: location.href } );
 	commit();
 	unmountAll();

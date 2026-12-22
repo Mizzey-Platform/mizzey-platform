@@ -330,7 +330,7 @@ test( 'only a committed change calls the analytics hook', async ( t ) => {
 test( 'an abandoned WebKit swap cancels its filled leave animation', async () => {
 	let opacity = 1;
 	let cancelled = 0;
-	const main = { animate( frames, timing ) {
+	const main = { querySelectorAll: () => [], animate( frames, timing ) {
 		if ( timing.fill === 'forwards' ) { opacity = 0; }
 		return { finished: Promise.resolve(), cancel() { cancelled++; opacity = 1; } };
 	} };
@@ -433,16 +433,25 @@ async function swapModule( { document = {}, parsed = null, listen = () => {} } =
 	return module.namespace;
 }
 
-test( 'a quiet refresh leaves a page typed in, or whose field has the focus, as it is', async () => {
-	const field = { closest: ( selector ) => ( selector.includes( 'input' ) ? field : null ) };
-	for ( const [ typed, activeElement ] of [ [ true, null ], [ false, field ] ] ) {
+test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and a page shown again do not hold it', async () => {
+	const field = ( inside, value = '' ) => { const el = { inside, value, defaultValue: '', closest: ( selector ) => ( selector.includes( 'input' ) ? el : null ) }; return el; };
+	const kept = async ( { before = [], active = null, then = () => {} } ) => {
 		const heard = {};
-		const region = { querySelectorAll: () => [], replaceWith() { throw new Error( 'the page was replaced' ); } };
-		const module = await swapModule( { listen: ( name, callback ) => ( heard[ name ] = callback ), document: { activeElement, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
-		typed && heard.input();
+		const region = { querySelectorAll: () => before, contains: ( el ) => !! el?.inside };
+		const module = await swapModule( { listen: ( name, callback ) => ( heard[ name ] = callback ), document: { activeElement: active, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		then( heard );
 		const fetched = { scripts: [], querySelector: () => ( {} ), querySelectorAll: () => [] };
-		assert.equal( await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true, { refresh: true, commit() { throw new Error( 'the change was committed' ); } } ), null );
-	}
+		let replaced = false;
+		// Past the check the swap commits first: stopped there, it has been let through.
+		await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true, { refresh: true, commit() { replaced = true; throw new Error( 'let through' ); } } ).catch( ( error ) => { if ( ! replaced ) { throw error; } } );
+		return ! replaced;
+	};
+	assert.equal( await kept( { then: ( heard ) => heard.input( { target: field( true ) } ) } ), true, 'typed in' );
+	assert.equal( await kept( { active: field( true ) } ), true, 'a field has the focus' );
+	assert.equal( await kept( { before: [ field( true, 'sara@' ) ] } ), true, 'typed before the script loaded' );
+	assert.equal( await kept( { before: [ field( true ) ] } ), false, 'nothing typed' );
+	assert.equal( await kept( { active: field( false ), then: ( heard ) => heard.input( { target: field( false ) } ) } ), false, 'the header search' );
+	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow(); } } ), false, 'shown again by Back' );
 } );
 
 /** The few element features the toolbar reconcile uses. */
