@@ -109,12 +109,19 @@ function loadFeel() {
 		// There before the first sheet opens: the browser's Back must close it.
 		loadMotion().catch( () => {} );
 	}
-	if ( document.querySelector( '.mizzey-buy__stepper, .wp-block-woocommerce-cart' ) ) {
-		import( 'mizzey-theme/stepper' ).catch( () => {} );
-		// A refusal is said at once, whatever the network.
-		import( 'mizzey-theme/toast' ).catch( () => {} );
+	if ( document.querySelector( STEPS ) ) {
+		steppers();
 	}
 }
+
+/* A refusal is said at once, whatever the network. */
+const STEPS = '.mizzey-buy__stepper, .wp-block-woocommerce-cart';
+function steppers() {
+	import( 'mizzey-theme/stepper' ).catch( () => {} );
+	import( 'mizzey-theme/toast' ).catch( () => {} );
+}
+/* A page with steppers reached in place (spec 071) has their scripts at once; a page loaded in full, after loading. */
+( window.inPlaceNavigation ||= [] ).push( ( n ) => n.register( 'steppers', { selector: STEPS, mount: ( root, at ) => at.first || steppers() } ) );
 
 const openers = new WeakMap();
 

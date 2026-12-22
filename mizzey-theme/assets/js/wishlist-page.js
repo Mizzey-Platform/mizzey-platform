@@ -142,6 +142,10 @@ function mount( root ) {
 			credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce() },
 			body: body ? JSON.stringify( body ) : undefined,
+		} ).then( ( r ) => {
+			// A page kept by the in-place navigation (spec 071) must not show the list as it was.
+			r.ok && document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
+			return r;
 		} );
 	}
 

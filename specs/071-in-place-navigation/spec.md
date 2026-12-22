@@ -207,6 +207,45 @@ built on this layer and in place from the start.
 
 The sign-in card and the code step are made in-place inside 068 slice 4 (run C), and joined to this layer in slice 1.
 
+### Slice 2 notes: the inventory
+
+The pages. Since slice 1 every storefront link goes in place unless the full-load list names it, so the work of this
+slice is the scripts on each page.
+
+| Page type | Links in place | Scripts on its content | Before slice 2 | After |
+|---|---|---|---|---|
+| Home | Yes | hero slider, sign-up, product cards and rails | Hero and sign-up ran once a document (dead on a later visit; the hero's timer and page listeners kept running); cards and rails left listeners and an observer | Page scripts with an unmount; the cards' and rails' init returns its cleanup |
+| Category, tag, shop, search results | Yes | listing.js, product cards | listing.js registered (slice 1); cards as home | Cards as home |
+| Brand and collection pages | Yes | term-pages.js (Read more), listing.js, product cards | term-pages.js ran once a document, its resize listener kept | Page script with an unmount |
+| Brands index | Yes | brands.js (find a brand) | Ran once a document, its scroll listener kept | Page script with an unmount |
+| Product | Yes | product details, buy box, gallery, quantity stepper (ui.js loads stepper.js and toast.js), Quick Look opener, product cards | Details and opener registered; the buy box's init left its scroll, resize, back-forward cache and screen listeners, its name observer and the bar's mark on the body; the stepper's script loaded only when the first page loaded in full had a stepper | The buy box's init returns its cleanup; ui.js registers a page script that loads the stepper's and the toasts' scripts on a page with a stepper reached in place (a page loaded in full keeps the after-load timing, D-21) |
+| Text and policy pages, 404 | Yes | reveal.js only | Registered | Unchanged |
+| Wishlist | Yes (the one account page in place) | wishlist-page.js, product cards | Registered; cards as home | Cards as home |
+| Other My Account sections, cart, checkout, order pay, order received | No, full load by design (FR-006) | account, cart and checkout scripts | Out of this slice | Unchanged |
+
+The scripts that stay as they are: header.js, header-lazy.js, mini-cart.js, search.js, search-panel.js, site-parts.js,
+ui.js (apart from the stepper loader above), toast.js, stepper.js, overlay-motion.js, haptics.js, early-taps.js, after-load.js and Quick Look's look.js act on the
+persistent parts or by delegation on the document, once a document, which is right across changes. The cards' and the
+buy box's document listeners at module level are the same kind. A card on a page reached in place starts from the
+last cart the page heard of, not from the cart read when the store was first loaded. That cart is dropped, and the
+next cards read it again, when a change tells only the count, when a read fails, and when the tab is shown again
+(another tab may have changed the cart); a read that fails, is refused or never reaches the site is dropped only if no
+later read has taken its place. The hero's focus listeners are on its stop signal too: a focused arrow taken
+away with the page fires focusout after the hero has stopped, which restarted its timer on a hero no longer shown.
+
+Prefetch (FR-011) is slice 1's prefetch.js: it asks only for links that change in place, so the cart, checkout, the
+account pages and sign-out are never prefetched. The Wishlist changes in place but is private, so the theme names it
+in `prefetch.exclude` (the account's Wishlist of `fullLoad.except`, and the storefront Wishlist page in the language
+shown), checked for every intent (hover, touch, press, idle); unit tests prove both, and t147 checks the theme's values
+for a guest and signed in. The speculation rules exclude the full-load paths and are off for a signed-in visitor. A change to
+the wishlist (the card's heart, the buy box's, the Wishlist page) says `mizzey-wishlist-changed`, one of the events
+that empty the memory cache, so a page kept or used once cannot show an old heart.
+
+Proof: `mizzey-site/tests/browser/page-scripts-unit.cjs` (K-4, ten changes per page type, Chromium and WebKit with
+touch, English and Arabic, no site needed; hero, sign-up, term pages and brands also from a page loaded in full) and
+the FR-011 tests in `navigation-unit.cjs`. Not proven by a test: the buy box's one-time `load` listener on its stop
+signal (the harness page has always loaded by the time the buy box starts).
+
 ## Assumptions
 
 - The WordPress Interactivity API router can swap the content region of the block templates and the classic
