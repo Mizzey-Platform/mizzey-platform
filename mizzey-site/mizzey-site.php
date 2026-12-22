@@ -149,6 +149,7 @@ require_once __DIR__ . '/src/Security/RefusalLog.php';
 require_once __DIR__ . '/src/Security/Limiter.php';
 require_once __DIR__ . '/src/Security/TooManyRequests.php';
 require_once __DIR__ . '/src/Security/LimitsScreen.php';
+register_deactivation_hook(__FILE__, [MizzeySite\Security\RefusalLog::class, 'unschedule']);
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteRefused.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteGuard.php';
 require_once __DIR__ . '/src/Catalogue/Import/ExportReader.php';

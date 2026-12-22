@@ -4,7 +4,9 @@
 
 **Created**: 2026-12-03
 
-**Status**: Draft
+**Status**: Approved for build
+
+Build authorised 22 December 2026 under the owner's word of 20 December to take the recommended option.
 
 **Work type**: requirement
 
@@ -128,6 +130,7 @@ header; a normal browsing session never reaches it.
 | Order limits, cash on delivery eligibility | none in WooCommerce | FR-007 to FR-010 |
 | Request rate limits | Search suggestions only (600 a minute) | FR-005, FR-006 |
 | Wishlist request check | Only from-cart checks a nonce | FR-011 |
+| A request limiter | CoreX ThrottleMiddleware, not used: it counts in transients (an object cache can drop them), its read and raise are not atomic, it sends no Retry-After, and it guards only CoreX controllers, not the Store API, AJAX or WooCommerce forms | The one limit service (slice 1) |
 
 ## Requirements
 
@@ -197,7 +200,12 @@ header; a normal browsing session never reaches it.
 
 - **Limit**: name, key (address, account, phone, email), number, window, the message shown; stored in one settings
   group, filterable for tests.
-- **Refusal record**: limit name, key hashed, time; kept 30 days for the summary; no raw address or phone.
+- **Refusal record**: limit name, key hashed, the minute, and how many requests were refused in it (one row a minute for
+  each limit and key, so a flood costs one small write a minute); kept 30 days for the summary and swept daily; no raw
+  address or phone. Only a refused attempt is kept: a refused check, or a record that could not take its lock, is not.
+- **Counters**: WindowCounter rows in the options table, swept daily and at most once an hour while writing. Whether
+  the request limits of FR-005 and FR-006 need a counter table of their own is decided before slice 4, from the
+  volumes they produce.
 
 ## Optional safeguards (not owed)
 
@@ -255,7 +263,7 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
 
 | # | Item | Where |
 |---|---|---|
-| V-01 | Caddy trusts only Cloudflare's address ranges and passes the visitor address; origin answers only Cloudflare (origin lock) | Server |
+| V-01 | Caddy trusts only Cloudflare's address ranges and passes the visitor address; origin answers only Cloudflare (origin lock). The PHP half: CoreX trusted proxy mode on, with trusted proxy ranges covering the Docker network Caddy runs in and Cloudflare's ranges. Until both halves are set, PHP sees a private address and the limits by address stay off (the Limits screen says so). Cloudflare's ranges (cloudflare.com/ips) are compared with the site's list in each security check | Server, CoreX setting |
 | V-02 | Cloudflare rate rules on sign-in, checkout and the Store API, above the site's own numbers | Cloudflare, free tier |
 | V-03 | Precursor from Monitor to Arm at launch, with exceptions for the callback paths | Cloudflare |
 | V-04 | Headers: HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy; CSP report-only, then enforced | Server |
@@ -266,6 +274,12 @@ once, on the shared service: by slice 4 here or by 069 slice 5, whichever lands 
 
 ## Assumptions
 
+- Hosting: the database server supports named locks (`GET_LOCK`), which MySQL and MariaDB do; the limit service
+  fails closed (refuses for three seconds) when a lock cannot be taken.
+- A Store API batch request carries each refused sub-request's 429 and Retry-After only inside the batch body; the
+  batch answer itself is not 429 and has no Retry-After header.
+- A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 uses a drawn 429
+  page or the drawn notice for any limit on a page request.
 - Working defaults (owner decisions, `client_confirmed: false`): every number above. They are recommendations sized
   for a new store; each is a setting.
 - Done on 3 December 2026 with the owner's OK: the Turnstile widget, Precursor in Monitor, leaked credentials

@@ -20,8 +20,8 @@ use Throwable;
  * The address comes from CoreX's `ClientAddress`, the answer its sign-in lockout uses: a forwarded header is believed
  * only from a proxy the site trusts, never as the visitor wrote it. Behind Cloudflare and Caddy, the server must pass
  * the visitor's address on (server list V-01). Until it does, PHP sees the proxy's address, or the server's own, for
- * every visitor; such an address is not real (`isReal()`), and the limits by address stay off for it rather than put
- * every shopper on one counter. The limits by account, phone and email still apply.
+ * every visitor (Caddy in Docker hands PHP a 172.x address); such an address is not real (`isReal()`), and the limits by
+ * address stay off for it rather than put every shopper on one counter. The limits by account, phone and email still apply.
  *
  * An IPv6 address is counted by its /64 network, which one household or phone usually holds whole; an IPv4-mapped
  * IPv6 address is its IPv4 client.
@@ -93,21 +93,50 @@ final class VisitorAddress
         return (string) inet_ntop(substr($packed, 0, 8) . str_repeat(chr(0), 8)) . '/64';
     }
 
-    /** Whether the address is a visitor's: a valid address that is not a proxy's or the server's own. */
+    /**
+     * The networks PHP's private and reserved filter lets through that are still no visitor's: carrier-grade NAT
+     * (100.64.0.0/10, RFC 6598), which a provider or a container network uses inside its own walls.
+     */
+    public const SHARED_RANGES = ['100.64.0.0/10'];
+
+    /** CoreX's sign-in protection settings, whose trusted proxy ranges are a proxy's, never a visitor's. */
+    public const COREX_SETTINGS = 'corex_login_protection_settings';
+
+    /**
+     * Whether the address is a visitor's: a valid public address that is not a proxy's or the server's own. Private,
+     * link-local, carrier-grade NAT, unique-local, unspecified and reserved addresses are not (a container network or a
+     * proxy in front of PHP hands those to every request), nor are the proxy ranges: Cloudflare's, the loopback, and the
+     * trusted proxy ranges set in CoreX's sign-in protection, one list (`ranges()`).
+     */
     public static function isReal(string $address): bool
     {
         $address = str_contains($address, ':') && str_contains($address, '.') ? self::network($address) : $address;
-        if (filter_var($address, FILTER_VALIDATE_IP) === false) {
+        if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
             return false;
         }
-        $ranges = apply_filters('mizzey_proxy_ranges', self::PROXY_RANGES);
-        foreach (is_array($ranges) ? $ranges : self::PROXY_RANGES as $range) {
-            if (is_string($range) && self::within($address, $range)) {
+        foreach (self::ranges() as $range) {
+            if (self::within($address, $range)) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * The one list of ranges that are never a visitor's: the shared ranges, the proxy ranges (filterable through
+     * `mizzey_proxy_ranges`) and CoreX's trusted proxy ranges.
+     *
+     * @return list<string>
+     */
+    public static function ranges(): array
+    {
+        $proxies = apply_filters('mizzey_proxy_ranges', self::PROXY_RANGES);
+        $corex   = get_option(self::COREX_SETTINGS, []);
+        $trusted = is_array($corex) && is_array($corex['trusted_proxy_ranges'] ?? null) ? $corex['trusted_proxy_ranges'] : [];
+        $ranges  = array_merge(self::SHARED_RANGES, is_array($proxies) ? $proxies : self::PROXY_RANGES, $trusted);
+
+        return array_values(array_filter(array_map(static fn ($r) => is_string($r) ? trim($r) : '', $ranges), static fn (string $r) => $r !== ''));
     }
 
     private static function within(string $address, string $range): bool
