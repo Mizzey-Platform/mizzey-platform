@@ -331,7 +331,7 @@ final class SecuritySummary
 
     /**
      * The account lockouts CoreX's login protection made in the period, null when it cannot be read; and whether CoreX gave
-     * a full list, so that there may be more.
+     * a full list that does not reach back past the period's start, so that there may be more in it.
      *
      * @return array{0:?int,1:bool}
      */
@@ -343,13 +343,15 @@ final class SecuritySummary
                 return [null, false];
             }
             $found    = 0;
+            $oldest   = PHP_INT_MAX;
             $lockouts = \Corex\Boot::app()->container()->make($reader)->recentLockouts(new \DateTimeImmutable('@' . $to), self::LOCKOUTS);
             foreach ($lockouts as $lockout) {
                 $at     = $lockout->occurredAt->getTimestamp();
                 $found += $at >= $from && $at < $to ? 1 : 0;
+                $oldest = min($oldest, $at);
             }
 
-            return [$found, count($lockouts) >= self::LOCKOUTS];
+            return [$found, count($lockouts) >= self::LOCKOUTS && $oldest >= $from];
         } catch (\Throwable $e) {
             return [null, false];
         }

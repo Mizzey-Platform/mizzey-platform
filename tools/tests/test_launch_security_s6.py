@@ -199,6 +199,11 @@ class Fr014Figures(unittest.TestCase):
         self.assertIn("3 or more by account", run(body, 97))  # 100 came back, 3 of them in the period.
         self.assertIn(", 3 by account", run(body, 96))
 
+    def test_fr014_a_full_list_that_reaches_back_past_the_period_does_not_say_or_more(self) -> None:
+        body = (f"$at = {EIGHT}; \\Corex\\Boot::$lockouts = array_merge(array_fill(0, 3, $at - 60), array_fill(0, $input, $at - 200000));"
+                " echo json_encode(SecuritySummary::lockouts(SecuritySummary::collect($at - 86400, $at)));")
+        self.assertIn(", 3 by account", run(body, 97))
+
     def test_fr014_a_day_is_empty_only_when_nothing_at_all_was_recorded(self) -> None:
         body = SUMMARISE + " echo json_encode(SecuritySummary::isEmpty($s));"
         start = str(EIGHT - 7200)
