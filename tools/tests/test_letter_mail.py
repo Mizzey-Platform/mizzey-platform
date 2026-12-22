@@ -52,6 +52,12 @@ final class LanguagePreference {
     public static function current(): string { return 'en'; }
 }
 }
+namespace MizzeySite\Security {
+// PrivateDoor's own rules are in test_private_door.py: here only that a letter carries the link it answers.
+final class PrivateDoor {
+    public static function letterLink(string $url, $reader, string $language): string { return $url . '&for=' . ($reader->ID ?? 0) . $language; }
+}
+}
 namespace MizzeySite\Signups {
 final class Welcome {
     public static function during(string $language, callable $work) { $was = $GLOBALS['mz_lang']; $GLOBALS['mz_lang'] = $language; try { return $work(); } finally { $GLOBALS['mz_lang'] = $was; } }
@@ -129,7 +135,7 @@ class Passwords(unittest.TestCase):
     def test_auth04_wordpress_reset_keeps_its_link_and_recipient_with_the_drawn_subject(self) -> None:
         mail = run()["reset"]
         self.assertEqual(("mariam@example.com", "Reset your password"), (mail["to"], mail["subject"]))
-        self.assertIn('href="https://store.test/wp-login.php?login=login7&amp;key=K3yAb&amp;action=rp&amp;wp_lang=en_US"', mail["message"])
+        self.assertIn('href="https://store.test/wp-login.php?login=login7&amp;key=K3yAb&amp;action=rp&amp;wp_lang=en_US&amp;for=7en"', mail["message"])
         self.assertIn("Reset your password.", text(mail["message"]))
         self.assertIn("Hello Mariam.", text(mail["message"]))
         self.assertTrue(html_header(mail["headers"]))
@@ -146,7 +152,7 @@ class Passwords(unittest.TestCase):
     def test_auth16_set_password_in_the_account_language_with_the_core_link_and_subject(self) -> None:
         mail = run()["set"]
         self.assertIn("تعيين كلمة المرور.", text(mail["message"]))
-        self.assertIn("https://store.test/wp-login.php?login=login8&amp;key=Z9&amp;action=rp", mail["message"])
+        self.assertIn("https://store.test/wp-login.php?login=login8&amp;key=Z9&amp;action=rp&amp;for=8ar", mail["message"])
         self.assertEqual("تعيين كلمة المرور", mail["subject"])
 
     def test_auth04_woocommerce_reset_keeps_its_own_link(self) -> None:

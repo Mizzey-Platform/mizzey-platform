@@ -463,6 +463,10 @@ listing). Slice 11 needs slice 9 (the buying area it reuses).
   them in the strip's frame. Its Preview opens a page of its place with the banner in it, for staff only (t136).
 - **The brand's picture** (direction 2, SSC-05): the Banner picture of a brand fades in at the end of its card, and is
   the link when the brand has a Banner link. A long name or a text takes more of the card, and the picture gives way.
+- **Pictures turn in Arabic** (22 December 2026): the hero's, the offer banner's, the promotional strip's and the
+  brand's picture stands beside words that change sides, so in Arabic it turns with them. Unturned, the strip's and the
+  brand's faded their subject into the words. A picture with writing or a logo in it is ticked "Has writing" on the
+  picture in the media library and is shown as it is everywhere (t136).
 - **Alternative text per language**: each term picture has a field beside it on the term of each language, used before
   the media library's, so a picture both languages share is described in both (SSC-12, t136).
 

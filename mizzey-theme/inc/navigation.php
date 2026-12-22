@@ -53,7 +53,9 @@ namespace InPlaceNavigation {
      */
     function config(): array
     {
-        $paths = [admin_url(), wp_login_url(), site_url('wp-login.php')];
+        // The sign-in page's address may be private (CoreX's login protection moves it): it is named only to staff, who
+        // have a link to it. Any other link to a .php file loads in full by itself (router.js).
+        $paths = is_admin_bar_showing() ? [admin_url(), wp_login_url(), site_url('wp-login.php')] : [admin_url()];
         $paths = array_map(static fn(string $url): string => (string) wp_parse_url($url, PHP_URL_PATH), $paths);
 
         $config = [
