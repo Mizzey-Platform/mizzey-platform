@@ -445,17 +445,9 @@ function account_menu(array $d = []): string
         // translators: %d: the number of saved items.
         'wishlist' => $saved > 0 ? [(string) $saved, sprintf(_n('%d saved item', '%d saved items', $saved, 'mizzey-site'), $saved)] : null,
     ];
-    $icons = ['orders' => 'bag', 'edit-address' => 'pin', 'wishlist' => 'heart', 'saved' => 'bookmark', 'edit-account' => 'user'];
-    $sections = \MizzeySite\Theme\AccountHub\sections();
-    // The way back to what was saved for later, after Wishlist while there is something (specs/076); the list is on the cart page.
-    $later = \MizzeySite\Theme\AccountHub\saved_items();
-    if ($later > 0) {
-        $sections = array_slice($sections, 0, -1, true) + ['saved' => __('Saved for later', 'mizzey-site')] + $sections;
-        // translators: %d: the number of saved items.
-        $hints['saved'] = [(string) $later, sprintf(_n('%d saved item', '%d saved items', $later, 'mizzey-site'), $later)];
-    }
+    $icons = ['orders' => 'bag', 'edit-address' => 'pin', 'wishlist' => 'heart', 'edit-account' => 'user'];
     $first_item = true;
-    foreach ($sections as $endpoint => $label) {
+    foreach (\MizzeySite\Theme\AccountHub\sections() as $endpoint => $label) {
         if ('dashboard' === $endpoint) {
             continue;
         }
@@ -467,11 +459,20 @@ function account_menu(array $d = []): string
             ['class' => $first_item ? 'mizzey-header__account-split' : null],
             element(
                 'a',
-                ['class' => 'mizzey-header__account-item', 'href' => esc_url('saved' === $endpoint ? \MizzeySite\Theme\AccountHub\saved_url() : wc_get_account_endpoint_url($endpoint)), 'aria-current' => $endpoint === $current ? 'page' : null],
+                ['class' => 'mizzey-header__account-item', 'href' => esc_url(wc_get_account_endpoint_url($endpoint)), 'aria-current' => $endpoint === $current ? 'page' : null],
                 icon($icons[$endpoint] ?? 'user') . element('span', ['class' => 'mizzey-header__account-label'], esc_html($label)) . $hint
             )
         );
         $first_item = false;
+        if ('wishlist' === $endpoint) {
+            // The way back to what was saved for later, while there is something (specs/076); the list is on the cart page.
+            $items .= element('li', \MizzeySite\Theme\AccountHub\saved_live(), element(
+                'a',
+                ['class' => 'mizzey-header__account-item', 'href' => esc_url(\MizzeySite\Theme\AccountHub\saved_url())],
+                icon('bookmark') . element('span', ['class' => 'mizzey-header__account-label'], esc_html__('Saved for later', 'mizzey-site'))
+                    . element('span', ['class' => 'mizzey-header__account-hint'], \MizzeySite\Theme\AccountHub\saved_number())
+            ));
+        }
     }
     $items .= element(
         'li',

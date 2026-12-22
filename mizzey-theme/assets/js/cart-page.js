@@ -457,6 +457,11 @@ if ( root && status ) {
 
 	// On the cart page the header's cart goes to the top of the cart, never a new load; instant under reduced motion.
 	document.addEventListener( 'click', ( event ) => {
+		// The account menu's Saved for later, pressed on this page: the list opens and the menu closes over it.
+		if ( event.target.closest?.( '[data-saved-way]' ) ) {
+			fold( unfolded = true );
+			event.target.closest( 'ul' ).hidePopover();
+		}
 		if ( ! event.target.closest?.( '.mizzey-header__cart' ) || ! root.isConnected || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) return;
 		event.preventDefault();
 		scrollTo( { top: 0, behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'instant' : 'smooth' } );

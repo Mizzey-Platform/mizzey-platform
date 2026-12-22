@@ -171,7 +171,7 @@ function state(): array
         'signedIn'  => is_user_logged_in(),
         'savesStyle' => esc_url_raw(saves_style()),
         'savedItems' => [],
-        'savedCount' => '',
+        'savedCount' => \MizzeySite\Theme\AccountHub\saved_items() ?: '',
         'savedBusy' => 0,
         'note'      => '',
         'undo'      => '',
@@ -396,7 +396,7 @@ function saves(): string
         element('div', ['class' => 'mizzey-minicart__saves-lid'],
             element('img', ['class' => 'mizzey-minicart__saves-picture', 'src' => esc_url(get_theme_file_uri('assets/images/coming-soon-112.webp')), 'alt' => '', 'width' => '40', 'height' => '40', 'loading' => 'lazy', 'decoding' => 'async'])
             . element('h3', ['class' => 'mizzey-minicart__saves-title', 'id' => ID . '-saves'],
-                esc_html__('Saved for later', 'mizzey-site') . ' ' . element('bdi', ['class' => 'mizzey-minicart__saves-count', 'data-wp-text' => 'state.savedCount'], ''))
+                esc_html__('Saved for later', 'mizzey-site') . ' ' . element('bdi', ['class' => 'mizzey-minicart__saves-count'], '(' . element('span', ['data-wp-text' => 'state.savedCount'], '') . ')'))
             . element('span', ['class' => 'mizzey-minicart__saves-aside'], esc_html__('Not part of your order', 'mizzey-site')))
         . element('div', ['class' => 'mizzey-minicart__saves-box'],
             element('div', ['class' => 'mizzey-minicart__saves-inside'],

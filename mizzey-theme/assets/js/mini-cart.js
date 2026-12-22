@@ -632,7 +632,7 @@ const receipt = () => '10000000-1000-4000-8000-100000000000'.replace( /[018]/g, 
 /** How many are saved, wherever the drawer says it; "See all" only where there is more than one. */
 function total( count, none ) {
 	state.saved = count ? ( none && count > 1 ? state.words.savedAll : state.words.saved ).replace( '%d', count ) : '';
-	state.savedCount = count ? `(${ count })` : '';
+	state.savedCount = count || '';
 }
 
 /** What the drawer says after a saved action, for 5 seconds (C1-Save-For-Later 6). */
@@ -682,7 +682,7 @@ async function write( id, kind, token ) {
 			await read;
 		} else {
 			state.savedItems = state.savedItems.filter( ( save ) => save.id !== id );
-			total( state.savedCount.slice( 1, -1 ) - 1, true );
+			total( state.savedCount - 1, true );
 		}
 		// Plain text, as the server sends its sentences; past the 50 an Undo says what a save says.
 		say( answer.note || answer.message, answer.token && [ id, 'undo', answer.token ] );

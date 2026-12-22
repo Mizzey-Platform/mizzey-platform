@@ -62,13 +62,37 @@ function sections(): array
 
 /**
  * How many items the customer has saved for later, for the way back to them beside Wishlist (specs/076, the owner's
- * question of 22 December: where do I find them). They live on the cart page; with none there is no link. One query a request.
+ * question of 22 December: where do I find them). They live on the cart page; with none there is no link. One query a
+ * customer a request, on their every page; a guest's are never counted here.
  */
 function saved_items(): int
 {
-    static $count;
+    static $counted = [];
+    $user = get_current_user_id();
+    if ($user <= 0 || ! class_exists(\MizzeySite\Cart\SavedForLater::class)) {
+        return 0;
+    }
 
-    return $count ??= class_exists(\MizzeySite\Cart\SavedForLater::class) ? \MizzeySite\Cart\SavedForLater::count() : 0;
+    return $counted[$user] ??= \MizzeySite\Cart\SavedForLater::count();
+}
+
+/**
+ * What keeps the way back true as items are saved and moved: its item follows the mini cart's own count
+ * (state.savedCount), and the cart page's script writes it there, where no mini cart is.
+ *
+ * @return array<string,string|bool>
+ */
+function saved_live(): array
+{
+    wp_interactivity_state('mizzey/mini-cart', ['savedCount' => saved_items() ?: '']);
+
+    return ['data-saved-way' => '', 'data-wp-interactive' => 'mizzey/mini-cart', 'data-wp-bind--hidden' => '!state.savedCount', 'hidden' => 0 === saved_items()];
+}
+
+/** The number in it. */
+function saved_number(): string
+{
+    return element('bdi', ['data-wp-text' => 'state.savedCount'], saved_items() > 0 ? (string) saved_items() : '');
 }
 
 /** The saved list on the cart page, opened. */
@@ -92,9 +116,8 @@ function section_links(string $current): string
     foreach (sections() as $endpoint => $label) {
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
             'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
-        if ('wishlist' === $endpoint && saved_items() > 0) {
-            /* translators: %d: how many items are saved for later; a link from the mini cart to that list on the cart page. */
-            $links .= element('li', [], element('a', ['href' => esc_url(saved_url())], esc_html(sprintf(__('Saved for later (%d)', 'mizzey-site'), saved_items()))));
+        if ('wishlist' === $endpoint) {
+            $links .= element('li', saved_live(), element('a', ['href' => esc_url(saved_url())], element('span', [], esc_html__('Saved for later', 'mizzey-site') . ' (' . saved_number() . ')')));
         }
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
