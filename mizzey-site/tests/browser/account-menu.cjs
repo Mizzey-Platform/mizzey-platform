@@ -262,6 +262,7 @@ const moreLook = ( page ) => page.evaluate( () => {
 			await page.keyboard.press( 'Tab' );
 			s = await state( page );
 			check( s.focusOnButton && s.ring, `${ lang } FR-013 the keyboard focus shows a ring on the button` );
+			await sleep( 500 ); // the page still scrolls back from the footer's focus, and a scroll closes the menu
 			await page.keyboard.press( 'Enter' );
 			await sleep( 300 );
 			check( ( await state( page ) ).open, `${ lang } FR-013 Enter opens the menu` );
