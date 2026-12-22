@@ -140,8 +140,9 @@
 		transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
-.mizzey-button:active:not(:disabled),
-.mizzey-button.is-pressed:not(:disabled) {
+/* A busy button (aria-disabled at the press) gives no press, keeps its colour and glow, and shows the default cursor. */
+.mizzey-button:active:not(:disabled, [aria-disabled="true"]),
+.mizzey-button.is-pressed:not(:disabled, [aria-disabled="true"]) {
 	transform: scale(var(--mizzey-motion-scale-press-button));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -163,18 +164,18 @@
 }
 
 @media (hover: hover) {
-	.mizzey-button--primary:hover {
+	.mizzey-button--primary:hover:not([aria-disabled="true"]) {
 		background-color: var(--mizzey-color-role-primary-hover);
 	}
 }
 
-.mizzey-button--primary:active,
-.mizzey-button--primary.is-pressed {
+.mizzey-button--primary:active:not([aria-disabled="true"]),
+.mizzey-button--primary.is-pressed:not([aria-disabled="true"]) {
 	background-color: var(--mizzey-color-role-primary-hover);
 }
 
-.mizzey-button--primary:active::after,
-.mizzey-button--primary.is-pressed::after {
+.mizzey-button--primary:active:not([aria-disabled="true"])::after,
+.mizzey-button--primary.is-pressed:not([aria-disabled="true"])::after {
 	opacity: 0.6;
 	transition: opacity var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -283,6 +284,11 @@
 /* Busy: disabled, its width locked by the markup, the label swapped for the i-dot loader and the busy word. */
 .mizzey-button[aria-busy="true"] {
 	cursor: progress;
+}
+
+/* Busy from the press (C1-Components "Honest feedback"): the default cursor, as the boards draw the busy button. */
+.mizzey-button[aria-busy="true"][aria-disabled="true"] {
+	cursor: default;
 }
 
 .mizzey-button[aria-busy="true"] .mizzey-loader {

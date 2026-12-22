@@ -2003,15 +2003,37 @@
 		transform var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-account-release);
 }
 
-:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled, [aria-disabled="true"]) {
 	transform: scale(var(--mizzey-motion-scale-press-account-action));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press);
 }
 
 @media (prefers-reduced-motion: reduce) {
-	:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled) {
+	:where(.mizzey-auth, .mizzey-code, .mizzey-confirmed, .mizzey-required) .mizzey-button:not(.mizzey-button--icon):is(:active, .is-pressed):not(:disabled, [aria-disabled="true"]) {
 		transform: none;
 	}
+}
+
+/* Create account busy, as C1-Sign-Up-Flow "au-register, waiting" draws it: the small dots alone (6 wide, 2 apart, 22 in
+   all). */
+[data-mizzey-auth-form="register"] .mizzey-button[aria-busy="true"] .mizzey-loader {
+	gap: var(--mizzey-control-loader-gap-small);
+}
+
+[data-mizzey-auth-form="register"] .mizzey-button[aria-busy="true"] .mizzey-loader__dot {
+	inline-size: var(--mizzey-control-loader-dot-small);
+}
+
+/* Round dots (account.js, data-mizzey-busy-dots="round"): the code's Confirm as C1-Sign-In draws it. */
+.mizzey-button[aria-busy="true"] .mizzey-loader__dot--round {
+	inline-size: var(--mizzey-control-loader-dot-small);
+	block-size: var(--mizzey-control-loader-dot-small);
+	border-radius: 50%;
+	background-color: currentColor;
+}
+
+.mizzey-button[aria-busy="true"] .mizzey-loader:has(.mizzey-loader__dot--round) {
+	gap: var(--mizzey-space-1);
 }
 
 /* C1-Motion-Moments 4.4c, signed in (account.js signedInMoment()): "Member since" fills under the name in its small
