@@ -154,23 +154,25 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 			emit( 'failed', { url: href, reason: String( error?.message || error ) } );
 			// Drawn for another state of the sign-in (error.state): loaded in full whatever is open, typed or pressed.
 			if ( error?.state || ! ( left || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) ) ) ) ) {
-				push ? location.assign( href ) : location.reload();
+				// At its own address already, with a part named: an assign would only scroll, and leave a half-made page.
+				push && ! ( link.hash && page( link ) === page( location ) ) ? location.assign( href ) : location.reload();
 			}
 		}
 	};
 	loading = href;
 	html.dataset.navigationState = 'loading';
 	// What puts the page on screen, loaded on idle with prefetch, or now, while the page is fetched.
-	const swapping = import( 'in-place-navigation/swap' );
-	// An early rejection must also be handled if a delayed or abandoned change never awaits the module.
-	swapping.catch( () => {} );
+	// Both are asked for at once: one after the other would cost the first change a round trip more.
+	const modules = Promise.all( [ import( 'in-place-navigation/swap' ), import( 'in-place-navigation/progress' ) ] );
+	// An early rejection must also be handled if a delayed or abandoned change never awaits the modules.
+	modules.catch( () => {} );
+	let renderer;
 	let doc;
 	let url;
 	let status;
 	try {
-		const renderer = await until( swapping, signal );
+		[ renderer, { progress } ] = await until( modules, signal );
 		delay && await until( renderer.rest( delay ), signal );
-		( { progress } = await until( import( 'in-place-navigation/progress' ), signal ) );
 		// progress.js owns the timing, counted from here, after an action's own delay (the line and the skeletons after
 		// config.wait); a quiet refresh shows none.
 		quiet || progress.start( href, pressed, !! feedback );
@@ -201,7 +203,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 			quiet || ( config.analytics && window[ config.analytics ]?.( { url: location.href, title: doc.title } ) );
 		};
 		try {
-			const fresh = await until( ( await swapping ).show( doc, url, scroll, silent, { feedback, current: () => mine === token && ! signal.aborted, commit, refresh: quiet, signal } ), signal );
+			const fresh = await until( renderer.show( doc, url, scroll, silent, { feedback, current: () => mine === token && ! signal.aborted, commit, refresh: quiet, signal } ), signal );
 			if ( mine !== token ) { return; }
 			if ( ! fresh && ! quiet ) { throw new Error( 'swap timed out' ); }
 			lastScroll = scrollY;
@@ -233,6 +235,8 @@ if ( mainOf( document ) ) {
 		}
 		if ( link && inPlace( link, event ) ) {
 			event.preventDefault();
+			// The press a double tap repeats (swap.js).
+			router.tap = event;
 			press( link );
 			// The page shown, or the one loading, is not asked for again.
 			if ( quietly || loading !== link.href ) {

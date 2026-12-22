@@ -213,14 +213,17 @@ Every press MUST feel answered at once, whether the next page is put in place or
 - **FR-026 The header's form**: The header stays through a change and MUST take the form the next page is drawn with
   (the home page's chips, the search row, a product's search control), also over the skeleton, so the content does not
   move on landing. The tab bar, the page's offset under the header and the skeleton's own frame MUST follow the page
-  that lands too, whatever page printed the first header. A skeleton's parts stand at most 8 px from the landed ones,
-  and nothing moves after the landing, in every engine. The home page's and a drawn 404's chips come with the page. A header printed without the search
+  that lands too, whatever page printed the first header, and with WordPress's toolbar shown to staff as without it. A skeleton's parts stand at most 8 px from the landed ones,
+  and nothing moves after the landing, in every engine. The home page's and a drawn 404's chips come with the page, so
+  its content lands lower than its skeleton (36 px at 390 for the home page). A header printed without the search
   control MUST keep the search row on a product, without the chips.
 - **FR-027 A refused address save**: An address form asked for in place MUST answer a save with fields to put right
   with status 200, `ok` false and the errors in its body, as Profile does, so the browser reports no failed request.
   Any other refusal keeps its own status.
 - **FR-028 A corrected field**: A field put right MUST drop its error at once, without a save. A form being filled MUST keep
   its typing through a link to a part of its own page (the skip link), Back and Forward.
+- **FR-029 A tap around a landing**: The second tap of a double tap on a link MUST press nothing on the page it opened. A tap
+  while the browser still draws a landing, once the old page has faded, MUST reach the link under it once, and never a button.
 
 ## Delivery stage
 
@@ -248,7 +251,7 @@ built on this layer and in place from the start.
 | 1 | The navigation core: the router on the storefront, the persistent parts, the transition everywhere, history and scroll, focus, the full-load list, the fallback, analytics page views, loading feedback and the current page in the menu; then the module structure and its public interface (FR-013) and the speed practices (FR-014). Proven on home, category, product and Back | FR-001 to FR-006, FR-009, FR-010, FR-012 to FR-014 |
 | 2 | Every Stage 2 page through it, and each of its scripts starting and stopping cleanly; prefetch | FR-005, FR-011 |
 | 3 | Actions in place: filters, sorting, pagination with the address kept; product options; wishlist | FR-007 |
-| 4 | The signed-in My Account sections open in place, each with its skeleton and its scripts starting and stopping cleanly | FR-005, FR-011, FR-025 |
+| 4 | The signed-in My Account sections open in place, each with its skeleton and its scripts starting and stopping cleanly | FR-005, FR-011, FR-025 to FR-029 |
 
 The sign-in card and the code step are made in-place inside 068 slice 4 (run C), and joined to this layer in slice 1.
 

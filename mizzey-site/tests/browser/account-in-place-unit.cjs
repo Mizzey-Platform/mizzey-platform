@@ -40,7 +40,7 @@ function apply_filters($hook, $value, ...$a) { if ('wpml_active_languages' === $
 	if (str_starts_with($hook, 'in_place_navigation')) { foreach ($GLOBALS['hooks'][$hook] ?? [] as $does) { $value = $does($value, ...$a); } } return $value; }
 function admin_url() { return 'http://store.test/wp-admin/'; } function wp_login_url() { return 'http://store.test/wp-login.php'; } function site_url($p) { return 'http://store.test/' . $p; } function home_url($p = '') { return 'http://store.test' . $p; }
 function wp_parse_url(...$a) { return parse_url(...$a); } function trailingslashit($p) { return rtrim($p, '/') . '/'; } function taxonomy_exists($t) { return false; } function get_page_by_path($p) { return null; }
-function is_admin_bar_showing() { return false; } function is_user_logged_in() { return true; } function is_admin() { return false; } function is_customize_preview() { return false; } function is_embed() { return false; } function is_feed() { return false; }
+function is_admin_bar_showing() { return $GLOBALS['bar'] ?? false; } function is_user_logged_in() { return true; } function is_admin() { return false; } function is_customize_preview() { return false; } function is_embed() { return false; } function is_feed() { return false; }
 function is_checkout() { return false; } function is_cart() { return false; } function is_account_page() { return true; } function is_wc_endpoint_url($e) { return $e === $GLOBALS['on']; } function get_option($n, $d = '') { return $d; }
 function get_theme_file_path($f) { return $GLOBALS['theme'] . '/' . $f; } function get_theme_file_uri($f) { return 'http://store.test/' . $f; } function add_query_arg($k, $v, $u = null) { return is_array($k) ? $v . '?' . http_build_query($k) : $u . '?' . $k . '=' . $v; }
 function wc_get_page_permalink($p) { return 'myaccount' === $p ? ACCOUNT : 'http://store.test/' . $p . '/'; } function wc_get_account_endpoint_url($e) { return 'dashboard' === $e ? ACCOUNT : ACCOUNT . rawurlencode(SLUGS[$e] ?? $e) . '/'; }
@@ -98,13 +98,16 @@ $GLOBALS['on'] = 'edit-account'; $crumbs = ($hub . 'inner_head')();
 $who = wp_get_current_user(); $who->first_name = ''; $asked = [];
 foreach ([['', ''], ['Mona', ''], ['', 'Mona']] as [$own, $billing]) { $who->first_name = $own; $GLOBALS['meta'] = ['billing_first_name' => $billing, 'billing_phone' => '1']; $asked[] = [($hub . 'greeting_name')($who), str_contains(($hub . 'profile_notice')($who), 'account_first_name')]; }
 $GLOBALS['meta']['billing_phone'] = ''; $pages['form']['notice'] = ($hub . 'profile_notice')($who);
-echo json_encode(['asked' => $asked, 'crumbs' => $crumbs, 'pages' => $pages, 'config' => InPlaceNavigation\\config()]); }`;
+$config = InPlaceNavigation\\config(); $GLOBALS['bar'] = true;
+echo json_encode(['asked' => $asked, 'crumbs' => $crumbs, 'pages' => $pages, 'config' => $config, 'staff' => InPlaceNavigation\\config()]); }`;
 const rendered = ( lang ) => JSON.parse( execFileSync( 'php', [ '-d', 'error_reporting=E_ALL&~E_DEPRECATED', '-r', RENDER, '--', lang, THEME ], { encoding: 'utf8', maxBuffer: 8e6 } ) );
 
-// As WordPress's own runtime keeps the history: an entry that is not its own loads the page in full.
+// As WordPress's own runtime keeps the history: an entry that is not its own loads the page in full. An island answers a
+// press only once the runtime has started it: as the page loads, or when the layer asks (render); window.woke has them.
 const WP = `history.replaceState( { ...history.state, wpInteractivityId: 's' }, '' ); addEventListener( 'popstate', ( event ) => null !== event.state && 's' !== event.state.wpInteractivityId && location.reload() );
-const run = ( f ) => f; const h = { sessionId: 's', getRegionRootFragment: () => ( {} ), toVdom: () => ( {} ), render() {}, batch: run, populateServerData() {}, parseServerData: () => ( {} ), h() {}, cloneElement() {} };
-export const store = ( n, d = {} ) => ( { state: {}, actions: {}, ...d } ); export const getContext = () => ( {} ); export const getElement = () => ( {} ); export const withSyncEvent = run; export const getConfig = () => ( {} ); export const privateApis = () => h;`;
+const run = ( f ) => f; const h = { sessionId: 's', getRegionRootFragment: ( el ) => el, toVdom: ( el ) => el, render: ( on, el ) => { el.stop?.(); el.stop = null; if ( ! on ) return; const hear = () => ( window.woke = [ ...( window.woke || [] ), el.id || el.className ] ); el.addEventListener( 'click', hear ); el.stop = () => el.removeEventListener( 'click', hear ); }, batch: run, populateServerData() {}, parseServerData: () => ( {} ), h() {}, cloneElement() {} };
+export const store = ( n, d = {} ) => ( { state: {}, actions: {}, ...d } ); export const getContext = () => ( {} ); export const getElement = () => ( {} ); export const withSyncEvent = run; export const getConfig = () => ( {} ); export const privateApis = () => h;
+document.querySelectorAll( '[data-wp-interactive]' ).forEach( ( el ) => el.parentElement.closest( '[data-wp-interactive]' ) || h.render( el, el ) );`;
 const LAYER = 'in-place-navigation';
 const IMPORTS = { '@wordpress/interactivity': '/wp.js', [ LAYER ]: '/assets/js/navigation/index.js', 'mizzey-theme/going': '/assets/js/going.js', 'mizzey-theme/account': '/assets/js/account.js', 'mizzey-theme/phone': '/assets/js/phone.js', 'mizzey-theme/password-meter': '/assets/js/password-meter.js', 'mizzey-theme/policies': '/assets/js/policies.js' };
 for ( const part of [ 'lifecycle', 'events', 'progress', 'swap', 'cache', 'prefetch', 'router' ] ) {
@@ -141,13 +144,15 @@ window.booted = Math.random();`;
 
 // WooCommerce's own cap on the account page (woocommerce-blocktheme.css), which the page must not keep.
 const WOO = '.woocommerce-account main .woocommerce{max-width:1000px}';
-const document_ = ( { pages, config }, lang, name, signedIn = true, saved = 3, who = 'mona' ) => {
+// WordPress's toolbar, over the pages of a signed-in member of staff, and the room it takes.
+const BAR = '<style>html{margin-top:32px!important}#wpadminbar{position:fixed;top:0;inset-inline:0;height:32px}@media(max-width:782px){html{margin-top:46px!important}#wpadminbar{height:46px}}</style><div id="wpadminbar"><ul id="wp-admin-bar-root-default"><li id="wp-admin-bar-edit"><a class="ab-item" href="/wp-admin/post.php">Edit</a></li></ul><ul id="wp-admin-bar-top-secondary"></ul></div>';
+const document_ = ( { pages, config, bar = false }, lang, name, signedIn = true, saved = 3, who = 'mona' ) => {
 	const own = OWN[ name ];
 	const sheet = ( file ) => `<link rel="stylesheet" id="mizzey-${ file }-css" href="/assets/css/${ file }.css">`;
 	return `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ name }</title><script>${ COUNT }</script><style>${ FACES }${ ROOM }${ WOO }${ extra }</style>
 ${ [ 'tokens', 'base', 'components', 'header', 'page', 'policies', 'account', 'account-hub', ...( own.css || [] ) ].map( sheet ).join( '' ) }
-<script type="importmap">${ JSON.stringify( { imports: IMPORTS } ) }</script></head><body class="${ signedIn ? 'logged-in ' : '' }woocommerce-account woocommerce-page">
-<div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ { home: 'home', product: 'compact' }[ name ] || 'listing' }"><div class="mizzey-header__bar">${ 'product' === name ? '<button type="button" class="mizzey-button mizzey-button--icon mizzey-header__search-toggle" aria-label="Search"></button>' : '' }<div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
+<script type="importmap">${ JSON.stringify( { imports: IMPORTS } ) }</script></head><body class="${ signedIn ? 'logged-in ' : '' }woocommerce-account woocommerce-page${ bar ? ' admin-bar' : '' }">${ bar ? BAR : '' }
+<div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ { home: 'home', product: 'compact' }[ name ] || 'listing' }"><div class="mizzey-header__bar">${ 'product' === name ? '<button type="button" class="mizzey-button mizzey-button--icon mizzey-header__search-toggle" aria-label="Search"></button>' : '' }<div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"><button type="button" id="x-all" hidden data-wp-interactive="x">All categories</button></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
 <nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav>${ 'product' === name ? '' : '<nav class="mizzey-tabbar" data-wp-interactive="x"><a class="mizzey-tabbar__item" href="/">Home</a></nav><section class="mizzey-categories" id="mizzey-categories" hidden data-wp-interactive="x"></section>' }<dialog id="mizzey-mini-cart"></dialog></header>
 ${ 'product' === name ? `<div class="wp-block-group woocommerce product is-layout-flow"><main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow"><div class="x-room"></div><div><div class="x-gallery"></div></div><h1>Home</h1></main></div>` : PLAIN[ name ] ? `<main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow" style="margin-top:0"><h1>Home</h1></main>` : `<main class="entry-content mizzey-page wp-block-post-content is-layout-flow"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
 <script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( config ) }</script>
@@ -310,9 +315,9 @@ async function measure( { pw, launch }, sites ) {
 async function header( { pw, launch }, sites ) {
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
 		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
-		for ( const lang of [ 'en', 'ar' ] ) {
-			const site = sites[ lang ];
-			const label = `${ engine } ${ lang }`;
+		for ( const [ lang, staff ] of [ [ 'en' ], [ 'ar' ], [ 'en', true ] ] ) {
+			const site = staff ? { ...sites[ lang ], config: sites[ lang ].staff, bar: true } : sites[ lang ];
+			const label = `${ engine } ${ lang }${ staff ? ' with the toolbar' : '' }`;
 			const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true } );
 			let held = null, answer = () => {};
 			await serve( context, async ( pathname, route ) => {
@@ -337,6 +342,9 @@ async function header( { pw, launch }, sites ) {
 				await tab.waitForTimeout( 500 );
 				return { waiting, landed: await look() };
 			};
+			/** The parts outside the region that answer a press: a control of the header, the tab bar, Categories. */
+			const alive = () => tab.evaluate( () => { window.woke = []; document.querySelectorAll( '#x-all, .mizzey-tabbar, .mizzey-categories' ).forEach( ( el ) => el.dispatchEvent( new MouseEvent( 'click' ) ) ); return window.woke; } );
+			const ALL = [ 'x-all', 'mizzey-tabbar', 'mizzey-categories' ];
 			const seen = ( { seen: what, height } ) => ( { what, height } );
 			const full = {};
 			for ( const name of [ 'edit-account', 'home', 'product' ] ) full[ name ] = await open( name );
@@ -344,10 +352,13 @@ async function header( { pw, launch }, sites ) {
 
 			// Home, then an account page, and Back.
 			await open( 'home' );
-			await tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); el.classList.add( 'is-bound' ); window.kept = [ el, el.querySelector( '.mizzey-header__bar' ) ]; } );
+			await tab.evaluate( () => { const el = document.querySelector( '.mizzey-header' ); el.classList.add( 'is-bound' ); window.kept = [ el, el.querySelector( '.mizzey-header__bar' ), document.querySelector( '.mizzey-tabbar' ), document.querySelector( '#wpadminbar' ) ]; } );
+			assert.deepEqual( await alive(), ALL, `${ label }: they answer on a full load` );
 			let trip = await go( 'edit-account' );
 			assert.deepEqual( seen( trip.waiting ), seen( full[ 'edit-account' ] ), `${ label }: the header is the account's while the placeholder shows` );
 			assert.deepEqual( trip.landed, full[ 'edit-account' ], `${ label }: the account has the header a full load draws` );
+			assert.ok( await tab.evaluate( () => kept[ 0 ] === document.querySelector( '.mizzey-header' ) && kept[ 2 ] === document.querySelector( '.mizzey-tabbar' ) && kept[ 3 ] === document.querySelector( '#wpadminbar' ) ), `${ label }: the header, the tab bar and the toolbar are the same ones` );
+			assert.deepEqual( await alive(), ALL, `${ label }: and still answer a press after the change` );
 			held = null;
 			await tab.goBack();
 			await tab.waitForSelector( '.mizzey-home-page' );
@@ -364,7 +375,9 @@ async function header( { pw, launch }, sites ) {
 
 			// A product first: its header has the control, which goes and comes with the form.
 			await open( 'product' );
+			assert.deepEqual( await alive(), [ 'x-all' ], `${ label }: a product is printed with no tab bar` );
 			assert.deepEqual( ( await go( 'home' ) ).landed, full.home, `${ label }: from a product, the home page's header` );
+			assert.deepEqual( ( await alive() ).sort(), [ ...ALL ].sort(), `${ label }: the tab bar and Categories it brought answer a press` );
 			trip = await go( 'product' );
 			assert.deepEqual( trip.landed, { ...full.product, panels: 1 }, `${ label }: a product has its own header again` );
 			assert.deepEqual( seen( trip.waiting ), seen( full.product ), `${ label }: also over its placeholder, from the home page` );
@@ -439,12 +452,14 @@ async function taps( { pw, launch }, sites ) {
 		await tab.evaluate( () => document.querySelector( '#menu-profile' ).click() );
 		await tab.waitForFunction( () => document.querySelector( '[data-mizzey-profile]' ) && drawn(), null, { polling: 'raf', timeout: 8000 } );
 	};
+	// The old page is off the screen: what the finger comes down on is the new one.
+	const visible = () => tab.waitForFunction( () => ! document.getAnimations().some( ( one ) => '::view-transition-old(root)' === one.effect?.pseudoElement && 'running' === one.playState ), null, { polling: 'raf' } );
 	await start();
-	await tab.waitForTimeout( 100 );
+	await visible();
 	assert.equal( await tab.evaluate( () => drawn() ), true, 'the landing is still drawn when the finger comes down' );
 	await tab.touchscreen.tap( 195, 340 );
 	await tab.waitForFunction( () => 'wishlist' === document.title, null, { timeout: 4000 } ).catch( () => {} );
-	assert.deepEqual( await tab.evaluate( () => [ document.title, window.got ] ), [ 'wishlist', [ [ 'touch', 1 ] ] ], 'the link tapped 100 ms after the landing acts, once' );
+	assert.deepEqual( await tab.evaluate( () => [ document.title, window.got ] ), [ 'wishlist', [ [ 'touch', 1 ] ] ], 'the link tapped once the new page shows acts, once' );
 	// After the landing a tap is the browser's own, and a tap on nothing does nothing.
 	await tab.waitForTimeout( 800 );
 	await tab.evaluate( () => { window.got = []; document.querySelector( '#under' ).href = '#here'; } );
@@ -452,7 +467,7 @@ async function taps( { pw, launch }, sites ) {
 	await tab.waitForTimeout( 200 );
 	assert.equal( await tab.evaluate( () => got.length ), 1, 'a later tap acts once' );
 	await start();
-	await tab.waitForTimeout( 100 );
+	await visible();
 	await tab.touchscreen.tap( 4, 740 );
 	await tab.waitForTimeout( 600 );
 	assert.deepEqual( await tab.evaluate( () => [ document.title, window.got ] ), [ 'edit-account', undefined ], 'a tap on no link presses none' );
@@ -462,9 +477,85 @@ async function taps( { pw, launch }, sites ) {
 	await tab.mouse.down();
 	await tab.mouse.up();
 	assert.equal( await tab.evaluate( () => drawn() ), true, 'a mouse press leaves the landing drawn' );
+	// A button under the finger is never pressed for it: what it does cannot be taken back.
+	const buttoned = () => tab.evaluate( () => { const act = document.createElement( 'button' ); act.textContent = 'Remove'; act.style = 'position:fixed;inset:300px 0 auto 0;height:80px;z-index:100'; act.addEventListener( 'click', () => ( window.acted = ( window.acted || 0 ) + 1 ) ); document.querySelector( 'header' ).append( act ); } );
+	await start();
+	await buttoned();
+	await visible();
+	await tab.touchscreen.tap( 195, 340 );
+	await tab.waitForTimeout( 600 );
+	assert.deepEqual( await tab.evaluate( () => [ window.acted, drawn() ] ), [ undefined, false ], 'a tap during the landing presses no button' );
+	await tab.touchscreen.tap( 195, 340 );
+	await tab.waitForTimeout( 100 );
+	assert.equal( await tab.evaluate( () => window.acted ), 1, 'after it, the button is pressed as always' );
 	assert.deepEqual( errors, [], 'no script error' );
 	await browser.close();
-	console.log( 'ok - chromium: a tap while the landing is drawn reaches the link under it, once' );
+	console.log( 'ok - chromium: a tap while the landing is drawn reaches the link under it, once, and no button' );
+
+	// Two taps at one point, the first on a link: the second is the same press, whatever stands there by then.
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const other = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		let slow = 0;
+		const cases = [ 'button', 'a' ].flatMap( ( kind ) => [ 80, 150, 250, 900 ].map( ( ms ) => [ kind, ms ] ) );
+		while ( cases.length ) {
+			const [ what, gap ] = cases[ 0 ];
+			const own = await other.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
+			const FIX = 'style="position:fixed;inset:300px 0 auto 0;height:80px;z-index:99;background:#fff"';
+			await serve( own, ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+				const under = 'orders' === name ? `<a ${ FIX } href="${ site.pages[ 'edit-address' ].path }">Go</a>` : `<${ what } ${ FIX } ${ 'a' === what ? `href="${ site.pages.wishlist.path }"` : '' } onclick="window.acted=(window.acted||0)+1">Remove</${ what }>`;
+				return name ? html_( route, document_( site, 'en', name ).replace( /<main[^>]*>/, ( open ) => open + under ) ) : route.fulfill( { status: 404, body: '' } );
+			} );
+			const page = await own.newPage();
+			await page.goto( ORIGIN + site.pages.orders.path );
+			await page.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+			await page.waitForTimeout( 600 );
+			await page.evaluate( () => { let first = 0; addEventListener( 'click', ( event ) => { first ||= event.timeStamp; }, true ); addEventListener( 'pointerdown', ( event ) => { window.gap = first && event.timeStamp - first; }, true ); } );
+			// Through the browser's own protocol in Chromium: Playwright's tap adds its own waits.
+			const cdp = 'chromium' === engine && await own.newCDPSession( page );
+			const tap = async () => { if ( ! cdp ) return page.touchscreen.tap( 195, 340 ); await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ { x: 195, y: 340 } ] } ); await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } ); };
+			const landed = () => page.waitForFunction( () => 'orders' !== document.title && 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 10000 } );
+			await tap();
+			await page.waitForTimeout( gap );
+			// The later tap is one on the page that landed, however long this machine takes.
+			900 === gap && await landed();
+			await tap();
+			await landed();
+			await page.waitForTimeout( 600 );
+			// A busy machine sent the second tap too late to be a double tap: that pair again, a few times.
+			const real = await page.evaluate( () => window.gap );
+			if ( gap < 300 && real >= 300 ) {
+				assert.ok( ++slow < 10, `${ engine }: the test's double taps come in time (${ real } ms)` );
+				await own.close();
+				continue;
+			}
+			cases.shift();
+			const wanted = 900 === gap ? [ 'a' === what ? 'wishlist' : 'edit-address', 1 ] : [ 'edit-address', 0 ];
+			assert.deepEqual( await page.evaluate( () => [ document.title, window.acted || 0 ] ), wanted, `${ engine }: two taps ${ gap } ms apart, ${ what } under the second` );
+			await own.close();
+		}
+		await other.close();
+		console.log( `ok - ${ engine }: a double tap presses nothing on the page it opened, and a later tap does` );
+	}
+}
+
+/** What a refused save answers (FR-027), from AddressForm.php itself: its own PHP process, its neighbours stood in for. */
+async function refusals() {
+	const php = `namespace MizzeySite\\Account { class AddressBook { const FIELDS = ['first_name']; public static function all($u) { return []; } public static function refresh(...$a) { return true; } public static function edit(...$a) { return true; } public static function delete(...$a) { return new \\WP_Error('mizzey_address_missing', 'Gone', ['status' => 404]); } public static function makeDefault(...$a) { return new \\WP_Error('odd', 'Odd'); }
+		public static function add($u, $input) { return new \\WP_Error('fields', 'Check the fields', ['status' => 400] + ('' === $input['first_name'] ? ['fields' => ['first_name' => 'Enter your first name.']] : [])); } } }
+	namespace { define('ABSPATH', '/'); class WP_Error { public function __construct(public $code, public $words, public $data = null) {} public function get_error_data() { return $this->data; } public function get_error_code() { return $this->code; } public function get_error_message() { return $this->words; } }
+	class Answered extends \\Exception {} function is_wp_error($v) { return $v instanceof WP_Error; } function __($t) { return $t; } function is_account_page() { return true; } function is_wc_endpoint_url($e) { return true; } function nocache_headers() {} function is_user_logged_in() { return true; } function get_current_user_id() { return 7; }
+	function wp_unslash($v) { return $v; } function sanitize_text_field($v) { return $v; } function wp_verify_nonce($n) { return 'good' === $n; } function apply_filters($h, $v) { return $v; } function wc_get_account_endpoint_url($e) { return '/' . $e . '/'; }
+	function wp_send_json($data, $status) { $GLOBALS['answers'][] = [$status, $data['ok']]; throw new Answered(); }
+	require $argv[1]; $_SERVER['HTTP_ACCEPT'] = 'application/json';
+	foreach ([['add', '', 'good'], ['unknown', '', 'good'], ['', '', 'good'], ['add', 'Mona', 'good'], ['default', '', 'good'], ['delete', '', 'good'], ['add', '', 'old'], ['edit', 'Mona', 'good']] as [$action, $name, $nonce]) { $_POST = ['mizzey_address_action' => $action, 'first_name' => $name, '_wpnonce' => $nonce]; try { MizzeySite\\Account\\AddressForm::handle(); } catch (Answered) {} }
+	echo json_encode($GLOBALS['answers']); }`;
+	const [ fields, unknown, none, other, bare, missing, session, saved ] = JSON.parse( execFileSync( 'php', [ '-r', php, '--', path.resolve( THEME, '../mizzey-site/src/Account/AddressForm.php' ) ], { encoding: 'utf8' } ) );
+	assert.deepEqual( fields, [ 200, false ], 'fields to put right are an answer' );
+	assert.deepEqual( [ unknown, none ], [ [ 400, false ], [ 400, false ] ], 'an unknown action is still refused with 400' );
+	assert.deepEqual( [ other, bare ], [ [ 400, false ], [ 400, false ] ], 'so is an error with no field to put right, with or without a status' );
+	assert.deepEqual( [ missing, session, saved ], [ [ 404, false ], [ 403, false ], [ 200, true ] ], 'the others keep theirs' );
+	console.log( 'ok - an address save refused for its fields answers 200, any other refusal its own status' );
 }
 
 /** WebKit draws the arrival on the region itself: from the first frame it shows, and nothing moves down after. */
@@ -600,8 +691,8 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or header, parts, taps, arrival, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, header, parts, taps, arrival, boards, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, boards, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );

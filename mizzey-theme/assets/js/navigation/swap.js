@@ -25,8 +25,12 @@ import { emit } from 'in-place-navigation/events';
 let api;
 try {
 	api = privateApis( 'I acknowledge that using private APIs means my theme or plugin will inevitably break in the next version of WordPress.' );
+	[ 'render', 'getRegionRootFragment', 'toVdom', 'batch', 'populateServerData', 'parseServerData' ].forEach( ( name ) => {
+		if ( 'function' !== typeof api[ name ] ) { throw new Error( `The Interactivity runtime has no ${ name }.` ); }
+	} );
 } catch ( error ) {
-	// The runtime's calls are missing: from here no link is taken, and the one that asked loads in full.
+	// The runtime's calls are missing, or one this module uses is: found here, before any page is touched. From here no
+	// link is taken, and the one that asked loads in full.
 	router.off = true;
 	throw error;
 }
@@ -37,12 +41,13 @@ const ISLAND = '[data-wp-interactive]';
 const WEBKIT = CSS.supports( 'background', '-webkit-named-image(i)' );
 const mainOf = ( doc ) => doc.querySelector( config.region || 'main' );
 // What stands around the region at the top of the page: a product's region is in a wrapper of WooCommerce's, every other
-// one stands there itself. It is the element beside the persistent parts; a page without them has the region alone.
+// one stands there itself. It is the first element up from the region with a persistent part beside it: any of them, since
+// the staff toolbar stands further out than the header. A page without them has the region alone.
 const frameOf = ( doc ) => {
-	const [ main, kept ] = [ mainOf( doc ), config.persist && doc.querySelector( config.persist ) ];
+	const main = mainOf( doc );
 	let frame = main;
-	while ( kept && frame.parentElement && ! frame.parentElement.contains( kept ) ) { frame = frame.parentElement; }
-	return frame;
+	while ( config.persist && frame.parentElement && ! frame.parentElement.querySelector( config.persist ) ) { frame = frame.parentElement; }
+	return config.persist && frame.parentElement ? frame : main;
 };
 const words = ( text ) => text.split( /\s+/ ).filter( Boolean );
 const ms = ( value ) => parseFloat( read( value ) ) || 0;
@@ -430,17 +435,35 @@ function land( fresh ) {
 	setTimeout( () => ( status.textContent = document.title ), 100 );
 }
 
+// The second press of a double tap (or double click) on a link that changes the page in place: it was meant for the link,
+// and a fast page has another control under the finger by then. It presses nothing. The keyboard's click has no count.
+let again = false;
+addEventListener( 'pointerdown', ( { timeStamp, clientX, clientY } ) => {
+	const { tap } = router;
+	again = !! tap && timeStamp - tap.timeStamp < 300 && Math.hypot( clientX - tap.clientX, clientY - tap.clientY ) < 24;
+}, true );
+addEventListener( 'pointercancel', () => { again = false; }, true );
+addEventListener( 'click', ( event ) => {
+	if ( again && event.detail ) {
+		event.preventDefault();
+		event.stopImmediatePropagation();
+	}
+	again = false;
+}, true );
+
 /**
  * A finger on the page while the browser still draws its landing: the drawing covers the page, so the tap would reach
- * nothing. The finger ends the drawing, and the click that follows goes, once, to the link or button under it. A mouse
- * and the keyboard change nothing.
+ * nothing. Once the old page has faded the finger ends the drawing, and the click that follows goes, once, to the link
+ * under it; never to a button, whose action could not be taken back. A mouse and the keyboard change nothing.
  */
 function tappable( moving ) {
 	const over = new AbortController();
 	const listen = ( type, run ) => addEventListener( type, run, { capture: true, signal: over.signal } );
 	let touched = false;
 	listen( 'pointerdown', ( { pointerType } ) => {
-		if ( pointerType === 'mouse' || touched ) { return; }
+		// While the old page still shows, the finger is on that one.
+		const fading = document.getAnimations().some( ( { effect, playState } ) => '::view-transition-old(root)' === effect?.pseudoElement && 'running' === playState );
+		if ( pointerType === 'mouse' || touched || again || fading ) { return; }
 		touched = true;
 		moving.skipTransition();
 		setTimeout( () => over.abort(), 1000 );
@@ -449,10 +472,13 @@ function tappable( moving ) {
 	listen( 'click', ( event ) => {
 		if ( ! touched ) { return; }
 		over.abort();
-		if ( event.target !== document.documentElement ) { return; }
+		const link = document.elementFromPoint( event.clientX, event.clientY )?.closest( 'a[href]' );
+		// The drawing may be gone by the time the finger lifts: the browser's own click is then on the page itself.
+		if ( link?.contains( event.target ) ) { return; }
+		event.preventDefault();
 		event.stopImmediatePropagation();
 		// As the finger's own click (its point and count): a click without them reads as the keyboard's.
-		document.elementFromPoint( event.clientX, event.clientY )?.closest( 'a[href],button:not(:disabled)' )?.dispatchEvent( new PointerEvent( 'click', event ) );
+		link?.dispatchEvent( new PointerEvent( 'click', event ) );
 	} );
 	const end = () => touched || over.abort();
 	moving.finished.then( end, end );

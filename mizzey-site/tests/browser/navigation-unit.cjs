@@ -7,6 +7,8 @@ const vm = require( 'node:vm' );
 const directory = path.resolve( __dirname, '../../../mizzey-theme/assets/js/navigation' );
 const pause = ( ms ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
 
+// The runtime's own calls the swap uses, doing nothing.
+const runtime = Object.fromEntries( [ 'render', 'getRegionRootFragment', 'toVdom', 'batch', 'populateServerData', 'parseServerData' ].map( ( name ) => [ name, () => ( {} ) ] ) );
 async function fixture( options = {} ) {
 	const listeners = {};
 	const timers = new Set();
@@ -15,7 +17,8 @@ async function fixture( options = {} ) {
 	const location = new URL( 'https://store.test/product/' );
 	const assigned = [];
 	location.assign = ( href ) => assigned.push( href );
-	location.reload = () => assigned.push( location.href );
+	const reloads = [];
+	location.reload = () => { assigned.push( location.href ); reloads.push( location.href ); };
 	class Anchor {
 		constructor() {
 			this.classes = new Set();
@@ -43,8 +46,9 @@ async function fixture( options = {} ) {
 	const config = { timeout: 30, wait: 10, region: 'main', fullLoad: {}, progress: { class: 'loading' }, ...options.config };
 	const router = {};
 	const commits = [];
+	const asked = [];
 	const progress = { start() {}, done() {} };
-	const api = { sessionId: 'session' };
+	const api = { sessionId: 'session', ...runtime };
 	const sandbox = {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
 		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
@@ -81,6 +85,7 @@ async function fixture( options = {} ) {
 			await options.beforeCommit?.();
 			if ( ! controls.current() ) { return null; }
 			controls.commit(); commits.push( { url: url.href, silent, feedback: controls.feedback, scroll } );
+			await options.afterCommit?.();
 			return main;
 		},
 	} );
@@ -89,6 +94,8 @@ async function fixture( options = {} ) {
 			const filename = path.join( id.startsWith( 'mizzey-theme/' ) ? path.dirname( directory ) : directory, id.split( '/' ).pop() + '.js' );
 			modules.set( id, new vm.SourceTextModule( fs.readFileSync( filename, 'utf8' ), {
 				context, initializeImportMeta: ( meta ) => { meta.url = 'https://store.test/going.js?ver=1'; }, importModuleDynamically: async ( name ) => {
+					asked.push( name );
+					if ( options.slowImports ) { await pause( options.slowImports ); }
 					if ( options.rejectImports?.includes( name ) ) { throw new TypeError( 'Importing a module script failed.' ); }
 					const module = await moduleOf( name ); if ( module.status === 'linked' ) { await module.evaluate(); } return module;
 				},
@@ -101,7 +108,7 @@ async function fixture( options = {} ) {
 	const module = await moduleOf( 'in-place-navigation/router' );
 	await module.evaluate();
 	return {
-		router, config, progress, commits, assigned, history, location, html, sandbox,
+		router, config, progress, commits, assigned, reloads, asked, history, location, html, sandbox,
 		heard: ( name ) => ( listeners[ name ] || [] ).length,
 		event: ( name, event = {} ) => ( listeners[ name ] || [] ).forEach( ( callback ) => callback( event ) ),
 		anchor: ( href ) => Object.assign( new Anchor(), { href } ),
@@ -248,14 +255,39 @@ test( 'failed idle imports do not surface as script errors', async ( t ) => {
 	assert.equal( f.assigned.length, 0 );
 } );
 
+test( 'the first change asks for its two modules at once, not one after the other', async ( t ) => {
+	const f = await fixture( { slowImports: 60, config: { timeout: 1000 } } ); t.after( f.cleanup );
+	const began = Date.now();
+	let requested;
+	f.router.take = () => { requested = Date.now() - began; return new Promise( () => {} ); };
+	void f.router.go( 'https://store.test/category/' );
+	await pause( 20 );
+	assert.deepEqual( f.asked, [ 'in-place-navigation/swap', 'in-place-navigation/progress' ] );
+	await pause( 180 );
+	assert.ok( requested >= 55 && requested < 115, `the page is asked for after one wait of 60 ms, not two (${ requested } ms)` );
+} );
+
+test( 'a change that fails after its address is shown, with a part named, loads the page again instead of scrolling', async ( t ) => {
+	const f = await fixture( { config: { timeout: 1000 }, afterCommit() { throw new Error( 'half made' ); } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	await f.router.go( 'https://store.test/category/#reviews' );
+	assert.deepEqual( f.reloads, [ 'https://store.test/category/#reviews' ] );
+	f.reloads.length = f.assigned.length = 0;
+	await f.router.go( 'https://store.test/cart/' );
+	assert.deepEqual( [ f.reloads, f.assigned ], [ [], [ 'https://store.test/cart/' ] ], 'an address without one is loaded as before' );
+} );
+
 test( 'without the Interactivity runtime\'s own calls the link that asks loads in full, and no later one is taken', async ( t ) => {
-	const f = await fixture(); t.after( f.cleanup );
-	const swap = new vm.SourceTextModule( fs.readFileSync( path.join( directory, 'swap.js' ), 'utf8' ), { context: vm.createContext( { document: { querySelector: () => null, body: { className: '' } }, CSS: { supports: () => false } } ) } );
-	const given = { '@wordpress/interactivity': { privateApis() { throw new Error( 'Forbidden access.' ); } }, 'in-place-navigation': { config: f.config, read: ( n ) => n, router: f.router }, 'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} }, 'in-place-navigation/events': { emit() {} } };
-	await swap.link( ( id ) => new vm.SyntheticModule( Object.keys( given[ id ] ), function () { Object.entries( given[ id ] ).forEach( ( [ key, value ] ) => this.setExport( key, value ) ); }, { context: swap.context } ) );
-	assert.equal( f.router.inPlace( f.anchor( 'https://store.test/category/' ) ), true );
-	await assert.rejects( swap.evaluate(), /Forbidden/ );
-	assert.equal( f.router.inPlace( f.anchor( 'https://store.test/category/' ) ), false );
+	const partial = ( gone ) => () => Object.fromEntries( Object.entries( runtime ).filter( ( [ name ] ) => name !== gone ) );
+	for ( const [ privateApis, reason ] of [ [ () => { throw new Error( 'Forbidden access.' ); }, /Forbidden/ ], ...Object.keys( runtime ).map( ( name ) => [ partial( name ), new RegExp( `no ${ name }` ) ] ) ] ) {
+		const f = await fixture(); t.after( f.cleanup );
+		const swap = new vm.SourceTextModule( fs.readFileSync( path.join( directory, 'swap.js' ), 'utf8' ), { context: vm.createContext( { document: { querySelector: () => null, body: { className: '' } }, CSS: { supports: () => false }, addEventListener() {} } ) } );
+		const given = { '@wordpress/interactivity': { privateApis }, 'in-place-navigation': { config: f.config, read: ( n ) => n, router: f.router }, 'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} }, 'in-place-navigation/events': { emit() {} } };
+		await swap.link( ( id ) => new vm.SyntheticModule( Object.keys( given[ id ] ), function () { Object.entries( given[ id ] ).forEach( ( [ key, value ] ) => this.setExport( key, value ) ); }, { context: swap.context } ) );
+		assert.equal( f.router.inPlace( f.anchor( 'https://store.test/category/' ) ), true );
+		await assert.rejects( swap.evaluate(), reason );
+		assert.equal( f.router.inPlace( f.anchor( 'https://store.test/category/' ) ), false );
+	}
 } );
 
 test( 'a module rejected during an action delay falls back without an unhandled rejection', async ( t ) => {
@@ -539,7 +571,7 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 	} );
 	const exportsById = {
 		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: {} },
-		'@wordpress/interactivity': { privateApis: () => ( {} ) },
+		'@wordpress/interactivity': { privateApis: () => ( { ...runtime } ) },
 		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
 		'in-place-navigation/events': { emit() {} },
 	};
@@ -610,7 +642,7 @@ async function swapModule( { document = {}, parsed = null, listen = () => {}, co
 	} );
 	const exportsById = {
 		'in-place-navigation': { config: { region: 'main', ...config }, read: ( n ) => n, router: { inPlace: () => true } },
-		'@wordpress/interactivity': { privateApis: () => ( {} ) },
+		'@wordpress/interactivity': { privateApis: () => ( { ...runtime } ) },
 		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
 		'in-place-navigation/events': { emit() {} },
 	};

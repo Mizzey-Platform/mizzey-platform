@@ -16,12 +16,13 @@ Spec: `specs/071-in-place-navigation` (FR-001 to FR-017). Configuration and enqu
 | `events.js` | with index | The four events |
 | `progress.js` | on idle or the first change | The loading look: its timing, the line, the skeleton's stylesheet (the theme's `assets/css/navigation.css`) |
 | `router.js` | where pages change in place | Which links change in place, the fetch, history, scroll, the loading state |
-| `swap.js` | after the page, on idle (at most two seconds after it, or at the first change) | Fetches and checks the page, puts it on screen (region, head, scripts, styles, Interactivity, focus, transition), and draws the region's skeleton. Asks for the Interactivity runtime's own calls: without them it sets `router.off`, and links load in full |
+| `swap.js` | after the page, on idle (at most two seconds after it, or at the first change) | Fetches and checks the page, puts it on screen (region, head, scripts, styles, Interactivity, focus, transition), and draws the region's skeleton. Asks for the Interactivity runtime's own calls: without them, or with any one missing, it sets `router.off` before a page is touched, and links load in full |
 | `prefetch.js` | after the page, on idle (at most two seconds after it) | Intent and idle prefetch, speculation rules |
 | `cache.js` | with prefetch | The memory cache, and `router.load`, the fetch of a page into it |
 
-Only index, lifecycle, events and the router count towards the first load; the rest come after it. The first change
-waits for progress before starting its request; its 300 ms clock starts with that request.
+Only index, lifecycle, events and the router count towards the first load; the rest come after it. A first change made
+before then asks for swap and progress together, and waits for both before starting its request; its
+300 ms clock starts with that request.
 
 ## Page scripts
 
@@ -187,9 +188,11 @@ The header that shows over a skeleton is drawn in the form the next page gives i
 content under it does not move when the page lands. The exception is a page with the chips row (the home page, a drawn
 404): the row comes with the page, so its content starts lower than its skeleton did.
 
-While Chromium's view transition draws a landing it covers the page. A finger or a pen then ends the drawing, and its
-tap goes once to the link or button under it (`tappable`, swap.js). A tap before the page has landed is not passed on,
-and the link shows no press before the tap lands. The mouse and the keyboard are unchanged; WebKit has no transition.
+While Chromium's view transition draws a landing it covers the page. Once the old page has faded, a finger or
+a pen ends the drawing, and its tap goes once to the link under it (`tappable`, swap.js), never to a button. A tap
+before that is not passed on, and the link shows no press before the tap lands. In every browser the second press of a
+double tap on a link (within 300 ms and 24 px) presses nothing, whatever the new page has there. For
+the rest the mouse and the keyboard are unchanged; WebKit has no transition.
 
 WebKit's arrival starts with the frame that first shows the page, and only fades where a skeleton stood: the content
 is already in its place, and nothing moves after a landing.
