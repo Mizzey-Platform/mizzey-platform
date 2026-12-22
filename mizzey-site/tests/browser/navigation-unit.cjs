@@ -36,11 +36,14 @@ async function fixture( options = {} ) {
 	const api = { sessionId: 'session' };
 	const sandbox = {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
-		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, getElementById: () => null },
+		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
+		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
+		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
 		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
 		performance: { getEntriesByType: () => [] },
+		navigator: options.navigator || {}, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
 		fetch: options.fetch || ( () => new Promise( () => {} ) ),
 	};
 	sandbox.self = sandbox.window = sandbox;
@@ -129,6 +132,22 @@ test( 'returning to the shown entry cancels Back before its late answer can comm
 	assert.equal( f.html.dataset.navigationState, 'ready' );
 } );
 
+test( 'an overlay stepping back to the shown entry, whose address the page itself changed, asks for nothing', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	const asked = [];
+	f.router.take = ( href ) => { asked.push( href ); return Promise.resolve( { status: 200 } ); };
+	// A product's option chosen: the page writes it into its own entry's address, keeping the entry's state.
+	f.location.href = 'https://store.test/product/?attribute_flavour=Vanilla';
+	// A menu opened and closed: its entry is taken back, and the browser lands on the page's own entry.
+	f.event( 'popstate', { state: { navigationKey: 'product', wpInteractivityId: 'session' } } );
+	await pause( 20 );
+	assert.deepEqual( [ asked, f.commits.length ], [ [], 0 ], 'the page on screen is not loaded again' );
+	// And it is the page shown now: a link to that address is not asked for either.
+	f.event( 'click', { target: { closest: () => f.anchor( 'https://store.test/product/?attribute_flavour=Vanilla' ) }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked, f.commits.length ], [ [], 0 ] );
+} );
+
 test( 'tapping the shown page cancels a pending different page', async ( t ) => {
 	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
 	let answer;
@@ -140,6 +159,60 @@ test( 'tapping the shown page cancels a pending different page', async ( t ) => 
 	answer( { status: 200 } );
 	await pending;
 	assert.equal( f.commits.length, 0 );
+} );
+
+test( 'a link inside an open overlay lets the overlay take its history entry back before the page is pushed', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	const asked = [];
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = ( event ) => { asked.push( event ); return false; };
+	const link = Object.assign( f.anchor( 'https://store.test/category/' ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, asked[ 0 ]?.cancelable, f.commits.length ], [ 1, 'mizzey-leave', true, 0 ] );
+	await asked[ 0 ].detail.go();
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
+} );
+
+test( 'a link outside any dialog also asks first: an overlay holding an entry (a sheet with no dialog) takes it back before the page is pushed', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	const asked = [];
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = ( event ) => { asked.push( event ); return false; };
+	const link = f.anchor( 'https://store.test/category/' );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, f.commits.length ], [ 1, 'mizzey-leave', 0 ] );
+	await asked[ 0 ].detail.go();
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
+} );
+
+test( 'a link to the page shown, inside an open overlay, still lets the overlay close and take its entry back', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	const asked = [];
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = ( event ) => { asked.push( event ); return false; };
+	const link = Object.assign( f.anchor( f.location.href ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, f.commits.length ], [ 1, 'mizzey-leave', 0 ] );
+	asked[ 0 ].detail.go();
+	await pause( 20 );
+	assert.equal( f.commits.length, 0, 'the page shown is not asked for again' );
+} );
+
+test( 'a link inside an overlay with no history entry of its own changes the page at once', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = () => true;
+	const link = Object.assign( f.anchor( 'https://store.test/category/' ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
 } );
 
 test( 'history drops action feedback and can take a filtered listing from memory', async ( t ) => {
@@ -285,4 +358,152 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 	stylesheet.onload();
 	await pending;
 	assert.ok( cancelled >= 1 );
+} );
+
+test( 'FR-011 a touch prefetches a storefront page, never the cart, checkout, an account page or sign-out', async ( t ) => {
+	const f = await fixture( { config: {
+		fullLoad: { paths: [ '/cart/', '/checkout/', '/my-account/' ], params: [ 'customer-logout', '_wpnonce' ], except: [ '/my-account/wishlist/' ] },
+		prefetch: { hover: 65, concurrent: 2, exclude: [ '/my-account/wishlist/' ] },
+	} } );
+	t.after( f.cleanup );
+	await f.module( 'in-place-navigation/prefetch' );
+	const asked = [];
+	f.router.load = ( href ) => ( asked.push( new URL( href ).pathname + new URL( href ).search ), Promise.resolve( { ok: true, text: '' } ) );
+	const touch = ( href ) => {
+		const link = Object.assign( f.anchor( 'https://store.test' + href ), { closest: ( selector ) => ( selector === 'a[href]' ? link : null ) } );
+		f.event( 'touchstart', { target: link, button: 0 } );
+	};
+	[ '/cart/', '/checkout/', '/my-account/', '/my-account/orders/', '/my-account/customer-logout/?_wpnonce=1', '/?customer-logout=1', '/my-account/wishlist/', '/category/skincare/', '/brand/acme/' ].forEach( touch );
+	await pause( 5 );
+	assert.deepEqual( asked, [ '/category/skincare/', '/brand/acme/' ], 'the wishlist, a private page, is never asked for ahead' );
+} );
+
+test( 'FR-011 prefetch.exclude keeps a page that changes in place from being asked ahead, by a touch or a press; empty, it is asked', async ( t ) => {
+	const run = async ( exclude ) => {
+		const f = await fixture( { config: {
+			fullLoad: { paths: [ '/my-account/' ], params: [], except: [ '/my-account/wishlist/' ] },
+			prefetch: { hover: 65, concurrent: 2, exclude },
+		} } );
+		t.after( f.cleanup );
+		await f.module( 'in-place-navigation/prefetch' );
+		const asked = [];
+		f.router.load = ( href ) => ( asked.push( new URL( href ).pathname ), Promise.resolve( { ok: true, text: '' } ) );
+		const link = ( href ) => {
+			const a = Object.assign( f.anchor( 'https://store.test' + href ), { closest: ( selector ) => ( selector === 'a[href]' ? a : null ) } );
+			return a;
+		};
+		f.event( 'touchstart', { target: link( '/my-account/wishlist/' ), button: 0 } );
+		f.event( 'pointerdown', { target: link( '/my-account/wishlist/?page=2' ), button: 0 } );
+		await pause( 5 );
+		return asked;
+	};
+	assert.deepEqual( await run( [ '/my-account/wishlist/' ] ), [] );
+	assert.deepEqual( await run( [] ), [ '/my-account/wishlist/', '/my-account/wishlist/' ] );
+} );
+
+/** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
+async function swapModule( { document = {}, parsed = null } = {} ) {
+	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
+	const context = vm.createContext( {
+		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false },
+		DOMParser: class { parseFromString() { return parsed; } },
+	} );
+	const exportsById = {
+		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: { inPlace: () => true } },
+		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
+		'in-place-navigation/events': { emit() {} },
+	};
+	const module = new vm.SourceTextModule( fs.readFileSync( path.join( directory, 'swap.js' ), 'utf8' ), { context } );
+	await module.link( ( id ) => new vm.SyntheticModule( Object.keys( exportsById[ id ] ), function () {
+		Object.entries( exportsById[ id ] ).forEach( ( [ key, value ] ) => this.setExport( key, value ) );
+	}, { context } ) );
+	await module.evaluate();
+	page.importNode = ( node ) => node.clone();
+	return module.namespace;
+}
+
+/** The few element features the toolbar reconcile uses. */
+class Node {
+	constructor( tag, attrs = {}, children = [], html = '' ) {
+		Object.assign( this, { tagName: tag.toUpperCase(), attrs: new Map( Object.entries( attrs ) ), children: [], html, parent: null } );
+		children.forEach( ( child ) => this.insertBefore( child, null ) );
+	}
+	get id() { return this.attrs.get( 'id' ) || ''; }
+	get classList() { return { contains: ( name ) => ( this.attrs.get( 'class' ) || '' ).split( ' ' ).includes( name ) }; }
+	get attributes() { return [ ...this.attrs ].map( ( [ name, value ] ) => ( { name, value } ) ); }
+	get innerHTML() { return this.html; }
+	set innerHTML( html ) { this.html = html; }
+	hasAttribute( name ) { return this.attrs.has( name ); }
+	getAttribute( name ) { return this.attrs.has( name ) ? this.attrs.get( name ) : null; }
+	setAttribute( name, value ) { this.attrs.set( name, value ); }
+	removeAttribute( name ) { this.attrs.delete( name ); }
+	insertBefore( node, before ) {
+		node.remove();
+		const at = this.children.indexOf( before );
+		this.children.splice( at < 0 ? this.children.length : at, 0, node );
+		node.parent = this;
+	}
+	remove() { this.parent?.children.splice( this.parent.children.indexOf( this ), 1 ); this.parent = null; }
+	replaceWith( node ) { const parent = this.parent; parent.insertBefore( node, this ); this.remove(); }
+	clone() { return new Node( this.tagName, Object.fromEntries( this.attrs ), this.children.map( ( c ) => c.clone() ), this.html ); }
+}
+const item = ( id, href, words, sub ) => new Node( 'li', { id, class: sub ? 'menupop' : '' }, [
+	new Node( 'a', { class: 'ab-item', href }, [], words ),
+	...( sub ? [ new Node( 'div', { class: 'ab-sub-wrapper' }, [ new Node( 'ul', {}, sub ) ] ) ] : [] ),
+] );
+const toolbar = ( edit ) => new Node( 'ul', { id: 'wp-admin-bar-root-default' }, [
+	item( 'wp-admin-bar-site-name', '/', 'Mizzey', [ item( 'wp-admin-bar-dashboard', '/wp-admin/', 'Dashboard' ) ] ),
+	...( edit ? [ item( 'wp-admin-bar-edit', edit.href, edit.words ) ] : [] ),
+	item( 'wp-admin-bar-new-content', '/wp-admin/post-new.php', 'New', [ item( 'wp-admin-bar-new-post', '/wp-admin/post-new.php', 'Post' ) ] ),
+] );
+
+test( 'the toolbar follows the page with the nodes its scripts hold: items by id, links updated, new and gone items', async () => {
+	const swap = await swapModule();
+	const live = toolbar( { href: '/wp-admin/term.php?tag_ID=1', words: 'Edit Category' } );
+	const [ site, edit, made ] = live.children;
+	const link = edit.children[ 0 ];
+	link.setAttribute( 'aria-expanded', 'true' );
+	swap.reconcile( live, toolbar( { href: '/wp-admin/post.php?post=2', words: 'Edit Product' } ) );
+	assert.deepEqual( live.children, [ site, edit, made ], 'the same list items, in order' );
+	assert.equal( edit.children[ 0 ], link, 'the same link node' );
+	assert.equal( link.getAttribute( 'href' ), '/wp-admin/post.php?post=2' );
+	assert.equal( link.innerHTML, 'Edit Product' );
+	assert.equal( link.hasAttribute( 'aria-expanded' ), false, 'an attribute only this page had goes' );
+	swap.reconcile( live, toolbar() );
+	assert.deepEqual( live.children.map( ( li ) => li.id ), [ 'wp-admin-bar-site-name', 'wp-admin-bar-new-content' ] );
+	swap.reconcile( live, toolbar( { href: '/wp-admin/post.php?post=3', words: 'Edit Page' } ) );
+	assert.deepEqual( live.children.map( ( li ) => li.id ), [ 'wp-admin-bar-site-name', 'wp-admin-bar-edit', 'wp-admin-bar-new-content' ] );
+	assert.equal( live.children[ 0 ], site );
+	assert.equal( live.children[ 2 ], made );
+} );
+
+test( 'synced parts pair by id, and parts without an id only among themselves', async () => {
+	const swap = await swapModule();
+	const mine = [ { id: 'wp-admin-bar-root-default' }, { id: '' , n: 1 }, { id: 'wp-admin-bar-top-secondary' }, { id: '', n: 2 } ];
+	const theirs = [ { id: 'wp-admin-bar-top-secondary' }, { id: 'wp-admin-bar-root-default' }, { id: '', n: 'a' }, { id: '', n: 'b' } ];
+	const got = swap.pairs( mine, theirs ).map( ( [ a, b ] ) => [ a.id || a.n, b.id || b.n ] );
+	assert.deepEqual( got, [ [ 'wp-admin-bar-root-default', 'wp-admin-bar-root-default' ], [ 1, 'a' ], [ 'wp-admin-bar-top-secondary', 'wp-admin-bar-top-secondary' ], [ 2, 'b' ] ] );
+} );
+
+test( 'a page whose toolbar state differs from the one shown loads in full', async () => {
+	const fetched = ( toolbar ) => ( { querySelector: ( s ) => 'main' === s ? {} : null, getElementById: ( id ) => 'wpadminbar' === id && toolbar ? {} : null } );
+	const got = { ok: true, status: 200, url: 'https://store.test/b/', type: 'text/html', text: '' };
+	for ( const [ shown, next, ok ] of [ [ true, true, true ], [ false, false, true ], [ true, false, false ], [ false, true, false ] ] ) {
+		const swap = await swapModule( { document: { getElementById: ( id ) => 'wpadminbar' === id ? ( shown ? {} : null ) : {} }, parsed: fetched( next ) } );
+		ok ? assert.ok( swap.parse( got, 'https://store.test/b/' ).doc ) : assert.throws( () => swap.parse( got, 'https://store.test/b/' ), /not in place/ );
+	}
+} );
+
+test( 'body classes a script took off stay off, those it added stay on, the rest are the new page\'s', async () => {
+	const swap = await swapModule();
+	assert.equal( swap.bodyClasses( 'home admin-bar customize-support', 'home admin-bar no-customize-support', 'archive admin-bar no-customize-support' ), 'archive admin-bar customize-support' );
+} );
+
+test( 'a page drawn for a signed-in visitor (its body class) is never kept, even with no cache header', async ( t ) => {
+	const f = await fixture( { clock: true, config: { cache: { once: 10, private: 'logged-in' } } } ); t.after( f.cleanup );
+	const cache = await f.module( 'in-place-navigation/cache' );
+	cache.keep( f.location.href, Promise.resolve( { ok: true, control: '', text: '<body class="home logged-in admin-bar">' } ) );
+	await pause( 1 );
+	f.advance( 11 );
+	assert.equal( cache.ready( f.location.href ), false );
 } );

@@ -76,7 +76,7 @@ namespace InPlaceNavigation {
                 'attributes' => ['download', 'hreflang'],
                 'languages'  => [],
             ],
-            'prefetch'    => ['hover' => 65, 'concurrent' => 2, 'idle' => '', 'bytes' => 400000],
+            'prefetch'    => ['hover' => 65, 'concurrent' => 2, 'idle' => '', 'bytes' => 400000, 'exclude' => []],
             'cache'       => ['entries' => 10, 'ttl' => 300000, 'fresh' => 0, 'once' => 10000, 'private' => 'logged-in', 'clear' => []],
             'speculation' => ['eagerness' => 'moderate', 'exclude' => []],
             'modules'     => [],
@@ -90,6 +90,12 @@ namespace InPlaceNavigation {
          * @param array<string,mixed> $config
          */
         $config = (array) apply_filters('in_place_navigation_config', $config);
+
+        // The toolbar of a signed-in member of staff stays, and what belongs to the page shown (its Edit link) follows it.
+        if (is_admin_bar_showing()) {
+            $config['persist'] = implode(',', array_filter([(string) ($config['persist'] ?? ''), '#wpadminbar']));
+            $config['sync']    = implode(',', array_filter([(string) ($config['sync'] ?? ''), '#wp-admin-bar-root-default', '#wp-admin-bar-top-secondary']));
+        }
 
         // Speculation rules: never for a signed-in visitor, never into the pages that load in full by path.
         if (is_user_logged_in() || ! is_array($config['speculation'] ?? null)) {
@@ -109,12 +115,13 @@ namespace InPlaceNavigation {
     }
 
     /**
-     * Whether this page changes in place. Not with the toolbar shown (its links are the page's own), in a preview, or
-     * in the editor's canvas; a site adds its own pages through `in_place_navigation_runs`.
+     * Whether this page changes in place. Not in the administration, a preview, an embed, a feed or the editor's canvas;
+     * with the toolbar shown it does, and the toolbar follows the page (config()). A site adds its own pages through
+     * `in_place_navigation_runs`.
      */
     function runs_here(): bool
     {
-        $runs = ! (is_admin() || is_customize_preview() || is_admin_bar_showing() || is_embed() || is_feed());
+        $runs = ! (is_admin() || is_customize_preview() || is_embed() || is_feed());
         return (bool) apply_filters('in_place_navigation_runs', $runs);
     }
 
@@ -170,7 +177,8 @@ namespace MizzeySite\Theme\Navigation {
      *
      * - fullLoad.paths: the administration, the sign-in, the account pages, the cart and the checkout (with the
      *   payment step and the pages the payment provider sends a shopper back to).
-     * - fullLoad.except: the account Wishlist (specs/069 FR-014), a page of lists that changes in place.
+     * - fullLoad.except: the account Wishlist (specs/069 FR-014), a page of lists that changes in place; private, so
+     *   prefetch.exclude keeps it, and the storefront Wishlist page, from being asked for ahead (specs/071 FR-011).
      * - fullLoad.params: a language choice, a nonce, a cart action, a sign-out.
      * - fullLoad.languages: the addresses of another language load in full.
      */
@@ -184,6 +192,10 @@ namespace MizzeySite\Theme\Navigation {
                 }
             }
             $except = function_exists('wc_get_account_endpoint_url') ? [(string) wp_parse_url(wc_get_account_endpoint_url('wishlist'), PHP_URL_PATH)] : [];
+            // The storefront Wishlist page, in the language shown, is as private as the account's.
+            $saved  = get_page_by_path('wishlist');
+            $shown  = $saved ? (int) apply_filters('wpml_object_id', $saved->ID, 'page', true) : 0;
+            $own    = $shown ? (string) wp_parse_url((string) get_permalink($shown), PHP_URL_PATH) : '';
             $languages = [];
             $active    = apply_filters('wpml_active_languages', null, ['skip_missing' => 0]);
             if (is_array($active)) {
@@ -216,9 +228,9 @@ namespace MizzeySite\Theme\Navigation {
                     \InPlaceNavigation\runs_here() ? loading_look() : []
                 ),
                 'fullLoad'   => $list,
-                'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a']),
+                'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a', 'exclude' => array_values(array_unique(array_filter(array_merge($list['except'], [$own]), static fn(string $path): bool => '' !== $path && '/' !== $path)))]),
                 'modules'    => array_merge((array) $config['modules'], named_modules()),
-                'cache'      => array_merge($config['cache'], ['clear' => ['mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
+                'cache'      => array_merge($config['cache'], ['clear' => ['mizzey-wishlist-changed', 'mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
             ]);
         }
     );

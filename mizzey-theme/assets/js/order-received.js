@@ -4,6 +4,8 @@
  * revisit gate and the account offer answer in place: the form posts to the same address and the page's own answer
  * replaces the frame, its heading taking the focus. Without script the same forms post and the page draws the answer.
  */
+import { reveal, strength } from 'mizzey-theme/password-meter';
+
 const LIFE = 1100;
 let reset = 0;
 
@@ -46,9 +48,29 @@ async function send( form, submitter ) {
         data.append( submitter.name, submitter.value );
     }
     form.setAttribute( 'aria-busy', 'true' );
+    const offline = form.querySelector( '[data-received-offline]' );
+    const said = offline?.querySelector( '.mizzey-offline__text' );
+    if ( offline ) {
+        offline.hidden = true;
+        said.textContent = '';
+    }
+    let response;
     try {
         // Marked in place: the answer neither spends the first view nor counts the purchase.
-        const response = await fetch( form.action, { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Mizzey-In-Place': '1' } } );
+        response = await fetch( form.action, { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Mizzey-In-Place': '1' } } );
+    } catch {
+        // Mizzey could not be reached (C1-Notices): said under the button, the form kept as typed, nothing posted.
+        form.removeAttribute( 'aria-busy' );
+        if ( offline ) {
+            said.textContent = offline.dataset.receivedOffline;
+            offline.hidden = false;
+            return;
+        }
+        form.removeAttribute( 'data-received-form' );
+        form.requestSubmit( submitter );
+        return;
+    }
+    try {
         const page = new DOMParser().parseFromString( await response.text(), 'text/html' );
         const next = page.querySelector( '[data-received]' );
         if ( ! next ) {
@@ -115,10 +137,40 @@ document.addEventListener( 'submit', ( event ) => {
     send( form, event.submitter );
 } );
 
-// The copy button needs the script; it shows only where it runs.
+// Typing again clears the password's error, as on Create an account: the icon and the red go, the error line gives way
+// to the helper, and the meter shows again (it hides while aria-invalid is "true").
+document.addEventListener( 'input', ( event ) => {
+    const input = event.target;
+    if ( ! ( input instanceof HTMLInputElement ) || 'mizzey-received-password' !== input.id || 'true' !== input.getAttribute( 'aria-invalid' ) ) {
+        return;
+    }
+    const field = input.closest( '.mizzey-field' );
+    field?.classList.remove( 'is-error', 'mizzey-field--status' );
+    field?.querySelector( '.mizzey-field__status' )?.remove();
+    const line = document.getElementById( 'mizzey-received-password-message' );
+    if ( line ) {
+        line.className = 'mizzey-field__helper';
+        line.textContent = input.closest( '[data-received-offer-form]' )?.dataset.helper || '';
+    }
+    input.setAttribute( 'aria-invalid', 'false' );
+} );
+
+// The copy button needs the script; it shows only where it runs. The account offer's password gets the shared Show
+// and live meter of Create an account (password-meter.js), again after an answer drawn in place.
 function shown() {
     for ( const button of document.querySelectorAll( '[data-received-copy]' ) ) {
         button.hidden = false;
+    }
+    const form = root()?.querySelector( '[data-received-offer-form]' );
+    if ( form ) {
+        let messages = {};
+        try {
+            messages = JSON.parse( form.dataset.messages || '{}' );
+        } catch {
+            // Without its words the meter still draws its segments.
+        }
+        reveal( form );
+        form.querySelectorAll( '[data-mizzey-strength]' ).forEach( ( box ) => strength( box, messages ) );
     }
 }
 shown();

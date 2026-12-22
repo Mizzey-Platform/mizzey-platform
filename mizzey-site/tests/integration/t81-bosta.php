@@ -4,7 +4,7 @@
  * See specs/041-bosta.
  *
  * Bosta's calls are made through the official plugin's own webhook handler, as Bosta's webhook would make them. With no
- * table saved, Bosta's published codes are mapped by the default legend (I-08, D-46); a saved table wins entirely.
+ * table saved, Bosta's published codes are mapped by the default legend (I-08, D-47); a saved table wins entirely.
  *
  * AC-1: a zone for a governorate with its rate; a free-shipping coupon overrides it.
  * AC-2: a rate carries its estimate in the customer's language.
@@ -101,7 +101,7 @@ run(
 		$typed->delete_meta_data( Shipped::TRACKING );
 		$typed->save();
 
-		// ---- AC-4: the default legend, while staff have saved no table (I-08, D-46) -------------------------------
+		// ---- AC-4: the default legend, while staff have saved no table (I-08, D-47) -------------------------------
 		delete_option( CarrierStatus::MAP );
 		$legend = $make( 'fixture_card', StatusModel::PREPARING );
 		$o      = $bosta( $legend, 10, 'Pickup requested' );

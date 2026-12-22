@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 namespace MizzeySite\Accounts;
 
+use MizzeySite\Emails\LetterMail;
 use MizzeySite\Security\RecoveryLimiter;
+use MizzeySite\Signups\Welcome;
 
 defined('ABSPATH') || exit;
 
@@ -119,16 +121,14 @@ final class SignInLink
             return;
         }
         $link = add_query_arg([self::PARAM => $token, self::USER => $user->ID], wc_get_page_permalink('myaccount'));
-        wp_mail(
-            $user->user_email,
-            __('Your sign-in link', 'mizzey-site'),
-            sprintf(
-                /* translators: 1: the sign-in link, 2: minutes it stays valid. */
-                __("Use this link to sign in to your account:\n\n%1\$s\n\nIt works once and expires in %2\$d minutes. If you did not ask for it, you can ignore this email.", 'mizzey-site'),
-                $link,
-                (int) round(self::lifetime() / MINUTE_IN_SECONDS)
-            )
-        );
+        $language = LetterMail::language($user->ID);
+        // The subject in the recipient's language, like the body (Email-Sign-In).
+        $subject = Welcome::during($language, static fn (): string => __('Your sign-in link', 'mizzey-site'));
+        LetterMail::send($user->user_email, $subject, 'sign-in', [
+            'url'        => $link,
+            'first_name' => LetterMail::firstName($user->ID),
+            'minutes'    => (int) round(self::lifetime() / MINUTE_IN_SECONDS),
+        ], $language);
     }
 
     /**

@@ -4,6 +4,9 @@
  * browser checks the required fields. The code step (slice 4) and the card's forms answer in place (see the end).
  */
 
+import { reveal, strength } from 'mizzey-theme/password-meter';
+import { policies } from 'mizzey-theme/policies';
+
 // Each part of the page is set up by its own function over the part of the page given, so a card swapped in place
 // (below) is set up the same way as the page the browser opened.
 
@@ -40,21 +43,45 @@ const idot = () => {
 
 // A button with `data-mizzey-busy` while its form waits for the server (C1-Sign-Up-Flow "au-register, ready, then
 // waiting"; C1-Account-Motion-Additions 5.4): its words give way to the i-dot loader alone, named by the busy word, and
-// it keeps its width. Gives back a function that puts the words back.
-const waiting = ( button ) => {
-	if ( ! button || undefined === button.dataset.mizzeyBusy || 'true' === button.getAttribute( 'aria-busy' ) ) {
+// it keeps its width. `worded`: the busy word beside the loader. `pressed`: the button was made busy at the press
+// (press below). `data-mizzey-busy-dots="round"`: round dots, as C1-Sign-In draws the code's Confirm. Gives back a
+// function that puts the words back.
+const waiting = ( button, worded = false, pressed = false ) => {
+	if ( ! button || undefined === button.dataset.mizzeyBusy || ( ! pressed && 'true' === button.getAttribute( 'aria-busy' ) ) ) {
 		return () => {};
 	}
 	const resting = [ ...button.childNodes ];
-	// The layout width, not the drawn one: a mouse press scales the button down while it is held.
+	// The layout width, not the drawn one: a mouse press scales the button down while it is held. Kept in pixels
+	// unless it fits its form only without its margins: WooCommerce's 1em margin on the full-width sign-in button had made
+	// the Arabic 390 page one pixel wide and the phone zoomed out; then 100%.
 	const width = parseFloat( window.getComputedStyle( button ).inlineSize );
-	button.style.minInlineSize = ( width > 0 ? width : button.offsetWidth ) + 'px';
+	const kept = width > 0 ? width : button.offsetWidth;
+	const own = window.getComputedStyle( button );
+	const box = window.getComputedStyle( button.parentElement );
+	const room = button.parentElement.clientWidth - parseFloat( box.paddingInlineStart ) - parseFloat( box.paddingInlineEnd );
+	const margins = parseFloat( own.marginInlineStart ) + parseFloat( own.marginInlineEnd );
+	button.style.minInlineSize = kept <= room + 0.5 && kept + margins > room + 0.5 ? '100%' : kept + 'px';
 	const loader = document.createElement( 'span' );
 	loader.className = 'mizzey-loader';
-	loader.setAttribute( 'role', 'img' );
-	loader.setAttribute( 'aria-label', button.dataset.mizzeyBusy );
-	loader.append( idot(), idot(), idot() );
-	button.replaceChildren( loader );
+	const dot = 'round' === button.dataset.mizzeyBusyDots ? () => {
+		const one = document.createElement( 'span' );
+		one.className = 'mizzey-loader__dot mizzey-loader__dot--round';
+		one.setAttribute( 'aria-hidden', 'true' );
+		return one;
+	} : idot;
+	loader.append( dot(), dot(), dot() );
+	if ( worded ) {
+		// C1-Components "Honest feedback": the loader and the busy word beside it.
+		const word = document.createElement( 'span' );
+		word.className = 'mizzey-button__label';
+		word.textContent = button.dataset.mizzeyBusy;
+		loader.setAttribute( 'aria-hidden', 'true' );
+		button.replaceChildren( loader, word );
+	} else {
+		loader.setAttribute( 'role', 'img' );
+		loader.setAttribute( 'aria-label', button.dataset.mizzeyBusy );
+		button.replaceChildren( loader );
+	}
 	button.setAttribute( 'aria-busy', 'true' );
 	return () => {
 		button.replaceChildren( ...resting );
@@ -63,435 +90,61 @@ const waiting = ( button ) => {
 	};
 };
 
-// The password meter (the owner's ruling of 13 December 2026, as C1-Sign-Up-Flow draws it): four segments, the level
-// word and one hint line. WordPress's own zxcvbn script loads on the field's first focus, never with the page, and
-// scores the password with the words the server counts against it (PasswordRules.php): "mizzey", the account's email,
-// name and phone, and on Create an account the email typed. Shorter than the minimum is Weak whatever the score.
-let zxcvbnLoading = null;
-const loadZxcvbn = ( src ) => {
-	if ( window.zxcvbn ) {
-		return Promise.resolve( window.zxcvbn );
+// The sign-in screens' buttons (C1-Components "Honest feedback"; specs/068 FR-014, the owner's request of 21 December
+// 2026), as the staff sign-in does it (staff-welcome.js, specs/078 FR-009): the press makes the button busy at once
+// (aria-disabled, nothing is sent twice) and keeps its look; the loader and the busy word come only after 400 ms, so a
+// fast answer shows none, and once shown they stay at least 500 ms. `worded` false: the dots alone, named by the busy
+// word (Create account, as C1-Sign-Up-Flow draws it). When the loader comes, the busy word is said through the card's
+// polite live region and `shown` runs. `settle` waits out the hold before the answer is shown; `reset` gives the
+// button back.
+const press = ( button, shown, worded = true ) => {
+	if ( ! button || undefined === button.dataset.mizzeyBusy ) {
+		return { settle: ( then ) => then(), reset: () => {} };
 	}
-	if ( ! zxcvbnLoading ) {
-		zxcvbnLoading = new Promise( ( resolve, reject ) => {
-			const script = document.createElement( 'script' );
-			script.src = src;
-			script.async = true;
-			script.onload = () => ( window.zxcvbn ? resolve( window.zxcvbn ) : reject( new Error( 'zxcvbn' ) ) );
-			script.onerror = () => {
-				zxcvbnLoading = null;
-				reject( new Error( 'zxcvbn' ) );
-			};
-			document.head.appendChild( script );
-		} );
-	}
-	return zxcvbnLoading;
-};
-// The words of one typed value, split as PasswordRules::words() splits them: the whole value; for an email its local
-// part and the local part's pieces around a + - or _; the parts of the whole value between letters and digits (3 bytes
-// or more, as PHP's strlen counts); and its digits when there are 6 or more. The meter only guides: the server's score
-// decides.
-const bytes = ( text ) => new TextEncoder().encode( text ).length;
-const inputWords = ( value ) => {
-	const input = String( value || '' ).trim().toLowerCase();
-	if ( '' === input ) {
-		return [];
-	}
-	const long = ( part ) => bytes( part ) >= 3;
-	const found = [ input ];
-	if ( input.includes( '@' ) ) {
-		const local = input.split( '@' )[ 0 ];
-		found.push( local, ...local.split( /[+\-_]+/ ).filter( long ) );
-	}
-	found.push( ...input.split( /[^\p{L}\p{Nd}]+/u ).filter( long ) );
-	const digits = input.replace( /\D+/g, '' );
-	if ( digits.length >= 6 ) {
-		found.push( digits );
-	}
-	return found;
-};
-const emailWords = ( value ) => ( String( value || '' ).includes( '@' ) ? inputWords( value ) : [] );
-// The server scores only the first 40 characters (PasswordRules::JUDGED); so does the meter.
-const JUDGED = 40;
-const LEVELS = [ 'weak', 'weak', 'fair', 'good', 'strong' ];
-const level = ( score, value, min ) => ( [ ...value ].length < min ? 'weak' : LEVELS[ Math.max( 0, Math.min( 4, score ) ) ] );
-const strength = ( box, messages ) => {
-	const input = document.getElementById( box.dataset.mizzeyStrength );
-	if ( ! input ) {
-		return;
-	}
-	let words = [];
-	try {
-		words = JSON.parse( box.dataset.words || '[]' );
-	} catch ( e ) {
-		words = [];
-	}
-	const min = parseInt( box.dataset.min || '10', 10 );
-	const form = input.form;
-	const typedEmail = form ? form.querySelector( 'input[type="email"], input[name="email"]' ) : null;
-	// Profile and Create an account: the names typed in the same form count too, as PasswordRules::details() and
-	// PasswordRules::registration() count them.
-	const typedNames = form ? [ ...form.querySelectorAll( 'input[name="account_first_name"], input[name="account_last_name"], input[name="mizzey_first_name"], input[name="mizzey_last_name"]' ) ] : [];
-	const bar = box.querySelector( '[data-mizzey-strength-bar]' );
-	const word = box.querySelector( '[data-mizzey-strength-level]' );
-	const hint = box.querySelector( '[data-mizzey-strength-hint]' );
-	const segments = [ ...box.querySelectorAll( '.mizzey-strength__segment' ) ];
-	const described = ( input.getAttribute( 'aria-describedby' ) || '' ).split( /\s+/ ).filter( Boolean );
-	if ( ! described.includes( box.id ) ) {
-		input.setAttribute( 'aria-describedby', [ ...described, box.id ].join( ' ' ) );
-	}
-	// Create an account and the Profile's password card draw the meter before a key is typed (C1-Sign-Up-Flow,
-	// C1-Profile-Reorganised): four empty segments and the field's helper as its words, in place of the helper line
-	// under the field (CSS hides that line while the meter shows).
-	const helper = box.closest( '[data-mizzey-auth-form="register"], .mizzey-profile' ) && input.closest( '.mizzey-field' ) ? input.closest( '.mizzey-field' ).querySelector( '.mizzey-field__helper' ) : null;
-	const idle = helper ? helper.textContent.trim() : '';
-	if ( idle ) {
-		box.dataset.ready = '';
-	}
-	let score = null;
-	const update = () => {
-		const value = input.value;
-		if ( null === score && window.zxcvbn ) {
-			score = window.zxcvbn;
+	button.setAttribute( 'aria-disabled', 'true' );
+	button.setAttribute( 'aria-busy', 'true' );
+	let rest = null;
+	let since = 0;
+	const frame = button.closest( '[data-mizzey-profile], [data-mizzey-auth]' );
+	const live = frame ? frame.querySelector( '[data-mizzey-auth-attention]' ) : null;
+	let timer = window.setTimeout( () => {
+		timer = 0;
+		rest = waiting( button, worded, true );
+		since = Date.now();
+		if ( live ) {
+			live.textContent = button.dataset.mizzeyBusy;
 		}
-		if ( '' === value || null === score ) {
-			box.hidden = ! idle || 'true' === input.getAttribute( 'aria-invalid' );
-			box.dataset.level = '';
-			segments.forEach( ( segment ) => segment.classList.remove( 'is-on' ) );
-			if ( bar ) {
-				bar.setAttribute( 'aria-label', '' );
-			}
-			if ( word ) {
-				word.textContent = '';
-			}
-			if ( hint ) {
-				// The field's own helper already describes the input: the copy is for the eye only.
-				hint.textContent = idle;
-				hint.setAttribute( 'aria-hidden', 'true' );
-			}
-			return;
+		if ( shown ) {
+			shown();
 		}
-		const names = typedNames.map( ( field ) => field.value.trim() ).filter( Boolean );
-		const typed = [ ...( typedEmail ? emailWords( typedEmail.value ) : [] ), ...names.flatMap( inputWords ), ...( names.length > 1 ? inputWords( names.join( '' ).replace( /\s+/gu, '' ) ) : [] ) ];
-		const now = level( score( [ ...value ].slice( 0, JUDGED ).join( '' ), [ ...words, ...typed ] ).score, value, min );
-		const filled = { weak: 1, fair: 2, good: 3, strong: 4 }[ now ];
-		// In the error state the field's error line speaks alone (C1-Sign-Up-Flow): the meter hides, its level still
-		// kept for the form's own check.
-		box.hidden = 'true' === input.getAttribute( 'aria-invalid' );
-		box.dataset.level = now;
-		segments.forEach( ( segment, i ) => segment.classList.toggle( 'is-on', i < filled ) );
-		const name = ( messages.strength || {} )[ now ] || '';
-		if ( bar ) {
-			bar.setAttribute( 'aria-label', ( messages.bar || '%s' ).replace( '%s', name ) );
-		}
-		if ( word ) {
-			word.textContent = name;
-		}
-		if ( hint ) {
-			// From 40 characters on, more characters change nothing (only the first 40 are judged): no "add characters".
-			const long = 'weak' === now && [ ...value ].length >= JUDGED;
-			hint.textContent = long ? '' : ( messages.hints || {} )[ now ] || '';
-			hint.removeAttribute( 'aria-hidden' );
-		}
+	}, tokenMs( '--mizzey-motion-delay-busy' ) || 400 );
+	const stop = () => {
+		window.clearTimeout( timer );
+		timer = 0;
 	};
-	input.addEventListener(
-		'focus',
-		() => {
-			loadZxcvbn( box.dataset.script )
-				.then( ( zxcvbn ) => {
-					score = zxcvbn;
-					update();
-				} )
-				.catch( () => {} );
+	return {
+		settle: ( then ) => {
+			stop();
+			const wait = rest ? since + ( tokenMs( '--mizzey-motion-hold-busy' ) || 500 ) - Date.now() : 0;
+			if ( wait > 0 ) {
+				window.setTimeout( then, wait );
+			} else {
+				then();
+			}
 		},
-		{ once: true }
-	);
-	input.addEventListener( 'input', update );
-	if ( typedEmail ) {
-		typedEmail.addEventListener( 'input', update );
-	}
-	typedNames.forEach( ( field ) => field.addEventListener( 'input', update ) );
-	// Marked or cleared by any path (the form's own check, an answer in place): the meter follows at once.
-	if ( window.MutationObserver ) {
-		new MutationObserver( update ).observe( input, { attributes: true, attributeFilter: [ 'aria-invalid' ] } );
-	}
-	// A form answered in place gets back the new password the shopper typed: once zxcvbn is loaded, the meter scores
-	// it straight away instead of waiting for another focus.
-	if ( '' !== input.value || idle ) {
-		update();
-	}
-};
-
-// Closes an overlay as Esc does: ui.js plays its way out, or it closes at once when ui.js is not there.
-const shut = ( dialog ) => {
-	const cancel = new Event( 'cancel', { cancelable: true } );
-	dialog.dispatchEvent( cancel );
-	if ( ! cancel.defaultPrevented && dialog.open ) {
-		dialog.close();
-	}
-};
-
-// The terms and the privacy policy in one popup with two tabs (the owner's ruling of 13 December 2026, as
-// C1-Terms-Popup draws it). The one link and pressing the consent box open it; I agree turns active only once the end
-// of both tabs was reached, ticks the box and closes; the close button, Escape and the scrim close without agreeing.
-// What was read is remembered while the page is open. The dialog traps the focus (showModal) and gives it back to
-// what opened it. Without this script the link opens the terms page and the box is a normal box.
-const policies = ( root ) => {
-	const box = root.querySelector( 'input[name="mizzey_terms"]' );
-	const dialog = document.getElementById( 'mizzey-policies' );
-	if ( ! box || ! dialog || ! window.HTMLDialogElement ) {
-		return;
-	}
-	let messages = {};
-	try {
-		messages = JSON.parse( root.dataset.messages || '{}' ).policies || {};
-	} catch ( e ) {
-		messages = {};
-	}
-	const wide = window.matchMedia( '(min-width: 1024px)' );
-	const tabs = [ ...dialog.querySelectorAll( '[data-mizzey-policy-tab]' ) ];
-	const kinds = tabs.map( ( tab ) => tab.dataset.mizzeyPolicyTab );
-	const panel = ( kind ) => dialog.querySelector( '[data-mizzey-policy-text="' + kind + '"]' );
-	const agree = dialog.querySelector( '[data-mizzey-policy-agree]' );
-	const next = dialog.querySelector( '[data-mizzey-policy-next]' );
-	const status = dialog.querySelector( '[data-mizzey-policy-status]' );
-	const count = dialog.querySelector( '[data-mizzey-policy-count]' );
-	const progress = dialog.querySelector( '[data-mizzey-policy-progress]' );
-	const close = dialog.querySelector( '.mizzey-overlay__header button' );
-	const read = new Set( box.checked ? kinds : [] );
-	let current = kinds[ 0 ];
-	let back = null;
-	const say = () => {
-		const done = read.size;
-		const all = kinds.every( ( kind ) => read.has( kind ) );
-		if ( status ) {
-			status.textContent = all ? messages.both || '' : read.has( 'terms' ) ? messages.terms || '' : messages.start || '';
-		}
-		if ( count ) {
-			count.textContent = ( messages.count || [] )[ done ] || '';
-		}
-		tabs.forEach( ( tab ) => {
-			const on = read.has( tab.dataset.mizzeyPolicyTab );
-			tab.classList.toggle( 'is-read', on );
-			const said = tab.querySelector( '[data-mizzey-policy-read]' );
-			if ( said ) {
-				said.textContent = on ? ( 'string' === typeof messages.comma ? messages.comma : ', ' ) + ( messages.read || '' ) : '';
+		reset: () => {
+			stop();
+			if ( rest ) {
+				rest();
+				rest = null;
+				if ( live && live.textContent === button.dataset.mizzeyBusy ) {
+					live.textContent = '';
+				}
 			}
-		} );
-		// I agree is not shown until both are read (C1-Account-Motion-Additions 5.6, C1-Terms-Popup 14 Dec).
-		if ( agree ) {
-			agree.disabled = ! all;
-			agree.hidden = ! all;
-		}
-		if ( next ) {
-			next.hidden = all || ! read.has( current ) || current === kinds[ kinds.length - 1 ];
-		}
-		dialog.dataset.read = String( done );
+			button.removeAttribute( 'aria-disabled' );
+			button.removeAttribute( 'aria-busy' );
+		},
 	};
-	// How far down the open tab the reader is, for the line under the tabs; the end reached marks the tab read.
-	const reached = () => {
-		const text = panel( current );
-		if ( ! text ) {
-			return;
-		}
-		const room = text.scrollHeight - text.clientHeight;
-		const share = room <= 2 ? 1 : Math.min( 1, text.scrollTop / room );
-		if ( progress ) {
-			progress.style.inlineSize = ( share * 100 ).toFixed( 1 ) + '%';
-		}
-		const end = share >= 1 || room - text.scrollTop <= 2;
-		// At the end the fade goes, so the end marker shows whole, 24 above the footer (au-terms-popup).
-		text.parentElement.classList.toggle( 'is-end', end );
-		if ( end ) {
-			if ( ! read.has( current ) ) {
-				read.add( current );
-				const before = count ? count.textContent : '';
-				say();
-				fresh( current, before );
-			}
-		}
-	};
-	const tokens = () => getComputedStyle( document.documentElement );
-	const ms = ( name ) => parseFloat( tokens().getPropertyValue( name ) ) || 0;
-	const still = () => window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
-	// A tab just read (C1-Account-Motion-Additions 5.6): its tick grows from 60% and draws, the count rolls to the new
-	// number; with both read, the sentence changes and I agree fades in, Indigo, then lets one soft ring go, once
-	// (account.css). Reduced motion: the tick, the sentence and the button fade in together in 200 ms.
-	const fresh = ( kind, before ) => {
-		const tab = tabs[ kinds.indexOf( kind ) ];
-		tab.classList.add( 'is-fresh' );
-		if ( count && count.animate && ! still() && before !== count.textContent ) {
-			count.animate(
-				[ { opacity: 0, transform: 'translateY(var(--mizzey-space-2))' }, { opacity: 1, transform: 'none' } ],
-				{ duration: ms( '--mizzey-motion-duration-4' ), easing: tokens().getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out' }
-			);
-		}
-		if ( kinds.every( ( one ) => read.has( one ) ) && agree ) {
-			agree.classList.add( 'is-ready' );
-			if ( status && status.animate ) {
-				status.animate( [ { opacity: 0 }, { opacity: 1 } ], still()
-					? { duration: ms( '--mizzey-motion-duration-account-fade' ) }
-					: { duration: ms( '--mizzey-motion-duration-6' ), delay: ms( '--mizzey-motion-duration-4' ), fill: 'backwards' } );
-			}
-		}
-	};
-	// The tab change (C1-Account-Motion-Additions 5.5): the indicator glides to the new tab in 450 ms, stretching to
-	// 135% on the way, the label colours cross, the old text fades out in 120 ms and the new one fades in, from the top
-	// of its own scroll, by 450 ms. Reduced motion: the indicator is simply under the new tab and the texts cross-fade
-	// in 200 ms. A browser that cannot move the indicator lets it jump.
-	let turning = null;
-	// Each text a tab brings in starts from its top (5.5); a tab read before keeps its tick.
-	const showPanel = ( top ) => {
-		kinds.forEach( ( one ) => {
-			panel( one ).hidden = one !== current;
-		} );
-		if ( top ) {
-			panel( current ).scrollTop = 0;
-		}
-	};
-	const glide = ( from, to ) => {
-		const dx = from.getBoundingClientRect().left - to.getBoundingClientRect().left;
-		const timing = { duration: ms( '--mizzey-motion-duration-7' ), easing: tokens().getPropertyValue( '--mizzey-motion-easing-out' ).trim() || 'ease-out', pseudoElement: '::after' };
-		try {
-			to.animate( [ { transform: 'translateX(' + dx + 'px)' }, { transform: 'none' } ], timing );
-			to.animate( [ { scale: '1 1' }, { scale: '1.35 1', offset: 0.4 }, { scale: '1 1' } ], { ...timing, easing: 'linear' } );
-		} catch ( e ) {
-			// The indicator jumps.
-		}
-	};
-	const select = ( kind, focus ) => {
-		const before = current;
-		current = kind;
-		tabs.forEach( ( tab ) => {
-			const on = tab.dataset.mizzeyPolicyTab === kind;
-			tab.setAttribute( 'aria-selected', on ? 'true' : 'false' );
-			tab.tabIndex = on ? 0 : -1;
-		} );
-		if ( focus ) {
-			tabs[ kinds.indexOf( kind ) ].focus( { focusVisible: ! pointer } );
-		}
-		say();
-		if ( turning ) {
-			turning.cancel();
-			turning = null;
-		}
-		const change = dialog.open && before !== kind && panel( before ).animate;
-		if ( ! change || still() ) {
-			showPanel( before !== kind || panel( kind ).hidden );
-			if ( change ) {
-				panel( kind ).animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: ms( '--mizzey-motion-duration-account-fade' ) } );
-			}
-			window.requestAnimationFrame( reached );
-			return;
-		}
-		glide( tabs[ kinds.indexOf( before ) ], tabs[ kinds.indexOf( kind ) ] );
-		const out = panel( before ).hidden ? null : panel( before );
-		turning = out ? out.animate( [ { opacity: 1 }, { opacity: 0 } ], { duration: ms( '--mizzey-motion-duration-2' ), fill: 'forwards' } ) : null;
-		const turned = () => {
-			if ( out ) {
-				turning = null;
-				out.getAnimations().forEach( ( one ) => one.cancel() );
-			}
-			showPanel( true );
-			panel( current ).animate( [ { opacity: 0 }, { opacity: 1 } ], { duration: ms( '--mizzey-motion-duration-4' ), delay: ms( '--mizzey-motion-duration-2' ), fill: 'backwards' } );
-			window.requestAnimationFrame( reached );
-		};
-		if ( turning ) {
-			turning.finished.then( turned, () => {} );
-		} else {
-			turned();
-		}
-	};
-	// The dialog on desktop, the sheet below it; an open popup follows the width (a resize or a rotation), so I agree
-	// stays inside the panel.
-	const fit = () => {
-		dialog.classList.toggle( 'mizzey-overlay--dialog', wide.matches );
-		dialog.classList.toggle( 'mizzey-overlay--sheet', ! wide.matches );
-		dialog.classList.toggle( 'mizzey-overlay--sheet-full', ! wide.matches );
-	};
-	wide.addEventListener( 'change', () => {
-		if ( dialog.open ) {
-			fit();
-			window.requestAnimationFrame( reached );
-		}
-	} );
-	const show = ( from ) => {
-		if ( dialog.open ) {
-			return;
-		}
-		fit();
-		back = from;
-		dialog.showModal();
-		select( current, false );
-		// Opened again, the text is at its top too.
-		panel( current ).scrollTop = 0;
-	};
-	kinds.forEach( ( kind ) => panel( kind ).addEventListener( 'scroll', reached, { passive: true } ) );
-	tabs.forEach( ( tab, i ) => {
-		tab.addEventListener( 'click', () => select( tab.dataset.mizzeyPolicyTab, false ) );
-		tab.addEventListener( 'keydown', ( event ) => {
-			const rtl = 'rtl' === getComputedStyle( tab ).direction;
-			const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, Home: -i, End: tabs.length - 1 - i }[ event.key ];
-			if ( undefined === step ) {
-				return;
-			}
-			event.preventDefault();
-			select( kinds[ ( i + step + kinds.length ) % kinds.length ], true );
-		} );
-	} );
-	if ( next ) {
-		next.addEventListener( 'click', () => select( next.dataset.mizzeyPolicyNext, true ) );
-	}
-	// The page's own close and scrim actions do not reach a card swapped in place, so they are set here too.
-	if ( close ) {
-		close.addEventListener( 'click', () => shut( dialog ) );
-	}
-	dialog.addEventListener( 'click', ( event ) => {
-		if ( event.target === dialog ) {
-			shut( dialog );
-		}
-	} );
-	dialog.addEventListener( 'close', () => {
-		// The moments of 5.6 play once: opened again, the popup stands still.
-		tabs.forEach( ( tab ) => tab.classList.remove( 'is-fresh' ) );
-		if ( agree ) {
-			agree.classList.remove( 'is-ready' );
-		}
-		if ( back ) {
-			back.focus( { focusVisible: ! pointer } );
-			back = null;
-		}
-	} );
-	if ( agree ) {
-		agree.addEventListener( 'click', () => {
-			if ( ! kinds.every( ( kind ) => read.has( kind ) ) ) {
-				return;
-			}
-			box.checked = true;
-			box.dispatchEvent( new Event( 'change', { bubbles: true } ) );
-			back = box;
-			shut( dialog );
-		} );
-	}
-	root.querySelectorAll( 'a[data-mizzey-policies]' ).forEach( ( link ) => {
-		link.setAttribute( 'aria-haspopup', 'dialog' );
-		link.setAttribute( 'aria-controls', 'mizzey-policies' );
-		link.addEventListener( 'click', ( event ) => {
-			if ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ) {
-				return;
-			}
-			event.preventDefault();
-			show( link );
-		} );
-	} );
-	// Pressing the box opens the popup; I agree ticks it. A ticked box unticks as a normal box.
-	box.addEventListener( 'click', ( event ) => {
-		if ( box.checked ) {
-			event.preventDefault();
-			show( box );
-		}
-	} );
-	say();
 };
 
 const card = ( root ) => {
@@ -544,21 +197,7 @@ const card = ( root ) => {
 	} );
 
 	// Show or hide the password.
-	root.querySelectorAll( '[data-mizzey-auth-show]' ).forEach( ( button ) => {
-		const field = button.closest( '.mizzey-field' );
-		const input = field && field.querySelector( 'input' );
-		if ( ! input ) {
-			return;
-		}
-		const show = button.textContent;
-		button.hidden = false;
-		button.addEventListener( 'click', () => {
-			const visible = 'password' === input.type;
-			input.type = visible ? 'text' : 'password';
-			button.textContent = visible ? button.dataset.hide : show;
-			button.setAttribute( 'aria-pressed', visible ? 'true' : 'false' );
-		} );
-	} );
+	reveal( root );
 
 	// One polite announcement of how many fields need attention, after a submit that found problems (the owner's
 	// ruling of 7 December 2026: no summary above the form). Emptied first so the same count is said again.
@@ -692,12 +331,15 @@ const card = ( root ) => {
 				say( count( found.length ) );
 				return;
 			}
-			// A reset request or a new password really sent: one press only, as WooCommerce's own script did (it is
-			// not loaded on the card). Disabled after the browser has read the form, so the button's value still goes.
+			// A reset request or a new password really sent as a page: one press only, as WooCommerce's own script did
+			// (it is not loaded on the card). Disabled after the browser has read the form, so the button's value still
+			// goes. Sent in place (inPlace stops the page), aria-disabled guards it instead and the focus stays on it.
 			const send = form.classList.contains( 'lost_reset_password' ) && ( event.submitter || form.querySelector( 'button[type="submit"]' ) );
 			if ( send && ! event.defaultPrevented ) {
 				window.setTimeout( () => {
-					send.disabled = true;
+					if ( ! event.defaultPrevented ) {
+						send.disabled = true;
+					}
 				} );
 			}
 		} );
@@ -901,35 +543,19 @@ const step = ( code ) => {
 	}
 	draw();
 
-	// Checking: Confirm shows the i-dots and the busy word once the browser has read the form.
-	const resting = confirm ? [ ...confirm.childNodes ].map( ( node ) => node.cloneNode( true ) ) : [];
+	// Checking: the code is kept as sent; Confirm is busy by the honest feedback rule (codeStep, press), and the
+	// boxes are muted when its loader comes (is-checking).
 	code.addEventListener( 'submit', ( event ) => {
 		if ( ! confirm || ( event.submitter && event.submitter !== confirm ) || sent ) {
 			return;
 		}
 		sent = true;
-		const loader = document.createElement( 'span' );
-		loader.className = 'mizzey-loader';
-		loader.setAttribute( 'aria-hidden', 'true' );
-		loader.append( idot(), idot(), idot() );
-		const label = document.createElement( 'span' );
-		label.className = 'mizzey-button__label';
-		label.textContent = confirm.dataset.mizzeyCodeBusy || confirm.textContent;
-		window.setTimeout( () => {
-			confirm.replaceChildren( loader, label );
-			confirm.setAttribute( 'aria-busy', 'true' );
-			confirm.disabled = true;
-			input.readOnly = true;
-			code.classList.add( 'is-checking' );
-		} );
+		input.readOnly = true;
 	} );
 	// Back to a page the browser kept: the step is as it was before Confirm.
 	shownAgain.add( () => {
 		if ( sent && confirm ) {
 			sent = false;
-			confirm.replaceChildren( ...resting.map( ( node ) => node.cloneNode( true ) ) );
-			confirm.removeAttribute( 'aria-busy' );
-			confirm.disabled = false;
 			input.readOnly = false;
 			code.classList.remove( 'is-checking' );
 		}
@@ -1764,7 +1390,8 @@ const inPlace = ( form, options = {} ) => {
 		}
 		// The answer replaces the button; a page the browser kept after a form posted as a page gets its words back and
 		// can be sent again.
-		const rest = waiting( submitter );
+		const honest = options.honest ? press( submitter, options.shown && ( () => options.shown( form ) ), 'dots' !== options.honest ) : null;
+		const rest = honest ? honest.reset : waiting( submitter );
 		shownAgain.add( () => {
 			rest();
 			busy = false;
@@ -1781,11 +1408,19 @@ const inPlace = ( form, options = {} ) => {
 				}
 			};
 			// `options.before` plays a moment before the answer is shown (the signed-in card) and says when it ends.
-			const moment = options.before ? options.before( answer ) : null;
-			if ( moment ) {
-				moment.then( show, show );
+			const land = () => {
+				const moment = options.before ? options.before( answer ) : null;
+				if ( moment ) {
+					moment.then( show, show );
+				} else {
+					show();
+				}
+			};
+			// A loader on screen stays its 500 ms before the answer (or its moment) takes the button's place.
+			if ( honest ) {
+				honest.settle( land );
 			} else {
-				show();
+				land();
 			}
 		}, ( failed ) => {
 			if ( options.recover ) {
@@ -1805,11 +1440,11 @@ const inPlace = ( form, options = {} ) => {
 			}
 			// Sent as a normal form, with the button pressed, as the page sends it without script.
 			if ( submitter && submitter.name ) {
-				const pressed = document.createElement( 'input' );
-				pressed.type = 'hidden';
-				pressed.name = submitter.name;
-				pressed.value = submitter.value;
-				form.append( pressed );
+				const named = document.createElement( 'input' );
+				named.type = 'hidden';
+				named.name = submitter.name;
+				named.value = submitter.value;
+				form.append( named );
 			}
 			HTMLFormElement.prototype.submit.call( form );
 		} );
@@ -1817,13 +1452,16 @@ const inPlace = ( form, options = {} ) => {
 };
 
 // One small function per form, so each can join a site-wide page layer later.
-const signIn = ( form ) => inPlace( form, { before: signedInMoment } );
-const register = ( form ) => inPlace( form );
-const forgot = ( form ) => inPlace( form, { keep: letterKept, restore: letter } );
-const link = ( form ) => inPlace( form, { keep: letterKept, restore: letter } );
-const codeStep = ( form ) => inPlace( form, { keep: codeKept, restore: codeFades } );
-const reset = ( form ) => inPlace( form );
-const confirmLink = ( form ) => inPlace( form );
+// `honest`: the busy button of the sign-in screens (press above).
+const signIn = ( form ) => inPlace( form, { honest: true, before: signedInMoment } );
+// Create account as C1-Sign-Up-Flow draws it: the dots alone ("au-register, ready, then waiting").
+const register = ( form ) => inPlace( form, { honest: 'dots' } );
+const forgot = ( form ) => inPlace( form, { honest: true, keep: letterKept, restore: letter } );
+const link = ( form ) => inPlace( form, { honest: true, keep: letterKept, restore: letter } );
+// The code step: the boxes are muted with the loader (is-checking).
+const codeStep = ( form ) => inPlace( form, { honest: true, shown: ( code ) => code.classList.add( 'is-checking' ), keep: codeKept, restore: codeFades } );
+const reset = ( form ) => inPlace( form, { honest: true } );
+const confirmLink = ( form ) => inPlace( form, { honest: true } );
 // Motion 5.4 (C1-Account-Motion-Additions, a Profile card saved): the word in Save turns into a white tick that draws
 // itself, the changed fields take the soft Indigo ring (account-profile.css), and from 320 ms the saved notice
 // arrives from the top. By 1,500 ms the word is back and Save is quiet again. Reduced motion: no ring and no drawn

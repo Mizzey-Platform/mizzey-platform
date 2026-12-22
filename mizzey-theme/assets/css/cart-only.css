@@ -1,0 +1,255 @@
+/* The cart page's own rules over cart-page.css (specs/072; C1-Cart-Desktop, C1-Cart-Phone): the lines that need the
+   shopper (D1 to D8, F1 to F3) and the free delivery box (B1 to B4). Enqueued on the cart page only: the checkout
+   loads cart-page.css for the code and the sums, not these. Every value is a token; every side is logical. */
+
+/* The notices about the lines (072 D4, D7, F2, F3) take the lines' width, not the notice's 400. */
+.mizzey-cart__notices > .mizzey-cart__notice {
+	max-inline-size: none;
+}
+
+/* D7, the closed grouped notice: the tile at the top, a lead 32 high, then one row 28 high a line, its 4 by 4 dot,
+   the name a link that brings the line into view and what is wrong in Muted. */
+.mizzey-cart__notice--grouped {
+	align-items: flex-start;
+}
+
+.mizzey-cart__notice--grouped .mizzey-notice__text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--mizzey-space-1);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-cart__attention-title {
+	display: flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-notice-icon);
+	margin: 0;
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-cart__attention {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mizzey-cart__attention > li {
+	display: flex;
+	align-items: baseline;
+	column-gap: var(--mizzey-space-2);
+	min-block-size: var(--mizzey-space-5);
+}
+
+.mizzey-cart__attention > li::before {
+	content: "";
+	flex-shrink: 0;
+	inline-size: var(--mizzey-space-1);
+	block-size: var(--mizzey-space-1);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-role-text-muted);
+	transform: translateY(calc(var(--mizzey-space-1) * -0.75));
+}
+
+.mizzey-cart__attention a,
+.mizzey-cart__attention-name {
+	color: var(--mizzey-color-role-link);
+	font-weight: var(--mizzey-font-weight-medium);
+	text-underline-offset: var(--mizzey-border-indicator);
+}
+
+.mizzey-cart__attention-name {
+	color: var(--mizzey-color-role-text);
+}
+
+.mizzey-cart__attention-why {
+	color: var(--mizzey-color-role-text-muted);
+	font-weight: var(--mizzey-font-weight-regular);
+}
+
+/* The notice in the lines' column: 16 under the head on the phone, 24 on wider screens, the lines 16 under it; from
+   1024 the summary's top level with the notice's (C1-Cart-Desktop, C1-Cart-Phone). Its top margin meets the grid's
+   8 and the larger one stands. */
+.mizzey-cart__grid > .mizzey-cart__notices {
+	margin-block: var(--mizzey-space-4);
+}
+
+[data-pointer] .mizzey-cart :focus-visible {
+	outline: none;
+}
+
+/* ---- A line that needs attention (072 D1 to D6): its sentence, 13/20 500, a 16 icon drawn at 2.25, the words 20 in
+   (most of the C1-Cart frames, as the mini cart). */
+
+.mizzey-cart__says {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-1);
+	margin: 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-cart__says > .mizzey-icon {
+	flex-shrink: 0;
+	margin-block-start: calc(var(--mizzey-space-1) / 2);
+	stroke-width: 2.25;
+}
+
+/* D1: at its limit, quiet and at the end, no icon. */
+.mizzey-cart__says--limit {
+	align-self: flex-end;
+	color: var(--mizzey-color-role-text-muted);
+	text-align: end;
+}
+
+.mizzey-cart__says--over > .mizzey-icon,
+.mizzey-cart__says--out > .mizzey-icon {
+	color: var(--mizzey-color-role-danger);
+}
+
+.mizzey-cart__says--unconfirmed > .mizzey-icon {
+	color: var(--mizzey-color-role-warning);
+}
+
+.mizzey-cart__says--price > .mizzey-icon {
+	color: var(--mizzey-color-role-primary);
+}
+
+/* D3: out of stock, the picture dimmed, the name and price in Muted, and not counted. */
+.mizzey-cart__line--out .mizzey-cart__image {
+	opacity: 0.6;
+}
+
+.mizzey-cart__line--out .mizzey-cart__name,
+.mizzey-cart__line--out .mizzey-cart__price {
+	color: var(--mizzey-color-role-text-muted);
+}
+
+.mizzey-cart__line--out .mizzey-cart__price {
+	font: var(--mizzey-type-body);
+	font-weight: var(--mizzey-font-weight-medium);
+}
+
+.mizzey-cart__uncounted {
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-label);
+}
+
+/* D8: Checkout held, Quiet and Muted, no shadow; F1 and D8: the line under it, 12 below (the summary's 16 less 4). */
+.mizzey-cart .mizzey-button[aria-disabled="true"],
+.mizzey-cart .mizzey-button[aria-disabled="true"]:hover {
+	background-color: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-role-text-muted);
+	box-shadow: none;
+	cursor: default;
+}
+
+.mizzey-cart__note,
+.mizzey-cart-bar__note {
+	margin: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-label);
+	text-align: center;
+}
+
+.mizzey-cart__note {
+	display: none;
+}
+
+.mizzey-cart__note--held {
+	color: var(--mizzey-color-role-text);
+}
+
+/* ---- Free delivery (B1 to B4): the mini cart's box, over the lines on a phone and in the summary from a tablet up,
+   16 under Order summary. The tick pops only when a change reaches free delivery (cart-page.js marks it). */
+
+/* The cart boards draw the box in Tint (#EEF1FA); the mini cart keeps its own fill (the owner's comment 19). */
+.mizzey-cart__delivery {
+	margin: 0;
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+.mizzey-cart__delivery--summary {
+	display: none;
+}
+
+.mizzey-cart__delivery:not(.is-arrived) :is(.mizzey-minicart__tick, .mizzey-minicart__tick path) {
+	animation: none;
+	stroke-dashoffset: 0;
+}
+
+.mizzey-cart__delivery.is-arrived {
+	--mizzey-minicart-tick-at: var(--mizzey-motion-duration-9);
+}
+
+/* D8 and F1 on the phone: the line under the row, 8 below it, the whole width. */
+.mizzey-cart-bar--note {
+	flex-wrap: wrap;
+	row-gap: var(--mizzey-space-2);
+}
+
+.mizzey-cart-bar__note {
+	flex-basis: 100%;
+}
+
+body:has(.mizzey-cart-bar--note) {
+	--mizzey-bottom-bar: calc(var(--mizzey-control-cart-bar-top) * 2 + var(--mizzey-control-button-regular) + var(--mizzey-space-2) + var(--mizzey-type-label-font-size) * var(--mizzey-type-label-line-height) + env(safe-area-inset-bottom));
+}
+
+/* C1-Cart-Phone G2, G4 and G-D4F3: the grouped notice, then the lines; no free delivery box between them. */
+.mizzey-cart__notices:has(> .mizzey-cart__notice--grouped) + .mizzey-cart__delivery--top {
+	display: none;
+}
+
+@media (min-width: 768px) {
+	.mizzey-cart__grid > .mizzey-cart__notices {
+		margin-block-start: 0;
+	}
+
+	.mizzey-cart__delivery--summary {
+		display: block;
+		grid-column: 1 / -1;
+	}
+
+	.mizzey-cart__delivery--top {
+		display: none;
+	}
+}
+
+@media (min-width: 1024px) {
+	/* No bar from 1024, so nothing to keep clear (cart-page.css sets the same for the bar without the line). */
+	body:has(.mizzey-cart-bar--note) {
+		--mizzey-bottom-bar: 0px;
+	}
+
+	.mizzey-cart__note {
+		display: block;
+		margin-block-start: calc(var(--mizzey-space-1) * -1);
+	}
+
+	.mizzey-cart__attention > li {
+		min-block-size: calc(var(--mizzey-space-6) - var(--mizzey-space-1));
+	}
+
+	.mizzey-cart__grid > .mizzey-cart__notices {
+		grid-column: 1;
+		margin-block-end: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+	}
+
+	/* A summary given its rows is placed before the auto-placed items, so its column is named too. */
+	.mizzey-cart__grid:has(> .mizzey-cart__notices) > .mizzey-cart__summary {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+}
+
+@media (min-width: 1280px) {
+	.mizzey-cart__grid > :is(.mizzey-cart__notices, .mizzey-cart__lines) {
+		grid-column: 1 / span 8;
+	}
+
+	.mizzey-cart__grid:has(> .mizzey-cart__notices) > .mizzey-cart__summary {
+		grid-column: 9 / span 4;
+	}
+}

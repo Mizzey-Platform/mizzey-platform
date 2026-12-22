@@ -93,8 +93,14 @@ the requested address in full.
 
 The listing uses this mode (spec 071 slice 3). Its phone drawer keeps staging choices and requesting its preview
 count until Show products applies them. The theme's `mizzey-leave` event accepts either its original URL string or
-`{ url, go }`; overlay-motion invokes `go` after removing the overlay history entry and closing it. This keeps an
-apply in place instead of the overlay performing a full load. Full server-region swaps keep the filter counts,
+`{ go }`; overlay-motion invokes `go` after removing the overlay history entry and closing it. This keeps an
+apply in place instead of the overlay performing a full load. The router sends every in-place link through the same
+event; overlay-motion cancels it only while an overlay holds a history entry, so Back and Forward skip that entry.
+Overlay-motion's popstate listener runs after the router's (a static module listens before a dynamic import), which
+this relies on. After an option changes the page's address, the page's own entry still counts as the page shown.
+Known limit: until an overlay steps back, the router's idea of the page shown keeps the address from before an
+option changed it, so a link to a part of the page at the new address loads that page in place instead of only
+scrolling (rare; the home scripts budget had no room for the fix). Full server-region swaps keep the filter counts,
 controls, results, chips, paging, head and persistent cart/account marks on the same render. The listing restores
 expanded filter groups and price fields, and the router restores scroll and control focus. It remembers each
 group's open or closed state across renders that omit the group; unseen groups keep their server default.
@@ -113,8 +119,8 @@ custom property, read as the page computes it.
 | Key | Default | Meaning |
 |---|---|---|
 | `region` | `main` | The content region that changes |
-| `persist` | `header` | The persistent parts whose current item follows the page |
-| `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account) |
+| `persist` | `header` | The persistent parts whose current item follows the page; with the toolbar shown, the toolbar is added |
+| `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account; the toolbar's menus, matched by id) |
 | `links` | `''` | Links outside the region whose address is copied from the new page (the language switch), matched by class and `hreflang` |
 | `head` | meta, canonical, alternates | What of the head changes with the page |
 | `pressed` | `is-pressed` | The class of the tapped link while its page loads |
@@ -125,7 +131,7 @@ custom property, read as the page computes it.
 | `progress` | `{ class, fade, style, label, types, shapes, bone, parts }` | The loading look (see below): the class on the root while loading, the durations of its fade, the skeleton stylesheet, the word said while loading, the page types, their shapes, the classes every shape takes |
 | `analytics` | `null` | The name of a window function told of each page view |
 | `fullLoad` | see below | What always loads in full |
-| `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000 }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page |
+| `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000, exclude: [] }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page, the paths never prefetched (a private page that changes in place) |
 | `cache` | `{ entries: 10, ttl: 300000, fresh: 0, once: 10000, private: 'logged-in', clear: [] }` | Pages kept, how long, age before a refresh, how long a page that may not be kept can be used once, the body class of a private page, the events that empty it |
 | `speculation` | `{ eagerness: 'moderate', exclude: [] }` | Rules for the links that load in full; `null` for a signed-in visitor |
 | `modules` (not printed) | `[]` | Script modules a page reached in place may load, named in the import map from the start |
@@ -176,8 +182,10 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
   checkout) and not under `fullLoad.except` (this site's account Wishlist), with a query parameter of `fullLoad.params` (a nonce, an action, a language, an add to cart, a sign-out),
   in another language of `fullLoad.languages`, ending in `.php` or a file extension of `fullLoad.extensions`.
 - A page whose answer is not HTML, not 200 (a drawn 404 or 410 shows at its address, a drawn 500 at the address
-  shown), redirected to one of the above, needs a script module the first page did not name, or does not come in
-  time.
+  shown), redirected to one of the above, needs a script module the first page did not name, has the WordPress
+  toolbar when the page shown has not or the other way round (the sign-in state changed), or does not come in time.
+- With the toolbar, nothing loads in full for it: the toolbar stays, its menus keep the handlers WordPress bound at
+  the first load, and its page items (Edit Product, Edit Category) follow the page shown.
 
 ## Prefetch and the memory cache
 

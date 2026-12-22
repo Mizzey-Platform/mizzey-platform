@@ -41,6 +41,20 @@ final class BostaZoningSource implements DirectorySource
         return function_exists('bosta_get_zoning');
     }
 
+    /**
+     * Whether fetch() answers without asking the courier: the plugin is off, or (not asked fresh) its cached copy of
+     * the courier's list is there. A shopper's request only reads the source when this is true (specs/080).
+     */
+    public function cached(): bool
+    {
+        if (! $this->available()) {
+            return true;
+        }
+        $copy = $this->fresh ? false : get_transient(self::CACHE);
+
+        return is_array($copy) && $copy !== [];
+    }
+
     /** @throws \RuntimeException when the courier could not be reached */
     public function fetch(): array
     {

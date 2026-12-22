@@ -26,10 +26,14 @@ final class Security
         ApplicationPasswords::register();
         SignInMessages::register();
         RecoveryLimiter::register();
+        RefusalLog::register();
+        TooManyRequests::register();
+        LimitsScreen::register();
         CommentSurface::register();
         TwoFactor::register();
         TwoFactorIssuer::register();
         SignupRoutes::register();
+        StaffDoor::register();
 
         if (defined('WP_CLI') && WP_CLI) {
             \WP_CLI::add_command('mizzey security', Cli\SecurityCommand::class);

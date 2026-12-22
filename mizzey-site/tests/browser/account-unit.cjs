@@ -9,7 +9,9 @@ const path = require( 'node:path' );
 const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
-const SCRIPT = fs.readFileSync( path.join( THEME, 'assets', 'js', 'account.js' ), 'utf8' );
+// account.js imports the meter and the terms popup through the page's import map (inc/account.php).
+const MODULES = Object.fromEntries( [ 'account', 'password-meter', 'policies' ].map( ( name ) => [ '/' + name + '.js', fs.readFileSync( path.join( THEME, 'assets', 'js', name + '.js' ), 'utf8' ) ] ) );
+const IMPORT_MAP = '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js","mizzey-theme/policies":"/policies.js"}}</script>';
 
 // The profile form as account-profile.php prints it: a hidden field named "action" beside the form's own action.
 const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
@@ -18,7 +20,7 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 <input id="account_display_name" name="account_display_name" value="Mona">
 <input type="hidden" name="action" value="save_account_details">
 <button type="submit" name="save_account_details" value="1">Save changes</button>
-</form></section></div><script src="/account.js"></script></body></html>`;
+</form></section></div>${ IMPORT_MAP }<script type="module" src="/account.js"></script></body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();
@@ -44,8 +46,8 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const request = route.request();
 				const url = new URL( request.url() );
-				if ( url.pathname === '/account.js' ) {
-					return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
+				if ( MODULES[ url.pathname ] ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: MODULES[ url.pathname ] } );
 				}
 				if ( request.method() === 'POST' ) {
 					posts.push( request.url() );
@@ -62,8 +64,8 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 		await check( 'Overview note: the Overview note\'s link opens Profile with the cursor in the phone field', async () => {
 			const page = await browser.newPage();
 			const form = PROFILE.replace( '<input id="account_display_name"', '<input id="billing_phone" name="billing_phone" type="tel"><input id="account_display_name"' );
-			await page.route( ORIGIN + '/**', ( route ) => new URL( route.request().url() ).pathname === '/account.js'
-				? route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } )
+			await page.route( ORIGIN + '/**', ( route ) => MODULES[ new URL( route.request().url() ).pathname ]
+				? route.fulfill( { status: 200, contentType: 'text/javascript', body: MODULES[ new URL( route.request().url() ).pathname ] } )
 				: route.fulfill( { status: 200, contentType: 'text/html', body: form } ) );
 			await page.goto( ORIGIN + '/my-account/edit-account/#billing_phone' );
 			assert.equal( await page.evaluate( () => document.activeElement.id ), 'billing_phone' );
@@ -78,11 +80,11 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			const html = `<!doctype html><html lang="en"><head><style>${ css }</style></head><body style="margin:0">
 <header class="wp-block-template-part" style="position:sticky;top:0;block-size:128px;background:#fff;z-index:2"><div class="mizzey-header">header</div></header>
 <main class="mizzey-auth"><aside class="mizzey-auth__aside" style="block-size:560px"><p class="mizzey-auth__aside-title">Welcome</p></aside>
-<div class="mizzey-auth__card" style="block-size:2400px">form</div></main><script type="module" src="${ ORIGIN }/account.js"></script></body></html>`;
+<div class="mizzey-auth__card" style="block-size:2400px">form</div></main>${ IMPORT_MAP }<script type="module" src="${ ORIGIN }/account.js"></script></body></html>`;
 			const measure = async ( width, height ) => {
 				const page = await browser.newPage( { viewport: { width, height } } );
-				await page.route( ORIGIN + '/**', ( route ) => new URL( route.request().url() ).pathname === '/account.js'
-					? route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } )
+				await page.route( ORIGIN + '/**', ( route ) => MODULES[ new URL( route.request().url() ).pathname ]
+					? route.fulfill( { status: 200, contentType: 'text/javascript', body: MODULES[ new URL( route.request().url() ).pathname ] } )
 					: route.fulfill( { status: 200, contentType: 'text/html', body: html } ) );
 				await page.goto( ORIGIN + '/my-account/' );
 				await page.waitForFunction( () => document.querySelector( '.mizzey-auth' ).dataset.mizzeyStick === '1' );
@@ -115,8 +117,8 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			const form = PROFILE.replace( '<input id="account_display_name" name="account_display_name" value="Mona">', '<input id="account_first_name" name="account_first_name" value="Nour"><input id="account_email" name="account_email" value="nour@example.com">' );
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const request = route.request();
-				if ( new URL( request.url() ).pathname === '/account.js' ) {
-					return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
+				if ( MODULES[ new URL( request.url() ).pathname ] ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: MODULES[ new URL( request.url() ).pathname ] } );
 				}
 				return request.method() === 'POST'
 					? route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { kind: 'card', html: answer } ) } )

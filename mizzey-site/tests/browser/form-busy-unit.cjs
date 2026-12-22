@@ -3,9 +3,11 @@
  * Account details: "where is the loading while it submit?"). The drawn state is C1-Sign-Up-Flow "au-register, ready,
  * then waiting" and C1-Account-Motion-Additions 5.4: the words give way to the i-dot loader alone, named by the busy
  * word, the button keeps its width, aria-busy is true, a second press sends nothing, and the words come back when the
- * answer arrives. Each form's real markup is printed by the PHP command line through the theme's test shim (the
- * tracking form, the address form and the delete confirmation by their own functions; each sign-in, sign-up, reset
- * and profile button by its own line of its template), served on a made-up address with the theme's own CSS and
+ * answer arrives. The sign-in screens' buttons wait by the C1-Components "Honest feedback" rule instead, checked in
+ * sign-in-busy-unit.cjs (specs/068 FR-014); here only Sign in's Back check stays. Each form's real markup is printed by
+ * the PHP command line through the theme's test shim (the tracking form, the address form and the delete confirmation
+ * by their own functions; the profile and Sign in buttons by their own lines of their templates), served on a made-up
+ * address with the theme's own CSS and
  * script, and the server's answer is held back. English and Arabic; WebKit with touch for no ring after a tap; reduced
  * motion keeps the dots still. Every request off the page is refused.
  * Run: node mizzey-site/tests/browser/form-busy-unit.cjs
@@ -22,6 +24,8 @@ const source = ( ...parts ) => fs.readFileSync( path.join( THEME, ...parts ), 'u
 const CSS = [ 'tokens.css', 'components.css' ].map( ( name ) => source( 'assets', 'css', name ) ).join( '\n' );
 const SCRIPTS = {
 	'/account.js': source( 'assets', 'js', 'account.js' ),
+	'/password-meter.js': source( 'assets', 'js', 'password-meter.js' ),
+	'/policies.js': source( 'assets', 'js', 'policies.js' ),
 	'/account-addresses.js': source( 'assets', 'js', 'account-addresses.js' ),
 	'/account-tracking.js': source( 'assets', 'js', 'account-tracking.js' ),
 };
@@ -31,7 +35,7 @@ const SCRIPTS = {
 // "Sending" (the store's own word for a message on its way; no board draws a sending button).
 const WORDS = {
 	en: { Updating: 'Updating', Checking: 'Checking', Saving: 'Saving', Working: 'Working', Sending: 'Sending' },
-	ar: { Updating: 'جارٍ التحديث', Checking: 'جارٍ التحقق', Saving: 'جارٍ الحفظ', Working: 'جارٍ التنفيذ', Sending: 'جارٍ الإرسال' },
+	ar: { Updating: 'جاري التحديث', Checking: 'جاري التحقق', Saving: 'جاري الحفظ', Working: 'جاري التنفيذ', Sending: 'جاري الإرسال' },
 };
 
 // Each in-place account button as its template prints it, cut from the template itself.
@@ -41,20 +45,16 @@ const cut = ( file, pattern ) => {
 	return found[ 1 ];
 };
 const BUTTONS = {
-	profile: { word: 'Updating', code: '<?php echo ' + cut( 'inc/account-profile.php', /(button\(\['label' => __\('Save changes'[\s\S]*?\]\]\))/ ) + '; ?>' },
+	profile: { word: 'Saving', code: '<?php echo ' + cut( 'inc/account-profile.php', /(button\(\['label' => __\('Save', 'mizzey-site'\), 'type' => 'submit'[\s\S]*?\]\]\))/ ) + '; ?>' },
 	signIn: { word: 'Checking', code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-login__submit[^\n]*<\/button>)/ ) },
-	register: { word: 'Updating', code: cut( 'woocommerce/myaccount/form-login.php', /(<button type="submit"[^\n]*woocommerce-form-register__submit[^\n]*<\/button>)/ ) },
-	link: { word: 'Sending', code: cut( 'woocommerce/myaccount/form-login.php', /(<\?php echo button\(\['label' => __\('Email me a link'[^\n]*?\?>)/ ) },
-	lost: { word: 'Sending', code: cut( 'woocommerce/myaccount/form-lost-password.php', /(<\?php echo button\(\['label' => __\('Send reset link'[^\n]*?\?>)/ ) },
-	reset: { word: 'Updating', code: cut( 'woocommerce/myaccount/form-reset-password.php', /(<\?php echo button\(\['label' => __\('Save new password'[^\n]*?\?>)/ ) },
-	confirmLink: { word: 'Checking', code: '<?php echo ' + cut( 'inc/account.php', /\$submit = (element\('button',[\s\S]*?'Sign in', 'mizzey-site'\)\)\));/ ) + '; ?>' },
 };
 
-const RENDER = `namespace MizzeySite\\Accounts { class TrackOrder { const NONCE = 'track'; const NONCE_FIELD = 'track-nonce'; } }
+const RENDER = `namespace MizzeySite\\Accounts { class TrackOrder { const NONCE = 'track'; const NONCE_FIELD = 'track-nonce'; } class CustomerKey { public static function national($v) { return $v; } } }
 namespace MizzeySite\\Account { class AddressBook { const LENGTHS = ['first_name' => 60, 'last_name' => 60, 'phone' => 32, 'state' => 10, 'city' => 80, 'district' => 80, 'place' => 10, 'address_1' => 200, 'building' => 40, 'floor' => 20, 'apartment' => 20, 'landmark' => 120]; public static function all($u) { return []; } }
-	class AddressForm { public static function locations($v) { return ['city' => ['nasr' => 'Nasr City'], 'district' => ['d7' => 'District 7']]; } } }
+	class AddressForm { public static function locations($v) { return ['city' => ['nasr' => 'Nasr City'], 'district' => ['d7' => 'District 7']]; } public static function state() { return []; } } }
 namespace MizzeySite\\Address { class AddressDirectory { const UNLISTED = '__unlisted'; public static function names($v) { return ['state' => [], 'city' => [], 'district' => []]; } } }
-namespace MizzeySite\\Checkout { class EgyptianAddress { public static function line(...$a) { return implode(', ', array_filter($a)); } } }
+namespace MizzeySite\\Checkout { class EgyptianAddress { public static function line(...$a) { return implode(', ', array_filter($a)); } }
+	class CheckoutAddress { public static function grouped($p) { return $p; } } }
 namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';
 function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function esc_html_e($t, $d = 'default') { echo esc_html(__($t, $d)); }
 function esc_attr__($t, $d = 'default') { return esc_attr(__($t, $d)); } function esc_attr_e($t, $d = 'default') { echo esc_attr(__($t, $d)); }
@@ -89,8 +89,10 @@ const page = ( lang, body, script ) => `<!doctype html><html lang="${ lang }" di
 const SCENES = {
 	// account.js answers in place for the sign-in, sign-up, reset and profile forms; the answer is the card again.
 	auth: ( html, name ) => {
-		const card = `<div class="woocommerce"><div data-mizzey-auth><form data-mizzey-auth-form="lost" action="${ ORIGIN }/send/" method="post"><input type="hidden" name="field" value="1">${ html.buttons[ name ] }</form></div></div>`;
-		return { body: card, script: '<script src="/account.js"></script>', answer: { status: 200, body: { kind: 'card', html: card } } };
+		// The profile card's Save is quiet until a field changes (the test types one); Sign in is in its own form.
+		const form = 'profile' === name ? 'data-mizzey-auth-form="profile" data-mizzey-profile-form="name"><input type="text" name="first_name" value="" aria-label="First name"' : 'data-mizzey-auth-form="sign-in"';
+		const card = `<div class="woocommerce"><div data-mizzey-auth><form ${ form } action="${ ORIGIN }/send/" method="post"><input type="hidden" name="field" value="1">${ html.buttons[ name ] }</form></div></div>`;
+		return { body: card, script: '<script type="importmap">{"imports":{"mizzey-theme/password-meter":"/password-meter.js","mizzey-theme/policies":"/policies.js"}}</script><script type="module" src="/account.js"></script>', answer: { status: 200, body: { kind: 'card', html: card } } };
 	},
 	// account-tracking.js: the same POST in place; the answer here is a refusal, so the same button must recover.
 	track: ( html ) => ( {
@@ -140,6 +142,22 @@ const state = ( page ) => page.evaluate( () => {
 		motion: dot ? getComputedStyle( dot ).animationName : null };
 } );
 
+/** The width of the submit button's box: WooCommerce's own stylesheet gives the sign-in button a 1em margin
+ *  (.woocommerce-form-login__submit), so the scene adds one; a kept pixel width plus that margin had widened the
+ *  Arabic 390 sign-in form by 17 and the page by one pixel, and the phone zoomed out (C4 limits). The form sits in a
+ *  grid, as on the sign-in card. */
+const room = ( page ) => page.evaluate( () => {
+	const button = document.querySelector( 'form [type="submit"]:not([formnovalidate]):not([name="mizzey_address_refresh"])' );
+	return Math.round( button.closest( 'form' ).getBoundingClientRect().width * 10 ) / 10;
+} );
+
+/** The profile card's Save sends only once a field differs from the page's (quiet, account.js). */
+const typeIn = async ( page ) => {
+	if ( await page.locator( 'form input[name="first_name"]' ).count() ) {
+		await page.fill( 'form input[name="first_name"]', 'Mona' );
+	}
+};
+
 ( async () => {
 	const loaded = loadPlaywright();
 	if ( ! loaded ) {
@@ -157,13 +175,16 @@ const state = ( page ) => page.evaluate( () => {
 			console.log( 'not ok - ' + name + '\n' + error.message );
 		}
 	};
-	const forms = [ ...Object.keys( BUTTONS ).map( ( name ) => [ name, 'auth', BUTTONS[ name ].word ] ), [ 'Track order', 'track', 'Checking' ], [ 'Save address', 'save', 'Saving' ], [ 'Delete address', 'remove', 'Working' ] ];
+	const forms = [ [ 'profile', 'auth', BUTTONS.profile.word ], [ 'Track order', 'track', 'Checking' ], [ 'Save address', 'save', 'Saving' ], [ 'Delete address', 'remove', 'Working' ] ];
 	for ( const lang of [ 'en', 'ar' ] ) {
 		const html = rendered( lang );
 		for ( const [ name, kind, word ] of forms ) {
 			await check( `[${ lang }] ${ name }: the words give way to the loader named "${ WORDS[ lang ][ word ] }", same width, aria-busy, a second press sends nothing, the words come back`, async () => {
 				const scene = SCENES[ kind ]( html, name );
 				const { context, page: tab, posts } = await open( browser, lang, scene );
+				await tab.addStyleTag( { content: 'form [type="submit"]{margin-inline-end:1em} :has(> form){display:grid} form{display:grid}' } );
+				await typeIn( tab );
+				const box = await room( tab );
 				const before = await state( tab );
 				assert.equal( before.busy, null, 'not busy before the press' );
 				assert.equal( before.loader, null, 'no loader before the press' );
@@ -173,6 +194,7 @@ const state = ( page ) => page.evaluate( () => {
 					{ busy: 'true', words: '', loader: WORDS[ lang ][ word ], role: 'img', dots: 3 }, 'the waiting state' );
 				assert.ok( Math.abs( during.width - before.width ) <= 0.5, `the button keeps its width (${ before.width } then ${ during.width })` );
 				assert.equal( during.motion, 'none', 'reduced motion: the dots do not move' );
+				assert.equal( await room( tab ), box, 'the kept width never widens the form (WooCommerce margin on the button)' );
 				await tab.evaluate( () => document.querySelector( 'form [type="submit"]' ).closest( 'form' ).requestSubmit() );
 				await tab.locator( 'form [type="submit"]' ).first().click( { force: true } ).catch( () => {} );
 				await tab.waitForFunction( () => ! document.querySelector( 'form [aria-busy="true"]' ), null, { timeout: 5000 } );
@@ -227,6 +249,7 @@ const state = ( page ) => page.evaluate( () => {
 			const html = rendered( lang );
 			for ( const [ kind, name ] of [ [ 'auth', 'profile' ], [ 'track' ], [ 'save' ], [ 'remove' ] ] ) {
 				const { context, page: tab } = await open( webkit, lang, SCENES[ kind ]( html, name ), { touch: true } );
+				await typeIn( tab );
 				await tab.locator( 'form [type="submit"]' ).first().tap();
 				const during = await state( tab );
 				assert.deepEqual( { busy: during.busy, ring: during.ring }, { busy: 'true', ring: 'none' }, `${ name || kind } during` );

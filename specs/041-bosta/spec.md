@@ -48,7 +48,7 @@ SHIP-14, SHIP-16 and SHIP-17 are marked [key] in the register.
 
 - **CR-03.** The Bosta account, its API key and the rate card by governorate. Until then the plugin is not connected
   and the zones carry example rates.
-- **I-08.** Bosta's status code legend. **Settled on 20 December 2026 (D-46)** from Bosta's published state codes:
+- **I-08.** Bosta's status code legend. **Settled on 20 December 2026 (D-47)** from Bosta's published state codes:
   the default legend below maps every ordinary code, so no order waits in review at launch for an ordinary status,
   and staff keep full control on the Carrier statuses screen.
 - **OD-20.** The remittance cycle. Remittances are entered by staff on the order until it is decided whether they are
@@ -66,7 +66,7 @@ SHIP-14, SHIP-16 and SHIP-17 are marked [key] in the register.
 | AC-5 | Returned to origin is its own state and is never recorded as delivered | SHIP-17 | provisional |
 | AC-6 | For each cash order, the amount collected and the amount remitted are recorded apart, and staff can list the orders collected and not remitted | SHIP-16 | pending OD-20 |
 
-## Status legend (I-08, D-46)
+## Status legend (I-08, D-47)
 
 Source: Bosta's developer documentation, "Get Shipment Status via Webhook" (docs.bosta.co), recorded in
 [research-states.md](research-states.md). The table below matches `CarrierStatus::DEFAULT_MAP` code for code (checked
@@ -158,7 +158,7 @@ always needs review. A review one code set stays until staff clear it: a later c
   review, and with an amount that is not plain digits or a date that does not exist; staff moving a cash order to
   COD Collected MUST record what was collected and when (AC-6).
 - **FR-013**: Saving the table MUST re-check every order in review, not a first page of them (AC-4).
-- **FR-014**: While staff have saved no table, the default legend (I-08, D-46) MUST map Bosta's codes as listed in
+- **FR-014**: While staff have saved no table, the default legend (I-08, D-47) MUST map Bosta's codes as listed in
   Status legend, show them on the screen as the starting values, and leave 46 to staff;
   once staff save the table, it MUST win entirely (AC-4, AC-5).
 
@@ -184,7 +184,7 @@ Contractual stage: S1. Engineering timing: November 2026 (D-22, D-27).
 
 - The Bosta plugin's webhook writes `bosta_state_code` and `bosta_status` on the order and saves it; its own mapping
   (which takes code 46 as completed) is commented out in the version installed (P-012).
-- The default legend (D-46) follows Bosta's published codes; the official names were read through a summary of the
+- The default legend (D-47) follows Bosta's published codes; the official names were read through a summary of the
   page, so staff should compare the screen with Bosta's legend when the account is live. Codes with no default stay
   in review, the safe default ADR-0002 asks for.
 - Known limit: on a returning (RTO) parcel, Bosta sends 41 for the leg heading back, so an order still at Shipped can

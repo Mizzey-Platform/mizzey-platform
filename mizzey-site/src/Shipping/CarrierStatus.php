@@ -20,7 +20,7 @@ defined('ABSPATH') || exit;
  *   one Mizzey state. Every code the carrier has sent is listed there, mapped or not. A code with no mapping, or one
  *   whose move the order status model refuses, leaves the order where it is, puts it in "needs review" on the order
  *   and in the list, and notes why: it is never taken as delivered.
- * - **The default** (I-08, D-46): until staff save the table, Bosta's published state codes are mapped by `DEFAULT_MAP`,
+ * - **The default** (I-08, D-47): until staff save the table, Bosta's published state codes are mapped by `DEFAULT_MAP`,
  *   and code 46 (returned to business) always needs review. Exceptions, cancellations, losses, holds and returns
  *   have no default: staff look at each. A review one code set stays until staff clear it. Once staff save the table, their table wins entirely.
  * - **Returned to origin** is its own state: the order moves to Delivery Failed / Returned to Origin (specs/010).
@@ -55,7 +55,7 @@ final class CarrierStatus
 
     /**
      * Bosta's state codes (docs.bosta.co, "Get Shipment Status via Webhook"; specs/041-bosta/research-states.md) mapped
-     * by default, used while staff have saved no table of their own (I-08, D-46).
+     * by default, used while staff have saved no table of their own (I-08, D-47).
      */
     public const DEFAULT_MAP = [
         '10' => 'informational', '11' => 'informational', '20' => 'informational',

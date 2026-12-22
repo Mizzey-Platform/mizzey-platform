@@ -334,10 +334,16 @@ async function noBox( browser, engine, lang, width ) {
 				await new Promise( ( r ) => setTimeout( r, 700 ) );
 				await route.fulfill( { response: answer, json: cart } );
 			} );
-			await page.route( L.home, async ( route ) => {
-				const answer = await route.fetch();
-				await route.fulfill( { response: answer, body: ( await answer.text() ).replace( /"freeRule":true/g, '"freeRule":false' ) } );
-			} );
+			// The page's state says the same, changed in place before the modules read it (readyState "interactive" comes
+			// before deferred and module scripts run). Not a routed document: Chromium treats a fulfilled document as
+			// public and its Private Network Access check then blocks every script and sheet it asks of this local site,
+			// so the page never hydrated and the header cart stayed a plain link to the cart page.
+			await page.addInitScript( () => document.addEventListener( 'readystatechange', () => {
+				const data = document.getElementById( 'wp-script-module-data-@wordpress/interactivity' );
+				if ( 'interactive' === document.readyState && data ) {
+					data.textContent = data.textContent.replace( /"freeRule":true/g, '"freeRule":false' );
+				}
+			} ) );
 			await page.goto( L.home, { waitUntil: 'load', timeout: TIMEOUT } );
 			await page.waitForSelector( 'html[data-mizzey-ready]', { state: 'attached', timeout: TIMEOUT } ).catch( () => {} );
 		}

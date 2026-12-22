@@ -746,13 +746,26 @@ final class ProductBuy
     /** @param array<string,mixed> $view The quantity (none when it is sold out) and Add to Cart. */
     public static function actions(array $view): string
     {
-        [$variable, $out, $stock] = [$view['variable'], $view['out'], $view['stock']];
-        $label  = $out ? __('Out of stock', 'mizzey-site') : __('Add to cart', 'mizzey-site');
-        $add    = self::el('button', [
+        return self::quantity($view) . self::addButton($view);
+    }
+
+    /** @param array<string,mixed> $view Add to Cart, or Out of stock when it is sold out. */
+    public static function addButton(array $view): string
+    {
+        $out   = $view['out'];
+        $label = $out ? __('Out of stock', 'mizzey-site') : __('Add to cart', 'mizzey-site');
+
+        return self::el('button', [
             'type'              => 'submit',
             'class' => ['mizzey-button', 'mizzey-button--primary', 'mizzey-buy__add'],
             'disabled'          => $out,
         ], self::el('span', ['class' => 'mizzey-buy__label'], esc_html($label)) . self::loader() . self::el('span', ['class' => 'mizzey-buy__done'], self::icon('tick', 20, 'mizzey-buy__tick') . self::el('span', [], esc_html__('Added', 'mizzey-site'))));
+    }
+
+    /** @param array<string,mixed> $view The quantity's label and stepper; none when it is sold out. */
+    public static function quantity(array $view): string
+    {
+        [$variable, $out, $stock] = [$view['variable'], $view['out'], $view['stock']];
         $actions = '';
         if (! $out) {
             $step     = static fn (int $by, string $text, string $icon, bool $off): string => self::el('button', ['type' => 'button', 'class' => 'mizzey-buy__step', 'aria-label' => $text, 'data-step' => (string) $by, 'disabled' => $off, 'data-wp-on--click' => 'actions.qty'], self::icon($icon, 22));
@@ -764,7 +777,7 @@ final class ProductBuy
             $actions .= self::el('div', ['class' => 'mizzey-buy__qty'], self::el('span', ['class' => 'mizzey-buy__qty-label', 'aria-hidden' => 'true'], esc_html__('Quantity', 'mizzey-site')) . $stepper);
         }
 
-        return $actions . $add;
+        return $actions;
     }
 
     /** @param array<string,mixed> $view */
@@ -879,6 +892,9 @@ final class ProductBuy
 
         return self::el('div', ['class' => 'mizzey-buy__group', 'role' => 'radiogroup', 'aria-labelledby' => $id, 'data-key' => $attribute['key'], 'data-label' => $attribute['label']],
             self::el('div', ['class' => 'mizzey-buy__legend-row'], self::el('p', ['class' => 'mizzey-buy__legend', 'id' => $id], $legend) . $clear)
+            // Shown in another product's place (Quick Look): "Choose a flavour first." when Add is pressed before this
+            // group is chosen (filled by the script). The product page has no prompt and keeps its drawn message.
+            . ('mizzey-buy' === $scope ? '' : self::el('p', ['class' => 'mizzey-buy__prompt', 'role' => 'alert', 'hidden' => true], self::icon('alert', 16) . self::el('span', ['class' => 'mizzey-buy__prompt-text'], '')))
             . self::el('div', ['class' => 'mizzey-buy__options'], $buttons)
             . self::el('input', ['type' => 'hidden', 'name' => $attribute['key'], 'value' => $current]));
     }
@@ -1148,6 +1164,8 @@ final class ProductBuy
                 'unknownShort' => __('Availability being confirmed', 'mizzey-site'),
                 /* translators: %s: the name of an option not chosen yet, for example "Size". */
                 'choose'     => __('Choose a %s to add this to your cart.', 'mizzey-site'),
+                /* translators: %s: the name of the first option not chosen yet, in lower case, for example "flavour". */
+                'chooseFirst' => __('Choose a %s first.', 'mizzey-site'),
                 'chooseBtn'  => __('Choose options', 'mizzey-site'),
                 'add'        => __('Add to cart', 'mizzey-site'),
                 'sep'        => __(', ', 'mizzey-site'),

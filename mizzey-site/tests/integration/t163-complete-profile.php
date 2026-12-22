@@ -267,7 +267,7 @@ run(
 		$other    = t163_post( $account, $three['page'], array( CompleteProfile::FIRST => 'Mona', CompleteProfile::LAST => 'Adel', CompleteProfile::PHONE => $spelling ), array(), true );
 		$check( 'refused' === ( $other['json']['kind'] ?? '' ) && CompleteProfile::takenMessage() === ( $other['json']['errors'][ CompleteProfile::PHONE ] ?? '' ) && '' === t163_meta( $three_id, 'billing_phone' ), 'in place, the same number in the +20 spelling is refused as JSON with the sentence under the phone field' );
 		$bad = t163_post( $account, $three['page'], array( CompleteProfile::FIRST => 'Mona', CompleteProfile::LAST => 'Adel', CompleteProfile::PHONE => '12345' ), array(), true );
-		$check( 'refused' === ( $bad['json']['kind'] ?? '' ) && 'Please enter a mobile number such as 01012345678.' === ( $bad['json']['errors'][ CompleteProfile::PHONE ] ?? '' ), 'a number that is not an Egyptian mobile number is refused with the mobile number sentence' );
+		$check( 'refused' === ( $bad['json']['kind'] ?? '' ) && 'Enter the 10 digits after +20.' === ( $bad['json']['errors'][ CompleteProfile::PHONE ] ?? '' ), 'a number that is not an Egyptian mobile number is refused with the mobile number sentence' );
 
 		// The step's own limit: past it nothing is saved and the answer says to wait (it answers 200 with the message, not 429).
 		WindowCounter::write( 'profile_save_user_' . $three_id, Profile::LIMIT_ACCOUNT, time() + Profile::WINDOW );

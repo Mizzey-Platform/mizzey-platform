@@ -206,7 +206,16 @@ should be easy to reach.
   header's heart, the phone's Wishlist tab and the pill lead there when signed in, and the storefront wishlist address
   sends a signed-in customer there (a temporary redirect that keeps nothing private in the address). A guest keeps the
   storefront page and its temporary list (015, WISH-03); signed out, the account address asks to sign in and returns to
-  the list. The list's content and actions are 015's, unchanged (AC-1).
+  the list. The list's content and actions are 015's, unchanged (AC-1). Moving an item to the cart follows
+  C1-Motion-Moments 4.8 (final round, 19 December 2026): the card stays while its picture lifts, flies and lands
+  (0 to 800 ms), the cart's count changes once as it lands, and at 800 ms the card's place shows the confirmation
+  ("Moved to your cart", the product, View cart); the grid does not close up and no notice comes. Reduced motion
+  shows the final state at once. Ruling of 21 December 2026 (D-45): the lift (0 to 200 ms) starts at the press; the
+  flight waits for the server's answer (400 ms from the answer, or from the lift's end if the answer came first); a
+  refusal settles the picture back into the card with no flight and shows the reason. Also 21 December (D-45): the
+  address book's Arabic phone field puts the number 16 inside next to +20 (16/24, tabular figures), its alert icon
+  16 from the right clear of the number and the error icon 2 down; Order details, Order confirmed and the hub's
+  thumbnails take the failed-picture tile of 066 FR-007 at the picture's size.
 
 ### Key Entities
 

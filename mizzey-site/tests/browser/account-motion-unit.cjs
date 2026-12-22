@@ -32,7 +32,7 @@ ${ primary( 'Sign in', ' id="sign-in"' ) }</div>`,
 <div class="mizzey-overlay__footer"><p class="mizzey-policies__status" id="mizzey-policies-status" aria-live="polite"><span><span data-mizzey-policy-status>Read to the end of both to agree</span> <span class="mizzey-policies__count" data-mizzey-policy-count>0 of 2 read</span></span></p><button type="button" id="next" class="mizzey-button mizzey-button--secondary" hidden data-mizzey-policy-next="privacy"><span class="mizzey-button__label">Privacy policy</span></button><button type="button" id="agree" class="mizzey-button mizzey-button--primary" hidden disabled data-mizzey-policy-agree aria-describedby="mizzey-policies-status"><span class="mizzey-button__label">I agree</span></button></div></div></dialog>`,
 	code: ( wrong ) => `<form class="mizzey-code${ wrong ? ' mizzey-code--wrong' : '' }" method="post" action="${ ORIGIN }/answer/code" data-mizzey-code>
 <div class="mizzey-code__boxes"><input class="mizzey-code__input" id="mizzey_code" name="mizzey_code" inputmode="numeric" autocomplete="one-time-code" maxlength="64" value="${ wrong ? '493871' : '' }"${ wrong ? ' aria-invalid="true"' : '' }>${ '<span class="mizzey-code__box" aria-hidden="true"></span>'.repeat( 6 ) }</div>
-<button type="submit" id="confirm" class="mizzey-button mizzey-button--primary" name="mizzey_code_do" value="confirm" data-mizzey-code-busy="Checking"><span class="mizzey-button__label">Confirm</span></button></form>`,
+<button type="submit" id="confirm" class="mizzey-button mizzey-button--primary" name="mizzey_code_do" value="confirm" data-mizzey-busy="Checking"><span class="mizzey-button__label">Confirm</span></button></form>`,
 	profile: `<div class="mizzey-confirmed mizzey-confirmed--profile" data-mizzey-confirmed><form class="mizzey-profile-step" method="post" action="${ ORIGIN }/answer/profile">
 <input class="mizzey-field__control" type="text" id="mizzey_first_name" name="mizzey_first_name" value="Mona">
 <button type="submit" id="save" class="mizzey-button mizzey-button--primary" name="mizzey_profile_choice" value="save"><span class="mizzey-button__label">Save and continue</span></button></form></div>`,
@@ -50,9 +50,9 @@ ${ primary( 'Sign in', ' id="sign-in"' ) }</div>`,
 const STYLES = { order: [ 'account-order' ], orders: [ 'account-orders' ], tracking: [ 'account-tracking' ] };
 
 const page = ( kind, body ) => `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8">
-${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].map( ( file ) => `<link rel="stylesheet" href="/css/${ file }.css">` ).join( '' ) }
+${ [ 'tokens', 'base', 'components', 'account', 'policies', 'password-meter', ...( STYLES[ kind ] || [] ) ].map( ( file ) => `<link rel="stylesheet" href="/css/${ file }.css">` ).join( '' ) }
 <style>.mizzey-policies__panel{overflow:auto;block-size:160px}</style></head>
-<body><main class="woocommerce">${ body }</main><script type="module" src="/js/account.js"></script></body></html>`;
+<body><main class="woocommerce">${ body }</main><script type="importmap">{"imports":{"mizzey-theme/password-meter":"/js/password-meter.js","mizzey-theme/policies":"/js/policies.js"}}</script><script type="module" src="/js/account.js"></script></body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();
@@ -203,7 +203,7 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 				return { hidden: agree.hidden, plays };
 			} );
 			assert.equal( ready.hidden, false );
-			const fade = ready.plays.find( ( one ) => 'mizzey-confirmed-appear' === one.name );
+			const fade = ready.plays.find( ( one ) => 'mizzey-policies-appear' === one.name );
 			assert.ok( fade, 'a fade plays: ' + JSON.stringify( ready.plays ) );
 			assert.deepEqual( [ fade.duration, fade.delay, fade.opacity ], [ 320, 200, '0' ] );
 			const ring = ready.plays.find( ( one ) => 'mizzey-policies-ring' === one.name );
@@ -216,7 +216,7 @@ ${ [ 'tokens', 'base', 'components', 'account', ...( STYLES[ kind ] || [] ) ].ma
 			const between = await readBoth( tab );
 			assert.deepEqual( between, { hidden: true, shown: false } );
 			const plays = await tab.evaluate( () => document.getElementById( 'agree' ).getAnimations().map( ( one ) => [ one.animationName, one.effect.getComputedTiming().duration, one.effect.getComputedTiming().delay ] ) );
-			assert.deepEqual( plays, [ [ 'mizzey-confirmed-appear', 200, 0 ] ] );
+			assert.deepEqual( plays, [ [ 'mizzey-policies-appear', 200, 0 ] ] );
 			await tab.close();
 		} );
 

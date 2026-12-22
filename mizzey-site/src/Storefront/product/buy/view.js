@@ -149,10 +149,21 @@ function refresh( root, ctx ) {
 	let text = '';
 	let kind = 'plain';
 	const missing = ctx.variable && ! done ? ctx.attributes.find( ( a ) => ! ctx.chosen[ a.key ] ) : null;
+	// In another product's place (Quick Look prints a prompt per group) the board draws one sentence, the group's
+	// "Choose a … first." after Add, and the button keeps "Add to cart" (C1-Quick-Look-Options).
+	const inPlace = !! q( root, '.mizzey-buy__prompt' );
+	// A group's "Choose a … first." goes once that group is chosen.
+	qa( root, '.mizzey-buy__prompt' ).forEach( ( prompt ) => {
+		if ( ctx.chosen[ prompt.closest( '.mizzey-buy__group' ).dataset.key ] ) {
+			prompt.hidden = true;
+		}
+	} );
 	if ( allOut ) {
 		text = '';
-	} else if ( missing ) {
+	} else if ( missing && ! inPlace ) {
 		text = fill( words.choose, missing.label.toLowerCase() );
+	} else if ( missing ) {
+		text = '';
 	} else if ( ctx.variable && ( ! variation || out ) ) {
 		const values = chosenValues( ctx );
 		const combo = values.length > 1 ? fill( words.combo, values[ 0 ], values.slice( 1 ).join( words.sep ) ) : values.join( '' );
@@ -169,7 +180,7 @@ function refresh( root, ctx ) {
 	}
 	// Add to Cart, the bar, Buy Now, the quantity.
 	const blocked = ( done && out ) || allOut;
-	const label = allOut ? words.out : ! done ? words.chooseBtn : blocked && ! ctx.variable ? words.out : words.add;
+	const label = allOut ? words.out : ! done ? ( inPlace ? words.add : words.chooseBtn ) : blocked && ! ctx.variable ? words.out : words.add;
 	[ q( root, '.mizzey-buy__add' ), q( root, '.mizzey-buy-bar__add' ) ].forEach( ( b ) => {
 		if ( b ) {
 			b.disabled = blocked;
@@ -499,12 +510,14 @@ function named( root ) {
 			more.textContent = state.words.more;
 		}
 	};
-	new ResizeObserver( fit ).observe( name );
+	const sizes = new ResizeObserver( fit );
+	sizes.observe( name );
 	document.fonts.ready.then( fit );
+	return sizes;
 }
 
 /** The phone's row of photos: the set's photos only, the shown one in the frame, and the finger's scroll followed. */
-function gallery( root, ctx ) {
+function gallery( root, ctx, signal ) {
 	const row = q( root, '.mizzey-gallery__slides' );
 	if ( ! row ) {
 		return;
@@ -554,7 +567,7 @@ function gallery( root, ctx ) {
 	if ( document.readyState === 'complete' ) {
 		early();
 	} else {
-		window.addEventListener( 'load', early, { once: true } );
+		window.addEventListener( 'load', early, { once: true, signal } );
 	}
 	// The direction is read after a few pixels. Sideways at either end there is nothing to move: that pull is held, so
 	// the browser does not take it for Back; an upward drag is always the page's.
@@ -587,10 +600,10 @@ function gallery( root, ctx ) {
 	window.matchMedia( DESKTOP ).addEventListener( 'change', () => {
 		reach();
 		align( root, ctx, true );
-	} );
+	}, { signal } );
 }
 
-function bar( root ) {
+function bar( root, signal ) {
 	const el = q( root, '.mizzey-buy-bar' );
 	const add = q( root, '.mizzey-buy__add' );
 	if ( ! el || ! add ) {
@@ -615,8 +628,8 @@ function bar( root ) {
 			requestAnimationFrame( update );
 		}
 	};
-	window.addEventListener( 'scroll', ask, { passive: true } );
-	window.addEventListener( 'resize', ask );
+	window.addEventListener( 'scroll', ask, { passive: true, signal } );
+	window.addEventListener( 'resize', ask, { signal } );
 	update();
 }
 
@@ -630,6 +643,14 @@ async function send( root, ctx, button ) {
 	if ( ! done ) {
 		const first = qa( root, '.mizzey-buy__group' ).find( ( g ) => ! q( g, 'input' ).value );
 		const option = first && q( first, '.mizzey-buy__option' );
+		// Where the fields are shown in another product's place (they print the prompt only there), the sentence sits
+		// under the first missing group and names it, from the attribute's own label ("Choose a flavour first.",
+		// C1-Quick-Look-Options); the product page has no prompt and keeps its drawn message.
+		const prompt = first && q( first, '.mizzey-buy__prompt' );
+		if ( prompt ) {
+			q( prompt, '.mizzey-buy__prompt-text' ).textContent = fill( state.words.chooseFirst, first.dataset.label.toLowerCase() );
+			prompt.hidden = false;
+		}
 		if ( option ) {
 			option.scrollIntoView( { block: 'center', behavior: window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'auto' : 'smooth' } );
 			// After the press: a tap focuses the pressed button after its handlers.
@@ -681,10 +702,19 @@ async function send( root, ctx, button ) {
 		if ( cartLink ) {
 			cartLink.hidden = false;
 		}
-		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: Number( answer.items_count ), cart: answer } } ) );
+		// The answer names the form it came from (the Quick Look panel takes only its own). From an open Quick Look the
+		// header count lands at 600 ms, as the panel becomes the cart (FR-009); at once under reduced motion, or when the
+		// panel closed before the answer (its form is gone). Nothing flies from Quick Look.
+		const detail = { count: Number( answer.items_count ), cart: answer, source: root };
+		if ( ctx.quick && root.isConnected && ! window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+			detail.landing = 600;
+		}
+		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
 		document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
 		if ( window.matchMedia( DESKTOP ).matches ) {
-			motionModule().then( ( m ) => m.fly( root ) );
+			if ( ! ctx.quick ) {
+				motionModule().then( ( m ) => m.fly( root ) );
+			}
 			toast( 'added' );
 		}
 		setTimeout( () => {
@@ -721,6 +751,7 @@ async function wishlist( ctx, root, on ) {
 		if ( ! response.ok ) {
 			throw new Error( String( response.status ) );
 		}
+		document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
 		if ( ! on ) {
 			toast( 'removed', '', () => wishlist( ctx, root, true ) );
 		}
@@ -839,7 +870,8 @@ const { state } = store( 'mizzey/buy', {
 		zoomOpen: withSyncEvent( ( event ) => {
 			const root = event.currentTarget.closest( '.mizzey-buy' );
 			const ctx = data( root );
-			if ( list( root, ctx )[ ctx.index ] === 'video' ) {
+			// A video, or a picture that failed to load (marked by ui.js), offers no zoom (C1-Product-Desktop).
+			if ( list( root, ctx )[ ctx.index ] === 'video' || q( root, '.is-current[data-failed]' ) ) {
 				return;
 			}
 			const dialog = q( root, 'dialog.mizzey-zoom' );
@@ -924,10 +956,14 @@ const { state } = store( 'mizzey/buy', {
 		init() {
 			const root = getElement().ref;
 			const ctx = data( root );
+			// Its unmount when the page is left in place (spec 071, FR-005): the window's and the screen's listeners go,
+			// with the name's observer and the bar's mark on the body.
+			const stop = new AbortController();
+			const { signal } = stop;
 			start( root, ctx );
-			bar( root );
-			gallery( root, ctx );
-			named( root );
+			bar( root, signal );
+			gallery( root, ctx, signal );
+			const sizes = named( root );
 			qa( root, '.mizzey-gallery__zoom, .mizzey-gallery__slides' ).forEach( ( el ) => el.addEventListener( 'pointerdown', () => zoomModule(), { once: true } ) );
 			root.addEventListener( 'pointerdown', () => motionModule(), { once: true } );
 			root.addEventListener( 'keydown', () => motionModule(), { once: true } );
@@ -942,12 +978,17 @@ const { state } = store( 'mizzey/buy', {
 				} );
 				refresh( root, ctx );
 			};
-			window.addEventListener( 'pagehide', settle );
+			window.addEventListener( 'pagehide', settle, { signal } );
 			window.addEventListener( 'pageshow', ( event ) => {
 				if ( event.persisted ) {
 					settle();
 				}
-			} );
+			}, { signal } );
+			return () => {
+				stop.abort();
+				sizes.disconnect();
+				document.body.classList.remove( 'has-buy-bar' );
+			};
 		},
 	},
 } );

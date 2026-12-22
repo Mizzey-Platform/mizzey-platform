@@ -306,7 +306,7 @@ run(
 		// AUTH-12: the passwordless sign-in link.
 		$mails = array();
 		SignInLink::request( "{$tag}-keen@example.invalid" );
-		$link  = preg_match( '/https?:\/\/\S+/', (string) ( $mails[0]['message'] ?? '' ), $found ) ? $found[0] : '';
+		$link  = preg_match( '/https?:\/\/[^\s"\'<>]*mizzey_sign_in=[^\s"\'<>]+/', html_entity_decode( (string) ( $mails[0]['message'] ?? '' ) ), $found ) ? $found[0] : '';
 		parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $parts );
 		$token = (string) ( $parts[ SignInLink::PARAM ] ?? '' );
 		$wrong_token = SignInLink::redeem( $keen, 'not-the-token' );

@@ -118,9 +118,9 @@ with the welcome discount and any earlier guest orders under that address.
    returns them to that page; a return address on another site is ignored.
 4. **Given** a field with an error on the sign-in or create-an-account form, **Then** there is no error summary above
    the form; each error shows under its field as Ink text with a red icon and a red field border (D-41).
-5. **Given** a button that waits on the store, **When** pressed, **Then** it shows the drawn i-dot loader named by its
-   busy word, keeps its width and ignores a second press; the form answers in place, and a full page load is only the
-   fallback without script (D-41).
+5. **Given** a button that waits on the store, **When** pressed, **Then** it keeps its width and ignores a second press,
+   and the sign-in screens' buttons show their loader and busy word as FR-014 says; the form answers in place, and a
+   full page load is only the fallback without script (D-41).
 6. **Given** a visitor sent from the checkout to sign in, **When** signed in, **Then** the sign-in page returns them to
    the checkout and the guest's cart joins any cart the account already had; a signed-in shopper sees no choice
    (D-41).
@@ -218,12 +218,27 @@ with the welcome discount and any earlier guest orders under that address.
 - **FR-012**: Create an account MUST ask for the first and last name, both required, and the card beside the form
   prints them as they are typed (C1-Sign-Up-Flow section 5). After the code is confirmed, "Complete your profile" MUST
   ask for the phone (optional, an Egyptian mobile only, with "+20" outside the field) and, only for an account with no
-  name yet, the first and last name (required); then it returns the shopper where they were going (D-43). A card with no name shows "Member since" only, and no part of the email is
+  name yet, the first and last name (required); then it returns the shopper where they were going (D-43). A refused
+  phone gets the +20 field's own sentences, the same as at checkout and in the Profile (074 story 1, scenario 5). A card with no name shows "Member since" only, and no part of the email is
   ever shown as a name (D-41).
 - **FR-013**: A password MUST have at least 10 characters and a zxcvbn score of 3 or more, with "mizzey" and the
   account's own email, name and phone counted against it; there are no composition rules. A live four-segment meter
   shows red for Weak, amber for Fair, green for Good and Strong; the server's score decides. It applies at
   registration and reset, and equally in edit account and checkout (D-41).
+- **FR-014**: The busy buttons of these screens (Sign in, Create account, Email me a link, the code's Confirm, Send
+  reset link, Save new password and the link's Sign in) MUST follow C1-Components "Honest feedback", as the staff
+  sign-in does (078 FR-009), at the owner's request queued on 21 December 2026: a press makes the button busy at once
+  (aria-disabled, its look and width kept, a second press sends nothing); the i-dot loader and the busy word come only
+  after 400 ms, so a fast answer shows none, and once shown they stay at least 500 ms before the answer (and the 0.8 s
+  Signed in card) takes their place. Where a screen's own board draws its busy button, that board wins over
+  C1-Components: Create account as C1-Sign-Up-Flow draws it (the small dots alone, 6 wide and 2 apart, named by the
+  busy word for screen readers), and the code's Confirm as C1-Sign-In "au-email-code, checking" draws it (three round
+  6 px dots, 4 apart, before "Checking"); the others show the busy word beside the dots, and Save new password says
+  "Saving", C1-Components' word for a save. When the loader comes, the busy word is said once through the card's
+  polite live region. While busy the button keeps its colour under the pointer, gives no press and shows the default
+  cursor. No ring after a tap, a ring for the keyboard, and the focus stays on the button while it is busy (never
+  natively disabled when the form answers in place). The Profile email-change code step's Confirm follows the same
+  rule. This replaces, for these buttons, FR-008's loader at the press.
 
 ### Key Entities
 
@@ -300,18 +315,19 @@ Slice 2 needs 1. Slice 4 needs 1, 2 and 3. Slice 5 needs 1, 2 and the code compo
 
 ### Slice 3: the sign-in screens
 
-- **Rows**: AUTH-01, AUTH-03, AUTH-04, AUTH-14, AUTH-16. **FRs**: FR-008, FR-010, FR-011, FR-013. The functions behind the
+- **Rows**: AUTH-01, AUTH-03, AUTH-04, AUTH-14, AUTH-16. **FRs**: FR-008, FR-010, FR-011, FR-013, FR-014. The functions behind the
   forms are 017's and 024's; the slice presents them as drawn, and changes behaviour only as FR-011 lists.
 
 ### Slice 4: the code step at registration
 
-- **Rows**: AUTH-05, AUTH-08. **FRs**: FR-001, FR-002, FR-006, FR-012 (the profile step after the confirmed moment).
+- **Rows**: AUTH-05, AUTH-08. **FRs**: FR-001, FR-002, FR-006, FR-012 (the profile step after the confirmed moment),
+  FR-014 (Create account and the code's Confirm).
   The confirmed moment (the seal, the card into the
   header icon) respects reduced motion.
 
 ### Slice 5: email change by code
 
-- **Rows**: ACCT-02. **FRs**: FR-007, FR-006 (the compact layout).
+- **Rows**: ACCT-02. **FRs**: FR-007, FR-006 (the compact layout), FR-014 (the code's Confirm).
 
 ## Assumptions
 

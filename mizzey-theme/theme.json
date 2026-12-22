@@ -109,6 +109,11 @@
 					"color": "rgba(16,24,48,.48)"
 				},
 				{
+					"slug": "color-neutral-scrim-light",
+					"name": "Neutral Scrim Light",
+					"color": "rgba(16,24,48,.24)"
+				},
+				{
 					"slug": "color-neutral-hairline-strong",
 					"name": "Neutral Hairline Strong",
 					"color": "rgba(38,59,115,.12)"
@@ -262,6 +267,11 @@
 					"slug": "color-role-scrim",
 					"name": "Role Scrim",
 					"color": "rgba(16,24,48,.48)"
+				},
+				{
+					"slug": "color-role-scrim-light",
+					"name": "Role Scrim Light",
+					"color": "rgba(16,24,48,.24)"
 				},
 				{
 					"slug": "color-role-on-member",
@@ -801,6 +811,16 @@
 					"slug": "type-wishlist-empty-text",
 					"name": "Wishlist Empty Text",
 					"size": "var(--mizzey-type-wishlist-empty-text-font-size)"
+				},
+				{
+					"slug": "type-pay-title-phone",
+					"name": "Pay Title Phone",
+					"size": "var(--mizzey-type-pay-title-phone-font-size)"
+				},
+				{
+					"slug": "type-pay-frame-title",
+					"name": "Pay Frame Title",
+					"size": "var(--mizzey-type-pay-frame-title-font-size)"
 				}
 			]
 		},

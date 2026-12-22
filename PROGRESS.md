@@ -2,7 +2,16 @@
 
 Live status. First action each session: read this, then continue from **Next**.
 
-## Now (3 December 2026)
+## Now (22 December 2026)
+
+- **Stage 3 is mostly merged.** Sign-in and account (068, 069), the cart (072, parts 1 to 4), checkout (074), the
+  PayTabs card method (073, slices 1 to 3), Quick Look (075), in-place navigation (071, slices 1 to 3, now also for
+  staff with the toolbar), the emails and the invoice (077), staff sign-in (078), the ERP stock exchange on our side
+  (079), checkout that never waits on the courier (080), the orders admin (084, #679), the drawn busy buttons and the
+  storefront text check that reads strings (#683). D-41 to D-47 record the rulings.
+- **Staging:** the last staging release is v0.1.50 (3 December). None of the Stage 3 work after it is on staging yet.
+
+## Now (3 December 2026): history
 
 - **Staging runs v0.1.50** (3 December): the shop front never shows a stock number (#600) and each category has its
   own menu picture (#601), both seen in English and Arabic. Backup `20261203-180255-before-v0.1.50`; check 6 of 6;
@@ -51,7 +60,14 @@ Live status. First action each session: read this, then continue from **Next**.
   the home page (#566). Staging runs v0.1.31 with staging-only sample content (home page, menus, strip, logo); the
   logo files sit on the server, not in this repository.
 
-## Next (3 December 2026)
+## Next (22 December 2026)
+
+1. Finish Stage 3: the baseline scenario fixes and the remaining scenario failures; alongside it, save for later (076, a change request).
+2. The Stage 3 staging release.
+3. Stage 4: the payment sandbox on staging, the courier proof, SEO, and analytics last.
+4. The full regression across the four stages.
+
+## Next (3 December 2026): history
 
 1. 068 slice 1 to a PR, then slices 2 to 5, one at a time, each checked against its board.
 2. The owner's review of #605 (launch security), then its slices; the server list only with his OK each time.
@@ -540,7 +556,7 @@ outside Stage 1, #318 and #319, hold rows the register itself stages "Per PRE-09
 | Content or client input | D-242-1 to D-242-4, the page copy for IA-24 to IA-32, the final Arabic endpoint slug wording | Client |
 | Content or client input | OD-08 return window; OD-09 VAT and invoicing; OD-13 authenticity and warranty policy; CR-08 / OD-26 image and content rights | Client |
 | Vendor or account input | The Paymob merchant account and wallet approval; the carrier account, API key and rate card | Client and provider |
-| Vendor or account input | COD remittance cycle OD-20 (SHIP-16). The Bosta status code legend (SHIP-14, ADR-0002) is settled by D-46 (20 December 2026) | Client or Bosta |
+| Vendor or account input | COD remittance cycle OD-20 (SHIP-16). The Bosta status code legend (SHIP-14, ADR-0002) is settled by D-47 (20 December 2026) | Client or Bosta |
 | Vendor or account input | The Google, Meta and TikTok accounts | Client |
 | ERP input | PRE-09 ERP Integration Specification (the 19 P1-E rows, MIG-14 among them) and AC-246-11. The ERP requirements were sent on 21 October 2026 and forwarded on 22 October; PRE-09 is not yet written | Joint meeting and ERP responses; then preparation and client approval of PRE-09 |
 | Configurable working default | OD-03, OD-04, OD-05, OD-15, OD-19, OD-21: owner decisions, **not client-confirmed** | Client confirmation, at any time |

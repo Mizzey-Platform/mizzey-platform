@@ -163,6 +163,7 @@ Owner, Manager and Content may approve. There is no setting to fill in.
 | Settings, Marketing tags | The Tag Manager container and the product feeds | Manager, Marketing | Both | Empty | No tag is loaded |
 | Settings, Email delivery | Shows how email is sent, and sends you a test message | Owner only | Both | Set on the server | WordPress sends email itself |
 | Settings, Second release | "The second release is live" shows customers and staff the reorder button, account deletion and data requests, notification preferences and customer figures | Owner only | Both | Off | They are not shown |
+| Settings, Site credit | One line crediting who designed and built the store, with an optional web address, shown only in the browser's developer console and in `/humans.txt`. Not a support contact | Owner only | Both, one value | Off and empty | Nothing is shown and `/humans.txt` is a missing page |
 | Users, Activity log | What staff changed, and when. Nothing is set here | Owner only | Both | Not applicable | It says that there is none |
 
 ## Search engines and redirects
@@ -212,3 +213,5 @@ Open Settings, Marketing tags.
 | Tools, Erase Personal Data | Removes a person's data after they confirm by email | Owner only | The person's | Not applicable | No request is waiting |
 | Settings, Privacy | The privacy policy page | Owner only | Each, through the page's translation | None | Links to the policy are hidden |
 | WooCommerce, Settings, Accounts & Privacy | What an erasure removes, and how long records are kept | Manager | Both | As WooCommerce ships it | Records are kept |
+| WooCommerce, Limits | How many requests each limit allows in its window, by address, account, phone or email; the line above the table shows the address the store reads and whether limits by address are on | Owner only | Both | The recommended numbers each limit declares | An empty value keeps the recommended one; a value that is not a whole number above zero is refused and nothing is saved |
+| CoreX, Operations & Security, Login Protection: trusted proxy mode and trusted proxy ranges | Lets the store read the visitor's address that Cloudflare and the server's proxy pass on. The ranges are Cloudflare's published ranges and the server's container network; Cloudflare's list is checked against cloudflare.com/ips in each security check | Owner only | Both | Off, no ranges | The limits by address stay off, and the Limits screen says so |

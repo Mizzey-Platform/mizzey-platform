@@ -39,6 +39,15 @@ defined('ABSPATH') || exit;
  */
 final class CartMerge
 {
+    /** The notice data naming the products whose quantity was lowered when the carts joined, by record id (072 F3). */
+    public const LOWERED = 'mizzey_lowered';
+
+    /** The session mark that a saved cart and a guest cart were just joined, for the cart page's note (072 F2). */
+    public const TOGETHER = 'mizzey_cart_together';
+
+    /** The session key holding the product or variation ids a joined saved cart added, named once at the checkout. */
+    public const JOINED = 'mizzey_cart_joined';
+
     public const FLAG = '_woocommerce_load_saved_cart_after_login';
 
     /** The account a guest session was moved to in this request, if any. */
@@ -49,6 +58,41 @@ final class CartMerge
         add_action('set_logged_in_cookie', [self::class, 'mark'], 10, 4);
         add_action('woocommerce_guest_session_to_user_id', [self::class, 'migrated'], 10, 2);
         add_action('woocommerce_load_cart_from_session', [self::class, 'merge'], 1);
+        add_action('woocommerce_cart_emptied', [self::class, 'apart']);
+    }
+
+    /**
+     * F2 is still to be said: the carts were joined less than 24 hours ago and no page has said it yet. An older join
+     * is cleared (the owner's ruling of 21 December 2026: said once, for 24 hours at most).
+     */
+    public static function together(): bool
+    {
+        if (! function_exists('WC') || ! WC()->session) {
+            return false;
+        }
+        $when = (int) WC()->session->get(self::TOGETHER);
+        if ($when > 0 && time() - $when < DAY_IN_SECONDS) {
+            return true;
+        }
+        self::said();
+
+        return false;
+    }
+
+    /** F2 has been said (the cart page or the checkout): it is not said again. */
+    public static function said(): void
+    {
+        if (function_exists('WC') && WC()->session && null !== WC()->session->get(self::TOGETHER)) {
+            WC()->session->set(self::TOGETHER, null);
+        }
+    }
+
+    /** An emptied cart is no longer the two carts together: the cart page's note (072 F2) is not said. */
+    public static function apart(): void
+    {
+        if (function_exists('WC') && WC()->session) {
+            WC()->session->set(self::TOGETHER, null);
+        }
     }
 
     /**
@@ -92,9 +136,17 @@ final class CartMerge
         update_user_meta($userId, $meta, ['cart' => $merged['cart']]);
         // WooCommerce's own merge would now add the saved cart again, replacing lines instead of combining them.
         delete_user_meta($userId, self::FLAG);
+        // A guest cart joined with a saved one: the checkout names what the saved cart added, once (C1-Checkout, the
+        // cart joined, 19 December 2026). Never a stock figure.
+        if (is_array($guest) && $guest !== [] && $merged['added'] !== []) {
+            WC()->session->set(self::JOINED, $merged['added']);
+        }
         if ($merged['lowered'] !== []) {
             /* translators: %s: product names. */
-            wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', $merged['lowered'])), 'notice');
+            wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', array_unique($merged['lowered']))), 'notice', [self::LOWERED => $merged['lowered']]);
+        } elseif ($merged['together']) {
+            // Two carts became one, a line of each still there after the merge: the cart page says so once (072 F2).
+            WC()->session->set(self::TOGETHER, time());
         }
     }
 
@@ -104,12 +156,15 @@ final class CartMerge
      *
      * @param array<string,array<string,mixed>> $saved
      * @param array<string,array<string,mixed>> $guest
-     * @return array{cart:array<string,array<string,mixed>>,lowered:list<string>}
+     * @return array{cart:array<string,array<string,mixed>>,lowered:array<int,string>,added:list<int>,together:bool}
+     *         lowered: names by record id; together: a line of each cart is still there
      */
     public static function combine(array $saved, array $guest, StockGateway $gateway): array
     {
         $cart = CartLines::combine($saved);
-        foreach (CartLines::combine($guest) as $key => $line) {
+        $mine = $cart;
+        $guest = CartLines::combine($guest);
+        foreach ($guest as $key => $line) {
             if (isset($cart[$key])) {
                 $cart[$key]['quantity'] = (int) $cart[$key]['quantity'] + (int) ($line['quantity'] ?? 0);
             } else {
@@ -117,7 +172,9 @@ final class CartMerge
             }
         }
         $lowered   = [];
+        $added     = [];
         $remaining = [];
+        $kept_from = ['saved' => false, 'guest' => false];
         foreach ($cart as $key => $line) {
             $record  = (int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0));
             $product = $record > 0 ? wc_get_product($record) : null;
@@ -141,15 +198,21 @@ final class CartMerge
                 $remaining[$identity] -= $kept;
             }
             if ($kept < $wanted) {
-                $lowered[] = $product->get_name();
+                $lowered[$record] = $product->get_name();
             }
             if ($kept <= 0) {
                 unset($cart[$key]);
                 continue;
             }
             $cart[$key]['quantity'] = $kept;
+            $kept_from['saved'] = $kept_from['saved'] || isset($mine[$key]);
+            $kept_from['guest'] = $kept_from['guest'] || isset($guest[$key]);
+            if (! isset($guest[$key])) {
+                // By id: the checkout names it in the language it is shown in.
+                $added[] = $record;
+            }
         }
 
-        return ['cart' => $cart, 'lowered' => array_values(array_unique($lowered))];
+        return ['cart' => $cart, 'lowered' => $lowered, 'added' => array_values(array_unique($added)), 'together' => $kept_from['saved'] && $kept_from['guest']];
     }
 }

@@ -492,7 +492,7 @@ final class Profile
         }
         if (null === $normal || ! EmailCode::lookup()) {
             // Past the lookup limit every number reads as invalid, so the field cannot be used to find accounts.
-            self::$errors[PhoneSignIn::FIELD] = __('Enter the 10 digits after +20.', 'mizzey-site');
+            self::$errors[PhoneSignIn::FIELD] = PhoneWords::refused($phone);
             return;
         }
         // The same number lock as PhoneSignIn's claim, held until the native save has written its phone.

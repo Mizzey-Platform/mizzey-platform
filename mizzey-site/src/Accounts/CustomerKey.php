@@ -91,6 +91,27 @@ final class CustomerKey
         return substr($normal, 1, 2) . ' ' . substr($normal, 3, 4) . ' ' . substr($normal, 7);
     }
 
+    /**
+     * Typed digits that are no Egyptian mobile network whatever their length: a landline (02 and the rest) or a
+     * prefix other than 10, 11, 12 or 15, read as phone.js reads it (+20, 0020 or 20 and a leading 0 dropped).
+     */
+    public static function network(string $typed): bool
+    {
+        $digits = (string) preg_replace('/\D/', '', self::digits($typed));
+        if (str_starts_with($digits, '0020')) {
+            $digits = substr($digits, 4);
+        } elseif (str_starts_with($digits, '20')) {
+            $digits = substr($digits, 2);
+        }
+        $digits = ltrim($digits, '0');
+
+        if (strlen($digits) < 2) {
+            return '' !== $digits && '1' !== $digits && '2' !== $digits;
+        }
+
+        return 1 !== preg_match('/^1[0125]/', $digits);
+    }
+
     /** The mailbox an email reaches, as a key: lower case, no `+tag`, and Gmail's dots and domain folded. */
     public static function email(string $email): string
     {

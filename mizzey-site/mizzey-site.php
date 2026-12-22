@@ -59,6 +59,7 @@ require_once __DIR__ . '/src/Storefront/ProductCard.php';
 require_once __DIR__ . '/src/Storefront/ProductRail.php';
 require_once __DIR__ . '/src/Storefront/ProductBuy.php';
 require_once __DIR__ . '/src/Storefront/ProductReviews.php';
+require_once __DIR__ . '/src/Storefront/quick-look/popup.php';
 require_once __DIR__ . '/src/Storefront/ProductQuickLook.php';
 require_once __DIR__ . '/src/Storefront/ProductDetails.php';
 require_once __DIR__ . '/src/Catalogue/AttributeSwatch.php';
@@ -127,6 +128,9 @@ require_once __DIR__ . '/src/Security/RecoveryLimiter.php';
 require_once __DIR__ . '/src/Security/CommentSurface.php';
 require_once __DIR__ . '/src/Security/TwoFactor.php';
 require_once __DIR__ . '/src/Security/TwoFactorIssuer.php';
+require_once __DIR__ . '/src/Security/StaffDoor.php';
+require_once __DIR__ . '/src/Security/StaffChallenge.php';
+require_once __DIR__ . '/src/Security/StaffReset.php';
 require_once __DIR__ . '/src/Security/SignupCheck.php';
 require_once __DIR__ . '/src/Security/SignupOfferRender.php';
 require_once __DIR__ . '/src/Security/SignupRestCallback.php';
@@ -137,6 +141,17 @@ require_once __DIR__ . '/src/Security/Security.php';
 require_once __DIR__ . '/src/Security/StaffActivityLog.php';
 require_once __DIR__ . '/src/Security/StaffActivityScreen.php';
 require_once __DIR__ . '/src/Security/Monitoring.php';
+require_once __DIR__ . '/src/Security/VisitorAddress.php';
+require_once __DIR__ . '/src/Security/Limit.php';
+require_once __DIR__ . '/src/Security/LimitVerdict.php';
+require_once __DIR__ . '/src/Security/LimitSettings.php';
+require_once __DIR__ . '/src/Security/RefusalLog.php';
+require_once __DIR__ . '/src/Security/Limiter.php';
+require_once __DIR__ . '/src/Security/TooManyRequests.php';
+require_once __DIR__ . '/src/Security/LimitsScreen.php';
+register_deactivation_hook(__FILE__, [MizzeySite\Security\RefusalLog::class, 'unschedule']);
+require_once __DIR__ . '/src/Security/SiteCredit.php';
+require_once __DIR__ . '/src/Security/ConsoleNotice.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteRefused.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteGuard.php';
 require_once __DIR__ . '/src/Catalogue/Import/ExportReader.php';
@@ -159,13 +174,16 @@ require_once __DIR__ . '/src/Orders/CustomerStatus.php';
 require_once __DIR__ . '/src/Orders/StatusRegistry.php';
 require_once __DIR__ . '/src/Orders/TransitionGuard.php';
 require_once __DIR__ . '/src/Orders/CancellationField.php';
+require_once __DIR__ . '/src/Orders/NextSteps.php';
 require_once __DIR__ . '/src/Orders/RefundIntegrity.php';
 require_once __DIR__ . '/src/Orders/RefundReference.php';
 require_once __DIR__ . '/src/Shipping/Carrier.php';
 require_once __DIR__ . '/src/Shipping/BostaCarrier.php';
 require_once __DIR__ . '/src/Shipping/CarrierStatus.php';
 require_once __DIR__ . '/src/Shipping/CodReconciliation.php';
+require_once __DIR__ . '/src/Shipping/BostaQueue.php';
 require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
+require_once __DIR__ . '/src/Admin/OrderListTidy.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
 require_once __DIR__ . '/src/Roles/MarketingRole.php';
@@ -178,6 +196,7 @@ require_once __DIR__ . '/src/Promotions/WelcomeDiscount.php';
 require_once __DIR__ . '/src/Accounts/VerificationOnRegistration.php';
 require_once __DIR__ . '/src/Accounts/MarketingConsent.php';
 require_once __DIR__ . '/src/Accounts/CustomerKey.php';
+require_once __DIR__ . '/src/Accounts/PhoneWords.php';
 require_once __DIR__ . '/src/Accounts/PhoneSignIn.php';
 require_once __DIR__ . '/src/Accounts/SignInLink.php';
 require_once __DIR__ . '/src/Accounts/GoogleSignIn.php';
@@ -226,6 +245,21 @@ require_once __DIR__ . '/src/Reviews/ReviewPhotos.php';
 require_once __DIR__ . '/src/Stock/FixtureStockSource.php';
 require_once __DIR__ . '/src/Stock/StockMode.php';
 require_once __DIR__ . '/src/Stock/StoreStockSource.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpChange.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpAnswer.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpSnapshot.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpAdapter.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpQueue.php';
+require_once __DIR__ . '/src/Stock/Erp/OutgoingPlan.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpSender.php';
+require_once __DIR__ . '/src/Stock/Erp/StandInErp.php';
+require_once __DIR__ . '/src/Stock/Erp/HttpErpAdapter.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpKey.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpOutbox.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpComparison.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpExchange.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpAlert.php';
+require_once __DIR__ . '/src/Stock/Erp/ErpSettings.php';
 require_once __DIR__ . '/src/Stock/RoutedStockSource.php';
 require_once __DIR__ . '/src/Stock/StockSourceAdmin.php';
 require_once __DIR__ . '/src/Stock/StockFeedRoute.php';
@@ -234,6 +268,7 @@ require_once __DIR__ . '/src/Stock/StockWriteGuard.php';
 require_once __DIR__ . '/src/Stock/StockFigures.php';
 require_once __DIR__ . '/src/Cart/CartLimits.php';
 require_once __DIR__ . '/src/Cart/CartChanges.php';
+require_once __DIR__ . '/src/Cart/CartAttention.php';
 require_once __DIR__ . '/src/Cart/CartStock.php';
 require_once __DIR__ . '/src/Cart/AddToCartStock.php';
 require_once __DIR__ . '/src/Cart/CartLines.php';
@@ -263,11 +298,15 @@ require_once __DIR__ . '/src/Performance/PageCache.php';
 require_once __DIR__ . '/src/Performance/PageCachePurge.php';
 require_once __DIR__ . '/src/Emails/OrderLanguage.php';
 require_once __DIR__ . '/src/Emails/LanguageWords.php';
-require_once __DIR__ . '/src/Emails/EmailAdditions.php';
 require_once __DIR__ . '/src/Emails/Shipped.php';
 require_once __DIR__ . '/src/Emails/Transport.php';
 require_once __DIR__ . '/src/Emails/Layout.php';
 require_once __DIR__ . '/src/Emails/CodeMail.php';
+require_once __DIR__ . '/src/Emails/OrderConfirmed.php';
+require_once __DIR__ . '/src/Emails/OrderUpdates.php';
+require_once __DIR__ . '/src/Emails/AccountLetters.php';
+require_once __DIR__ . '/src/Emails/AccountWelcome.php';
+require_once __DIR__ . '/src/Emails/LetterMail.php';
 require_once __DIR__ . '/src/Address/DirectorySource.php';
 require_once __DIR__ . '/src/Address/BostaZoningSource.php';
 require_once __DIR__ . '/src/Address/SeedSource.php';
@@ -280,6 +319,8 @@ require_once __DIR__ . '/src/Account/AccountPages.php';
 require_once __DIR__ . '/src/Account/CustomerRecords.php';
 require_once __DIR__ . '/src/Invoices/InvoiceSettings.php';
 require_once __DIR__ . '/src/Invoices/InvoiceNumber.php';
+require_once __DIR__ . '/src/Invoices/InvoiceReceipt.php';
+require_once __DIR__ . '/src/Invoices/InvoiceLayout.php';
 require_once __DIR__ . '/src/Invoices/InvoiceDocument.php';
 require_once __DIR__ . '/src/Invoices/InvoicePdf.php';
 require_once __DIR__ . '/src/Invoices/InvoiceRoutes.php';
@@ -455,6 +496,8 @@ MizzeySite\Catalogue\Import\CatalogueLoad::register();
 
 // Errors and failed scheduled actions logged and raised: NFR-10. See specs/039-observability.
 MizzeySite\Security\Monitoring::register();
+MizzeySite\Security\ConsoleNotice::register();
+MizzeySite\Security\SiteCredit::register();
 
 // The contracted order status model: the statuses, the allowed moves, the first entry into each status and the
 // cancellation reason. ORD-01 to ORD-14, ADM-86, ADM-87, specs/010-order-status-model.
@@ -468,6 +511,8 @@ MizzeySite\Roles\MarketingRole::register();
 MizzeySite\Stock\FixtureStockSource::register();
 // The store's own stock beside the ERP's, switchable per product, and the route that feeds it: D-28, specs/049.
 MizzeySite\Stock\StoreStockSource::register();
+MizzeySite\Stock\Erp\ErpExchange::register();
+MizzeySite\Stock\Erp\ErpSettings::register();
 MizzeySite\Stock\RoutedStockSource::register();
 MizzeySite\Stock\StockSourceAdmin::register();
 MizzeySite\Stock\StockFeedRoute::register();
@@ -477,6 +522,7 @@ MizzeySite\Stock\StockFigures::register();
 MizzeySite\Cart\CartLimits::register();
 MizzeySite\Cart\CartChanges::register();
 MizzeySite\Cart\CartStock::register();
+MizzeySite\Cart\CartAttention::register();
 MizzeySite\Cart\AddToCartStock::register();
 MizzeySite\Cart\CartLines::register();
 MizzeySite\Cart\BuyNow::register();
@@ -506,6 +552,8 @@ MizzeySite\Wishlist\WishlistPage::register();
 MizzeySite\Performance\PageCache::register();
 MizzeySite\Performance\PageCachePurge::register();
 MizzeySite\Orders\CancellationField::register();
+// One button for each next step under the order screen's status, through the same guard (specs/084, ADM-87).
+MizzeySite\Orders\NextSteps::register();
 
 // The promotion engine: WooCommerce coupons plus the settings they lack (automatic, start date, maximum discount,
 // minimum items, first order only). PROMO-01 to PROMO-23, specs/011-promotion-engine.
@@ -520,7 +568,10 @@ MizzeySite\Orders\RefundIntegrity::register();
 // Bosta through its plugin, inside Mizzey's carrier layer: SHIP-01 to SHIP-17. See specs/041-bosta.
 MizzeySite\Shipping\CarrierStatus::register();
 MizzeySite\Shipping\CodReconciliation::register();
+// Placing an order never waits on Bosta: its courier calls run from the queue. See specs/080-checkout-never-waits-bosta.
+MizzeySite\Shipping\BostaQueue::register();
 MizzeySite\Admin\PluginAdminStyles::register();
+MizzeySite\Admin\OrderListTidy::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();
 
@@ -588,13 +639,22 @@ MizzeySite\SecondRelease\CustomerMetrics::register();
 // Photos in reviews, a recorded gift (D-23). See specs/025-review-photos.
 MizzeySite\Reviews\ReviewPhotos::register();
 
-// Customer emails: the welcome discount and the payment retry link added to WooCommerce's own, and the Shipped email.
-// NOTF-01 to NOTF-13, specs/021-emails.
-MizzeySite\Emails\EmailAdditions::register();
+// Customer emails: the Shipped email and the mail transport. NOTF-01 to NOTF-13, specs/021-emails.
 MizzeySite\Emails\Shipped::register();
 MizzeySite\Emails\Transport::register();
 // The code that confirms an email address, in the shared email layout. AUTH-05, AUTH-08, ACCT-02, specs/068 slice 2.
 MizzeySite\Emails\CodeMail::register();
+// The Order confirmed email, WooCommerce's processing-order email drawn in the shared layout. NOTF-02, specs/077 slice 1.
+MizzeySite\Emails\OrderConfirmed::register();
+// Payment failed, payment being confirmed, On its way, Delivered and Refund, drawn in the same layout. NOTF-03, NOTF-04,
+// NOTF-06, NOTF-08, NOTF-12, specs/077 slice 2.
+MizzeySite\Emails\OrderUpdates::register();
+// The Welcome email, WooCommerce's new-account email drawn in the same layout with the first-order gift. NOTF-01,
+// specs/077 slice 3.
+MizzeySite\Emails\AccountWelcome::register();
+// The account letters: reset and set password, password and email address changed, the privacy emails, drawn the
+// same way (the sign-in link and Stay in touch send through them too). NOTF-01, AUTH-05, AUTH-08, specs/077 slice 5.
+MizzeySite\Emails\LetterMail::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Address\AddressDirectory::register();

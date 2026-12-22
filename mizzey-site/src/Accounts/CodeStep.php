@@ -376,10 +376,12 @@ final class CodeStep
             return __('Please create a password for your account.', 'woocommerce');
         }
         if ('mizzey_phone_invalid' === $code) {
-            return __('Please enter a mobile number such as 01012345678.', 'mizzey-site');
+            // The +20 field's own sentence (PhoneWords): the typed number is not known here (a held sign-up, or the
+            // lookup limit that reads as any invalid number), so the length sentence, which fits every refusal.
+            return PhoneWords::digits();
         }
         if ('mizzey_phone_in_use' === $code) {
-            return __('This mobile number is already used by another account.', 'mizzey-site');
+            return PhoneWords::taken();
         }
         return __('Your account could not be created. Please try again.', 'mizzey-site');
     }

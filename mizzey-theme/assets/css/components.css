@@ -140,8 +140,9 @@
 		transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
-.mizzey-button:active:not(:disabled),
-.mizzey-button.is-pressed:not(:disabled) {
+/* A busy button (aria-disabled at the press) gives no press, keeps its colour and glow, and shows the default cursor. */
+.mizzey-button:active:not(:disabled, [aria-disabled="true"]),
+.mizzey-button.is-pressed:not(:disabled, [aria-disabled="true"]) {
 	transform: scale(var(--mizzey-motion-scale-press-button));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -163,18 +164,18 @@
 }
 
 @media (hover: hover) {
-	.mizzey-button--primary:hover {
+	.mizzey-button--primary:hover:not([aria-disabled="true"]) {
 		background-color: var(--mizzey-color-role-primary-hover);
 	}
 }
 
-.mizzey-button--primary:active,
-.mizzey-button--primary.is-pressed {
+.mizzey-button--primary:active:not([aria-disabled="true"]),
+.mizzey-button--primary.is-pressed:not([aria-disabled="true"]) {
 	background-color: var(--mizzey-color-role-primary-hover);
 }
 
-.mizzey-button--primary:active::after,
-.mizzey-button--primary.is-pressed::after {
+.mizzey-button--primary:active:not([aria-disabled="true"])::after,
+.mizzey-button--primary.is-pressed:not([aria-disabled="true"])::after {
 	opacity: 0.6;
 	transition: opacity var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -269,7 +270,7 @@
 }
 
 .mizzey-button:disabled:not([aria-busy="true"]),
-.mizzey-button[aria-disabled="true"] {
+.mizzey-button[aria-disabled="true"]:not([aria-busy="true"]) {
 	background-color: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-neutral-muted);
 	box-shadow: none;
@@ -283,6 +284,11 @@
 /* Busy: disabled, its width locked by the markup, the label swapped for the i-dot loader and the busy word. */
 .mizzey-button[aria-busy="true"] {
 	cursor: progress;
+}
+
+/* Busy from the press (C1-Components "Honest feedback"): the default cursor, as the boards draw the busy button. */
+.mizzey-button[aria-busy="true"][aria-disabled="true"] {
+	cursor: default;
 }
 
 .mizzey-button[aria-busy="true"] .mizzey-loader {
@@ -1118,6 +1124,11 @@ span.mizzey-catimg.is-empty {
 	text-underline-offset: var(--mizzey-border-indicator);
 	white-space: nowrap;
 }
+
+/* The offline line (C1-Checkout, under Place order): the crossed-out signal in the danger colour, then the sentence in
+   ink, 13/20, 12 under the button it answers for. */
+.mizzey-offline { display: flex; align-items: flex-start; gap: var(--mizzey-space-1); margin: 0; color: var(--mizzey-color-role-text); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); text-align: start; }
+.mizzey-offline__icon { flex-shrink: 0; margin-block-start: calc(var(--mizzey-space-1) / 2); color: var(--mizzey-color-role-danger); stroke-width: 2.25; }
 
 .mizzey-notice__close {
 	display: flex;
@@ -2309,3 +2320,40 @@ body:has(.mizzey-buy-bar):not(.has-buy-bar) :is(.mizzey-cart-toasts, .mizzey-car
 
 /* The Overview's "Add your name and phone" notice (specs/069 slice 7): its title over its line. */
 [data-mizzey-profile-missing] .mizzey-notice__text:has(> strong) { display: grid; gap: var(--mizzey-space-1); }
+
+/* A picture that fails to load (ui.js marks it and its frame data-failed): the 19 December page boards' tile, which the
+   owner ruled on 21 December 2026 supersedes Components 20: their image glyph (stroke 1.5, Neutral muted) on the Tint,
+   at the size and radius of the picture it stands for. A product with no photo keeps its own icon (inc/icons.php). Each place sets --mizzey-failed-size, -radius and -glyph
+   where the default (16 inside the frame, radius 12, the 24 glyph) is not its own. The picture keeps its box, unseen,
+   so nothing moves. Only ui.js's FRAMES are marked with an empty data-failed (a place whose data-failed is a message
+   is left alone), so outside those places nothing is painted. */
+:not(img)[data-failed=""]::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	margin: auto;
+	pointer-events: none;
+	inline-size: var(--mizzey-failed-size, calc(100% - var(--mizzey-space-4)));
+	block-size: var(--mizzey-failed-size, calc(100% - var(--mizzey-space-4)));
+	border-radius: var(--mizzey-failed-radius, var(--mizzey-radius-sm));
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+:not(img)[data-failed=""]::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	margin: auto;
+	pointer-events: none;
+	inline-size: var(--mizzey-failed-glyph, var(--mizzey-control-icon));
+	block-size: var(--mizzey-failed-glyph, var(--mizzey-control-icon));
+	background-color: var(--mizzey-color-neutral-muted);
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='3'/%3E%3Ccircle cx='9' cy='10' r='1.6'/%3E%3Cpath d='M4.5 17l4.6-4.2 3.2 2.8 3-2.6 4.2 3.8'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='3'/%3E%3Ccircle cx='9' cy='10' r='1.6'/%3E%3Cpath d='M4.5 17l4.6-4.2 3.2 2.8 3-2.6 4.2 3.8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+[data-failed=""] > img {
+	opacity: 0 !important;
+}
