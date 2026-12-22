@@ -9,7 +9,8 @@ Live status. First action each session: read this, then continue from **Next**.
   staff with the toolbar), the emails and the invoice (077), staff sign-in (078), the ERP stock exchange on our side
   (079), checkout that never waits on the courier (080), the orders admin (084, #679), the drawn busy buttons and the
   storefront text check that reads strings (#683). D-41 to D-46 record the rulings.
-- **Staging:** the last staging release is v0.1.50 (3 December). None of the Stage 3 work after it is on staging yet.
+- **Staging:** v0.1.52 (19 December: accounts, sign-in and the PayTabs card method). The rest of the Stage 3 work is not
+  on staging yet.
 
 ## Now (3 December 2026): history
 
@@ -64,7 +65,8 @@ Live status. First action each session: read this, then continue from **Next**.
 
 1. Finish Stage 3: the baseline scenario fixes and the remaining scenario failures; alongside it, save for later (076, a change request).
 2. The Stage 3 staging release.
-3. Stage 4: the payment sandbox on staging, the courier proof, SEO, and analytics last.
+3. Stage 4: the payment sandbox on staging, the courier proof, an SEO check on staging (spec 038 is built; the Google
+   and Bing codes are entered at go-live), and analytics last.
 4. The full regression across the four stages.
 
 ## Next (3 December 2026): history
