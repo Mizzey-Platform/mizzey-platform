@@ -14,6 +14,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const checks = [];
@@ -318,8 +319,7 @@ async function keyboard( browser, name ) {
 		}
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks } ) );
+	answer( { checks } );
 } )().catch( ( error ) => {
-	console.log( JSON.stringify( { checks, error: String( error.stack ) } ) );
-	process.exit( 1 );
+	answer( { checks, error: String( error.stack ) }, 1 );
 } );

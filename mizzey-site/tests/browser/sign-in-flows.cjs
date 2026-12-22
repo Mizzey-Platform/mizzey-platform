@@ -18,6 +18,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { answer } = require( './_answer.cjs' );
 
 function loadPlaywright() {
 	const candidates = [process.env.PLAYWRIGHT_DIR, 'playwright'].filter(Boolean);
@@ -38,8 +39,8 @@ function loadPlaywright() {
 			// Try the next one.
 		}
 	}
-	console.log(JSON.stringify({ error: 'Playwright with a Chromium build was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' }));
-	process.exit(2);
+	answer({ error: 'Playwright with a Chromium build was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' }, 2);
+	return null;
 }
 
 /** RFC 6238 code for a base32 secret (SHA-1, six digits, 30 seconds), computed independently of WP 2FA. */
@@ -244,6 +245,7 @@ async function signInFlows(browser, plan) {
 	// The shared loader also falls back to the installed Chrome when no Playwright copy has its own Chromium build.
 	const shared = require('./_theme-preview.cjs').loadPlaywright();
 	const pw = shared ? shared.pw : loadPlaywright();
+	if (!pw) { return; }
 	const browser = await pw.chromium.launch(shared ? shared.launch : { headless: true });
 	const results = { forms: [], flows: [] };
 	try {
@@ -259,5 +261,5 @@ async function signInFlows(browser, plan) {
 	} finally {
 		await browser.close();
 	}
-	console.log(JSON.stringify(results));
-})();
+	answer(results);
+})().catch((error) => answer({ forms: [], flows: [], error: String(error && error.stack ? error.stack : error) }));

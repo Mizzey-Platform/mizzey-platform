@@ -17,6 +17,7 @@ const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -1894,8 +1895,8 @@ const ALL = { quantity, sheet, cart, page: cartPage, score, stars, motor, switch
 			}
 			await browser.close();
 		}
-		process.stdout.write( JSON.stringify( { checks } ) + '\n' );
+		answer( { checks } );
 	} catch ( error ) {
-		process.stdout.write( JSON.stringify( { checks, error: String( error && error.stack ) } ) + '\n' );
+		answer( { checks, error: String( error && error.stack ) } );
 	}
 } )();
