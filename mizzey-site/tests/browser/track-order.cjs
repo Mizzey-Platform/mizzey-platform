@@ -8,6 +8,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { loadPlaywright } = require('./_theme-preview.cjs');
+const { answer, fail } = require( './_answer.cjs' );
 
 async function fill(page, number, email) {
     await page.locator('#mizzey-track-number').fill(number);
@@ -109,8 +110,8 @@ async function withoutScript(browser, fixture) {
             await inPlace(browser, fixture);
             await withoutScript(browser, fixture);
         }
-        console.log(JSON.stringify({ test: 'track-order', pass: true, languages: 2, documentsCounted: true }));
+            answer({ test: 'track-order', pass: true, languages: 2, documentsCounted: true });
     } finally {
         await browser.close();
     }
-})().catch((error) => { console.error(error.stack); process.exitCode = 1; });
+})().catch((error) => fail(error.stack));

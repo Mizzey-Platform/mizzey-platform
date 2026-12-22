@@ -17,6 +17,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 // A response still awaited when a step fails is dropped with the browser; the failed step is reported by its check.
 process.on( 'unhandledRejection', () => {} );
@@ -320,7 +321,7 @@ async function quickAdd( page, where, list, id, { hold = 0 } = {} ) {
 ( async () => {
 	const playwright = loadPlaywright();
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { error: 'Playwright was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' } ) );
+		answer( { error: 'Playwright was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' } );
 		return;
 	}
 	const browser = await playwright.pw.chromium.launch( playwright.launch );
@@ -620,5 +621,5 @@ async function quickAdd( page, where, list, id, { hold = 0 } = {} ) {
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks, cart, shots } ) );
-} )();
+	answer( { checks, cart, shots } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ], cart: null, shots } ) );

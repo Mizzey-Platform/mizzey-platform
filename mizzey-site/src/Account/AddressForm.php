@@ -80,7 +80,7 @@ final class AddressForm
         foreach (array_merge(AddressBook::FIELDS, ['mizzey_address_action', 'address_id', '_wpnonce', 'use_default', 'mizzey_address_refresh']) as $key) {
             $typed = isset($_POST[$key]) && is_string($_POST[$key]) ? wp_unslash($_POST[$key]) : '';
             // Rejected text stays intact for redisplay; the book sanitizes persistence and the theme escapes output.
-            $input[$key] = in_array($key, AddressBook::FIELDS, true) ? mb_substr($typed, 0, AddressBook::LENGTHS[$key]) : sanitize_text_field($typed);
+            $input[$key] = in_array($key, AddressBook::FIELDS, true) ? $typed : sanitize_text_field($typed);
         }
         // phpcs:enable
         return $input;

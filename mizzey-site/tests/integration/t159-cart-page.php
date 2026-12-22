@@ -339,10 +339,8 @@ run(
 		$check( has_action( 'wp_loaded', array( CartLimits::class, 'form' ) ) < has_action( 'wp_loaded', array( 'WC_Form_Handler', 'update_cart_action' ) )
 			&& false !== has_action( 'wp_loaded', array( CartLimits::class, 'form' ) ), 'FR-012 the fallback check is wired before WooCommerce' );
 		$session = CartLimits::key( 'session', WC()->session->get_customer_id() );
-		$network = CartLimits::key( 'address', $_SERVER['REMOTE_ADDR'] );
-		$s->on_finish( static function () use ( $before, $session, $network ): void {
+		$s->on_finish( static function () use ( $before, $session ): void {
 			WindowCounter::forget( $session );
-			WindowCounter::forget( $network );
 			$_SERVER['REMOTE_ADDR'] = $before;
 			WC()->session->set( 'mizzey_cart_order', null );
 			Wishlist::guest()->write( array() );
@@ -695,9 +693,9 @@ run(
 		$check( str_contains( $c6, 'href="#mizzey-cart-' . $ar_key . '"' ) && str_contains( $c6, esc_html( $ar_name ) ) && ! str_contains( $c6, "{$tag} English kept" ), 'C6 an English lowered record finds its Arabic line and is named in Arabic' );
 		$cart = t159_cart( array( array( $candle->get_id(), 2, $rain->get_id(), array( 'attribute_scent' => 'Rain' ) ), array( $serum->get_id(), 1 ) ) );
 		$keys = array_keys( $cart->get_cart() );
-		$check( WindowCounter::read( $session, time(), 60 )['count'] >= 5 && WindowCounter::read( $network, time(), 60 )['count'] >= 5, 'FR-012 both database windows count writes' );
+		$check( WindowCounter::read( $session, time(), 60 )['count'] >= 5, 'FR-012 the session window counts writes (the address is 070\'s limit, t188)' );
 		$unchanged = $cart->get_cart_for_session();
-		foreach ( array( $session, $network ) as $bucket ) {
+		foreach ( array( $session ) as $bucket ) {
 			WindowCounter::write( $bucket, 999, time() + 55 );
 			foreach ( array( $clear, $undo, $move, 'wc/store/v1/cart/update-item', 'wc/store/v1/cart/remove-item', 'wc/store/v1/cart/add-item' ) as $route ) {
 				$response = $send( $route, array( 'id' => $extra->get_id(), 'key' => $keys[1], 'quantity' => 2, 'keys' => $keys ) );
@@ -723,14 +721,23 @@ run(
 		}
 
 		// B2: WooCommerce's own AJAX cart writes and the wishlist's move to cart share the limit (real requests, so the
-		// status and Retry-After are the ones sent; only the loopback address's window is full).
+		// status and Retry-After are the ones sent; the window of the guest session they share is full).
 		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
 			$loop = array();
-			foreach ( array( '127.0.0.1', '::1' ) as $address ) {
-				$bucket          = CartLimits::key( 'address', $address );
-				$loop[ $bucket ] = WindowCounter::read( $bucket, time(), 60 );
-				WindowCounter::write( $bucket, 9999, time() + 55 );
+			// A real request reads its stock from the fixture source, as the checkout link's below.
+			$fixture_was = get_option( FixtureStockSource::OPTION );
+			update_option( FixtureStockSource::OPTION, 'yes' );
+			$first = sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ) );
+			$guest = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $extra->get_id(), 'quantity' => 1 ), array( 'Nonce' => sign_in_header( $first, 'nonce' ) ), $first['cookies'] );
+			$wish  = (string) ( $guest['data']['extensions']['mizzey']['wishlist_nonce'] ?? '' );
+			foreach ( $guest['cookies'] as $cookie ) {
+				if ( preg_match( '/^wp_woocommerce_session_/', $cookie->name ) && preg_match( '/^(t_[a-zA-Z0-9]+)/', rawurldecode( (string) $cookie->value ), $m ) ) {
+					$bucket          = CartLimits::key( 'session', $m[1] );
+					$loop[ $bucket ] = array( 'count' => 0, 'until' => 0 );
+					WindowCounter::write( $bucket, 9999, time() + 55 );
+				}
 			}
+			$check( 1 === count( $loop ) && '' !== $wish, "B2 a guest with a cart, whose session window is full ({$guest['status']} " . ( $guest['data']['code'] ?? 'added' ) . ')' );
 			try {
 				$fields = array(
 					'add_to_cart'      => array( 'product_id' => $extra->get_id(), 'quantity' => 1 ),
@@ -744,11 +751,12 @@ run(
 					$paths[ "admin-ajax woocommerce_{$event}" ] = array( admin_url( 'admin-ajax.php' ), $body + array( 'action' => 'woocommerce_' . $event ) );
 				}
 				foreach ( $paths as $name => [ $url, $body ] ) {
-					$r = wp_remote_post( $url, array( 'timeout' => 30, 'body' => $body ) ); // storefront-guard: exempt, cart write endpoints, not storefront pages.
+					$r = wp_remote_post( $url, array( 'timeout' => 30, 'body' => $body, 'cookies' => $guest['cookies'], 'headers' => array( 'X-Mizzey-Nonce' => $wish ) ) ); // storefront-guard: exempt, cart write endpoints, not storefront pages.
 					$check( 429 === wp_remote_retrieve_response_code( $r ) && (int) wp_remote_retrieve_header( $r, 'retry-after' ) > 0
 						&& str_contains( (string) wp_remote_retrieve_body( $r ), 'mizzey_cart_limit' ), "B2 {$name} refuses with 429 and Retry-After" );
 				}
 			} finally {
+				update_option( FixtureStockSource::OPTION, $fixture_was );
 				foreach ( $loop as $bucket => $counter ) {
 					if ( $counter['count'] && $counter['until'] > time() ) {
 						WindowCounter::write( $bucket, $counter['count'], $counter['until'] );
@@ -760,7 +768,7 @@ run(
 		}
 
 		// Slice 3, codes (AC-3, FR-002, FR-012, C1 to C5). Coupons of this run only, deleted when it finishes.
-		foreach ( array( $session, $network ) as $bucket ) {
+		foreach ( array( $session ) as $bucket ) {
 			WindowCounter::forget( $bucket );
 		}
 		$code_keys = array();
@@ -987,7 +995,7 @@ run(
 		WC()->cart->remove_coupons();
 
 		// FR-012: failed code attempts have their own tighter windows, on every path.
-		foreach ( array_merge( $code_keys, array( $session, $network ) ) as $bucket ) {
+		foreach ( array_merge( $code_keys, array( $session ) ) as $bucket ) {
 			WindowCounter::forget( $bucket );
 		}
 		t159_cart( array( array( $serum->get_id(), 2 ) ) );
@@ -1022,7 +1030,7 @@ run(
 
 		// B3: the code is never re-derived, so a code wrapped in markup counts on the form and the AJAX paths too.
 		$counted = static fn (): int => WindowCounter::read( $code_keys[ 'session' . MINUTE_IN_SECONDS ], time(), MINUTE_IN_SECONDS )['count'];
-		foreach ( array_merge( $code_keys, array( $session, $network ) ) as $bucket ) {
+		foreach ( array_merge( $code_keys, array( $session ) ) as $bucket ) {
 			WindowCounter::forget( $bucket );
 		}
 		$form( '<script>GUESS</script>' );
@@ -1101,7 +1109,7 @@ run(
 
 		// Batch: WordPress validates every sub-request before any filter runs, so the code's existence check is gone
 		// from the coupon routes, and a batch is charged as one change and never answers for a code.
-		foreach ( array_merge( $code_keys, array( $session, $network ) ) as $bucket ) {
+		foreach ( array_merge( $code_keys, array( $session ) ) as $bucket ) {
 			WindowCounter::forget( $bucket );
 		}
 		$validates = static function ( string $code ): bool {
@@ -1143,9 +1151,9 @@ run(
 		WindowCounter::forget( $session );
 		// The block editor's own batches (widgets, menus) carry no store request: neither charged nor refused, even when
 		// a path names a coupon.
-		WindowCounter::forget( $network );
+		WindowCounter::forget( $session );
 		$editor = $send( 'batch/v1', array( 'requests' => array( array( 'method' => 'POST', 'path' => '/wp/v2/coupon-notes', 'body' => array( 'title' => 'x' ) ), array( 'method' => 'POST', 'path' => '/wp/v2/widgets', 'body' => array( 'id_base' => 'block' ) ) ) ) );
-		$check( 207 === $editor->get_status() && isset( $editor->get_data()['responses'] ) && 0 === $cart_count() && 0 === WindowCounter::read( $network, time(), MINUTE_IN_SECONDS )['count'],
+		$check( 207 === $editor->get_status() && isset( $editor->get_data()['responses'] ) && 0 === $cart_count() && 0 === WindowCounter::read( $session, time(), MINUTE_IN_SECONDS )['count'],
 			"Batch batch/v1 with only wp/v2 requests is untouched: answered by WordPress, no cart window charged ({$editor->get_status()} {$cart_count()})" );
 
 		// The failed-code refund belongs to the tried code: a held code refused while the cart is recalculated
@@ -1212,7 +1220,7 @@ run(
 		$check( 429 === $r->get_status() && (int) ( $r->get_headers()['Retry-After'] ?? 0 ) > 60 && 'Please try again later.' === $said( $r ), "S5 over the hour window: Please try again later. ({$said( $r )})" );
 		$ar = t159_in( 'ar', static fn () => $said( $apply( $ok_code ) ) );
 		$check( 'يُرجى المحاولة مرة أخرى لاحقًا.' === $ar, "S5 the later sentence in Arabic ({$ar})" );
-		foreach ( array_merge( $code_keys, array( $session, $network ) ) as $bucket ) {
+		foreach ( array_merge( $code_keys, array( $session ) ) as $bucket ) {
 			WindowCounter::forget( $bucket );
 		}
 		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
@@ -1294,8 +1302,17 @@ run(
 				}
 				$r     = $link( strtoupper( $ok_code ) );
 				$held  = wp_remote_retrieve_response_code( $r );
-				$check( 429 === $held && (int) wp_remote_retrieve_header( $r, 'retry-after' ) > 0 && str_contains( (string) wp_remote_retrieve_body( $r ), 'Please wait a minute before changing your cart again.' ) && '' === (string) wp_remote_retrieve_header( $r, 'location' ),
-					"Checkout link: over the code window the link is refused with 429 and Retry-After, and nothing is applied ({$held})" );
+				$jar   = wp_remote_retrieve_cookies( $r );
+				foreach ( $jar as $cookie ) {
+					if ( str_starts_with( $cookie->name, 'wp_woocommerce_session_' ) && preg_match( '/^(t_[a-zA-Z0-9]+)/', rawurldecode( (string) $cookie->value ), $m ) ) {
+						$guests[] = $m[1];
+					}
+				}
+				$to    = (string) wp_remote_retrieve_header( $r, 'location' );
+				$shown = (string) wp_remote_retrieve_body( wp_remote_get( wc_get_cart_url(), array( 'timeout' => 30, 'cookies' => $jar ) ) ); // storefront-guard: exempt, one sentence is read, not the page's drawing.
+				$mine  = json_decode( (string) wp_remote_retrieve_body( wp_remote_get( rest_url( 'wc/store/v1/cart' ), array( 'timeout' => 30, 'cookies' => $jar ) ) ), true ); // storefront-guard: exempt, reads the link's cart.
+				$check( 302 === $held && wc_get_cart_url() === $to && str_contains( $shown, 'Please wait a minute before changing your cart again.' ) && array() === ( $mine['coupons'] ?? null ) && array() === ( $mine['items'] ?? null ),
+					"Checkout link: over the code window the shopper goes to the cart, which says to wait, and nothing is added or applied ({$held} {$to})" );
 			} finally {
 				update_option( FixtureStockSource::OPTION, $fixture_was );
 				foreach ( array_filter( $guests ) as $guest ) {

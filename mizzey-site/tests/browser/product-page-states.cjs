@@ -23,6 +23,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -58,7 +59,7 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 ( async () => {
 	const playwright = loadPlaywright();
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { error: 'Playwright was not found.' } ) );
+		answer( { error: 'Playwright was not found.' } );
 		return;
 	}
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
@@ -571,5 +572,5 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 			await browser.close();
 		}
 	}
-	console.log( JSON.stringify( { checks, shots } ) );
-} )();
+	answer( { checks, shots } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ], shots } ) );

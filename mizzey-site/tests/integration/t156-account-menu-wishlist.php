@@ -310,6 +310,10 @@ run(
             $check(200 === $inside['code'] && str_contains($inside['body'], 'mizzey-account') && str_contains($inside['body'], 'mizzey-wishlist'), "{$lang} FR-014 /my-account/wishlist/ renders the list inside the account layout ({$inside['code']})");
             $check(1 === preg_match('#<a\b[^>]*href="' . preg_quote(esc_url($place), '#') . '"[^>]*aria-current="page"#', $inside['body']) && str_contains($inside['body'], 'mizzey-account-nav'), "{$lang} FR-014 the pill leads there with Wishlist current, under the member card");
             $check(str_contains($inside['body'], esc_html($products['owner']->get_name())) && ! str_contains($inside['body'], esc_html($products['other']->get_name())) && ! str_contains($inside['body'], esc_html($products['guest']->get_name())), "{$lang} FR-014 the customer's items, never another customer's or a guest's");
+            // A script module the page before does not name in its import map makes the router load the Wishlist in full.
+            $modules = static fn (string $page): array => 1 === preg_match('#<script[^>]*type="importmap"[^>]*>(.*?)</script>#s', $page, $m) ? array_keys((array) (json_decode($m[1], true)['imports'] ?? [])) : [];
+            $unnamed = array_values(array_diff($modules($inside['body']), $modules($front)));
+            $check([] !== $modules($front) && [] === $unnamed, "{$lang} FR-014 the home page names every script module the Wishlist needs, so it opens in place (" . implode(' ', $unnamed) . ')');
             // C1-Wishlist (WISH-04): the banner holds the page's one title and the count, each card
             // moves to the cart in place, and an empty list shows the drawn empty card.
             $title = 'ar' === $lang ? 'المفضلة' : 'Wishlist';

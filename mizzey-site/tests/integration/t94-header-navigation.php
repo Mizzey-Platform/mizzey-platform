@@ -131,7 +131,9 @@ run(
 		$before  = sign_in_json( 'GET', rest_url( 'mizzey/v1/header' ), null, array(), $cart['cookies'] );
 		$added   = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $product->get_id(), 'quantity' => 2 ), array( 'Nonce' => sign_in_header( $cart, 'nonce' ) ), $cart['cookies'] );
 		$jar     = sign_in_jar( $added['cookies'] );
-		$wished  = sign_in_json( 'POST', rest_url( 'mizzey/v1/wishlist/items' ), array( 'id' => $product->get_id() ), array(), $jar );
+		$asked   = sign_in_json( 'POST', rest_url( 'mizzey/v1/wishlist/items' ), array( 'id' => $product->get_id() ), array(), $jar );
+		$jar     = sign_in_jar( $asked['cookies'] );
+		$wished  = sign_in_json( 'POST', rest_url( 'mizzey/v1/wishlist/items' ), array( 'id' => $product->get_id() ), array( 'X-Mizzey-Nonce' => sign_in_header( $asked, 'x-mizzey-nonce' ) ), $jar ); // 070 FR-011: a refusal carries the nonce to use.
 		$jar     = sign_in_jar( $wished['cookies'] );
 		$now     = sign_in_json( 'GET', rest_url( 'mizzey/v1/header' ), null, array(), $jar );
 		$ar_now  = sign_in_json( 'GET', home_url( '/ar/wp-json/mizzey/v1/header' ), null, array(), $jar );

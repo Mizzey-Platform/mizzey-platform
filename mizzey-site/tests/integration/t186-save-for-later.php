@@ -46,9 +46,13 @@ final class T161Source implements StockSource {
 	public function adjust( StockItem $item, int $delta, string $operationKey ): int { throw new StockSourceRefused( 'read only' ); }
 }
 
-/** Fails the scenario if an answer carries a stock figure or a private field. */
+/** Fails the scenario if an answer carries a stock figure (as a whole number: a token or an id may hold its digits) or a private field. */
 function t186_public( array $answer ): bool {
-	return ! preg_match( '/7919|"(?:stock|stock_quantity|owner_id|owner_type|undo_hash|options_hash)"/i', (string) wp_json_encode( $answer ) );
+	$found = preg_match( '/(?<![0-9a-z])7919(?![0-9a-z])|"(?:stock|stock_quantity|owner_id|owner_type|undo_hash|options_hash)"/i', $said = (string) wp_json_encode( $answer ), $at, PREG_OFFSET_CAPTURE );
+	if ( $found ) {
+		echo '      an answer carries: ' . substr( $said, max( 0, $at[0][1] - 80 ), 160 ) . "\n";
+	}
+	return ! $found;
 }
 
 function t186_rest( string $route, array $body, ?string $nonce, string $origin, array $headers = array() ): \WP_REST_Response {

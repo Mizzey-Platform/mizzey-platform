@@ -153,6 +153,9 @@ async function ripe( page ) {
 	await page.waitForTimeout( Math.max( 0, 3500 - age ) );
 }
 
+/** Without JavaScript the page's age is counted from when its load resolved (the form was rendered before that): wait out what is left of the 3.5 s. */
+const ripeSince = ( page, since ) => page.waitForTimeout( Math.max( 0, 3500 - ( Date.now() - since ) ) );
+
 async function press( page, touch, selector ) {
 	const target = page.locator( selector );
 	if ( touch ) {
@@ -169,7 +172,9 @@ async function shoot( page, name ) {
 }
 
 async function run( engineName, engine ) {
-	const browser = await engine.launch( engineName === 'chromium' ? playwright.launch : { headless: true } );
+	// The cached page is answered by this script, not by the server, and Chromium lets no such page load files from this
+	// machine (its local network check, for a store on a name that is not localhost): that one check is off here.
+	const browser = await engine.launch( engineName === 'chromium' ? { ...playwright.launch, args: [ '--disable-features=LocalNetworkAccessChecks' ] } : { headless: true } );
 	const ends = {};
 	for ( const width of [ 390, 1440 ] ) {
 		for ( const lang of [ 'en', 'ar' ] ) {
@@ -393,7 +398,14 @@ async function run( engineName, engine ) {
 			const context = await browser.newContext( { viewport: { width: 390, height: 900 }, hasTouch: true } );
 			const page = await context.newPage();
 			await page.route( plan.en, ( route ) => ( route.request().method() === 'GET' ? route.fulfill( { status: 200, contentType: 'text/html; charset=UTF-8', body: cached } ) : route.continue() ) );
+			const broken = [];
+			page.on( 'requestfailed', ( request ) => broken.push( `${ request.url() } ${ request.failure()?.errorText }` ) );
+			page.on( 'pageerror', ( error ) => broken.push( error.message ) );
 			await page.goto( plan.en, { waitUntil: 'load', timeout: TIMEOUT } );
+			// The page's scripts have taken the form over; a press before that is the no-script press, checked below.
+			await page.waitForFunction( () => window.inPlaceNavigation?.register, null, { timeout: 15000 } ).catch( () => {
+				throw new Error( `The cached page's scripts never started: ${ broken.join( '; ' ) || 'nothing failed to load' }` );
+			} );
 			const email = `${ plan.tag }-${ engineName }-cached-${ visitor }@example.com`;
 			await page.locator( '.mizzey-signup__input' ).tap();
 			await page.fill( '.mizzey-signup__input', email );
@@ -419,17 +431,19 @@ async function run( engineName, engine ) {
 				return route.continue();
 			} );
 			await page.goto( plan.en, { waitUntil: 'load', timeout: TIMEOUT } );
+			let loaded = Date.now();
 			const email = `${ plan.tag }-${ engineName }-stale-${ visitor }@example.com`;
 			await page.fill( '.mizzey-signup__input', email );
-			await page.waitForTimeout( 3500 );
+			await ripeSince( page, loaded );
 			await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.locator( '.mizzey-signup__button' ).tap() ] );
+			loaded = Date.now();
 			let shown = await measure( page );
 			const kept = await page.inputValue( '.mizzey-signup__input' );
 			check( ! shown.done && shown.errorText === 'Your address is kept. Press Sign up again to finish.' && kept === email && shown.invalid !== 'true', `HOME-09 [${ engineName } no script, cached page] the ${ visitor } visitor's first press comes back with the address kept (${ kept }) and the words to press Sign up again ("${ shown.errorText }"), the field not marked invalid` );
 			if ( visitor === 'second' ) {
 				await shoot( page, `${ engineName }-noscript-again` );
 			}
-			await page.waitForTimeout( 3500 );
+			await ripeSince( page, loaded );
 			await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.locator( '.mizzey-signup__button' ).tap() ] );
 			shown = await measure( page );
 			signedUp[ email ] = 'en';
@@ -446,11 +460,12 @@ async function run( engineName, engine ) {
 	await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.locator( '.mizzey-signup__button' ).tap() ] );
 	// The page carried no token; an address that is not one is still answered as such first (it is judged before the
 	// token), and that answer, built for this visitor, carries the token the next press uses.
+	const noscriptLoaded = Date.now();
 	const n = await measure( page );
 	check( n.error && n.errorText === 'Enter an email address like name@example.com.' && n.invalid === 'true' && n.fieldShadow.includes( DANGER ), `HOME-09 [${ engineName } no script] an invalid address comes back with the red field and the words` );
 	const plainEmail = `${ plan.tag }-${ engineName }-noscript@example.com`;
 	await page.fill( '.mizzey-signup__input', plainEmail );
-	await page.waitForTimeout( 3500 );
+	await ripeSince( page, noscriptLoaded );
 	await Promise.all( [ page.waitForNavigation( { timeout: TIMEOUT } ), page.locator( '.mizzey-signup__button' ).tap() ] );
 	const ns = await measure( page );
 	signedUp[ plainEmail ] = 'en';
@@ -587,14 +602,15 @@ async function run( engineName, engine ) {
 
 const playwright = loadPlaywright();
 
+/** Prints the answer and ends: after a step that failed, a browser still open would keep this script waiting for ever. */
+const answer = ( more = {} ) => process.stdout.write( `${ JSON.stringify( { checks, shots, signedUp, ...more } ) }\n`, () => process.exit( 0 ) );
+
 ( async () => {
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { checks: [ { ok: false, what: 'Playwright is not available' } ], shots, signedUp } ) );
-		return;
+		check( false, 'Playwright is not available' );
+	} else {
+		await run( 'chromium', playwright.pw.chromium );
+		await run( 'webkit', playwright.pw.webkit );
 	}
-	await run( 'chromium', playwright.pw.chromium );
-	await run( 'webkit', playwright.pw.webkit );
-	console.log( JSON.stringify( { checks, shots, signedUp } ) );
-} )().catch( ( error ) => {
-	console.log( JSON.stringify( { checks, shots, signedUp, error: String( error && error.stack ? error.stack : error ).slice( 0, 1500 ) } ) );
-} );
+	answer();
+} )().catch( ( error ) => answer( { error: String( error && error.stack ? error.stack : error ).slice( 0, 1500 ) } ) );

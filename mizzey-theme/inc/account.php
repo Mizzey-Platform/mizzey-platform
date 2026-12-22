@@ -106,9 +106,10 @@ function field_errors(): array
     // WooCommerce's own words, matched: they are not ours, so they stay out of the store words list.
     $woo_email    = __('Please provide a valid email address.', 'woocommerce'); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's own words, matched.
     $woo_password = __('Please create a password for your account.', 'woocommerce'); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- as above.
+    $names        = class_exists(RegistrationForm::class) ? RegistrationForm::nameMessages() : ['first' => '', 'last' => ''];
     $fields       = [
-        'reg_mizzey_first_name' => class_exists(RegistrationForm::class) ? [RegistrationForm::firstMessage()] : [],
-        'reg_mizzey_last_name'  => class_exists(RegistrationForm::class) ? [RegistrationForm::lastMessage()] : [],
+        'reg_mizzey_first_name' => array_filter([$names['first']]),
+        'reg_mizzey_last_name'  => array_filter([$names['last']]),
         'reg_mizzey_terms'  => class_exists(RegistrationForm::class) ? [RegistrationForm::termsMessage()] : [],
         'reg_email'         => [$woo_email],
         'reg_password'      => array_merge(
@@ -124,9 +125,12 @@ function field_errors(): array
         $plain = trim((string) preg_replace('/^\s*' . preg_quote(__('Error:', 'woocommerce'), '/') . '\s*/u', '', html_entity_decode(wp_strip_all_tags($text), ENT_QUOTES))); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's prefix, matched.
         $field = '';
         foreach ($fields as $id => $messages) {
+            // Two names too long have the same sentence: the second goes under the field still without one.
             if (in_array($plain, $messages, true)) {
                 $field = $id;
-                break;
+                if (! isset($found[$id])) {
+                    break;
+                }
             }
         }
         if ('' === $field || isset($found[$field])) {
@@ -1237,11 +1241,15 @@ function assets(): void
     policies_assets(['mizzey-account']);
     wp_enqueue_style('mizzey-policies');
     wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter', 'mizzey-theme/policies', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])], is_file($js) ? (string) filemtime($js) : false);
-    wp_enqueue_script_module('mizzey-theme/account');
     // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
     // and signed out, since the code step answers in place and can bring the step in without a page load.
     $step = ! is_user_logged_in() || (class_exists(CompleteProfile::class) && class_exists(CodeStep::class)
         && (null !== CompleteProfile::refused() || null !== CodeStep::confirmed()));
+    // Not on the signed-in Wishlist, which has no card or profile form: a script module the page before does not name
+    // in its import map would make the Wishlist load in full instead of in place (specs/069 FR-014).
+    if ($step || ! is_wc_endpoint_url('wishlist')) {
+        wp_enqueue_script_module('mizzey-theme/account');
+    }
     if ($step) {
         $phone = get_theme_file_path('assets/js/phone.js');
         wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], is_file($phone) ? (string) filemtime($phone) : false);

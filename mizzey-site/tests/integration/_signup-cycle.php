@@ -28,6 +28,25 @@ function t119_pending( int $id ): array {
 	return $out;
 }
 
+/**
+ * Keeps the site's own queue runner (WP-Cron, started by any request) from taking an action between its queueing and
+ * t119_run: a claim of our own is held, and Action Scheduler runs one batch at a time. A batch already running is
+ * waited for, up to 30 seconds. The answer releases the claim.
+ */
+function t119_hold_queue(): callable {
+	$store = \ActionScheduler::store();
+	for ( $i = 0; $i < 60 && $store->get_claim_count() > 0; $i++ ) {
+		usleep( 500000 );
+	}
+	$hook = 'mizzey_t119_hold';
+	as_enqueue_async_action( $hook );
+	$claim = $store->stake_claim( 1, null, array( $hook ) );
+	return static function () use ( $store, $claim, $hook ): void {
+		$store->release_claim( $claim );
+		as_unschedule_all_actions( $hook );
+	};
+}
+
 /** Runs a record's pending action as the queue does; the action's status afterwards. */
 function t119_run( int $id ): string {
 	$key = (int) array_key_first( t119_pending( $id ) );

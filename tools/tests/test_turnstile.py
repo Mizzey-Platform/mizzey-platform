@@ -230,10 +230,10 @@ class Fr001Wiring(unittest.TestCase):
         self.assertIn("mizzey_turnstile", payment)
         self.assertIn("We couldn’t confirm this order came from you. Please try again.", case)
         tracking = read(SITE / "src" / "Accounts" / "TrackOrder.php")
-        self.assertIn("'refused' => true", tracking)
+        self.assertIn("'challenged' => true", tracking)
         theme = read(THEME / "inc" / "account-tracking.php")
-        self.assertIn("! empty($answer['refused']) ? __('Please try again.', 'mizzey-site')", theme)
-        self.assertIn("failure_notice(false, ! empty($answer['refused']))", theme)
+        self.assertIn("! empty($answer['challenged']) ? __('Please try again.', 'mizzey-site')", theme)
+        self.assertIn("! empty($answer['challenged']))", theme)
 
     def test_fr001_the_sign_in_link_form_prints_the_slot_and_draws_the_refusal(self) -> None:
         self.assertIn("Turnstile::slot('sign-in')", read(THEME / "woocommerce" / "myaccount" / "form-login.php"))

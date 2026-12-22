@@ -14,6 +14,7 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Accounts\DisplayName;
+use MizzeySite\Reviews\ReviewEligibility;
 use MizzeySite\Security\SignupCheck;
 use MizzeySite\Security\WindowCounter;
 
@@ -124,7 +125,7 @@ run(
 		$rest_tok = two_factor_field( $rest_pg['body'], SignupCheck::FIELD_TOKEN );
 		$check( '' !== $carried && '' !== $rest_tok && str_contains( $page['body'], 'name="' . SignupCheck::FIELD_TRAP . '"' ), 'setup: the product page\'s review form carries the timing token and the trap' );
 		sleep( SignupCheck::MIN_AGE + 1 );
-		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 'Soft and light.', 'rating' => '5', 'comment_parent' => '0', SignupCheck::FIELD_TOKEN => $carried, SignupCheck::FIELD_TRAP => two_factor_field( $page['body'], SignupCheck::FIELD_TRAP ) ), $signed['cookies'] );
+		$posted = two_factor_http( 'POST', site_url( '/wp-comments-post.php' ), array( 'comment_post_ID' => (string) $product->get_id(), 'comment' => 'Soft and light.', 'rating' => '5', 'comment_parent' => '0', ReviewEligibility::NONCE_FIELD => two_factor_field( $page['body'], ReviewEligibility::NONCE_FIELD ), SignupCheck::FIELD_TOKEN => $carried, SignupCheck::FIELD_TRAP => two_factor_field( $page['body'], SignupCheck::FIELD_TRAP ) ), $signed['cookies'] );
 		$by_form = get_comments( array( 'post_id' => $product->get_id(), 'user_id' => $form_user->ID, 'status' => 'all' ) );
 		$form_id = $by_form ? (int) $by_form[0]->comment_ID : 0;
 		if ( $form_id ) {
