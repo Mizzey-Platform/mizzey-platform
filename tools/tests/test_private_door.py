@@ -15,6 +15,7 @@ define('ABSPATH', __DIR__);
 class WP_User { public $ID; public array $caps; public function __construct($id, array $caps = []) { $this->ID = $id; $this->caps = $caps; } }
 class WC_Session_Handler { public $cookie = false; public function has_session() { return false; } public function set_customer_session_cookie($on) { $this->cookie = $on; } }
 class Sent extends Exception {}
+class WP_REST_Request { public function __construct(private string $route) {} public function get_route() { return $this->route; } }
 function add_filter(...$a) {} function add_action(...$a) {} function __($t, $d = '') { return $t; }
 function user_can($user, $cap) { return in_array($cap, $user->caps, true); }
 function wp_get_current_user() { return $GLOBALS['me']; }
@@ -23,7 +24,7 @@ function apply_filters($name, $value, ...$a) { return match ($name) { 'wpml_curr
 function wc_get_page_id($page) { return 11; }
 function get_permalink($id) { return 'https://store.test/' . (12 === $id ? 'ar/' : '') . 'my-account/'; }
 function add_query_arg($args, $url) { $q = []; foreach ($args as $k => $v) { $q[] = "$k=$v"; } return $url . '?' . implode('&', $q); }
-function wc_get_endpoint_url($e, $v, $base) { return $base . $e . '/'; }
+function wc_get_endpoint_url($e, $v, $base) { return $base . $e . ('ar' === ($GLOBALS['speaks'] ?? 'en') ? '-ar' : '') . '/'; }
 function is_account_page() { return $GLOBALS['on_account']; }
 function absint($n) { return abs((int) $n); } function sanitize_text_field($t) { return trim($t); } function wp_unslash($t) { return $t; }
 function nocache_headers() {}
@@ -32,6 +33,7 @@ function do_action($name, $id) { $GLOBALS['did'][] = [$name, $id]; }
 function WC() { return (object) ['session' => $GLOBALS['session']]; }
 function wc_add_notice($text, $kind) { $GLOBALS['notice'] = [$kind, $text]; }
 function wp_safe_redirect($url) { throw new Sent($url); }
+eval('namespace MizzeySite\\Signups; class Welcome { public static function during($l, $work) { $GLOBALS["speaks"] = $l; try { return $work(); } finally { $GLOBALS["speaks"] = "en"; } } }');
 require 'mizzey-site/src/Security/StaffActivityLog.php';
 require 'mizzey-site/src/Security/PrivateDoor.php';
 use MizzeySite\Security\PrivateDoor as Door;
@@ -45,10 +47,25 @@ $GLOBALS['me'] = $who['guest'];
 $GLOBALS['pagenow'] = 'wp-login.php';
 $out['on_the_door'] = Door::address($door);
 $GLOBALS['pagenow'] = 'index.php';
-$out['redirect'] = array_map([Door::class, 'redirect'], ['https://store.test/shop/?x=wp-login.php', 'https://store.test/wp-login.php?action=rp', 'wp-login.php?checkemail=confirm', 'https://store.test/cart/']);
+// As WordPress runs it: 19, CoreX's own at 20 (any address with wp-login.php in it), 21.
+$send = static function (string $to, bool $protected = true) use ($door): string {
+    $core = $protected && str_contains($to, 'wp-login.php') ? $door . '?' . parse_url($to, PHP_URL_QUERY) : $to;
+    Door::asked($to);
+    return Door::redirect($core);
+};
+$asked = ['https://store.test/shop/?x=wp-login.php', '/wp-login.php', 'https://store.test/wp-login.php?removed_item=1', 'https://store.test/cart/'];
+$out['redirect'] = array_map($send, $asked);
+$out['unprotected'] = $send('/wp-login.php', false);
+$GLOBALS['me'] = $who['staff'];
+$out['redirect_staff'] = array_map($send, $asked);
+$GLOBALS['me'] = $who['guest'];
+Door::step(null, null, new WP_REST_Request('/wp-2fa-methods/v1/login/validate'));
+$out['second_step'] = Door::address($door);
+Door::step(null, null, new WP_REST_Request('/wc/store/v1/cart'));
+$out['other_route'] = Door::address($door);
 $reset = $door . '?login=l%40x&key=K3y%2B1&action=rp&wp_lang=en_US';
 $confirm = $door . '?action=confirmaction&request_id=12&confirm_key=k3y';
-$out['letters'] = ['customer' => Door::letterLink($reset, $who['customer'], 'ar'), 'staff' => Door::letterLink($reset, $who['staff'], 'en'), 'confirm' => Door::letterLink($confirm, $who['customer'], 'en'), 'no_account' => Door::letterLink($confirm, null, 'ar'), 'confirm_staff' => Door::letterLink($confirm, $who['staff'], 'en')];
+$out['letters'] = ['customer' => Door::letterLink($reset, $who['customer'], 'ar'), 'staff' => Door::letterLink($reset, $who['staff'], 'en'), 'confirm' => Door::letterLink($confirm, $who['customer'], 'en'), 'no_account' => Door::letterLink($confirm, null, 'ar'), 'confirm_staff' => Door::letterLink($confirm, $who['staff'], 'en'), 'unknown' => Door::letterLink($door, $who['customer'], 'en')];
 $ask = static function (array $get, bool $account = true): array {
     $_GET = $get; $GLOBALS['on_account'] = $account; $GLOBALS['did'] = []; $GLOBALS['notice'] = null; $GLOBALS['session'] = new WC_Session_Handler(); $to = null;
     try { Door::confirm(); } catch (Sent $s) { $to = $s->getMessage(); }
@@ -76,17 +93,22 @@ class PrivateDoor(unittest.TestCase):
         self.assertEqual(["https://store.test/private-door/?redirect_to=x&reauth=1", public], self.out["address"]["staff"])
         self.assertEqual("https://store.test/private-door/", self.out["on_the_door"], "the sign-in page's own links stay")
 
-    def test_a_redirect_that_only_mentions_the_sign_in_file_is_not_moved_to_it(self) -> None:
-        self.assertEqual(
-            ["https://store.test/shop/?x=wp-login%2Ephp", "https://store.test/wp-login.php?action=rp", "wp-login.php?checkemail=confirm", "https://store.test/cart/"],
-            self.out["redirect"],
-        )
+    def test_no_redirect_of_a_visitor_leads_to_the_private_address(self) -> None:
+        self.assertEqual(["https://store.test/shop/?x=wp-login.php", ACCOUNT, ACCOUNT, "https://store.test/cart/"], self.out["redirect"])
+        self.assertEqual("/wp-login.php", self.out["unprotected"], "without the protection nothing changes")
+
+    def test_staff_still_reach_the_sign_in_page(self) -> None:
+        door = "https://store.test/private-door/?"
+        self.assertEqual(["https://store.test/shop/?x=wp-login.php", door, door + "removed_item=1", "https://store.test/cart/"], self.out["redirect_staff"])
+        self.assertEqual("https://store.test/private-door/", self.out["second_step"], "a lock at the second step leads back to it")
+        self.assertEqual(ACCOUNT, self.out["other_route"])
 
     def test_a_customers_letters_lead_to_my_account_and_staff_keep_wordpress_s(self) -> None:
         letters = self.out["letters"]
-        self.assertEqual("https://store.test/ar/my-account/lost-password/?key=K3y%2B1&id=7", letters["customer"])
+        self.assertEqual("https://store.test/ar/my-account/lost-password-ar/?key=K3y%2B1&id=7", letters["customer"])
         self.assertEqual(ACCOUNT + "?action=confirmaction&request_id=12&confirm_key=k3y", letters["confirm"])
         self.assertEqual("https://store.test/ar/my-account/?action=confirmaction&request_id=12&confirm_key=k3y", letters["no_account"])
+        self.assertEqual(ACCOUNT, letters["unknown"], "a link of an unknown kind never falls back to the private address")
         self.assertIn("/private-door/", letters["staff"])
         self.assertIn("/private-door/", letters["confirm_staff"])
 

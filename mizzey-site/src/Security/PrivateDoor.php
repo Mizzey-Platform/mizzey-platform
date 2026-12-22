@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Security;
 
+use MizzeySite\Signups\Welcome;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -17,7 +19,8 @@ defined('ABSPATH') || exit;
  *
  * - the sign-in and registration addresses are My Account's: on every page, and in the redirect of a visitor who asks
  *   for the administration (options.php signed out, or with a customer's cookie);
- * - a redirect that only mentions wp-login.php in its address stays as it is (CoreX would move it to the private one);
+ * - a redirect to the sign-in page (one asked for in an address, /my-account/?redirect_to=/wp-login.php) goes to My
+ *   Account, and one that only mentions it stays as it is: CoreX moves both to the private address;
  * - a customer's letters (reset, set a password, confirm a request) lead to My Account, which confirms a request here.
  *
  * With the protection off nothing changes but the letters: shoppers never use wp-login (specs/070 FR-001).
@@ -28,13 +31,20 @@ final class PrivateDoor
 {
     private const LOGIN   = 'wp-login.php';
     private const CONFIRM = 'confirmaction';
+    private const STEP    = '/wp-2fa-methods/v1/login/validate';
+
+    /** @var mixed */
+    private static $asked = null;
+    private static bool $onStep = false;
 
     public static function register(): void
     {
-        // CoreX's filters run at 20: these after them, and the redirect's before.
+        // CoreX's filters run at 20.
         add_filter('login_url', [self::class, 'address'], 30);
         add_filter('register_url', [self::class, 'address'], 30);
-        add_filter('wp_redirect', [self::class, 'redirect'], 19);
+        add_filter('wp_redirect', [self::class, 'asked'], 19);
+        add_filter('wp_redirect', [self::class, 'redirect'], 21);
+        add_filter('rest_request_before_callbacks', [self::class, 'step'], 10, 3);
         add_action('template_redirect', [self::class, 'confirm'], 5);
     }
 
@@ -45,7 +55,7 @@ final class PrivateDoor
     public static function address($url)
     {
         $public = ! is_string($url) || str_contains($url, self::LOGIN);
-        if ($public || self::LOGIN === ($GLOBALS['pagenow'] ?? '') || (defined('WP_CLI') && WP_CLI) || StaffActivityLog::isStaff(wp_get_current_user())) {
+        if ($public || self::$onStep || self::LOGIN === ($GLOBALS['pagenow'] ?? '') || (defined('WP_CLI') && WP_CLI) || StaffActivityLog::isStaff(wp_get_current_user())) {
             return $url;
         }
         $account = self::account();
@@ -54,16 +64,51 @@ final class PrivateDoor
     }
 
     /**
+     * Where a redirect was to go, before CoreX writes the private address into any that has wp-login.php in it.
+     *
+     * @param mixed $url
+     * @return mixed
+     */
+    public static function asked($url)
+    {
+        self::$asked = $url;
+
+        return $url;
+    }
+
+    /**
+     * What CoreX made of it: kept only for a redirect to the sign-in page itself, and only for who may have the address.
+     *
      * @param mixed $url
      * @return mixed
      */
     public static function redirect($url)
     {
-        if (! is_string($url) || ! str_contains($url, self::LOGIN) || self::LOGIN === basename((string) wp_parse_url($url, PHP_URL_PATH))) {
+        $asked = self::$asked;
+        if (! is_string($asked) || $url === $asked || ! str_contains($asked, self::LOGIN)) {
             return $url;
         }
+        if (self::LOGIN !== basename((string) wp_parse_url($asked, PHP_URL_PATH))) {
+            return $asked;
+        }
 
-        return str_replace(self::LOGIN, 'wp-login%2Ephp', $url);
+        return self::address($url);
+    }
+
+    /**
+     * The staff's second step answers a lock or a spent session with the sign-in address; it has checked the door's own
+     * sign-in nonce by then, so who asks came from the door.
+     *
+     * @param mixed $answer
+     * @param mixed $handler
+     * @param mixed $request
+     * @return mixed
+     */
+    public static function step($answer, $handler, $request)
+    {
+        self::$onStep = $request instanceof \WP_REST_Request && self::STEP === $request->get_route();
+
+        return $answer;
     }
 
     /** A letter's link, as its reader may have it: staff keep WordPress's, anyone else gets My Account's with the same key. */
@@ -79,10 +124,12 @@ final class PrivateDoor
         }
         if ($reader instanceof \WP_User && 'rp' === ($sent['action'] ?? '') && '' !== (string) ($sent['key'] ?? '')) {
             // As WooCommerce's own reset letter writes it.
-            return add_query_arg(['key' => rawurlencode((string) $sent['key']), 'id' => $reader->ID], wc_get_endpoint_url('lost-password', '', $account));
+            $page = (string) Welcome::during($language, static fn () => wc_get_endpoint_url('lost-password', '', $account)); // its slug has a language
+
+            return add_query_arg(['key' => rawurlencode((string) $sent['key']), 'id' => $reader->ID], $page);
         }
 
-        return $url;
+        return $account;
     }
 
     /** What wp-login.php does with a privacy request's link, on My Account. */
