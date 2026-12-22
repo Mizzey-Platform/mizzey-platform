@@ -985,7 +985,7 @@ const { state } = store( 'mizzey/buy', {
 	},
 } );
 
-// A guest's first add begins their session, and the wishlist's nonce follows it: the cart's answer has the new one.
-document.addEventListener( 'mizzey-cart-changed', ( { detail } ) => {
-	state.wishNonce = detail?.cart?.extensions?.mizzey?.wishlist_nonce || state.wishNonce;
+// A first add begins the session the wishlist's nonce follows.
+document.addEventListener( 'mizzey-cart-changed', ( event ) => {
+	state.wishNonce = event.detail?.cart?.extensions?.mizzey?.wishlist_nonce || state.wishNonce;
 } );
