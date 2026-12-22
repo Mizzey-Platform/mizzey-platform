@@ -22,6 +22,9 @@ async function fixture( options = {} ) {
 			this.classList = { add: ( ...names ) => names.forEach( ( n ) => this.classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => this.classes.delete( n ) ), contains: ( n ) => this.classes.has( n ) };
 			this.style = { setProperty() {} };
 		}
+		get pathname() { return new URL( this.href ).pathname; }
+		get search() { return new URL( this.href ).search; }
+		get hash() { return new URL( this.href ).hash; }
 		closest() { return null; }
 		getAttribute() { return null; }
 		hasAttribute() { return false; }
@@ -30,7 +33,8 @@ async function fixture( options = {} ) {
 	// Only the state of a change is observed (going.js): its records arrive in a microtask, as in a browser.
 	const dataset = new Proxy( {}, { set( values, name, value ) { values[ name ] = value; observers.forEach( ( tell ) => queueMicrotask( tell ) ); return true; } } );
 	const html = { dataset, classList: { add: ( ...names ) => names.forEach( ( n ) => classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ), contains: ( n ) => classes.has( n ) } };
-	const on = ( name, callback ) => ( listeners[ name ] ||= [] ).push( callback );
+	const off = ( name, callback ) => { listeners[ name ] = ( listeners[ name ] || [] ).filter( ( one ) => one !== callback ); };
+	const on = ( name, callback, { signal } = {} ) => { ( listeners[ name ] ||= [] ).push( callback ); signal?.addEventListener( 'abort', () => off( name, callback ) ); };
 	const history = {
 		state: options.state || { navigationKey: 'product', wpInteractivityId: 'session' },
 		replaceState( state ) { this.state = state; },
@@ -45,7 +49,7 @@ async function fixture( options = {} ) {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
 		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
-		removeEventListener( name, callback ) { listeners[ name ] = ( listeners[ name ] || [] ).filter( ( one ) => one !== callback ); },
+		removeEventListener: off,
 		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
 		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
@@ -136,6 +140,60 @@ test( 'FR-022 leaving for another page while a change loads: the fetch Safari st
 	f.router.take = () => { heard++; return Promise.resolve( { status: 200 } ); };
 	await f.router.go( 'https://store.test/other/' );
 	assert.deepEqual( [ heard, f.commits.length, f.heard( 'beforeunload' ) ], [ 1, 1, 0 ] );
+} );
+
+test( 'FR-022 a press that leaves nothing (an address of an email, a file) lets the change on its way finish', async ( t ) => {
+	const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+	let answer;
+	f.router.take = () => new Promise( ( resolve ) => { answer = resolve; } );
+	const going = f.router.go( 'https://store.test/category/' );
+	await pause( 10 );
+	// Chromium says beforeunload for these too, and the page stays.
+	f.event( 'beforeunload' );
+	answer( { status: 200 } );
+	await going;
+	assert.deepEqual( f.commits.map( ( one ) => one.url ), [ 'https://store.test/category/' ] );
+} );
+
+test( 'FR-025 a move on the page shown never ends its own quiet refresh: what it shows may be from before a sign-out', async ( t ) => {
+	const moves = {
+		'a link to a part of it': ( f ) => { f.location.href = 'https://store.test/product/#part'; f.history.state = null; f.event( 'popstate', { state: null } ); },
+		'Back out of a menu': ( f ) => f.event( 'popstate', { state: { navigationKey: 'product', wpInteractivityId: 'session' } } ),
+		'its own link': ( f ) => f.event( 'click', { target: { closest: () => f.anchor( 'https://store.test/product/' ) }, preventDefault() {} } ),
+		'an address of an email': ( f ) => f.event( 'beforeunload' ),
+	};
+	for ( const [ name, move ] of Object.entries( moves ) ) {
+		const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+		let answer;
+		let asked = 0;
+		f.router.take = () => { asked++; return new Promise( ( resolve ) => { answer = resolve; } ); };
+		f.event( 'pageshow', { persisted: true } );
+		await pause( 10 );
+		move( f );
+		answer( { status: 200 } );
+		await pause( 20 );
+		assert.deepEqual( [ asked, f.commits.length, f.router.busy() ], [ 1, 1, false ], name );
+	}
+} );
+
+test( 'Back from a part of the page returns to where the link was pressed, also at once after scrolling and while the page is refreshed', async ( t ) => {
+	for ( const refreshing of [ false, true ] ) {
+		const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+		f.router.take = () => new Promise( () => {} );
+		if ( refreshing ) { f.event( 'pageshow', { persisted: true } ); await pause( 10 ); }
+		// Pressed before the scroll is recorded (150 ms after its last event).
+		f.sandbox.scrollY = 800;
+		f.event( 'scroll' );
+		f.event( 'click', { target: { closest: () => f.anchor( 'https://store.test/product/#part' ) }, preventDefault() {} } );
+		f.location.href = 'https://store.test/product/#part';
+		f.history.state = null;
+		f.sandbox.scrollY = 1700;
+		f.event( 'popstate', { state: null } );
+		f.location.href = 'https://store.test/product/';
+		f.history.state = { navigationKey: 'product', wpInteractivityId: 'session' };
+		f.event( 'popstate', { state: f.history.state } );
+		assert.equal( f.sandbox.scrollY, 800, refreshing ? 'while refreshed' : 'at once' );
+	}
 } );
 
 test( 'failed idle imports do not surface as script errors', async ( t ) => {
@@ -524,6 +582,9 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 	};
 	assert.equal( await kept( { then: ( heard ) => heard.input( { target: field( true ) } ) } ), true, 'typed in' );
 	assert.equal( await kept( { active: field( true ) } ), true, 'a field has the focus' );
+	const press = ( inside ) => ( heard ) => heard.click( { target: { closest: ( selector ) => ( selector === 'form button' ? { inside } : null ) } } );
+	assert.equal( await kept( { then: press( true ) } ), true, 'the first of two options chosen: not in the address yet' );
+	assert.equal( await kept( { then: press( false ) } ), false, 'a button of the header' );
 	assert.equal( await kept( { at: 'https://store.test/a/?attribute_size=20' } ), true, 'an option chosen since' );
 	assert.equal( await kept( { at: 'https://store.test/a/#reviews' } ), false, 'a part of the page gone to' );
 	assert.equal( await kept( { before: [ field( true, 'sara@' ) ] } ), true, 'typed before the script loaded' );
@@ -752,6 +813,22 @@ test( 'FR-022 a link that loads in full ends the change in flight by its press (
 	await pause( 5 );
 	assert.deepEqual( [ f.assigned, f.router.busy() ], [ [], false ] );
 	assert.deepEqual( look(), [ 'is-left', '', 'is-chosen is-pressed' ] );
+} );
+
+test( 'FR-022 a form sent to another page ends the change in flight, one answered in place does not', async ( t ) => {
+	for ( const answered of [ false, true ] ) {
+		const { f, links, press } = await bar( t );
+		let stop;
+		f.router.take = () => new Promise( ( resolve, reject ) => { stop = reject; } );
+		press( links[ 1 ] );
+		await pause( 1 );
+		f.event( 'submit', { defaultPrevented: answered } );
+		await pause( 5 );
+		assert.equal( f.router.busy(), answered );
+		stop( new TypeError( 'Load failed' ) );
+		await pause( 5 );
+		assert.deepEqual( f.assigned, answered ? [ 'https://store.test/orders/' ] : [] );
+	}
 } );
 
 test( 'of two quick presses the last one wins', async ( t ) => {

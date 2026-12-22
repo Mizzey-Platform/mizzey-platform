@@ -60,28 +60,33 @@ const positions = new Map();
 // The fetch may belong to a prefetch and have no signal of its own. Stop waiting for it on every abort.
 const until = ( promise, signal ) => new Promise( ( resolve, reject ) => {
 	const aborted = () => reject( signal.reason );
-	signal.addEventListener( 'abort', aborted, { once: true } );
-	Promise.resolve( promise ).then( resolve, reject ).finally( () => signal.removeEventListener( 'abort', aborted ) );
+	signal.addEventListener( 'abort', aborted );
+	Promise.resolve( promise ).then( resolve, reject );
 	signal.aborted && aborted();
 } );
 
+// The change is over. Ending its request, also one answered, clears its timer and its loading line and stops listening
+// for the leaving (go).
 const idle = () => {
+	request?.abort();
 	request = null;
-	loading = '';
+	quietly = loading = '';
 	html.dataset.navigationState = 'ready';
 	press( null );
-	removeEventListener( 'beforeunload', cancel );
 };
 const cancel = () => {
 	++token;
-	request?.abort();
 	idle();
 };
+// A move on the page shown ends a change on its way to another page, never a quiet refresh of this one: what it shows
+// may be from before a sign-out.
+let quietly = '';
+const stay = () => ( quietly ? press( null ) : cancel() );
 
 const saveScroll = () => {
 	clearTimeout( scrolling );
 	// Read here, not from the scroll event: a page left before its next frame never sends it.
-	if ( ! loading ) { lastScroll = scrollY; }
+	if ( quietly || ! loading ) { lastScroll = scrollY; }
 	if ( key !== shownKey ) { return; }
 	positions.set( key, lastScroll );
 	if ( history.state?.navigationKey === key ) {
@@ -133,6 +138,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	if ( quiet && ( loading || document.querySelector( 'dialog[open]' ) ) ) { return; }
 	const link = Object.assign( document.createElement( 'a' ), { href } );
 	if ( ! inPlace( link ) ) {
+		cancel();
 		location.assign( href );
 		return;
 	}
@@ -140,28 +146,25 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	const silent = quiet || !! feedback;
 	request?.abort();
 	const mine = ++token;
+	quietly = quiet;
 	const controller = ( request = new AbortController() );
+	const { signal } = controller;
 	const timer = setTimeout( () => controller.abort(), config.timeout || 15000 );
-	const end = () => {
-		clearTimeout( timer );
-		if ( mine === token ) {
-			idle();
-			progress?.done();
-		}
-	};
-	controller.signal.addEventListener( 'abort', () => { clearTimeout( timer ); progress?.done(); }, { once: true } );
+	signal.addEventListener( 'abort', () => { clearTimeout( timer ); progress?.done(); } );
+	// The page may be left: Safari stops the fetch then, and that failure loads nothing in full. Not a cancel, since the
+	// browser also says it for a press that leaves nothing (an address of an email or a phone, a file).
+	let left = false;
+	addEventListener( 'beforeunload', () => { left = true; }, { signal } );
 	// A later tap took over: it is that one's to finish. Otherwise the address loads in full.
 	const fail = ( error ) => {
-		end();
 		if ( mine === token ) {
+			idle();
 			emit( 'failed', { url: href, reason: String( error?.message || error ) } );
-			push ? location.assign( href ) : ( quiet && router.typed ) || location.reload();
+			left || ( push ? location.assign( href ) : ( quiet && router.typed ) || location.reload() );
 		}
 	};
 	loading = href;
 	html.dataset.navigationState = 'loading';
-	// Leaving for another page ends this change: Safari stops the fetch then, and a failed fetch loads its page in full.
-	addEventListener( 'beforeunload', cancel );
 	// What puts the page on screen, loaded on idle with prefetch, or now, while the page is fetched.
 	const swapping = import( 'in-place-navigation/swap' );
 	// An early rejection must also be handled if a delayed or abandoned change never awaits the module.
@@ -173,17 +176,17 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 		if ( delay ) {
 			await new Promise( ( resolve ) => {
 				const rest = setTimeout( resolve, delay );
-				controller.signal.addEventListener( 'abort', () => { clearTimeout( rest ); resolve(); }, { once: true } );
+				signal.addEventListener( 'abort', () => { clearTimeout( rest ); resolve(); } );
 			} );
 		}
-		controller.signal.throwIfAborted();
-		( { progress } = await until( import( 'in-place-navigation/progress' ), controller.signal ) );
-		const renderer = await until( swapping, controller.signal );
+		signal.throwIfAborted();
+		( { progress } = await until( import( 'in-place-navigation/progress' ), signal ) );
+		const renderer = await until( swapping, signal );
 		// progress.js owns the timing, counted from here, after an action's own delay (the line and the skeletons after
 		// config.wait); a quiet refresh shows none.
 		quiet || progress.start( href, pressed, !! feedback );
 		// Actions revalidate. History is a page change and may use a valid cached page.
-		const got = await until( given || ( ! feedback && router.take?.( href, controller.signal ) ) || renderer.load( href, controller.signal ), controller.signal );
+		const got = await until( given || ( ! feedback && router.take?.( href, signal ) ) || renderer.load( href, signal ), signal );
 		status = got.status;
 		// What the answer is checked by (swap.js, parse), loaded after the page: not in the first load.
 		( { doc, url } = renderer.parse( got, href ) );
@@ -192,15 +195,8 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 		fail( error );
 		return;
 	}
-	if ( mine !== token ) {
-		end();
-		return;
-	}
 	queue = queue.then( async () => {
-		if ( mine !== token ) {
-			end();
-			return;
-		}
+		if ( mine !== token ) { return; }
 		const commit = () => {
 			// A drawn 500 page shows at the address shown: there is no page at the new one to come back to.
 			if ( push && 500 !== status ) {
@@ -214,15 +210,12 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 			! quiet && config.analytics && window[ config.analytics ]?.( { url: location.href, title: doc.title } );
 		};
 		try {
-			const fresh = await until( ( await swapping ).show( doc, url, scroll, silent, { feedback, current: () => mine === token && ! controller.signal.aborted, commit, refresh: quiet, signal: controller.signal } ), controller.signal );
-			if ( mine !== token ) { end(); return; }
-			if ( ! fresh ) {
-				if ( ! quiet ) { throw new Error( 'swap timed out' ); }
-				end(); return;
-			}
+			const fresh = await until( ( await swapping ).show( doc, url, scroll, silent, { feedback, current: () => mine === token && ! signal.aborted, commit, refresh: quiet, signal } ), signal );
+			if ( mine !== token ) { return; }
+			if ( ! fresh && ! quiet ) { throw new Error( 'swap timed out' ); }
 			lastScroll = scrollY;
-			end();
-			emit( 'ready', { root: fresh, url: url.href, title: document.title } );
+			idle();
+			fresh && emit( 'ready', { root: fresh, url: url.href, title: document.title } );
 		} catch ( error ) {
 			fail( error );
 		}
@@ -240,12 +233,14 @@ if ( api && mainOf( document ) ) {
 	addEventListener( 'pagehide', saveScroll );
 	document.addEventListener( 'click', ( event ) => {
 		const link = event.target.closest?.( 'a[href]' );
+		// A part of the page shown: the browser goes there, and Back returns to here.
+		if ( link?.hash && page( link ) === shown ) { lastScroll = scrollY; }
 		if ( link && inPlace( link, event ) ) {
 			event.preventDefault();
 			press( link );
 			// The page shown, or the one loading, is not asked for again.
-			if ( loading !== link.href ) {
-				const run = page( new URL( link.href ) ) === shown ? () => { cancel(); scrollTo( 0, 0 ); } : () => go( link.href );
+			if ( quietly || loading !== link.href ) {
+				const run = page( link ) === shown ? () => { stay(); scrollTo( 0, 0 ); } : () => go( link.href );
 				// An open overlay takes its entry back first (overlay-motion; see the navigation README).
 				document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: { go: run } } ) ) && run();
 			}
@@ -255,13 +250,13 @@ if ( api && mainOf( document ) ) {
 		// A link to a part of this page: an entry of the browser's own, which it puts in place itself (WebKit before this
 		// event). It gets a key; the entry left keeps the scroll it had.
 		if ( ! event.state && page( location ) === shown ) {
-			cancel();
+			stay();
 			positions.set( shownKey, lastScroll );
 			history.replaceState( { navigationKey: key = shownKey = String( Date.now() ) }, '' );
 			return;
 		}
 		saveScroll();
-		cancel();
+		stay();
 		key = event.state?.navigationKey || String( Date.now() );
 		// The page shown (also its own entry after an option changed its address), or an entry of an earlier
 		// load of the page (the Interactivity runtime loads it in full).
@@ -273,7 +268,7 @@ if ( api && mainOf( document ) ) {
 			return;
 		}
 		if ( event.state?.wpInteractivityId && event.state.wpInteractivityId !== api.sessionId ) {
-			return;
+			return cancel();
 		}
 		go( location.href, { push: false, scroll: positions.get( key ) ?? event.state?.navigationScroll ?? 0 } );
 	} );

@@ -159,13 +159,15 @@ export function start( release ) {
 		const link = leading( event );
 		asked = link && { link, at: performance.now() };
 	}, true );
+	// A change in flight gives way to a page loaded in full (an iPhone sends no beforeunload; navigation/router.js).
+	const giveWay = () => import( 'in-place-navigation' ).then( ( { router } ) => router.cancel?.() ).catch( () => {} );
+	addEventListener( 'submit', ( event ) => event.defaultPrevented || giveWay() );
 	// Last in the click's path, so whoever answers the press in place has said so.
 	addEventListener( 'click', ( event ) => {
 		if ( asked && ! event.defaultPrevented ) {
 			const { link } = asked;
 			take( link, true );
-			// A change in flight gives way to it (an iPhone sends no beforeunload; navigation/router.js).
-			import( 'in-place-navigation' ).then( ( { router } ) => router.cancel?.() ).catch( () => {} );
+			giveWay();
 			asked = null;
 			if ( FREEZES ) {
 				event.preventDefault();

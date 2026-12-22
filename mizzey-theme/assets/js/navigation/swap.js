@@ -293,6 +293,8 @@ function marks( doc ) {
 // fields stay through a change, so they never hold it.
 router.typed = [ ...mainOf( document )?.querySelectorAll( 'input[type="text"], input[type="email"], input[type="tel"], textarea' ) || [] ].some( ( field ) => field.value !== field.defaultValue );
 addEventListener( 'input', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target ) ), true );
+// An option of a form pressed, and not yet in the address: a choice still half made.
+addEventListener( 'click', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target.closest?.( 'form button' ) ) ), true );
 addEventListener( 'pageshow', () => ( router.typed = false ) );
 
 /**
