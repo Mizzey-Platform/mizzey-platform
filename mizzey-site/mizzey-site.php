@@ -163,6 +163,7 @@ require_once __DIR__ . '/src/Orders/CustomerStatus.php';
 require_once __DIR__ . '/src/Orders/StatusRegistry.php';
 require_once __DIR__ . '/src/Orders/TransitionGuard.php';
 require_once __DIR__ . '/src/Orders/CancellationField.php';
+require_once __DIR__ . '/src/Orders/NextSteps.php';
 require_once __DIR__ . '/src/Orders/RefundIntegrity.php';
 require_once __DIR__ . '/src/Orders/RefundReference.php';
 require_once __DIR__ . '/src/Shipping/Carrier.php';
@@ -171,6 +172,7 @@ require_once __DIR__ . '/src/Shipping/CarrierStatus.php';
 require_once __DIR__ . '/src/Shipping/CodReconciliation.php';
 require_once __DIR__ . '/src/Shipping/BostaQueue.php';
 require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
+require_once __DIR__ . '/src/Admin/OrderListTidy.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
 require_once __DIR__ . '/src/Roles/MarketingRole.php';
@@ -537,6 +539,8 @@ MizzeySite\Wishlist\WishlistPage::register();
 MizzeySite\Performance\PageCache::register();
 MizzeySite\Performance\PageCachePurge::register();
 MizzeySite\Orders\CancellationField::register();
+// One button for each next step under the order screen's status, through the same guard (specs/084, ADM-87).
+MizzeySite\Orders\NextSteps::register();
 
 // The promotion engine: WooCommerce coupons plus the settings they lack (automatic, start date, maximum discount,
 // minimum items, first order only). PROMO-01 to PROMO-23, specs/011-promotion-engine.
@@ -554,6 +558,7 @@ MizzeySite\Shipping\CodReconciliation::register();
 // Placing an order never waits on Bosta: its courier calls run from the queue. See specs/080-checkout-never-waits-bosta.
 MizzeySite\Shipping\BostaQueue::register();
 MizzeySite\Admin\PluginAdminStyles::register();
+MizzeySite\Admin\OrderListTidy::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();
 
