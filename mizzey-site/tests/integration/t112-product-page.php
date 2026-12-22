@@ -400,7 +400,7 @@ run(
 		foreach ( (array) ( $result['checks'] ?? array() ) as $row ) {
 			$check( true === $row['ok'], (string) $row['what'] );
 		}
-		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 80, 'the browser made every check (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
+		$check( count( (array) ( $result['checks'] ?? array() ) ) >= 83, 'the browser made every check (' . count( (array) ( $result['checks'] ?? array() ) ) . ')' );
 		foreach ( (array) ( $result['shots'] ?? array() ) as $shot ) {
 			$s->note( '      screenshot: ' . $shot );
 		}

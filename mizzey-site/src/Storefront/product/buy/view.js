@@ -754,13 +754,37 @@ async function wishlist( ctx, root, on ) {
 	}
 }
 
-/** The gallery and the buying area as they open, on the product page and in Quick Look. */
-export function start( root, ctx = data( root ) ) {
+/** The gallery and the buying area as they open, on the product page and in Quick Look (over when its window closes). */
+export function start( root, ctx = data( root ), signal ) {
+	if ( ! signal ) {
+		const stop = new AbortController();
+		root.closest( 'dialog' ).addEventListener( 'close', () => stop.abort(), { once: true } );
+		signal = stop.signal;
+	}
+	magnifier( root, signal );
 	qa( root, '.mizzey-gallery__slide.is-current img' ).forEach( ( img ) => watch( img, img.closest( '.mizzey-gallery__slide' ) ) );
 	refresh( root, ctx );
 	if ( ctx.set ) {
 		show( root, ctx );
 	}
+}
+
+/** The magnifier over the photo (lens.js), fetched as a mouse first moves over it: a touch screen never asks for it. */
+function magnifier( root, signal ) {
+	const stage = q( root, '.mizzey-gallery__stage' );
+	let at = null;
+	let asked = false;
+	stage?.addEventListener( 'pointermove', ( event ) => {
+		if ( event.pointerType === 'mouse' && window.matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) {
+			at = event;
+			if ( ! asked ) {
+				asked = true;
+				import( state.lensModule ).then( ( m ) => m.lens( stage, signal, at ), () => {} );
+			}
+		}
+	}, { signal, passive: true } );
+	// Gone before the file came: no glass where no mouse is.
+	stage?.addEventListener( 'pointerleave', () => ( at = null ), { signal, passive: true } );
 }
 
 function openDialog( dialog, opener ) {
@@ -904,7 +928,7 @@ const { state } = store( 'mizzey/buy', {
 			const root = button.closest( '.mizzey-buy' );
 			const copy = q( root, '.mizzey-share__copy' );
 			if ( ! window.matchMedia( DESKTOP ).matches && navigator.share ) {
-				navigator.share( { title: q( root, '.mizzey-buy__name' ).textContent, url: copy.dataset.url } ).catch( () => {} );
+				navigator.share( { title: q( root, '.mizzey-buy__name' ).textContent, text: copy.dataset.text, url: copy.dataset.url } ).catch( () => {} );
 				return;
 			}
 			const dialog = q( root, 'dialog.mizzey-share' );
@@ -935,13 +959,13 @@ const { state } = store( 'mizzey/buy', {
 		copy: withSyncEvent( ( event ) => {
 			const button = event.currentTarget;
 			const label = q( button, '.mizzey-share__copy-label' );
-			const said = () => {
-				label.textContent = state.words.copied;
+			const say = ( word ) => () => {
+				label.textContent = state.words[ word ];
 				setTimeout( () => ( label.textContent = state.words.copy ), 2000 );
 			};
-			if ( navigator.clipboard ) {
-				navigator.clipboard.writeText( button.dataset.url ).then( said, () => {} );
-			}
+			// Refused, or no clipboard at all: never "copied".
+			const { text, url } = button.dataset;
+			( navigator.clipboard?.writeText( text + '\n' + url ) || Promise.reject() ).then( say( 'copied' ), say( 'uncopied' ) );
 		} ),
 	},
 	callbacks: {
@@ -952,7 +976,7 @@ const { state } = store( 'mizzey/buy', {
 			// with the name's observer and the bar's mark on the body.
 			const stop = new AbortController();
 			const { signal } = stop;
-			start( root, ctx );
+			start( root, ctx, signal );
 			bar( root, signal );
 			gallery( root, ctx, signal );
 			const sizes = named( root );

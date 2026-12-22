@@ -285,24 +285,35 @@ final class ProductPage
         return (string) get_permalink($local > 0 ? $local : $id);
     }
 
-    /** @return array{url:string,links:array<string,string>} */
+    /**
+     * The product's address, the sentence said before it, and the addresses that share the two. Facebook reads its card
+     * from the page's Open Graph tags and takes no words from a site, so its link carries the address only.
+     *
+     * @return array{url:string,text:string,links:array<string,string>}
+     */
     public static function share(\WC_Product $product): array
     {
-        $url   = (string) get_permalink($product->get_id());
-        $title = wp_strip_all_tags($product->get_name());
+        $url  = (string) get_permalink($product->get_id());
+        $name = html_entity_decode(wp_strip_all_tags($product->get_name()), ENT_QUOTES, 'UTF-8');
+        // A Latin name in the Arabic sentence, or the reverse, keeps its own order wherever the text is pasted.
+        $latin = ! preg_match('/\p{Arabic}/u', $name);
+        $mark  = is_rtl() === $latin ? ($latin ? "\u{200E}" : "\u{200F}") : '';
+        /* translators: %s: the product's name. Said before the product's link when a customer shares it. */
+        $text = sprintf(__('Found this on Mizzey: %s', 'mizzey-site'), $mark . $name . $mark);
 
         return [
             'url'   => $url,
+            'text'  => $text,
             'links' => [
-                'whatsapp' => 'https://wa.me/?text=' . rawurlencode($title . ' ' . $url),
+                'whatsapp' => 'https://wa.me/?text=' . rawurlencode($text . "\n" . $url),
                 'facebook' => 'https://www.facebook.com/sharer/sharer.php?u=' . rawurlencode($url),
-                'x'        => 'https://x.com/intent/post?url=' . rawurlencode($url) . '&text=' . rawurlencode($title),
-                'email'    => 'mailto:?subject=' . rawurlencode($title) . '&body=' . rawurlencode($url),
+                'x'        => 'https://x.com/intent/post?url=' . rawurlencode($url) . '&text=' . rawurlencode($text),
+                'email'    => 'mailto:?subject=' . rawurlencode($text) . '&body=' . rawurlencode($text . "\r\n\r\n" . $url),
             ],
         ];
     }
 
-    /** The product page's Open Graph tags, so a shared link shows its title, image and price. */
+    /** The product page's Open Graph tags, so a shared link shows the store's name, its title, image and price. */
     public static function openGraph(): void
     {
         if (! function_exists('is_product') || ! is_product()) {
@@ -315,6 +326,7 @@ final class ProductPage
         $image = (int) $product->get_image_id();
         $price = $product->get_price() !== '' ? (string) wc_get_price_to_display($product) : '';
         $tags  = [
+            'og:site_name'           => wp_strip_all_tags(html_entity_decode((string) get_bloginfo('name'), ENT_QUOTES, 'UTF-8')),
             'og:type'                => 'product',
             'og:title'               => wp_strip_all_tags($product->get_name()),
             'og:description'         => wp_trim_words(wp_strip_all_tags((string) ($product->get_short_description() ?: $product->get_description())), 30, '...'),

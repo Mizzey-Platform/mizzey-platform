@@ -169,6 +169,8 @@ Provisional checks await implementation and verification. Passing them records t
   failed state instead of the wrong window (AC-11).
 - **FR-013** (D-26 gift extension): For a fine pointer with hover, a 160 round lens MUST follow the pointer over
   the shown photo at twice its size, in both looks, with none on touch and no motion under reduced motion (AC-12).
+  From 22 December 2026 it is drawn as a glass with a straight handle in place of the cursor; where it cannot show,
+  the cursor over the photo is the same glass, small. The product page has the same one (specs/055 FR-004).
 - **FR-014** (D-26 gift extension): For a mouse or keyboard focus, previous and next arrows of 44 at 12 from the
   well's edges MUST move the photo and the counter, in both looks, with none on touch (AC-12).
 
@@ -319,7 +321,7 @@ Quick Look carries the same stepper limit as the product page under the owner's 
 
 ### Owner rulings of 21 December 2026
 
-- **Magnifier.** For a mouse (fine pointer with hover) a round lens of 160 follows the pointer over the shown photo, at twice the photo's size, from the full-size picture already in the gallery markup. The control border in the surface colour and the raised shadow. None on touch, no popup, no easing with reduced motion. The well clips the lens at its edges.
+- **Magnifier.** For a mouse (fine pointer with hover) a round lens of 160 follows the pointer over the shown photo, at twice the photo's size, from the full-size picture already in the gallery markup. A rim in the primary colour with a thin surface line inside, a straight handle with an accent tip (22 December 2026), and the raised shadow. None on touch, no popup, no easing with reduced motion. The well clips the lens at its edges.
 - **Arrows.** See "Moving between pictures" above.
 - **A click that opened nothing.** Two causes, both fixed: a panel closed by Escape under a mouse at rest left the card's control hidden until the mouse moved (WebKit), and a press on a card while the panel was on its way out (0.24 s) landed on the scrim. Now the card under the mouse is found again when a panel closes, and a press during the way out opens the card it is on once the panel has closed.
 - **Look setting.** A store setting chooses the centred popup (066 slice 11) or this side panel, side panel by default, each look's script and style loaded only when chosen. Built: "Quick look" in WooCommerce, Settings, Products (option `mizzey_quick_look_look`, `panel` or `popup`, anything else reads as the panel). The popup keeps 066's look and words and gains the magnifier and the arrows; it stays desktop only, as in 066. Each look has its own byte budget (14 KB of styles, 40 KB of scripts).
@@ -328,7 +330,7 @@ Quick Look carries the same stepper limit as the product page under the owner's 
 ### Fix round of 21 December 2026
 
 - **Popup sizes.** The popup is 066's: a 920 window in the middle and a 400 square photo, from its own tokens (`overlay.quick-look-popup`, `overlay.quick-look-popup-photo`). Both looks use the lens of 160 and arrows of 44 at 12; the earlier 112 lens and 36 arrows are gone with their tokens.
-- **One file for both.** The lens, the way out and the wait for the closing step are in `quick-look/shared.js`, which both looks import; the theme's `overlay-motion.js` exports `settled()`, the end of the history step. A double click that opened a look leaves it open: its second click, on the scrim, closes nothing. The wait for the step back is proven in Chromium and WebKit by `quick-look-unit.cjs`, which holds the step 300 ms in that check.
+- **One file for both.** The way out and the wait for the closing step are in `quick-look/shared.js`, which both looks import; the lens is the product page's own `product/buy/lens.js` (22 December 2026); the theme's `overlay-motion.js` exports `settled()`, the end of the history step. A double click that opened a look leaves it open: its second click, on the scrim, closes nothing. The wait for the step back is proven in Chromium and WebKit by `quick-look-unit.cjs`, which holds the step 300 ms in that check.
 - **A hidden control.** A press made on the way out opens a card only when that card's control is shown. That limit bites only where the control is not shown: on touch before the page is idle, for the popup under 1024 or without hover, and on a card the page's script has not yet taken; there the press opens nothing, as before the fix.
 - **A tab from before a change.** The answer carries its look; a tab that loaded the other look shows the failed state with Try again and View full details.
 - **The way out.** Both looks open the card pressed during the way out once the dialog has closed, with a 600 ms fallback, and a dialog opened between its close and the history step back stays open when that step lands.

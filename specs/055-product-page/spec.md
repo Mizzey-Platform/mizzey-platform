@@ -49,7 +49,7 @@ Stories US-04-02, US-04-04, US-04-06 and US-04-10 (Functional Specification MS-S
 | AC-2 | Buy Now adds the product or the chosen variation, with its quantity, to the cart and takes the visitor to checkout | PDP-09 | final |
 | AC-3 | A delivery estimate is stated for the customer's shipping zone where the address is known and the admin set one, otherwise the admin's default, in working days, as an estimate and never as a date | PDP-14 | final |
 | AC-4 | A returns summary and an authenticity statement are stated in the page's language, as the admin wrote them, each linking to its page in that language | PDP-15, PDP-16 | provisional |
-| AC-5 | Share links for WhatsApp, Facebook, X and email carry the product's address, and the product page carries Open Graph tags so a shared link shows its title, image and price | PDP-21 | final |
+| AC-5 | Share links for WhatsApp, Facebook, X and email carry the product's address, and the product page carries Open Graph tags so a shared link shows its title, image and price. Before the link, WhatsApp, X, email, a phone's share sheet and the copied text say "Found this on Mizzey: [product name]" in the page's language (22 December 2026) | PDP-21 | final |
 
 AC-4 is provisional: the summary must agree with the return window approved under OD-08.
 
@@ -80,7 +80,7 @@ AC-4 is provisional: the summary must agree with the return window approved unde
 | Buy Now | WooCommerce's add-to-cart address and its redirect filter | `mizzey_buy_now=1` redirects to checkout |
 | Delivery estimate | Shipping zones and their matching | An estimate per zone and a default, in WooCommerce > Settings > Products > Product page |
 | Returns, authenticity | Pages | The two texts in both languages and their pages, in the same section |
-| Share | None | The share addresses; Open Graph tags on the product page |
+| Share | None | The share addresses with the sentence, one text in Store words; Open Graph tags on the product page. Facebook takes no words from a website: its post shows the Open Graph card only |
 
 ## Requirements
 
@@ -89,8 +89,10 @@ AC-4 is provisional: the summary must agree with the return window approved unde
 - **FR-001**: The Store API product response MUST carry `extensions.mizzey-page` with `saving`, `buy_now`,
   `delivery`, `returns`, `authenticity` and `share` (AC-1 to AC-5).
 - **FR-002**: The settings MUST be in WooCommerce > Settings > Products > Product page (AC-3, AC-4).
-- **FR-003**: A product page MUST carry `og:title`, `og:description`, `og:url`, `og:image`, `og:type`,
+- **FR-003**: A product page MUST carry `og:site_name`, `og:title`, `og:description`, `og:url`, `og:image`, `og:type`,
   `product:price:amount` and `product:price:currency` (AC-5).
+- **FR-004** (PDP-01, gift extension of the zoom, 22 December 2026): For a fine pointer with hover, the magnifier of
+  specs/075 FR-013 MUST show over the product page's photo too; a press on the photo still opens the zoom window.
 
 ### Key Entities
 

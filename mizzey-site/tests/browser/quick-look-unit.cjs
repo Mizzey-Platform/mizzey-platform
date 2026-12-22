@@ -99,9 +99,12 @@ const SALE = variable( { name: 'Linen Room Spray', chosen: { attribute_pa_size: 
 const CREATINE = variable( { name: 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs', chosen: { attribute_pa_size: '300-g', attribute_flavour: 'peach' },
 	attributes: [ { key: 'attribute_pa_size', label: 'Size', options: [ [ '150-g', '150 g' ], [ '300-g', '300 g' ], [ '450-g', '450 g' ], [ '900-g', '900 g' ] ] }, { key: 'attribute_flavour', label: 'Flavour', options: [ [ 'peach', 'Peach' ], [ 'mango', 'Mango' ], [ 'unflavoured', 'Unflavoured' ] ] } ],
 	variations: [ '150-g', '300-g', '450-g', '900-g' ].flatMap( ( size, n ) => [ 'peach', 'mango', 'unflavoured' ].map( ( flavour, m ) => ( { id: 700 + n * 3 + m, attrs: { attribute_pa_size: size, attribute_flavour: flavour }, price: [ 3120, 5640, 7900, 14200 ][ n ], state: '900-g' === size || ( '150-g' === size && 'unflavoured' === flavour ) ? 'out' : '300-g' === size && 'peach' === flavour ? 'low' : 'in' } ) ) ) } );
+// The popup's product as the real view.js reads it: one with no options, the one kind the popup of this unit draws.
+const POPUP_REAL = POPUP.replace( '{&quot;quick&quot;:true}', JSON.stringify( { quick: true, id: 7, variable: false, attributes: [], variations: [], chosen: {}, sets: { '': [ 0, 1, 2, 3, 4 ] }, set: '', index: 0, qty: 1, max: 99, busy: false, simple: { price: money( 1750 ), old: '', save: '', saving: '', state: 'in', max: 99 }, from: '', zoom: 100 } ).replace( /&/g, '&amp;' ).replace( /"/g, '&quot;' ) )
+	.replace( '</span></span></div></div>', '</span></span><s class="mizzey-buy__old" hidden></s><span class="mizzey-buy__save" hidden></span></div><p class="mizzey-buy__saving" hidden><strong class="mizzey-buy__saving-amount"></strong></p></div>' );
 // The words view.js reads from the answer's state, as ProductBuy gives them.
-const STATE = { cartApi: ORIGIN + '/wp-json/wc/store/v1/cart/add-item', zoomModule: ORIGIN + '/nothing.js', motionModule: ORIGIN + '/nothing.js', wishlistApi: ORIGIN + '/wp-json/mizzey/v1/wishlist/items',
-	words: { in: 'In stock', inWhich: 'In stock in %s', lowWhich: 'Only a few left in %s', low: 'Only a few left', out: 'Out of stock', unknown: 'Availability is being confirmed', combo: '%1$s in %2$s', or: '%1$s or %2$s', soldOut: '%1$s is sold out. Choose another %2$s.', notMade: '%1$s is not made. Choose another %2$s.', chooseShort: 'Choose a %s', unknownShort: 'Availability being confirmed', choose: 'Choose a %s to add this to your cart.', chooseBtn: 'Choose options', add: 'Add to cart', sep: ', ', counter: '%1$d / %2$d', counterOf: ' · %s', showing: 'Showing %s', photoShown: 'Photo %d, shown', photo: 'Photo %d', more: 'Show full name', less: 'Show less', wish: 'Add to wishlist', wished: 'In your wishlist', copied: 'Link copied', copy: 'Copy link', failed: 'This could not be added. Please try again.', wishFailed: 'x' } };
+const STATE = { cartApi: ORIGIN + '/wp-json/wc/store/v1/cart/add-item', lensModule: ORIGIN + '/mizzey-site/src/Storefront/product/buy/lens.js', zoomModule: ORIGIN + '/nothing.js', motionModule: ORIGIN + '/nothing.js', wishlistApi: ORIGIN + '/wp-json/mizzey/v1/wishlist/items',
+	words: { in: 'In stock', inWhich: 'In stock in %s', lowWhich: 'Only a few left in %s', low: 'Only a few left', out: 'Out of stock', unknown: 'Availability is being confirmed', combo: '%1$s in %2$s', or: '%1$s or %2$s', soldOut: '%1$s is sold out. Choose another %2$s.', notMade: '%1$s is not made. Choose another %2$s.', chooseShort: 'Choose a %s', unknownShort: 'Availability being confirmed', choose: 'Choose a %s to add this to your cart.', chooseBtn: 'Choose options', add: 'Add to cart', sep: ', ', counter: '%1$d / %2$d', counterOf: ' · %s', showing: 'Showing %s', photoShown: 'Photo %d, shown', photo: 'Photo %d', more: 'Show full name', less: 'Show less', wish: 'Add to wishlist', wished: 'In your wishlist', copied: 'Link copied', uncopied: 'Link not copied', copy: 'Copy link', failed: 'This could not be added. Please try again.', wishFailed: 'x' } };
 const DATA = {
 	url: ORIGIN + '/wp-json/mizzey/v1/quick-look/', css: ORIGIN + '/mizzey-site/src/Storefront/quick-look/look.css', buy: ORIGIN + '/mizzey-site/src/Storefront/product/buy/style.css',
 	eye: svg( 20 ), close: svg( 24 ), zz: '<svg class="mizzey-zz"></svg>', dots: '<span class="mizzey-loader"></span>',
@@ -1549,24 +1552,29 @@ const equal = ( got, want, what ) => {
 		await page.touchscreen.tap( at.x, at.y );
 		await settle( page );
 		equal( await seen( page, '.mizzey-gallery__arrow' ), [ false, false ], 'the arrows after a tap' );
-		equal( await page.locator( 'dialog.mizzey-look .mizzey-look__lens' ).count(), 0, 'a magnifier on touch' );
+		equal( await page.locator( '.mizzey-lens' ).count(), 0, 'a magnifier on touch' );
 		await page.context().close();
 	} );
+	// The magnifier is the product page's (product/buy/lens.js), started by its real script.
 	const lens = ( page ) => page.evaluate( () => {
-		const l = document.querySelector( 'dialog.mizzey-look .mizzey-look__lens' );
-		if ( ! l || ! l.checkVisibility( { opacityProperty: true } ) ) {
+		const l = document.querySelector( 'dialog.mizzey-look .mizzey-lens' );
+		if ( ! l || ! l.checkVisibility( { opacityProperty: true, visibilityProperty: true } ) ) {
 			return null;
 		}
 		const r = l.getBoundingClientRect();
 		const css = getComputedStyle( l );
-		return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, image: css.backgroundImage, size: css.backgroundSize, at: css.backgroundPosition, border: css.borderTopWidth, shadow: 'none' !== css.boxShadow, events: css.pointerEvents, moves: css.transitionProperty, ms: css.transitionDuration };
+		const glass = getComputedStyle( l.querySelector( '.mizzey-lens__glass' ) );
+		return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, image: glass.backgroundImage, size: glass.backgroundSize, at: glass.backgroundPosition, shadow: 'none' !== glass.boxShadow, events: css.pointerEvents, ms: css.transitionDuration };
 	} );
+	const on = ( page ) => page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-lens.is-on' ), null, { timeout: 2000 } );
+	const cursor = ( page ) => page.evaluate( () => document.querySelector( 'dialog.mizzey-look .mizzey-gallery__slides' ).style.cursor );
 	for ( const rtl of [ false, true ] ) {
 		await check( `R-lens (21 Dec) ${ rtl ? 'ar' : 'en' } a mouse over the photo shows a 160 lens at twice the size of the full picture, following the mouse; off the photo it goes`, async () => {
-			const page = await ready( 'desktop', { rtl } );
+			const page = await ready( 'desktop', { rtl, product: SHIRT, real: true } );
 			equal( await lens( page ), null, 'a lens before the mouse comes' );
 			const at = await stage( page );
 			await page.mouse.move( at.x, at.y );
+			await on( page ).catch( () => {} );
 			await settle( page );
 			const one = await lens( page );
 			if ( ! one ) {
@@ -1576,22 +1584,25 @@ const equal = ( got, want, what ) => {
 			equal( one.image.includes( '#full' ), true, 'the full picture in the lens' );
 			equal( one.size, `${ at.w * 2 }px ${ at.h * 2 }px`, 'twice the photo' );
 			// The middle of the photo, doubled, is in the middle of the lens.
-			equal( one.at, `${ 78 - at.w }px ${ 78 - at.h }px`, 'the part shown' );
-			equal( [ one.border, one.shadow, one.events ], [ '2px', true, 'none' ], 'border, shadow, and no press taken' );
+			equal( one.at, `${ 80 - at.w }px ${ 80 - at.h }px`, 'the part shown' );
+			equal( [ one.shadow, one.events, await cursor( page ) ], [ true, 'none', 'none' ], 'the shadow, no press taken, and no cursor beside it' );
 			await page.mouse.move( at.left + 10, at.top + 20 );
 			const two = await lens( page );
 			equal( [ Math.round( two.x ), Math.round( two.y ) ], [ Math.round( at.left + 10 ), Math.round( at.top + 20 ) ], 'the lens follows' );
-			equal( two.at, `${ 78 - 20 }px ${ 78 - 40 }px`, 'the part shown follows' );
+			equal( two.at, `${ 80 - 20 }px ${ 80 - 40 }px`, 'the part shown follows' );
 			await page.mouse.move( 5, 5 );
 			await settle( page );
 			equal( await lens( page ), null, 'the lens once the mouse left' );
+			const small = decodeURIComponent( await cursor( page ) );
+			equal( [ small.includes( '<svg' ), small.includes( 'M13 9v8' ), small.endsWith( 'default' ) ], [ true, false, true ], 'the small glass, with no plus where a press opens nothing' );
 			await page.context().close();
 		} );
 	}
 	await check( 'R-lens (21 Dec) with reduced motion the lens comes and goes with no easing', async () => {
-		const page = await ready( 'desktop', { reducedMotion: 'reduce' } );
+		const page = await ready( 'desktop', { reducedMotion: 'reduce', product: SHIRT, real: true } );
 		const at = await stage( page );
 		await page.mouse.move( at.x, at.y );
+		await on( page ).catch( () => {} );
 		const one = await lens( page );
 		equal( one && one.ms.split( ',' ).every( ( t ) => '0s' === t.trim() ), true, `the lens's motion (${ one && one.ms })` );
 		await page.context().close();
@@ -1604,14 +1615,18 @@ const equal = ( got, want, what ) => {
 		await page.click( 'dialog.mizzey-look .mizzey-gallery__arrow--next' );
 		await page.mouse.move( at.x + 1, at.y + 1 );
 		// The lens comes once the second's full picture has come (the fix round of 21 Dec).
-		await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-look__lens.is-on' ), null, { timeout: 2000 } ).catch( () => {} );
-		const one = await lens( page );
-		equal( one && one.image.includes( '#second' ), true, 'the second photo in the lens' );
+		let one = null;
+		for ( let i = 0; i < 60 && ! one?.image.includes( '#second' ); i++ ) {
+			await page.waitForTimeout( 50 );
+			one = await lens( page );
+		}
+		equal( !! one && one.image.includes( '#second' ), true, 'the second photo in the lens' );
 		await page.context().close();
 	} );
 
 	// The fix round of 21 Dec 2026 (the measured review of the two looks).
 	const LOOKS = [ [ 'panel', {} ], [ 'popup', { popup: true, product: POPUP } ] ];
+	const REAL = { panel: { product: SHIRT, real: true }, popup: { popup: true, product: POPUP_REAL, real: true } };
 	for ( const [ look, given ] of LOOKS ) {
 		await check( `R-fix (21 Dec) ${ look }: a press on a card's control 0 to 200 ms after Close, the scrim or Escape opens that card, 18 of 18`, async () => {
 			const page = await ready( 'desktop', given );
@@ -1686,8 +1701,8 @@ const equal = ( got, want, what ) => {
 			equal( got, { own: 'none', after: true, digits: 'tabular-nums' }, 'the glow and the digits' );
 			await page.context().close();
 		} );
-		await check( `R-fix (21 Dec) ${ look }: no lens until the full picture has come, then the lens under the resting mouse`, async () => {
-			const page = await ready( 'desktop', given );
+		await check( `R-fix (21 Dec) ${ look }: no lens until the full picture has come, then the lens under the resting mouse; closed, it leaves nothing`, async () => {
+			const page = await ready( 'desktop', REAL[ look ] );
 			let release;
 			const held = new Promise( ( done ) => ( release = done ) );
 			await page.route( ORIGIN + '/full.gif', async ( route ) => {
@@ -1701,8 +1716,14 @@ const equal = ( got, want, what ) => {
 			await page.waitForTimeout( 300 );
 			equal( await lens( page ), null, 'a lens before the full picture came' );
 			release();
-			await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-look__lens.is-on' ), null, { timeout: 2000 } ).catch( () => {
+			await on( page ).catch( () => {
 				throw new Error( 'no lens once the full picture came' );
+			} );
+			await page.keyboard.press( 'Escape' );
+			await shut( page );
+			// The close event comes a task after the window is gone.
+			await page.waitForFunction( () => ! document.querySelector( '.mizzey-lens' ), null, { timeout: 1000 } ).catch( () => {
+				throw new Error( 'a lens left behind' );
 			} );
 			await page.context().close();
 		} );
@@ -1718,12 +1739,12 @@ const equal = ( got, want, what ) => {
 		await page.context().close();
 	} );
 	await check( 'R-fix (21 Dec) the lens is 160 at twice the photo and the arrows 44 at 12 from the well, in the panel and in the popup\'s 400 photo', async () => {
-		for ( const [ look, given ] of LOOKS ) {
+		for ( const [ look, given ] of Object.entries( REAL ) ) {
 			const want = { lens: 160, arrow: 44, inset: 12 };
 			const page = await ready( 'desktop', given );
 			const at = await stage( page );
 			await page.mouse.move( at.x, at.y );
-			await page.waitForFunction( () => document.querySelector( 'dialog.mizzey-look .mizzey-look__lens.is-on' ), null, { timeout: 2000 } ).catch( () => {} );
+			await on( page ).catch( () => {} );
 			await settle( page );
 			const one = await lens( page );
 			const arrows = await page.evaluate( () => {
