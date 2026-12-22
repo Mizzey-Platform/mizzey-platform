@@ -605,6 +605,7 @@ MizzeySite\Accounts\PhoneSignIn::register();
 MizzeySite\Accounts\RegistrationForm::register();
 MizzeySite\Accounts\PasswordRules::register();
 MizzeySite\Accounts\CompleteProfile::register();
+MizzeySite\Accounts\AccountAccess::register();
 MizzeySite\Accounts\DisplayName::register();
 // The drawn reset screens: one password field, the address on the confirmation, expired told from used (specs/068).
 MizzeySite\Accounts\PasswordResetForm::register();
