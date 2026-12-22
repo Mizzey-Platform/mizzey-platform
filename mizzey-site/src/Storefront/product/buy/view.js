@@ -457,10 +457,7 @@ function show( root, ctx, from = '' ) {
 			thumb.setAttribute( 'aria-label', fill( index === key ? state.words.photoShown : state.words.photo, n ) );
 		}
 	} );
-	const label = q( root, '.mizzey-gallery__video-label' );
-	if ( label ) {
-		label.hidden = false;
-	}
+	q( root, '.mizzey-gallery__video-label' )?.removeAttribute( 'hidden' );
 	counter( root, ctx );
 	if ( phone() ) {
 		neighbours( root, ctx );
@@ -613,7 +610,7 @@ function bar( root, signal ) {
 	let queued = false;
 	const update = () => {
 		queued = false;
-		const up = add.getBoundingClientRect().bottom < 0 && ! window.matchMedia( DESKTOP ).matches;
+		const up = add.getBoundingClientRect().bottom < 0 && phone();
 		if ( up === el.classList.contains( 'is-shown' ) ) {
 			return;
 		}
@@ -696,12 +693,11 @@ async function send( root, ctx, button ) {
 			feel( 'no' );
 			return;
 		}
+		// A guest's first add begins their session, and the wishlist's nonce follows it: the answer has the new one.
+		state.wishNonce = answer.extensions?.mizzey?.wishlist_nonce || state.wishNonce;
 		button.classList.add( 'is-done' );
 		feel( 'done' );
-		const cartLink = q( root, '.mizzey-buy-bar__cart' );
-		if ( cartLink ) {
-			cartLink.hidden = false;
-		}
+		q( root, '.mizzey-buy-bar__cart' )?.removeAttribute( 'hidden' );
 		// The answer names the form it came from (the Quick Look panel takes only its own). From an open Quick Look the
 		// header count lands at 600 ms, as the panel becomes the cart (FR-009); at once under reduced motion, or when the
 		// panel closed before the answer (its form is gone). Nothing flies from Quick Look.
@@ -711,7 +707,7 @@ async function send( root, ctx, button ) {
 		}
 		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
 		document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
-		if ( window.matchMedia( DESKTOP ).matches ) {
+		if ( ! phone() ) {
 			if ( ! ctx.quick ) {
 				motionModule().then( ( m ) => m.fly( root ) );
 			}
@@ -903,13 +899,13 @@ const { state } = store( 'mizzey/buy', {
 			const button = event.currentTarget;
 			const root = button.closest( '.mizzey-buy' );
 			const copy = q( root, '.mizzey-share__copy' );
-			if ( ! window.matchMedia( DESKTOP ).matches && navigator.share ) {
+			if ( phone() && navigator.share ) {
 				navigator.share( { title: q( root, '.mizzey-buy__name' ).textContent, url: copy.dataset.url } ).catch( () => {} );
 				return;
 			}
 			const dialog = q( root, 'dialog.mizzey-share' );
 			openDialog( dialog, button );
-			if ( ! window.matchMedia( DESKTOP ).matches ) {
+			if ( phone() ) {
 				copy.focus();
 				return;
 			}

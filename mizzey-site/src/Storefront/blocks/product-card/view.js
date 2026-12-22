@@ -141,7 +141,7 @@ document.addEventListener( 'mizzey-cart-changed', ( event ) => {
 		return;
 	}
 	// A guest's first add begins their session, and the wishlist's nonce follows it: the cart's answer has the new one,
-	// for the cards and for the buying area (on a page with no card, its save is refused once and asks again).
+	// for the cards and for the buying area (which takes it itself from its own add, on a page with no card too).
 	const key = cart.extensions?.mizzey?.wishlist_nonce;
 	if ( key ) {
 		state.wishNonce = store( 'mizzey/buy' ).state.wishNonce = key;
