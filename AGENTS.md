@@ -78,7 +78,7 @@ built in the second release.
 | adds or changes behaviour a customer, client or staff user sees or relies on | `requirement` | A Feature Register obligation id (P1, P1-L, P1-E, DLV), a spec under `specs/` |
 | changes governance, CI, tooling, test infrastructure or documentation, with no behaviour change | `internal:<category>` | A clear statement of no client-facing change |
 | fixes a vulnerability or keeps a dependency supported | `internal:security-maintenance` | A statement of what behaviour changes, if any |
-| has no obligation id and would change behaviour | A Change Request (MS-CHG-2026-028) | Mustafa. **Stop.** Do not build it |
+| has no obligation id and would change behaviour | A Change Request (MS-CHG-2026-028) | Mustafa. **Stop.** Do not build it unless `change_requests` in `docs/scope/open-items.json` lists its spec as released; then its PR is `change-request` and stays recorded as one |
 
 A valid register id does not make every behaviour in scope. Check each criterion against the wording of its row.
 
