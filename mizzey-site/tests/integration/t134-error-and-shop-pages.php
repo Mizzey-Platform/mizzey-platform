@@ -233,8 +233,9 @@ run(
 			$count = t134_words( $body, '//*[' . t134_class( 'mizzey-listing__count' ) . ']//*[' . t134_class( 'mizzey-listing__number' ) . ']' )[0] ?? '';
 			$check( number_format_i18n( $total ) === $count, "B {$l}: the count is every product of the store ({$count} of {$total})" );
 			$chips = t134_words( $body, '//nav[' . t134_class( 'mizzey-listing__cats' ) . ']//li' );
-			$tree  = $in( $l, static fn (): array => array_column( HeaderData::categories(), 'name' ) );
-			$check( count( $chips ) === count( $tree ) + 1 && array() === array_filter( $tree, static fn ( string $n ): bool => array() === array_filter( $chips, static fn ( string $c ): bool => str_starts_with( $c, $n ) ) ), "B {$l}: the chips are \"All\" and the top categories (" . count( $chips ) . ')' );
+			// A category with nothing to show has no chip (Listing::shopChips()).
+			$tree  = $in( $l, static fn (): array => array_column( array_filter( HeaderData::categories(), static fn ( array $node ): bool => $node['count'] > 0 ), 'name' ) );
+			$check( count( $chips ) === count( $tree ) + 1 && array() === array_filter( $tree, static fn ( string $n ): bool => array() === array_filter( $chips, static fn ( string $c ): bool => str_starts_with( $c, $n ) ) ), "B {$l}: the chips are \"All\" and the top categories with products (" . count( $chips ) . ' of ' . ( count( $tree ) + 1 ) . ')' );
 			$check( in_array( $slugs[ $l ], array_map( static fn ( $n ): string => $n->getAttribute( 'value' ), t134_find( $body, '//input[@name="categories[]"]' ) ), true ), "B {$l}: the Category filter lists the top categories" );
 			$check( 'true' === ( ( t134_find( $body, '//*[' . t134_class( 'mizzey-tabbar__categories' ) . ']' )[0] ?? null )?->getAttribute( 'aria-current' ) ), "B {$l}: the tab bar marks Categories, as on a category page" );
 			$check( str_contains( $body, 'rel="canonical" href="' . esc_url( $url ) ), "B {$l}: its canonical address is its own" );

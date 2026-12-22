@@ -333,11 +333,12 @@ async function tapChecks( pw, part, urls, check ) {
 				const tag = `[webkit ${ lang } 390 touch] ${ selector }`;
 				try {
 					await load( page, urls[ lang ], { reveal: false } );
-					await page.evaluate( () => document.addEventListener( 'click', ( event ) => {
+					// Before the page's own listeners: the store opens its pages in place from a click on the document.
+					await page.evaluate( () => window.addEventListener( 'click', ( event ) => {
 						if ( event.target.closest && event.target.closest( 'a[href]' ) ) {
 							event.preventDefault();
 						}
-					} ) );
+					}, true ) );
 					const target = page.locator( selector ).filter( { visible: true } ).first();
 					if ( ! await target.count() ) {
 						// The strip's link shows only when the message has one.

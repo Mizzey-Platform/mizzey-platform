@@ -137,7 +137,7 @@ async function at( page, frame, width ) {
 			check( diff.length === 0, `${ l } ${ w }: the header, the strip, the tab bar and the footer are the store's (${ Object.keys( store[ `${ l } ${ w }` ][ '.mizzey-footer' ] || {} ).length } parts of the footer; ${ diff.length } differ: ${ diff.slice( 0, 4 ).join( '; ' ) })` );
 		}
 		const inside = await frame.evaluate( () => ( {
-			scripts: [ ...document.scripts ].map( ( s ) => s.src ).filter( ( s ) => /mizzey/.test( s ) ),
+			scripts: [ ...document.scripts ].map( ( s ) => s.src ).filter( ( s ) => s && /mizzey/.test( new URL( s ).pathname ) ),
 			open: [ ...document.querySelectorAll( 'dialog[open], .mizzey-mega:not([hidden]), .mizzey-categories:not([hidden])' ) ].length,
 			live: [ ...document.querySelectorAll( '.mizzey-header, .mizzey-tabbar, .mizzey-footer, .mizzey-announcement' ) ].filter( ( e ) => ! e.closest( '[inert]' ) ).length,
 			sticky: [ ...document.querySelectorAll( '.wp-block-template-part' ) ].filter( ( e ) => [ 'sticky', 'fixed' ].includes( getComputedStyle( e ).position ) ).length,

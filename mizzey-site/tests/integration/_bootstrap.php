@@ -149,7 +149,13 @@ final class Scenario {
 	 */
 	public function finish( ?bool $pass ): void {
 		foreach ( $this->finishers as $fn ) {
-			$fn();
+			// One that fails does not keep the others from running: what it leaves is said, and the scenario fails.
+			try {
+				$fn();
+			} catch ( \Throwable $e ) {
+				$this->note( 'FAIL  clean-up: ' . $e->getMessage() . ' at ' . basename( $e->getFile() ) . ':' . $e->getLine() );
+				$pass = false;
+			}
 		}
 		// The fixtures' own orders go whatever their stock reservation (a scenario may leave one unsettled on purpose).
 		add_filter( 'mizzey_order_stock_forget_permitted', '__return_true' );
