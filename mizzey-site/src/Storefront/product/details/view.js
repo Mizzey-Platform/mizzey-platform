@@ -60,7 +60,9 @@ function jump( nav ) {
 		// Where the part lands: under the header as that scroll leaves it, tucked going down, whole going up.
 		const land = height( false );
 		const down = parts[ i ].getBoundingClientRect().top > land + nav.offsetHeight;
-		root.style.setProperty( '--mizzey-details-land', `${ down ? height( true ) : land }px` );
+		// The page's own scroll padding (header.js) has the whole header and a little more: only the difference is added.
+		const room = parseFloat( getComputedStyle( document.documentElement ).scrollPaddingBlockStart ) || 0;
+		root.style.setProperty( '--mizzey-details-land', `${ ( down ? height( true ) : land ) - room }px` );
 		parts[ i ].scrollIntoView( { behavior: glide() } );
 		history.replaceState( history.state, '', a.hash );
 	} ) );

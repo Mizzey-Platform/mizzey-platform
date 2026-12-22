@@ -251,6 +251,12 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 				await new Promise( ( done ) => setTimeout( done, 60 ) );
 				return window.contexts.slice( -3 ).map( ( c ) => c.qty );
 			}, [ html, AWAY, events ] );
+			// The cart's answer brings the wishlist's nonce for the session it began.
+			await page.evaluate( () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { cart: { items: [], extensions: { mizzey: { wishlist_nonce: 'begun' } } } } } ) ) );
+			const keys = () => page.evaluate( () => [ 'mizzey/card', 'mizzey/buy' ].map( ( name ) => window.stores[ name ].state.wishNonce ) );
+			assert.deepEqual( await keys(), [ 'begun', 'begun' ], 'the cart\'s nonce is taken, by the buying area too' );
+			await page.evaluate( () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { cart: { items: [] } } } ) ) );
+			assert.deepEqual( await keys(), [ 'begun', 'begun' ], 'and kept when a cart brings none' );
 			// Cards that left are no longer told of the cart.
 			const cart = { count: 6, cart: { items_count: 6, items: [ 1, 2, 3 ].map( ( id ) => ( { id, quantity: id } ) ) } };
 			const left = await page.evaluate( ( [ away, detail ] ) => {

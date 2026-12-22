@@ -386,11 +386,14 @@ final class SearchIndex
         }
     }
 
-    /** Queues a term's products, once in a request. */
+    /** Queues a term's products, once in a request while the job waits: a long import may change the term again after it ran. */
     private static function ask(int $termId, string $taxonomy, string $name): void
     {
         $args = [$termId, $taxonomy, mb_substr($name, 0, 190)];
         $key  = implode(':', $args);
+        if (isset(self::$asked[$key]) && [] === as_get_scheduled_actions(['hook' => self::REINDEX, 'args' => $args, 'group' => self::GROUP, 'status' => \ActionScheduler_Store::STATUS_PENDING, 'per_page' => 1], 'ids')) {
+            unset(self::$asked[$key]);
+        }
         if (! isset(self::$asked[$key]) && function_exists('as_enqueue_async_action')) {
             self::$asked[$key] = true;
             as_enqueue_async_action(self::REINDEX, $args, self::GROUP);
