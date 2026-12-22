@@ -239,6 +239,16 @@ test( 'a quiet refresh does not take over a pending change', async ( t ) => {
 	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
 } );
 
+test( 'a quiet refresh that fails reloads the page, but never one typed in', async ( t ) => {
+	for ( const typed of [ false, true ] ) {
+		const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+		f.router.typed = typed;
+		await f.router.go( f.location.href, { quiet: true, push: false, given: Promise.reject( new Error( 'offline' ) ) } );
+		assert.deepEqual( f.assigned, typed ? [] : [ f.location.href ], `typed ${ typed }` );
+		assert.equal( f.router.busy(), false, 'the next link is taken' );
+	}
+} );
+
 test( 'scroll positions are saved on the history entry before leaving the document', async ( t ) => {
 	const f = await fixture( { scroll: 420 } ); t.after( f.cleanup );
 	f.event( 'scroll' );
@@ -337,7 +347,7 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 	const context = vm.createContext( {
 		document, CSS: { supports: () => true }, matchMedia: () => ( { matches: false } ),
 		getComputedStyle: () => ( { opacity } ),
-		setTimeout: () => 0,
+		setTimeout: () => 0, addEventListener() {},
 	} );
 	const exportsById = {
 		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: {} },
@@ -402,10 +412,11 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 } );
 
 /** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
-async function swapModule( { document = {}, parsed = null } = {} ) {
+async function swapModule( { document = {}, parsed = null, listen = () => {} } = {} ) {
 	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
-		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false },
+		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen,
+		matchMedia: () => ( { matches: true } ),
 		DOMParser: class { parseFromString() { return parsed; } },
 	} );
 	const exportsById = {
@@ -421,6 +432,18 @@ async function swapModule( { document = {}, parsed = null } = {} ) {
 	page.importNode = ( node ) => node.clone();
 	return module.namespace;
 }
+
+test( 'a quiet refresh leaves a page typed in, or whose field has the focus, as it is', async () => {
+	const field = { closest: ( selector ) => ( selector.includes( 'input' ) ? field : null ) };
+	for ( const [ typed, activeElement ] of [ [ true, null ], [ false, field ] ] ) {
+		const heard = {};
+		const region = { querySelectorAll: () => [], replaceWith() { throw new Error( 'the page was replaced' ); } };
+		const module = await swapModule( { listen: ( name, callback ) => ( heard[ name ] = callback ), document: { activeElement, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		typed && heard.input();
+		const fetched = { scripts: [], querySelector: () => ( {} ), querySelectorAll: () => [] };
+		assert.equal( await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true, { refresh: true, commit() { throw new Error( 'the change was committed' ); } } ), null );
+	}
+} );
 
 /** The few element features the toolbar reconcile uses. */
 class Node {
