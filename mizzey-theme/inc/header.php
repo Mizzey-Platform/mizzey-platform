@@ -152,8 +152,8 @@ function form(): string
         return 'home';
     }
     $compact = (function_exists('is_product') && is_product())
-        // The cart page is compact only while it has lines: the empty cart keeps the tab bar (C1-Cart-Phone 8).
-        || (function_exists('is_cart') && is_cart() && WC()->cart instanceof \WC_Cart && ! WC()->cart->is_empty())
+        // The cart page too, empty or not (C1-Cart-Phone 8); the empty one keeps the tab bar (render).
+        || (function_exists('is_cart') && is_cart())
         || (function_exists('is_checkout') && is_checkout());
 
     return $compact ? 'compact' : 'listing';
@@ -245,10 +245,11 @@ function render(array $attributes = []): string
     ];
 
     $inner = bar($d) . nav($d) . chips($d) . mega($d) . element('div', ['class' => 'mizzey-mega__scrim', 'hidden' => true, 'data-wp-on--click' => 'actions.megaClose']);
-    // The cart page changes form in place as it empties or fills (072 slice 2), so it carries the tab bar either way.
+    // The cart page shows the tab bar while it is empty and changes in place (072 slice 2), so it always carries it.
     $cart  = function_exists('is_cart') && is_cart();
+    $lines = $cart && WC()->cart instanceof \WC_Cart && ! WC()->cart->is_empty();
     $tabs  = 'compact' !== $d['form'] || $cart ? tabbar($d) . categories_panel($d) : '';
-    $tabs  = 'compact' === $d['form'] && '' !== $tabs ? (string) preg_replace('/^<nav\b/', '<nav' . attributes(['hidden' => true]), $tabs, 1) : $tabs;
+    $tabs  = $lines && '' !== $tabs ? (string) preg_replace('/^<nav\b/', '<nav' . attributes(['hidden' => true]), $tabs, 1) : $tabs;
     $tail  = drawer($d) . $tabs . \MizzeySite\Theme\MiniCart\render();
 
     return element(

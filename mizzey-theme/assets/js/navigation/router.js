@@ -72,6 +72,7 @@ const cancel = () => {
 	loading = '';
 	html.dataset.navigationState = 'ready';
 	press( null );
+	removeEventListener( 'beforeunload', cancel );
 };
 
 const saveScroll = () => {
@@ -144,6 +145,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 			loading = '';
 			html.dataset.navigationState = 'ready';
 			press( null );
+			removeEventListener( 'beforeunload', cancel );
 			request = null;
 			progress?.done();
 		}
@@ -159,6 +161,8 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	};
 	loading = href;
 	html.dataset.navigationState = 'loading';
+	// Leaving for another page ends this change: Safari stops the fetch then, and a failed fetch loads its page in full.
+	addEventListener( 'beforeunload', cancel );
 	// What puts the page on screen, loaded on idle with prefetch, or now, while the page is fetched.
 	const swapping = import( 'in-place-navigation/swap' );
 	// An early rejection must also be handled if a delayed or abandoned change never awaits the module.
@@ -228,7 +232,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 }
 
 if ( api && mainOf( document ) ) {
-	Object.assign( router, { api, go, inPlace, load, shown: () => shown, busy: () => !! loading } );
+	Object.assign( router, { api, go, inPlace, load, cancel, shown: () => shown, busy: () => !! loading } );
 	history.scrollRestoration = 'manual';
 	history.replaceState( { ...history.state, navigationKey: key }, '' );
 	addEventListener( 'scroll', () => {

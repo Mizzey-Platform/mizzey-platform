@@ -164,6 +164,8 @@ export function start( release ) {
 		if ( asked && ! event.defaultPrevented ) {
 			const { link } = asked;
 			take( link, true );
+			// A change in flight gives way to it (an iPhone sends no beforeunload; navigation/router.js).
+			import( 'in-place-navigation' ).then( ( { router } ) => router.cancel?.() ).catch( () => {} );
 			asked = null;
 			if ( FREEZES ) {
 				event.preventDefault();
