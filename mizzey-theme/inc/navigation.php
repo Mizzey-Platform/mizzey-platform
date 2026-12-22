@@ -79,7 +79,7 @@ namespace InPlaceNavigation {
                 'languages'  => [],
             ],
             'prefetch'    => ['hover' => 65, 'concurrent' => 2, 'idle' => '', 'bytes' => 400000, 'exclude' => []],
-            'cache'       => ['entries' => 10, 'ttl' => 300000, 'fresh' => 0, 'once' => 10000, 'private' => 'logged-in', 'clear' => []],
+            'cache'       => ['entries' => 10, 'ttl' => 300000, 'fresh' => 0, 'once' => 10000, 'private' => 'logged-in', 'who' => '', 'clear' => []],
             'speculation' => ['eagerness' => 'moderate', 'exclude' => []],
             'modules'     => [],
         ];
@@ -222,7 +222,7 @@ namespace MizzeySite\Theme\Navigation {
 
             return array_merge($config, [
                 'persist'    => '.wp-site-blocks>header',
-                'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-out,.mizzey-header__account-item:has(>.mizzey-icon--heart),.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
+                'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-item,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
                 'links'      => 'a[href*="mizzey_language="]',
                 'hidden'     => 'mizzey-visually-hidden',
                 'analytics'  => 'mizzeyNavigationPageView',
@@ -241,7 +241,7 @@ namespace MizzeySite\Theme\Navigation {
                 'fullLoad'   => $list,
                 'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a', 'exclude' => array_values(array_unique(array_filter(array_merge($list['except'], $account, [$own]), static fn(string $path): bool => '' !== $path && '/' !== $path)))]),
                 'modules'    => array_merge((array) $config['modules'], named_modules()),
-                'cache'      => array_merge($config['cache'], ['clear' => ['mizzey-wishlist-changed', 'mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
+                'cache'      => array_merge($config['cache'], ['who' => '.mizzey-header__account-email', 'clear' => ['mizzey-wishlist-changed', 'mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
             ]);
         }
     );

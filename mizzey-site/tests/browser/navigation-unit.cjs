@@ -758,6 +758,15 @@ test( 'FR-025 an ended session: the answer drawn for a signed-out visitor loads 
 	}
 } );
 
+test( 'FR-025 a page drawn for another customer loads in full; a drawn 500, which names nobody, still shows in place', async () => {
+	const page = ( className, who ) => ( { body: { className }, querySelector: ( s ) => ( 'main' === s ? {} : '.who' === s && who ? { textContent: who } : null ), getElementById: () => null } );
+	for ( const [ status, className, who, ok ] of [ [ 200, 'logged-in', 'a@example.com', true ], [ 200, 'logged-in', 'b@example.com', false ], [ 429, 'logged-in', 'b@example.com', false ], [ 500, '', '', true ] ] ) {
+		const swap = await swapModule( { config: { cache: { private: 'logged-in', who: '.who' } }, document: { body: { className: 'logged-in' }, getElementById: ( id ) => ( 'wpadminbar' === id ? null : {} ), querySelector: ( s ) => ( '.who' === s ? { textContent: 'a@example.com' } : null ) }, parsed: page( className, who ) } );
+		const got = { ok: 200 === status, status, url: 'https://store.test/b/', type: 'text/html', text: '' };
+		ok ? assert.ok( swap.parse( got, got.url ).doc, `${ status } ${ who }` ) : assert.throws( () => swap.parse( got, got.url ), ( error ) => true === error.state, `${ status } ${ who }` );
+	}
+} );
+
 test( 'FR-025 no page of the account is asked for ahead, by a touch or a press', async ( t ) => {
 	const f = await fixture( { config: ACCOUNT } );
 	t.after( f.cleanup );

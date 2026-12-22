@@ -113,14 +113,16 @@ on.addEventListener = ( type, does, how ) => { const key = [ on === window ? 'w'
 on.removeEventListener = ( type, does, how ) => { for ( const one of held.keys() ) if ( one.does === does && one.key.startsWith( ( on === window ? 'w ' : 'd ' ) + type ) ) { held.delete( one ); break; } return drop( type, does, how ); }; }
 window.booted = Math.random();`;
 
-const document_ = ( { pages, config }, lang, name, signedIn = true, saved = 3 ) => {
+// WooCommerce's own cap on the account page (woocommerce-blocktheme.css), which the page must not keep.
+const WOO = '.woocommerce-account main .woocommerce{max-width:1000px}';
+const document_ = ( { pages, config }, lang, name, signedIn = true, saved = 3, who = 'mona' ) => {
 	const own = OWN[ name ];
 	const sheet = ( file ) => `<link rel="stylesheet" id="mizzey-${ file }-css" href="/assets/css/${ file }.css">`;
-	return `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ name }</title><script>${ COUNT }</script><style>${ FACES }${ ROOM }</style>
+	return `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ name }</title><script>${ COUNT }</script><style>${ FACES }${ ROOM }${ WOO }</style>
 ${ [ 'tokens', 'base', 'components', 'page', 'policies', 'account', 'account-hub', ...( own.css || [] ) ].map( sheet ).join( '' ) }
 <script type="importmap">${ JSON.stringify( { imports: IMPORTS } ) }</script></head><body class="${ signedIn ? 'logged-in ' : '' }woocommerce-account woocommerce-page">
 <div class="wp-site-blocks"><header><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
-<nav hidden><a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav></header>
+<nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav></header>
 ${ 'home' === name ? '<main class="mizzey-home-page"><h1>Home</h1></main>' : `<main class="entry-content mizzey-page wp-block-post-content"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
 <script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( config ) }</script>
 ${ ( own.js || [] ).map( ( file ) => `<script src="/assets/js/${ file }.js" defer></script>` ).join( '' ) }
@@ -154,7 +156,8 @@ async function measure( { pw, launch }, sites ) {
 	await Promise.all( [ [ 'en', 1440 ], [ 'en', 390 ], [ 'ar', 1440 ], [ 'ar', 390 ] ].map( async ( [ lang, width ] ) => {
 		const site = sites[ lang ];
 		const context = await browser.newContext( { viewport: { width, height: 900 } } );
-		let saved = 3, slow = 0;
+		// The answer is held until the placeholder has been read, however busy the machine is.
+		let saved = 3, held = null, answer = () => {};
 		await context.route( '**/*', async ( route ) => {
 			const { pathname } = new URL( route.request().url() );
 			const script = { '/wp.js': WP, '/start.js': `import { start } from 'mizzey-theme/going'; start( () => {} );` }[ pathname ];
@@ -163,7 +166,7 @@ async function measure( { pw, launch }, sites ) {
 			let name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
 			if ( ! name ) return route.fulfill( { status: 404, contentType: 'text/html', body: '' } );
 			if ( 'wishlist' === name && ! saved ) name = 'empty';
-			slow && 'document' !== route.request().resourceType() && await new Promise( ( done ) => setTimeout( done, slow ) );
+			'document' !== route.request().resourceType() && await held;
 			return route.fulfill( { contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'no-store, private' }, body: document_( site, lang, name, true, saved ) } ).catch( () => {} );
 		} );
 		for ( const [ from, to ] of [ ...[ 'home', 'dashboard' ].flatMap( ( start ) => Object.keys( parts ).filter( ( end ) => end !== start ).map( ( end ) => [ start, end ] ) ),
@@ -171,14 +174,15 @@ async function measure( { pw, launch }, sites ) {
 			const label = `${ lang } ${ width } ${ from } to ${ to }`;
 			const page = 'empty' === to ? 'wishlist' : to;
 			saved = 'empty' === to || 'empty' === from ? 0 : 3;
-			slow = 0;
+			answer();
+			held = null;
 			const tab = await context.newPage();
 			await tab.goto( ORIGIN + ( 'empty' === from ? site.pages.wishlist.path : site.pages[ from ].path ) );
 			await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
-			slow = 1100;
+			held = new Promise( ( done ) => { answer = done; } );
 			await tab.evaluate( ( href ) => { const link = document.createElement( 'a' ); link.href = href; link.id = 'go'; link.textContent = 'go'; link.style = 'position:fixed;top:0;left:0;z-index:99'; document.querySelector( 'header' ).append( link ); }, site.pages[ page ].path );
 			await tab.click( '#go' );
-			if ( ! await tab.waitForSelector( '.mizzey-nav-skeleton', { timeout: 1500, state: 'attached' } ).catch( () => null ) ) { wrong.push( `${ label }: no placeholder` ); await tab.close(); continue; }
+			if ( ! await tab.waitForSelector( '.mizzey-nav-skeleton', { timeout: 8000, state: 'attached' } ).catch( () => null ) ) { wrong.push( `${ label }: no placeholder` ); await tab.close(); continue; }
 			await tab.waitForTimeout( 300 );
 			const whole = ! await tab.locator( '.mizzey-nav-skeleton--panel' ).count();
 			const looked = [ ...( whole && 'dashboard' !== to ? nav : [] ), ...parts[ to ] ];
@@ -188,7 +192,8 @@ async function measure( { pw, launch }, sites ) {
 			const titles = await tab.evaluate( () => [ ...document.querySelectorAll( 'main h1' ) ].filter( ( one ) => one.getClientRects().length ).length );
 			if ( 'empty' === to && cards ) wrong.push( `${ label }: ${ cards } cards drawn for a wishlist with nothing in it` );
 			if ( ! whole && [ 'wishlist', 'empty' ].includes( to ) && titles ) wrong.push( `${ label }: the title of the section being left stays` );
-			await tab.waitForFunction( () => ! document.querySelector( '.mizzey-nav-skeleton' ), null, { timeout: 5000 } );
+			answer();
+			await tab.waitForFunction( () => ! document.querySelector( '.mizzey-nav-skeleton' ), null, { timeout: 8000 } );
 			await tab.waitForTimeout( 350 );
 			for ( const [ at, [ name, , there, how = 'box' ] ] of looked.entries() ) {
 				const real = await box( tab, there );
@@ -312,7 +317,7 @@ async function boards( { pw, launch }, sites ) {
 		const hrefOf = ( name ) => ORIGIN + at( name );
 		const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: touch, isMobile: touch, ignoreHTTPSErrors: true } );
 		const served = [];
-		let slow = 0, ended = false;
+		let slow = 0, ended = false, who = 'mona';
 		await context.route( '**/*', async ( route ) => {
 			const { pathname } = new URL( route.request().url() );
 			const script = { '/wp.js': WP, '/start.js': `import { start } from 'mizzey-theme/going'; start( () => {} );` }[ pathname ];
@@ -326,7 +331,7 @@ async function boards( { pw, launch }, sites ) {
 			const inPlace = 'document' !== route.request().resourceType();
 			served.push( { name, inPlace } );
 			slow && inPlace && await new Promise( ( resolve ) => setTimeout( resolve, slow ) );
-			return route.fulfill( { contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'no-store, private' }, body: document_( site, lang, name, ! ended ) } ).catch( () => {} );
+			return route.fulfill( { contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'no-store, private' }, body: document_( site, lang, name, ! ended, 3, who ) } ).catch( () => {} );
 		} );
 		const tab = await context.newPage();
 		const errors = [];
@@ -403,6 +408,7 @@ async function boards( { pw, launch }, sites ) {
 		const quiet = served.length;
 		touch || await tab.hover( pill( 'edit-address' ) );
 		await tab.waitForTimeout( 500 );
+		assert.equal( served.length, quiet, `${ label }: nothing is asked for ahead` );
 		if ( ! touch ) {
 			// The Overview too, from another section: it holds the name, the last order and the address.
 			await go( 'edit-account' );
@@ -411,8 +417,6 @@ async function boards( { pw, launch }, sites ) {
 			await tab.waitForTimeout( 500 );
 			assert.equal( served.length, before, `${ label }: nor does a hover on the Overview` );
 			await go( 'dashboard' );
-		} else {
-			assert.equal( served.length, quiet, `${ label }: nothing is asked for ahead` );
 		}
 		assert.equal( await tab.locator( 'script[type="speculationrules"]' ).count(), 0, `${ label }: no speculation rules` );
 
@@ -426,7 +430,7 @@ async function boards( { pw, launch }, sites ) {
 			await go( 'dashboard' );
 		}
 		assert.equal( await tab.evaluate( () => bones ), 0, `${ label }: no skeleton for a fast answer` );
-		slow = 1500;
+		slow = 3000;
 		const boxes = () => tab.evaluate( () => Object.fromEntries( Object.entries( { title: '.mizzey-account__title', pills: '.mizzey-account-nav__links', member: '.mizzey-account-nav > :first-child' } ).map( ( [ key, query ] ) => {
 			const box = document.querySelector( query ).getBoundingClientRect();
 			return [ key, [ box.top + scrollY, box.height ].map( Math.round ) ];
@@ -434,7 +438,7 @@ async function boards( { pw, launch }, sites ) {
 		const top = ( query ) => tab.evaluate( ( q ) => { const box = document.querySelector( q ).getBoundingClientRect(); return { top: Math.round( box.top + scrollY ), left: Math.round( box.left ), width: Math.round( box.width ), height: Math.round( box.height ) }; }, query );
 		const still = await boxes();
 		await press( pill( 'edit-account' ) );
-		await tab.waitForSelector( '.mizzey-nav-skeleton--panel', { timeout: 1400 } );
+		await tab.waitForSelector( '.mizzey-nav-skeleton--panel', { timeout: 8000 } );
 		await tab.waitForTimeout( 300 );
 		assert.deepEqual( await boxes(), still, `${ label }: the head, the card and the pills stay where they are` );
 		assert.equal( await tab.locator( '.woocommerce-MyAccount-content' ).getAttribute( 'aria-busy' ), 'true', `${ label }: the panel is busy` );
@@ -451,7 +455,7 @@ async function boards( { pw, launch }, sites ) {
 
 		const two = ( await boxes() ).title[ 1 ];
 		await press( pill( 'edit-address' ) );
-		await tab.waitForSelector( '.mizzey-nav-skeleton--panel', { timeout: 1400 } );
+		await tab.waitForSelector( '.mizzey-nav-skeleton--panel', { timeout: 8000 } );
 		const card = await top( '.mizzey-nav-skeleton__address-card' );
 		await settle( 'edit-address' );
 		const landed = await top( '.mizzey-addresses__card' );
@@ -463,7 +467,7 @@ async function boards( { pw, launch }, sites ) {
 
 		// To the Overview the whole page shows its own shape.
 		await press( pill( 'dashboard' ) );
-		await tab.waitForSelector( '.mizzey-nav-skeleton .mizzey-nav-skeleton__hub', { timeout: 1400 } );
+		await tab.waitForSelector( '.mizzey-nav-skeleton .mizzey-nav-skeleton__hub', { timeout: 8000 } );
 		const bones = { member: await top( '.mizzey-nav-skeleton__hub-head .mizzey-nav-skeleton__member' ), pills: await top( '.mizzey-nav-skeleton__pills' ), grid: await top( '.mizzey-nav-skeleton__hub' ) };
 		await settle( 'dashboard' );
 		const now = { member: await top( '.mizzey-hub__head > :first-child' ), pills: await top( PILLS ), grid: await top( '.mizzey-hub__grid' ) };
@@ -472,7 +476,7 @@ async function boards( { pw, launch }, sites ) {
 
 		// Back to a section from there: its head, its links and its first card.
 		await press( pill( 'edit-address' ) );
-		await tab.waitForSelector( '.mizzey-nav-skeleton .mizzey-nav-skeleton__address-card', { timeout: 1400 } );
+		await tab.waitForSelector( '.mizzey-nav-skeleton .mizzey-nav-skeleton__address-card', { timeout: 8000 } );
 		const frame = { member: await top( '.mizzey-nav-skeleton__member' ), pills: await top( '.mizzey-nav-skeleton__pills' ), card: await top( '.mizzey-nav-skeleton__address-card' ) };
 		await settle( 'edit-address' );
 		const section = { member: await top( '.mizzey-account-nav > :first-child' ), pills: await top( '.mizzey-account-nav__links' ), card: await top( '.mizzey-addresses__card' ) };
@@ -480,6 +484,13 @@ async function boards( { pw, launch }, sites ) {
 		for ( const key of Object.keys( section ) ) assert.ok( Math.abs( frame[ key ].top - section[ key ].top ) <= 2, `${ label }: a section's ${ key } lands where its skeleton was (${ frame[ key ].top } and ${ section[ key ].top })` );
 		await press( pill( 'dashboard' ) );
 		await settle( 'dashboard' );
+
+		// The sign-in card's page, loaded and at rest: Chromium drops an address opened within milliseconds of a load.
+		const signedOut = async () => {
+			await tab.waitForSelector( '#sign-in-card', { timeout: 20000 } );
+			await tab.waitForLoadState();
+			await tab.waitForTimeout( 300 );
+		};
 
 		// Two quick presses: the last one wins.
 		slow = 400;
@@ -492,7 +503,7 @@ async function boards( { pw, launch }, sites ) {
 		slow = 0;
 		ended = true;
 		await press( pill( 'edit-address' ) );
-		await tab.waitForSelector( '#sign-in-card', { timeout: 8000 } );
+		await signedOut();
 		assert.notEqual( await tab.evaluate( () => window.booted ), booted, `${ label }: an ended session loads the page in full` );
 		// Chromium's own word about a cross-page transition cut short: early-taps.js answers it on the site (search.cjs).
 		assert.deepEqual( errors.filter( ( error ) => ! /Transition was aborted because of invalid state/.test( error ) ), [], `${ label }: no script error` );
@@ -506,10 +517,34 @@ async function boards( { pw, launch }, sites ) {
 			await tab.evaluate( make );
 			ended = true;
 			await tab.evaluate( () => window.dispatchEvent( new PageTransitionEvent( 'pageshow', { persisted: true } ) ) );
-			await tab.waitForSelector( '#sign-in-card', { timeout: 8000 } );
+			await signedOut();
 			assert.equal( await tab.locator( '[data-mizzey-profile]' ).count(), 0, `${ label }: ${ name } does not keep a private page on screen after the sign-in ended` );
 		}
-		console.log( `ok - ${ label }: skeletons, one pill, two presses and an ended session` );
+		// And from an address form, whose own script reads the book for the section's link.
+		ended = false;
+		await tab.goto( hrefOf( 'edit-address' ) );
+		await tab.waitForSelector( '.mizzey-addresses [data-address-nav]', { timeout: 20000 } );
+		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+		await tab.waitForTimeout( 400 );
+		await press( '.mizzey-addresses [data-address-nav]' );
+		await tab.waitForURL( /address_view=/ );
+		ended = true;
+		await press( pill( 'edit-address' ) );
+		await signedOut();
+		assert.equal( await tab.locator( '.mizzey-addresses' ).count(), 0, `${ label }: an address form does not keep the book on screen after the sign-in ended` );
+		// Another customer signed in, in another tab: their page loads in full, and nothing of the first one's stays.
+		ended = false;
+		await tab.goto( hrefOf( 'dashboard' ) );
+		await tab.waitForTimeout( 400 );
+		const first = await tab.evaluate( () => booted );
+		assert.equal( await tab.locator( '.mizzey-icon--bag ~ .mizzey-header__account-hint' ).textContent(), '3 on the way' );
+		who = 'salma';
+		await press( pill( 'edit-account' ) );
+		await tab.waitForFunction( () => 'salma@example.com' === document.querySelector( '.mizzey-header__account-email' )?.textContent, null, { timeout: 8000 } );
+		await tab.waitForFunction( () => window.booted );
+		assert.notEqual( await tab.evaluate( () => window.booted ), first, `${ label }: another customer's page is a page load` );
+		assert.equal( await tab.locator( '.mizzey-icon--bag ~ .mizzey-header__account-hint' ).count(), 0, `${ label }: the first customer's orders are not beside the second's address` );
+		console.log( `ok - ${ label }: skeletons, one pill, two presses, an ended session and another customer's` );
 		await browser.close();
 	}
 } )().catch( ( error ) => {

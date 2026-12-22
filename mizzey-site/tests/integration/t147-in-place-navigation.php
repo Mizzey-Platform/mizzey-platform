@@ -119,6 +119,7 @@ run(
 		$ask   = static fn ( array $headers ) => wp_remote_get( wc_get_account_endpoint_url( 'edit-account' ), array( 'cookies' => $mine, 'timeout' => 120, 'sslverify' => false, 'redirection' => 0, 'headers' => $headers + array( 'X-In-Place-Navigation' => 'navigate' ) ) );
 		$own   = $ask( array( 'Sec-Fetch-Site' => 'same-origin' ) );
 		$check( 200 === (int) wp_remote_retrieve_response_code( $own ) && str_contains( (string) wp_remote_retrieve_body( $own ), 'data-mizzey-profile' ), 'FR-025 the Profile section answers its own customer in place' );
+		$check( 1 === substr_count( (string) wp_remote_retrieve_body( $own ), '<main' ), 'and the page has one main landmark' );
 		$check( str_contains( implode( ',', (array) wp_remote_retrieve_header( $own, 'cache-control' ) ), 'no-store' ), 'FR-025 and is kept by no cache (no-store)' );
 		$other = $ask( array( 'Sec-Fetch-Site' => 'cross-site' ) );
 		$check( 403 === (int) wp_remote_retrieve_response_code( $other ) && ! str_contains( (string) wp_remote_retrieve_body( $other ), 'data-mizzey-profile' ), 'FR-025 and is refused to a page of another site' );

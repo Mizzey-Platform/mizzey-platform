@@ -249,7 +249,9 @@
             const answer = await fetch(target, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', signal });
             const next = parse(await answer.text());
             if (signal.aborted) { return; }
-            if (!answer.ok || !next) { throw new Error('Address view unavailable'); }
+            // Another page answered (the sign-in, once the session has ended): it loads in full, and nothing private stays.
+            if (answer.ok && !next) { location.assign(target); return; }
+            if (!next) { throw new Error('Address view unavailable'); }
             if (push) { history.pushState({ ...history.state, mizzeyAddresses: true }, '', target); }
             viewURL = target.href;
             show(next);

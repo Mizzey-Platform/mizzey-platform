@@ -60,8 +60,10 @@ export function parse( got, href ) {
 	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
 	const toolbar = ( page ) => !! page.getElementById( 'wpadminbar' );
 	const signedIn = ( classes = '' ) => !! config.cache?.private && words( classes ).includes( config.cache.private );
-	// Drawn for another state of the sign-in: a private page never stays on screen for what was typed in it (router.js, fail).
-	const state = toolbar( doc ) !== toolbar( document ) || signedIn( doc.body?.className ) !== signedIn( serverBody );
+	const who = ( page ) => config.cache?.who && page.querySelector( config.cache.who )?.textContent;
+	// Drawn for another sign-in, or for another customer's: a private page never stays on screen for what was typed in it
+	// (router.js, fail). A drawn 500 has no header and no body class, so it says nothing of the sign-in.
+	const state = 500 !== got.status && ( toolbar( doc ) !== toolbar( document ) || signedIn( doc.body?.className ) !== signedIn( serverBody ) || who( doc ) !== who( document ) );
 	if ( state || ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) ) {
 		throw Object.assign( new Error( 'not in place' ), { state } );
 	}
