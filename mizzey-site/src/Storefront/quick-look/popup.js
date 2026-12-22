@@ -6,7 +6,7 @@
  * in step with the card's, and says in the window what the page would say in a toast. Every word is the server's.
  */
 import { store } from '@wordpress/interactivity';
-import { magnify, outside, landed } from 'mizzey-site/quick-look-shared';
+import { outside, landed } from 'mizzey-site/quick-look-shared';
 
 // A product fetched while the mouse rested is shown only if it is this fresh, and once; every other opening asks.
 const FRESH = 10000;
@@ -119,7 +119,6 @@ function build() {
 	close.addEventListener( 'click', shut );
 	panel.append( close, make( 'div', 'mizzey-look__body' ) );
 	dialog.append( panel );
-	dialog.addEventListener( 'pointermove', ( e ) => magnify( e, dialog ), { passive: true } );
 	outside( dialog, panel, shut, ( card ) => open( card, data, false ) );
 	dialog.addEventListener( 'close', () => {
 		turn++;
