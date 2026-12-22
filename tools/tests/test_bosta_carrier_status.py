@@ -89,7 +89,13 @@ class WC_Order {
     public function get_meta($k, $single = true) { return $this->meta[$k] ?? ''; }
     public function update_meta_data($k, $v) { if (($this->meta[$k] ?? null) !== $v) { $this->meta[$k] = $v; $this->dirty[$k] = true; } }
     public function delete_meta_data($k) { if (isset($this->meta[$k])) { unset($this->meta[$k]); $this->dirty[$k] = true; } }
+    // As WooCommerce's order tables do: once the order is older than this second, changed meta saves the whole order.
     public function save_meta_data() {
+        $changed = $this->dirty !== [];
+        $this->write_meta();
+        if ($changed && $this->status === $this->loaded) { do_action('woocommerce_after_order_object_save', $this); }
+    }
+    private function write_meta() {
         foreach (array_keys($this->dirty) as $k) {
             if (isset($this->meta[$k])) { $GLOBALS['db'][$this->id]['meta'][$k] = $this->meta[$k]; } else { unset($GLOBALS['db'][$this->id]['meta'][$k]); }
         }
@@ -108,7 +114,7 @@ class WC_Order {
             if ($problem !== null) { $this->status = $this->loaded = $stored; $this->add_order_note($problem); }
             else { $GLOBALS['db'][$this->id]['status'] = $this->loaded = $this->status; $moved = true; }
         }
-        $this->save_meta_data();
+        $this->write_meta();
         do_action('woocommerce_after_order_object_save', $this);
         if ($moved) {
             $this->add_order_note(trim($this->why . ' Moved to ' . $this->status . '.'));

@@ -156,11 +156,18 @@ run(
 		$meta  = static fn ( \WC_Order $o, string $key ): string => (string) $o->get_meta( $key );
 		$noted = static fn ( int $id, string $text ): int => count( array_filter( wc_get_order_notes( array( 'order_id' => $id ) ), static fn ( $n ) => str_contains( $n->content, $text ) ) );
 		// Staff mark the order reviewed on its form, which also posts the status the form was opened with, or one they chose.
-		$review_form = static function ( int $id, string $choice = '' ) use ( $staff, $fresh ): string {
+		$told        = array();
+		$review_form = static function ( int $id, string $choice = '' ) use ( $staff, $fresh, &$told ): string {
+			global $wpdb;
 			wp_set_current_user( $staff );
+			// Staff come later than the courier: WooCommerce saves the whole order after a meta change only when its last
+			// save is older than this second.
+			$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}wc_orders SET date_updated_gmt = %s WHERE id = %d", gmdate( 'Y-m-d H:i:s', time() - 60 ), $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			wp_cache_flush();
 			$_POST = array( CarrierStatus::CLEAR => '1', CarrierStatus::CLEAR . '_nonce' => wp_create_nonce( CarrierStatus::CLEAR ), 'order_status' => 'wc-' . ( '' === $choice ? $fresh( $id )->get_status() : $choice ) );
 			CarrierStatus::reviewed( $id );
 			TransitionGuard::screen( $id );
+			$told = (array) ( get_transient( 'mizzey_order_notices_' . $staff ) ?: array() );
 			delete_transient( 'mizzey_order_notices_' . $staff );
 			$posted = (string) $_POST['order_status'];
 			$_POST  = array();
@@ -194,7 +201,7 @@ run(
 			$check( 1 === substr_count( $meta( $o, CarrierStatus::REVIEW ), 'has since reported 45, Delivered. It applies when you mark this reviewed.' ) && 1 === $noted( $id, 'has since reported 45' ), "AC-4 ({$method}) the review and one note name the held delivery, once however often it is sent or saved" );
 			$posted = $review_form( $id );
 			$o      = $fresh( $id );
-			$check( $o->has_status( $end ) && 'wc-' . $end === $posted && '' === $meta( $o, CarrierStatus::REVIEW ) && '' === $meta( $o, CarrierStatus::HELD ) && 'bosta:45' === $meta( $o, CarrierStatus::APPLIED ) && $amount( $o ) === $meta( $o, CodReconciliation::COLLECTED ), "AC-4, AC-6 ({$method}) marked reviewed: the held delivery applies on that save, and the form's status follows it (" . $o->get_status() . ', ' . $posted . ')' );
+			$check( $o->has_status( $end ) && 'wc-' . $end === $posted && array() === $told && '' === $meta( $o, CarrierStatus::REVIEW ) && '' === $meta( $o, CarrierStatus::HELD ) && 'bosta:45' === $meta( $o, CarrierStatus::APPLIED ) && $amount( $o ) === $meta( $o, CodReconciliation::COLLECTED ), "AC-4, AC-6 ({$method}) marked reviewed: the held delivery applies on that save, and the form's status follows it (" . $o->get_status() . ', ' . $posted . ')' );
 		}
 		// A second failed attempt, after staff cleared the first.
 		$again = $make( 'fixture_card', StatusModel::SHIPPED );

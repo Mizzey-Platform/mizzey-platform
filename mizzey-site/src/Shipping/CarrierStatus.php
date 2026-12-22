@@ -639,7 +639,14 @@ final class CarrierStatus
         $order->delete_meta_data(self::REVIEW);
         $order->delete_meta_data(self::REVIEW_CODES);
         $order->delete_meta_data(self::HELD);
-        $order->save_meta_data();
+        // WooCommerce saves the whole order after a meta change: apply() must not take the held delivery there, before
+        // release() applies it and the form's status follows it.
+        self::$applying = true;
+        try {
+            $order->save_meta_data();
+        } finally {
+            self::$applying = false;
+        }
         $user = wp_get_current_user();
         $order->add_order_note(sprintf(__('Carrier status marked reviewed by %s.', 'mizzey-site'), $user->exists() ? $user->user_login : '-'), 0, false);
         foreach ($held === null ? [] : self::carriers() as $carrier) {
