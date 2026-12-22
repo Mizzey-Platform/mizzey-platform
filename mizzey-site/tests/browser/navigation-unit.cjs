@@ -429,7 +429,7 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 async function swapModule( { document = {}, parsed = null, listen = () => {} } = {} ) {
 	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
-		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen,
+		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
 		matchMedia: () => ( { matches: true } ),
 		DOMParser: class { parseFromString() { return parsed; } },
 	} );
