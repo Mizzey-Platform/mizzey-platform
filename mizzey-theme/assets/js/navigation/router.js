@@ -65,14 +65,17 @@ const until = ( promise, signal ) => new Promise( ( resolve, reject ) => {
 	signal.aborted && aborted();
 } );
 
-const cancel = () => {
-	++token;
-	request?.abort();
+const idle = () => {
 	request = null;
 	loading = '';
 	html.dataset.navigationState = 'ready';
 	press( null );
 	removeEventListener( 'beforeunload', cancel );
+};
+const cancel = () => {
+	++token;
+	request?.abort();
+	idle();
 };
 
 const saveScroll = () => {
@@ -142,11 +145,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	const end = () => {
 		clearTimeout( timer );
 		if ( mine === token ) {
-			loading = '';
-			html.dataset.navigationState = 'ready';
-			press( null );
-			removeEventListener( 'beforeunload', cancel );
-			request = null;
+			idle();
 			progress?.done();
 		}
 	};
