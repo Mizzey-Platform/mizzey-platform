@@ -31,6 +31,7 @@ use MizzeySite\Accounts\PasswordResetForm;
 use MizzeySite\Accounts\PasswordRules;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Accounts\SignInLink;
+use MizzeySite\Security\Turnstile;
 
 use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
@@ -64,7 +65,8 @@ function current_mode(): string
 
 /**
  * The sign-in link view's state, as mizzey-site answered the request (LinkRequestForm): 'request', 'retry' (the form
- * expired), 'invalid' (not an email), 'busy' (the store's email cap refused it) or 'sent' (with the address once). This only prints the matching notice.
+ * expired), 'refused' (the bot check said no), 'invalid' (not an email), 'busy' (the store's email cap refused it) or 'sent'
+ * (with the address once). This only prints the matching notice.
  *
  * @return array{state: string, email: string}
  */
@@ -77,6 +79,9 @@ function link_request(): array
     // An invalid address is shown under its field only (the owner's ruling of 7 December 2026: no error summary).
     if ('retry' === $answer['state']) {
         wc_add_notice(esc_html(LinkRequestForm::retryMessage()), 'error');
+    }
+    if ('refused' === $answer['state']) {
+        wc_add_notice(esc_html__('Please try again.', 'mizzey-site'), 'error');
     }
     // The store's email cap refused the link (spec 070 FR-004): nothing is on its way, so nothing is called sent.
     if ('busy' === $answer['state']) {
@@ -1231,7 +1236,7 @@ function assets(): void
     // The terms popup's style comes after the card's, so its press and motion rules win where both style a button.
     policies_assets(['mizzey-account']);
     wp_enqueue_style('mizzey-policies');
-    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter', 'mizzey-theme/policies'], is_file($js) ? (string) filemtime($js) : false);
+    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter', 'mizzey-theme/policies', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])], is_file($js) ? (string) filemtime($js) : false);
     wp_enqueue_script_module('mizzey-theme/account');
     // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
     // and signed out, since the code step answers in place and can bring the step in without a page load.

@@ -11,6 +11,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const os = require( 'node:os' );
+const { answer } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const checks = [];
 const check = ( ok, what ) => checks.push( { ok: !! ok, what } );
@@ -32,7 +33,7 @@ function playwright() {
 ( async () => {
 	const pw = playwright();
 	if ( ! pw ) {
-		console.log( JSON.stringify( { skipped: plan.engine + ' is not installed' } ) );
+		answer( { skipped: plan.engine + ' is not installed' } );
 		return;
 	}
 	const who = plan.signIn ? 'signed in with the toolbar' : 'a guest';
@@ -135,5 +136,5 @@ function playwright() {
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks } ) );
-} )();
+	answer( { checks } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ] } ) );

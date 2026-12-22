@@ -107,11 +107,16 @@ def source_level(ids: dict) -> int | None:
     return None if last == "null" else int(last)
 
 
+# A part of this run in each buyer's phone and email: the store refuses a fourth open cash order on one phone or email
+# (specs/070, FR-007), so a run must not add to the orders an earlier run left.
+RUN = int(time.time()) % 100000
+
+
 def address(n: int) -> dict:
     # The Egyptian address the checkout asks for (specs/050): governorate code, city, district, kind of place.
     return {"first_name": "Load", "last_name": f"Buyer {n:02d}", "address_1": f"{n} Tahrir Street", "city": "Cairo",
-            "state": "EG-01", "postcode": "", "country": "EG", "email": f"load-buyer-{n:02d}@example.invalid",
-            "phone": f"0100000{n:04d}", "mizzey/district": "Downtown", "mizzey/place": "villa",
+            "state": "EG-01", "postcode": "", "country": "EG", "email": f"load-buyer-{RUN:05d}-{n:02d}@example.invalid",
+            "phone": f"010{RUN:05d}{n:03d}", "mizzey/district": "Downtown", "mizzey/place": "villa",
             "mizzey/building": str(n)}
 
 

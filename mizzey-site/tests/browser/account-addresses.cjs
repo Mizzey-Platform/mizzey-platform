@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const os = require('node:os');
 const { loadPlaywright } = require('./_theme-preview.cjs');
+const { answer } = require( './_answer.cjs' );
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const root = '.mizzey-addresses';
 const form = `${root} form.mizzey-addresses__form`;
@@ -403,5 +404,5 @@ async function noScript(browser, entry) {
             }
         } finally { await browser.close(); }
     }
-    console.log(JSON.stringify({ ok: true, rows }));
-})().catch((error) => { console.log(JSON.stringify({ ok: false, error: error.stack })); process.exitCode = 1; });
+    answer({ ok: true, rows });
+})().catch((error) => answer({ ok: false, error: error.stack }, 1));

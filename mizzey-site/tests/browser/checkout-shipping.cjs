@@ -7,6 +7,7 @@
 const fs = require( 'node:fs' );
 const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { say, fail } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const { pw, launch } = loadPlaywright();
 
@@ -169,5 +170,5 @@ async function exercise( browser, lang, width ) {
 			await browser.close();
 		}
 	}
-	console.log( passed + ' combinations passed' );
-} )().catch( ( e ) => { console.error( e ); process.exitCode = 1; } );
+	say( passed + ' combinations passed' );
+} )().catch( fail );

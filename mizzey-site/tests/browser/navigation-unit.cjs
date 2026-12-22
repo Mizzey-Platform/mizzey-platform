@@ -256,6 +256,20 @@ test( 'scroll positions are saved on the history entry before leaving the docume
 	assert.equal( f.history.state.navigationScroll, 420 );
 } );
 
+test( 'a page left before its scroll event came still keeps the place', async ( t ) => {
+	const f = await fixture( { scroll: 0 } ); t.after( f.cleanup );
+	f.sandbox.scrollY = 400;
+	f.event( 'pagehide' );
+	assert.equal( f.history.state.navigationScroll, 400 );
+} );
+
+test( 'a page loaded again stands where it was left at once, before its quiet refresh', async ( t ) => {
+	const f = await fixture( { state: { navigationKey: 'product', wpInteractivityId: 'session', navigationScroll: 420 } } ); t.after( f.cleanup );
+	assert.equal( f.sandbox.scrollY, 420 );
+	f.event( 'pagehide' );
+	assert.equal( f.history.state.navigationScroll, 420, 'left again at once, the place is kept' );
+} );
+
 test( 'actions show delayed progress even when their address is in memory', async ( t ) => {
 	const f = await fixture( { realProgress: true } ); t.after( f.cleanup );
 	f.router.ready = () => true;
@@ -415,7 +429,7 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 async function swapModule( { document = {}, parsed = null, listen = () => {} } = {} ) {
 	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
-		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen,
+		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
 		matchMedia: () => ( { matches: true } ),
 		DOMParser: class { parseFromString() { return parsed; } },
 	} );

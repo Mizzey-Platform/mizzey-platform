@@ -17,6 +17,7 @@ const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -461,6 +462,9 @@ async function resumes( browser ) {
 		for ( let i = 1; i <= 10; i++ ) {
 			await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [ { x: x + way * 22 * i, y } ] } );
 		}
+		// The finger rests before it lifts: released while moving, this made-up finger leaves any snapping row between two
+		// slides, with the hero's script off as well.
+		await sleep( 200 );
 		await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } );
 		await cdp.detach();
 	} else {
@@ -886,7 +890,7 @@ async function progress( browser ) {
 ( async () => {
 	const found = playwright();
 	if ( ! found ) {
-		console.log( JSON.stringify( { skipped: `no Playwright ${ engine } is installed` } ) );
+		answer( { skipped: `no Playwright ${ engine } is installed` } );
 		return;
 	}
 	const { pw, launch } = found;
@@ -908,7 +912,7 @@ async function progress( browser ) {
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks } ) );
+	answer( { checks } );
 } )().catch( ( error ) => {
-	console.log( JSON.stringify( { error: String( error.stack || error ) } ) );
+	answer( { error: String( error.stack || error ) } );
 } );

@@ -29,8 +29,9 @@ use WP_User;
  *
  * Every refusal of the credentials, an unknown email, a wrong password or CoreX's lock, gets one notice under the code
  * WordPress keeps the typed email for (`incorrect_password`), so none says whether the account exists (AC-3, FR-006).
- * The lock names the real remaining wait when CoreX can tell it, else "Try again later" (open design gap 4). A shopper
- * who signs in here is sent to My Account instead of the back office (AC-7, open design gap 6). The language switch is
+ * The lock names the real remaining wait when CoreX can tell it, else "Try again later" (open design gap 4). A shopper's
+ * right password gets that same notice and no session, so this door cannot be used to test shoppers' passwords (AC-7,
+ * specs/070 FR-001); the notice tells everyone where customers sign in. The language switch is
  * WordPress's own `wp_lang` choice, never read from the typed address (FR-003).
  *
  * Register ids: NFR-05, AUTH-15, ADM-131. See specs/078-staff-sign-in-as-drawn.
@@ -76,7 +77,9 @@ final class StaffDoor
     {
         add_action('login_init', [self::class, 'init']);
         add_action('login_init', [self::class, 'speak'], 10, 1);
-        add_filter('login_redirect', [self::class, 'entrance'], 20, 3);
+        // wp-login is the staff door only (spec 070 FR-001): shoppers sign in and reset on My Account, behind the check.
+        add_filter('authenticate', [self::class, 'wrongDoor'], 30, 1);
+        add_filter('send_retrieve_password_email', [self::class, 'staffLetter'], 10, 3);
         StaffChallenge::register();
         StaffReset::register();
     }
@@ -240,7 +243,7 @@ final class StaffDoor
             return ['locked', new WP_Error('incorrect_password', self::lockWords($wait))];
         }
         if (in_array($code, self::REFUSED, true)) {
-            return ['wrong', new WP_Error('incorrect_password', __('Those details do not match. Check both and try again.', 'mizzey-site'))];
+            return ['wrong', new WP_Error('incorrect_password', self::wrongWords(self::account()))];
         }
         if ('loggedout' === $code) {
             return ['signed-out', new WP_Error('loggedout', __('You are signed out. See you next shift.', 'mizzey-site'), 'message')];
@@ -253,6 +256,18 @@ final class StaffDoor
         }
 
         return [$errors->has_errors() ? 'notice' : '', $errors];
+    }
+
+    /** The one sentence for every refused password, My Account as a link; the page's name alone when there is no such page. */
+    public static function wrongWords(string $account): string
+    {
+        $page = esc_html__('My Account', 'mizzey-site');
+
+        return sprintf(
+            /* translators: %s: My Account, a link to the shoppers' sign-in. */
+            esc_html__('Those details do not match. Customers sign in from %s.', 'mizzey-site'),
+            '' === $account ? $page : sprintf('<a href="%s">%s</a>', esc_url($account), $page),
+        );
     }
 
     /** The lock notice: the wait rounded up to the whole minute, or "later" when it cannot be read. */
@@ -304,14 +319,15 @@ final class StaffDoor
             . '<h2 class="mizzey-staff-head__title">' . esc_html__('Staff door', 'mizzey-site') . '</h2>' . $intro . '</div>' . $message;
     }
 
-    /** WordPress's error or message text, drawn as the state's notice; another error keeps its own words and links. */
+    /** WordPress's error or message text, drawn as the state's notice; a refused password and any other error keep their links. */
     public static function shown(string $html): string
     {
         if ('' === self::$state) {
             return $html;
         }
-        if ('notice' === self::$state) {
-            return self::box('notice', trim((string) preg_replace('#<br\s*/?>\s*$#i', '', trim($html))));
+        if (in_array(self::$state, ['notice', 'wrong'], true)) {
+            // WordPress hands a single error over in a <p> of its own; the notice's words are a paragraph already.
+            return self::box(self::$state, (string) preg_replace('#^\s*<p>((?:(?!</?p\b).)*)</p>\s*$#is', '$1', $html));
         }
 
         return self::notice(self::$state, wp_strip_all_tags($html));
@@ -389,7 +405,7 @@ final class StaffDoor
     public static function footer(): void
     {
         $typed = '' !== self::$kept ? self::$kept : self::$typed;
-        echo self::aside($typed, 'locked' === self::$state ? (self::$wait ?? -1) : null, self::account(), self::logo(), self::$kept); // phpcs:ignore WordPress.Security.EscapeOutput
+        echo self::aside($typed, 'locked' === self::$state ? (self::$wait ?? -1) : null, self::logo(), self::$kept); // phpcs:ignore WordPress.Security.EscapeOutput
     }
 
     /**
@@ -397,7 +413,7 @@ final class StaffDoor
      * email only (never a name from an account), and the reader shows the lock's wait. A wait of -1 is a lock whose
      * time cannot be read. The data the script needs rides on the picture.
      */
-    public static function aside(string $typed, ?int $wait, string $account, string $logo, string $keep = ''): string
+    public static function aside(string $typed, ?int $wait, string $logo, string $keep = ''): string
     {
         $initials = self::initials($typed);
         $locked = null !== $wait;
@@ -414,8 +430,6 @@ final class StaffDoor
             'nobody' => _x('Your name', 'staff keycard', 'mizzey-site'),
             'show' => _x('Show', 'password', 'mizzey-site'),
             'hide' => _x('Hide', 'password', 'mizzey-site'),
-            'entrance' => __('This entrance is for the Mizzey team. We are taking you to your account.', 'mizzey-site'),
-            'account' => $account,
             'placeholder' => 'name@mizzey.com',
             'ready' => __('Staff only', 'mizzey-site'),
             'welcome' => __('Welcome in', 'mizzey-site'),
@@ -459,31 +473,49 @@ final class StaffDoor
     }
 
     /**
-     * Where a successful sign-in goes: a shopper bound for the back office lands on My Account (the wrong entrance);
-     * staff, and any other requested page, keep WordPress's way.
+     * A shopper's right password at wp-login gives no session (spec 070 FR-001), and answers as a wrong one: this door
+     * has no bot check, so a difference would let anyone test stolen passwords here. It runs after WordPress has
+     * checked the password (20) and returns WordPress's own wrong-password code, so the later filters, the events, the
+     * activity log and CoreX's count of failures cannot tell the two apart. WooCommerce's own sign-in, application
+     * passwords and WP-CLI never reach wp-login.php and are left alone.
      */
-    public static function entrance(mixed $redirect, mixed $requested = '', mixed $user = null): mixed
+    public static function wrongDoor(mixed $user): mixed
     {
-        $user ??= $requested;
-        if (! $user instanceof WP_User || ! is_string($redirect)) {
-            return $redirect;
-        }
-        // The same staff test as the activity log (StaffActivityLog::isStaff).
-        if (user_can($user, 'edit_posts') || user_can($user, 'manage_woocommerce') || user_can($user, 'edit_shop_orders')) {
-            return $redirect;
-        }
-        $path = (string) preg_replace('#^https?://[^/]+#i', '', $redirect);
-        $admin = (string) preg_replace('#^https?://[^/]+#i', '', admin_url());
-        if (! str_starts_with($path, $admin) && ! str_starts_with($redirect, admin_url())) {
-            return $redirect;
+        if (! $user instanceof WP_User || 'wp-login.php' !== ($GLOBALS['pagenow'] ?? '') || ! did_action('login_init')
+            || StaffReset::staff($user)) {
+            return $user;
         }
 
-        return self::account() ?: $redirect;
+        return new WP_Error('incorrect_password', self::wrongWords(self::account()));
     }
 
+    /**
+     * wp-login's lost password sends its letter to staff only (spec 070 FR-001); a shopper's address gets the same
+     * "check your email" screen and no letter, so the screen tells no one which addresses are shoppers. Shoppers reset
+     * on My Account, behind the check.
+     */
+    public static function staffLetter(mixed $send, mixed $login = '', mixed $user = null): mixed
+    {
+        if (! $send || 'wp-login.php' !== ($GLOBALS['pagenow'] ?? '') || ! $user instanceof WP_User) {
+            return $send;
+        }
+
+        return StaffReset::staff($user);
+    }
+
+    /**
+     * My Account in the language the door speaks. WPML's own current language is English at the Arabic door's address
+     * (see speak()), so the page and its address are asked for by language.
+     */
     private static function account(): string
     {
-        return function_exists('wc_get_page_permalink') ? (string) wc_get_page_permalink('myaccount') : '';
+        $page = function_exists('wc_get_page_id') ? (int) wc_get_page_id('myaccount') : 0;
+        if ($page <= 0) {
+            return '';
+        }
+        $language = str_starts_with((string) determine_locale(), 'ar') ? 'ar' : 'en';
+
+        return (string) apply_filters('wpml_permalink', (string) get_permalink((int) apply_filters('wpml_object_id', $page, 'page', true, $language)), $language);
     }
 
     /** The logo for the Indigo footer, as the footer block names it, or an empty string (the name stands in). */

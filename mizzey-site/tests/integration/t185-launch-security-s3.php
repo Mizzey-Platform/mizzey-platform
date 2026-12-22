@@ -81,7 +81,7 @@ run(
 					}
 				}
 				if ( RefusalLog::ready() ) {
-					foreach ( array( 'sign_in_network', EmailCap::LIMIT, EmailCap::SIGNUP ) as $name ) {
+					foreach ( array( 'sign_in_network', 'sign_in_network_locked', EmailCap::LIMIT, EmailCap::SIGNUP ) as $name ) {
 						$wpdb->delete( RefusalLog::table(), array( 'limit_name' => $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 					}
 				}

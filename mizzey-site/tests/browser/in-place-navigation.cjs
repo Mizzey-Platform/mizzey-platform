@@ -21,6 +21,7 @@ const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -185,7 +186,9 @@ async function open( browser, options = {}, init = null ) {
 	page.on( 'domcontentloaded', () => {
 		loads.count++;
 	} );
-	page.on( 'pageerror', ( error ) => check( false, 'no script error at ' + page.url() + ': ' + String( error.stack || error.message ).slice( 0, 1500 ) + ' scripts: ' + failedScripts.slice( -4 ).join( '; ' ) ) );
+	// WebKit reports a ResizeObserver whose answer changed a size again as an error; the browser only carries that change
+	// to the next frame, and no script stops. Every other error fails.
+	page.on( 'pageerror', ( error ) => /^ResizeObserver loop/.test( String( error.message ) ) || check( false, 'no script error at ' + page.url() + ': ' + String( error.stack || error.message ).slice( 0, 1500 ) + ' scripts: ' + failedScripts.slice( -4 ).join( '; ' ) ) );
 	await page.goto( plan.home, { waitUntil: 'load', timeout: 60000 } );
 	await page.waitForFunction( () => document.documentElement.dataset.navigationState === 'ready', null, { timeout: 15000 } ).catch( () => {} );
 	await page.evaluate( () => {
@@ -301,7 +304,7 @@ const now = ( page ) =>
 ( async () => {
 	const found = playwright();
 	if ( ! found ) {
-		console.log( JSON.stringify( { skipped: engine + ' is not installed' } ) );
+		answer( { skipped: engine + ' is not installed' } );
 		return;
 	}
 	const { pw, launch } = found;
@@ -1013,5 +1016,5 @@ const now = ( page ) =>
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks } ) );
-} )();
+	answer( { checks } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ] } ) );
