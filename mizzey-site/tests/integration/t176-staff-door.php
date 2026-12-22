@@ -192,6 +192,30 @@ run(
 		$back  = '' !== $to_en ? two_factor_http( 'GET', $to_en, array(), $ar_door['cookies'] ) : array( 'status' => 0, 'body' => '' );
 		$check( 200 === $back['status'] && false !== strpos( $back['body'], 'Staff entrance' ) && false === strpos( $back['body'], 'dir="rtl"' ), "U1 the Arabic door's language link comes back to the English door ($to_en)" );
 
+		// ---- The address is private: no shopper's page and no redirect gives it (specs/070, PrivateDoor) ------------
+		list( $shopper ) = $make( 'customer', false );
+		$signed          = array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $shopper->ID, time() + HOUR_IN_SECONDS, 'logged_in' ) ) ) );
+		foreach ( array( 'a guest' => array(), 'a customer' => $signed ) as $who => $cookies ) {
+			foreach ( array( home_url( '/' ), $account( 'en' ), $account( 'ar' ) ) as $page ) {
+				$seen = two_factor_http( 'GET', $page, array(), $cookies );
+				$check( 200 === $seen['status'] && '' !== $seen['body'] && false === strpos( $seen['body'], 'corex-login' ), "FR-001 $who's page never carries the staff address ($page)" );
+			}
+			foreach ( array( '/wp-admin/', '/wp-admin/options.php', '/wp-admin/options.php?x=wp-login.php', '/shop?x=wp-login.php', '/index.php?x=wp-login.php' ) as $path ) {
+				$sent = two_factor_http( 'GET', home_url( $path ), array(), $cookies );
+				$check( $sent['status'] > 0 && false === strpos( $sent['location'] . $sent['body'], 'corex-login' ), "FR-001 $who who asks for $path is never sent to the staff address ({$sent['status']} {$sent['location']})" );
+				$next = '' === $sent['location'] ? array( 'location' => '' ) : two_factor_http( 'GET', $sent['location'], array(), $cookies );
+				$check( '' === $next['location'] || $next['location'] !== $sent['location'], "FR-001 $who who asks for $path is not sent round ({$next['location']})" );
+			}
+		}
+		// Signing in with the staff page asked for in the address, as anyone with an account can.
+		list( $asker, $asker_pass ) = $make( 'customer', false );
+		$form   = two_factor_http( 'GET', add_query_arg( 'redirect_to', '/wp-login.php', $account( 'en' ) ) );
+		$landed = two_factor_http( 'POST', $account( 'en' ), array( 'username' => $asker->user_email, 'password' => $asker_pass, 'login' => 'Log in', 'redirect' => '/wp-login.php', 'woocommerce-login-nonce' => two_factor_field( $form['body'], 'woocommerce-login-nonce' ) ), $form['cookies'] );
+		$check( 302 === $landed['status'] && false === strpos( $landed['location'], 'corex-login' ) && false !== strpos( $landed['location'], 'my-account' ), "FR-001 a customer who signs in on the way to wp-login.php lands on My Account ({$landed['status']} {$landed['location']})" );
+		// A reset letter's page in the reader's language, whatever the sender's.
+		$letter = \MizzeySite\Security\PrivateDoor::letterLink( home_url( '/corex-login/?action=rp&key=K3y&login=x' ), $asker, 'ar' );
+		$check( 0 === strpos( $letter, $account( 'ar' ) ) && false !== strpos( $letter, 'key=K3y&id=' . $asker->ID ) && 200 === two_factor_http( 'GET', two_factor_http( 'GET', $letter )['location'] ?: $letter )['status'], "FR-001 an Arabic customer's reset link is the Arabic My Account's ($letter)" );
+
 		// ---- AC-3: one notice for every refusal, no account named ------------------------------------------------
 		list( $manager, $manager_pass ) = $make( 'shop_manager', true );
 		$unknown                        = 'nobody-' . wp_generate_password( 8, false ) . '@example.com';

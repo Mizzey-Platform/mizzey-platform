@@ -22,6 +22,7 @@ namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Catalogue\Collections;
 use MizzeySite\I18n\LanguagesCheck;
+use MizzeySite\Storefront\PictureTurn;
 use MizzeySite\Storefront\Promotions;
 use MizzeySite\Storefront\TermContent;
 use MizzeySite\Storefront\TermPages;
@@ -393,7 +394,7 @@ run(
 		} );
 
 		// ---- D: the brand's picture ----------------------------------------------------------------------------------------------
-		$part( 'D', static function () use ( $s, $check, $tag, $get, $url, $brand, $wide, $plain, $coll, $art, $in, $link ): void {
+		$part( 'D', static function () use ( $s, $check, $tag, $get, $url, $brand, $wide, $plain, $coll, $art, $in, $link, $admin, $full ): void {
 			$of     = static fn ( string $html ): array => t136_find( $html, '//section[' . t136_class( 'mizzey-term--brand' ) . ']/*[' . t136_class( 'mizzey-term__picture' ) . ']' );
 			$before = $get( $url['plain']['en'] );
 			$check( array() === $of( $before ) && ! str_contains( $before, 'has-picture' ), 'D SSC-05 a brand with no picture: its card as it was' );
@@ -406,6 +407,34 @@ run(
 			$check( 1 === count( $got ) && 'span' === $got[0]->nodeName && 1 === count( $img ) && '' === $img[0]->getAttribute( 'alt' ) && (int) $img[0]->getAttribute( 'width' ) > 0 && 'lazy' !== $img[0]->getAttribute( 'loading' ), 'D SSC-05 US-03-09 the brand\'s Banner picture shows inside its card; with no link it only decorates' );
 			$got = $of( $get( $url['brand']['ar'] ) );
 			$check( 1 === count( $got ), 'D SSC-12 the Arabic brand shows the shared picture' );
+			// A picture with writing in it, ticked by staff on the picture, is the one that never turns in Arabic.
+			$art  = (int) get_term_meta( $brand['en'], TermContent::BANNER, true );
+			$kept = static fn (): array => array_map( static fn ( string $l ): bool => str_contains( $get( $url['brand'][ $l ] ), PictureTurn::KEPT ), array( 'en', 'ar' ) );
+			$form = apply_filters( 'attachment_fields_to_edit', array(), get_post( $art ) );
+			$check( array( false, false ) === $kept() && str_contains( $form['mizzey_as_is']['html'] ?? '', "attachments[{$art}][mizzey_as_is]" ) && ! str_contains( $form['mizzey_as_is']['html'], 'checked' ), 'D SSC-12 a picture turns in Arabic unless staff say it has writing; the tick is beside the picture' );
+			$tick  = static function ( string $value, int $by ) use ( $art ): void {
+				wp_set_current_user( $by );
+				apply_filters( 'attachment_fields_to_save', array( 'ID' => $art ), array( 'mizzey_as_is' => $value ) );
+				wp_set_current_user( 0 );
+			};
+			// The three banners drawn from blocks, each with this picture: which of them are marked.
+			$drawn = static function () use ( $full, $art ): array {
+				$marked = array();
+				foreach ( array( 'mizzey/promo-strip' => array( 'imageId' => $art ) + $full, 'mizzey/offer-banner' => array( 'imageId' => $art, 'heading' => 'Offer', 'ctaLabel' => 'Go', 'ctaUrl' => home_url( '/shop/' ) ), 'mizzey/hero' => array( 'slides' => array( array( 'imageId' => $art, 'title' => 'Hero', 'ctaLabel' => 'Go', 'ctaUrl' => home_url( '/shop/' ) ) ) ) ) as $name => $attrs ) {
+					$img      = t136_find( render_block( array( 'blockName' => $name, 'attrs' => $attrs, 'innerBlocks' => array(), 'innerHTML' => '', 'innerContent' => array() ) ), '//img' );
+					$marked[] = $img ? str_contains( $img[0]->getAttribute( 'class' ), PictureTurn::KEPT ) : null;
+				}
+				return $marked;
+			};
+			$check( array( false, false, false ) === $drawn(), 'D SSC-09 the strip, the offer and the hero print the picture unmarked: it turns' );
+			$tick( '1', 0 );
+			$check( array( false, false ) === $kept(), 'D SSC-12 only someone who may edit the picture can tick it' );
+			$tick( '1', $admin );
+			$check( array( true, true ) === $kept(), 'D SSC-12 ticked, the brand\'s picture is marked to stay as it is' );
+			$check( array( true, true, true ) === $drawn(), 'D SSC-09 ticked, so are the strip\'s, the offer\'s and the hero\'s' );
+			$check( true === ( rest_do_request( '/wp/v2/media/' . $art )->get_data()['mizzey_as_is'] ?? null ), 'D the editor is told, so its drawing does not turn it either' );
+			$tick( '0', $admin );
+			$check( array( false, false ) === $kept(), 'D SSC-12 unticked, it turns again' );
 			$a = $of( $get( $url['wide']['en'] ) );
 			$check( 1 === count( $a ) && 'a' === $a[0]->nodeName && home_url( '/shop/' ) === $a[0]->getAttribute( 'href' ) && str_contains( $a[0]->getAttribute( 'aria-label' ) . $a[0]->textContent, "{$tag} Laboratoire" ), 'D with its Banner link, the picture is the link, named for who cannot see it (' . ( $a ? $a[0]->getAttribute( 'aria-label' ) : 'none' ) . ')' );
 			update_term_meta( $wide['en'], TermContent::BANNER_ALT, "{$tag} an arch & a bench" );
