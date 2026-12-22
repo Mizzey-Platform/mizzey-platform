@@ -169,7 +169,7 @@ navigation.push( ( nav ) => nav.register( 'listing', {
 		const ask = counter( signal );
 		root.classList.add( 'is-enhanced' );
 		const expanded = restore && restore.base === root.dataset.base ? restore.open : {};
-		if ( restore?.base === root.dataset.base ) {
+		if ( restore && restore.base === root.dataset.base ) {
 			root.querySelectorAll( 'details[data-group]' ).forEach( ( group ) => {
 				if ( group.dataset.group in expanded ) { group.open = expanded[ group.dataset.group ]; }
 			} );
