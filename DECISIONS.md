@@ -2711,3 +2711,15 @@ change no fee, stage or date.
 | Busy words in Arabic | Spelled "جاري" (never with tanween) across the store |
 | Emails with pictures blocked (spec 077, #680) | Emails keep their drawn layout when pictures are blocked: fixed picture sizes and alt text, and no lazy loading in email |
 | Page changes for staff (spec 071, #674) | The in-place router runs for staff with the WordPress toolbar showing. This reverses the earlier exclusion of that case |
+
+## 2026-12-22 - D-48: a Change Request the owner releases may be built before its paperwork
+
+**Status: approved by the owner on 22 December 2026.** It amends M-1 of the
+constitution (version 2.1.0). It adds no register row and changes no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| May a Change Request be built before the client agrees to it? | Only when the owner releases it, at his own risk, by listing its spec under `change_requests` in `docs/scope/open-items.json` with `client_confirmed: false` |
+| How is it recorded? | Its pull request is `change-request`, cites no register row and never passes as contracted work. It cannot list itself |
+| What does the client owe? | Nothing. It is not delivered or charged until it is agreed in writing under MS-CHG-2026-028 |
+| First entry | Save for later (spec 076), released on 21 December 2026 (D-46) |
