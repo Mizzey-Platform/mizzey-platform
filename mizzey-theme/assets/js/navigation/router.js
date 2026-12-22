@@ -76,6 +76,8 @@ const cancel = () => {
 
 const saveScroll = () => {
 	clearTimeout( scrolling );
+	// Read here, not from the scroll event: a page left before its next frame never sends it.
+	if ( ! loading ) { lastScroll = scrollY; }
 	if ( key !== shownKey ) { return; }
 	positions.set( key, lastScroll );
 	if ( history.state?.navigationKey === key ) {
@@ -230,7 +232,7 @@ if ( api && mainOf( document ) ) {
 	history.scrollRestoration = 'manual';
 	history.replaceState( { ...history.state, navigationKey: key }, '' );
 	addEventListener( 'scroll', () => {
-		if ( ! loading ) { lastScroll = scrollY; clearTimeout( scrolling ); scrolling = setTimeout( saveScroll, 150 ); }
+		if ( ! loading ) { clearTimeout( scrolling ); scrolling = setTimeout( saveScroll, 150 ); }
 	}, { passive: true } );
 	addEventListener( 'pagehide', saveScroll );
 	document.addEventListener( 'click', ( event ) => {
