@@ -18,6 +18,9 @@
  */
 const SELECTOR = '[data-mizzey-wishlist]';
 const RELOADED = 'mizzey-wishlist-reloaded';
+// The page's one queue of cart changes (the product card's and the buy box's view.js): each answer is read before the
+// next request goes, so the counts come back in the order they were made.
+const inTurn = ( job ) => ( document.mizzeySaves = ( document.mizzeySaves || Promise.resolve() ).then( job, job ) );
 const toasts = () => import( 'mizzey-theme/toast' ).catch( () => null );
 
 /** The visitor's session ended under the page: reload once, so the page carries a fresh nonce. */
@@ -41,6 +44,27 @@ function ms( root, token ) {
 
 function easing( root, name ) {
 	return getComputedStyle( root ).getPropertyValue( `--mizzey-motion-easing-${ name }` ).trim() || 'ease';
+}
+
+// When the last count told lands, and the timer that takes its bump off: the header outlives this page in place.
+let until = 0;
+let landed = 0;
+
+/**
+ * The header told a move's count at once, to show when its picture lands (`flies` ms from now; 0 with no picture), and
+ * never before the count told before it: the header holds it until then, and an older answer cannot replace it. The
+ * badge wears is-landed meanwhile, so its bump is the one drawn for a move (page.css), not the card's. Returns when the
+ * count lands, in ms.
+ */
+function tell( count, flies = 0 ) {
+	const badges = document.querySelectorAll( '.mizzey-header__cart .mizzey-count' );
+	const landing = Math.max( flies, until - performance.now() + 1, 0 );
+	badges.forEach( ( badge ) => badge.classList.toggle( 'is-landed', landing > 0 ) );
+	document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: 'wishlist', count: Number( count ), cart: { items_count: count }, landing } } ) );
+	until = performance.now() + landing;
+	clearTimeout( landed );
+	landed = setTimeout( () => badges.forEach( ( badge ) => badge.classList.remove( 'is-landed' ) ), landing + ms( document.documentElement, 'duration-7' ) + ms( document.documentElement, 'duration-4' ) );
+	return landing;
 }
 
 /** The chosen variation in an options sheet: the one in stock that every chosen option fits. */
@@ -96,7 +120,6 @@ function mount( root ) {
 	const api = root.dataset.mizzeyWishlist;
 	const nonce = () => root.dataset.nonce || '';
 	let live = true;
-	let landed = 0;
 	let words = [];
 	try {
 		words = JSON.parse( root.dataset.counts || '[]' );
@@ -213,17 +236,8 @@ function mount( root ) {
 	 * reduced motion the confirmation and the count come at once.
 	 */
 	function moved( item, flight, count ) {
-		const landing = flight ? flight.go() : 0;
+		const flies = flight ? flight.go() : 0;
 		item.dataset.leaving = '1';
-		// Told at once: the header holds the count until the picture lands, and an older answer cannot replace it.
-		// The badge wears is-landed meanwhile, so its bump is the one drawn for a move (page.css), not the card's.
-		const badges = document.querySelectorAll( '.mizzey-header__cart .mizzey-count' );
-		const tell = () => {
-			badges.forEach( ( badge ) => badge.classList.toggle( 'is-landed', landing > 0 ) );
-			document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: root, count: Number( count ), cart: { items_count: count }, landing } } ) );
-			clearTimeout( landed );
-			landed = setTimeout( () => badges.forEach( ( badge ) => badge.classList.remove( 'is-landed' ) ), landing + ms( root, 'duration-7' ) + ms( root, 'duration-4' ) );
-		};
 		const confirm = () => {
 			if ( ! live || ! item.isConnected ) {
 				return;
@@ -245,12 +259,11 @@ function mount( root ) {
 				done.focus( { preventScroll: true } );
 			}
 		};
-		if ( landing ) {
-			tell();
-			setTimeout( confirm, landing + ms( root, 'duration-4' ) );
+		if ( flies ) {
+			setTimeout( confirm, tell( count, flies ) + ms( root, 'duration-4' ) );
 		} else {
 			confirm();
-			tell();
+			tell( count );
 		}
 	}
 
@@ -276,8 +289,14 @@ function mount( root ) {
 		const flight = lift( item );
 		const back = () => flight && flight.settle();
 		try {
-			const response = await request( `${ api }/${ button.dataset.mizzeyWishlistMove }/cart`, 'POST', choice ? { variation: choice.variation.id, attributes: choice.chosen } : null );
-			const answer = await response.json().catch( () => ( {} ) );
+			const [ response, answer ] = await inTurn( async () => {
+				const r = await request( `${ api }/${ button.dataset.mizzeyWishlistMove }/cart`, 'POST', choice ? { variation: choice.variation.id, attributes: choice.chosen } : null );
+				return [ r, await r.json().catch( () => ( {} ) ) ];
+			} );
+			// The visitor left the page in place meanwhile: the item is in the cart all the same.
+			if ( response.ok && ! live ) {
+				tell( answer.count );
+			}
 			if ( ! live || ( ( response.status === 401 || response.status === 403 ) && reloadOnce() ) ) {
 				back();
 				return false;

@@ -1,12 +1,14 @@
 /**
  * Database-free check of the notice on My Account, Addresses (ACCT-04; C1-Notices: it "pauses on hover and focus"): the
- * real account-addresses.js with the theme's stylesheets.
+ * real account-addresses.js and toast.js with the theme's stylesheets.
  *
  * - On a touch screen a tap does not hold it: the browser keeps :hover on what was tapped last, so hover counts only
  *   where the device hovers.
- * - With a mouse, hover holds it, and so does the focus; on a touch screen only a keyboard's focus does. If its life has ended while held, it leaves when the
- *   pointer or the focus goes.
- * - Every other notice with a life line pauses under a mouse, the focus and toast.js's own mark (is-held) as before.
+ * - With a mouse, hover holds it, and so does the focus; on a touch screen only a keyboard's focus does. If its life has
+ *   ended while held, it leaves when the pointer or the focus goes.
+ * - After a save it takes the focus, by a tap on Save or by the phone keyboard's Go alike without a ring, and its life
+ *   starts once it is fully shown (C1-Motion-Moments 4.5: the card drops first).
+ * - Every other notice (toast.js): a mouse and the focus hold its line and its life; after a tap it leaves on time.
  *
  * Chromium and WebKit, a phone with touch (390 by 844) and 1440 wide, English and Arabic. Served by Playwright's request
  * routing on a made-up address, so no site is touched. Run: node mizzey-site/tests/browser/address-notice-unit.cjs
@@ -19,17 +21,26 @@ const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 const ORIGIN = 'http://store.test';
 const asset = ( ...parts ) => fs.readFileSync( path.join( THEME, 'assets', ...parts ), 'utf8' );
 const CSS = [ 'tokens', 'base', 'components', 'account-addresses' ].map( ( file ) => asset( 'css', file + '.css' ) ).join( '\n' );
-const SCRIPT = asset( 'js', 'account-addresses.js' );
+const SCRIPTS = { '/account-addresses.js': asset( 'js', 'account-addresses.js' ), '/toast.js': asset( 'js', 'toast.js' ) };
 // The life is shortened; everything else is the theme's.
 const LIFE = 700;
+const TOAST = 1800; // A toast takes 500 ms to come up, and is pressed once it stands still.
 const notice = `<div class="mizzey-notice mizzey-notice--success" role="status"><span class="mizzey-notice__text"><strong>Address saved.</strong></span>
 <button type="button" class="mizzey-notice__action">Undo</button><button type="button" class="mizzey-notice__close" aria-label="Close">x</button>
 <span class="mizzey-notice__edge" aria-hidden="true"><span class="mizzey-notice__life"></span></span></div>`;
-const pageOf = ( lang ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ CSS }
+const root = ( body ) => `<div class="mizzey-addresses" data-title="Addresses" data-document-title="Addresses">${ body }</div>`;
+const saved = root( `<div class="mizzey-addresses__notice" tabindex="-1">${ notice }</div>` );
+const form = root( `<form class="mizzey-addresses__form" data-address-form method="post" action="${ ORIGIN }/my-account/addresses/">
+<input type="hidden" name="state" value="C"><input type="hidden" name="city" value="nasr"><p><input name="first_name" aria-label="First name"></p><button type="submit">Save address</button></form>` );
+// The answer to a save: the notice, and the card it is about.
+const answer = { ok: true, url: ORIGIN + '/my-account/addresses/', html: root( `<div class="mizzey-addresses__notice" tabindex="-1">${ notice }</div>
+<article class="mizzey-addresses__card" data-address-saved><p>12 Abbas El Akkad</p></article>` ) };
+const pageOf = ( lang, body = saved ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ CSS }
 :root { --mizzey-motion-life-toast: ${ LIFE }ms; }</style></head><body><h1 class="mizzey-account__title">Addresses</h1>
-<div class="mizzey-addresses" data-title="Addresses" data-document-title="Addresses"><div class="mizzey-addresses__notice" tabindex="-1">${ notice }</div></div>
+${ body }
 <p style="margin-block-start:200px"><button type="button" id="elsewhere">Elsewhere</button></p>
-<div id="toast" style="margin-block-start:80px">${ notice }</div><script src="/account-addresses.js"></script></body></html>`;
+<div class="mizzey-card-toasts" id="toast"></div><template id="mizzey-card-toast-added">${ notice }</template><script src="/account-addresses.js"></script>
+<script type="module">import { show } from '/toast.js'; window.toast = () => { document.documentElement.style.setProperty( '--mizzey-motion-life-toast', '${ TOAST }ms' ); show( 'card', 'added' ); }; window.ready = true;</script></body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();
@@ -53,13 +64,19 @@ const pageOf = ( lang ) => `<!doctype html><html lang="${ lang }" dir="${ lang =
 				console.log( `not ok - ${ engine }: ${ name }\n${ error.message }` );
 			}
 		};
-		const open = async ( phone, lang ) => {
+		const open = async ( phone, lang, body = saved ) => {
 			const context = await browser.newContext( phone ? { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } } : { viewport: { width: 1440, height: 900 } } );
 			const page = await context.newPage();
-			await page.route( ORIGIN + '/**', ( route ) => ( new URL( route.request().url() ).pathname === '/account-addresses.js'
-				? route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } )
-				: route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: pageOf( lang ) } ) ) );
+			await page.route( ORIGIN + '/**', ( route ) => {
+				const script = SCRIPTS[ new URL( route.request().url() ).pathname ];
+				if ( script ) {
+					return route.fulfill( { status: 200, contentType: 'text/javascript', body: script } );
+				}
+				return route.request().method() === 'POST' ? route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( answer ) } )
+					: route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: pageOf( lang, body ) } );
+			} );
 			await page.goto( ORIGIN + '/my-account/addresses/' );
+			await page.waitForFunction( () => window.ready );
 			return { page, close: () => context.close() };
 		};
 		const left = ( page ) => page.locator( '.mizzey-addresses__notice' ).count();
@@ -129,24 +146,103 @@ const pageOf = ( lang ) => `<!doctype html><html lang="${ lang }" dir="${ lang =
 			assert.equal( await left( second.page ), 0, 'gone with the pointer' );
 			await second.close();
 		} );
-		await check( 'every other notice: a mouse, the focus and is-held pause its line as before; after a tap it runs on', async () => {
-			const { page, close } = await open( false, 'en' );
-			assert.equal( await line( page, '#toast' ), 'running' );
-			await page.locator( '#toast .mizzey-notice__text' ).hover();
-			assert.equal( await line( page, '#toast' ), 'paused', 'hover' );
-			await page.mouse.move( 0, 0 );
-			assert.equal( await line( page, '#toast' ), 'running' );
-			await page.evaluate( () => document.querySelector( '#toast .mizzey-notice__action' ).focus() );
-			assert.equal( await line( page, '#toast' ), 'paused', 'focus' );
+		/** When the notice of a save came, was first fully shown and went, and what held the focus meanwhile. */
+		const watch = ( page ) => page.evaluate( () => {
+			window.times = {};
+			const look = () => {
+				const shown = document.querySelector( '.mizzey-addresses__notice' );
+				const now = performance.now();
+				if ( shown && ! times.came ) {
+					times.came = now;
+					times.focus = [ document.activeElement === shown, shown.matches( ':focus-visible' ) ];
+				}
+				if ( shown && ! times.full && getComputedStyle( shown ).opacity === '1' ) {
+					times.full = now;
+					times.life = new DOMMatrix( getComputedStyle( shown.querySelector( '.mizzey-notice__life' ) ).transform ).a;
+				}
+				if ( ! shown && times.came ) {
+					times.went = now;
+					return;
+				}
+				requestAnimationFrame( look );
+			};
+			look();
+		} );
+		const SAVES = {
+			'a tap on Save': async ( page ) => {
+				await page.locator( '[name="first_name"]' ).tap();
+				await page.keyboard.type( 'Mona' );
+				await page.locator( '[type="submit"]' ).tap();
+			},
+			'the keyboard\'s Go': async ( page ) => {
+				await page.locator( '[name="first_name"]' ).tap();
+				await page.keyboard.type( 'Mona' );
+				await page.keyboard.press( 'Enter' );
+			},
+		};
+		for ( const lang of [ 'en', 'ar' ] ) {
+			for ( const [ how, save ] of Object.entries( SAVES ) ) {
+				await check( `390 touch ${ lang }: saved by ${ how }: the notice takes the focus with no ring, is there for its whole life once fully shown, then leaves`, async () => {
+					const { page, close } = await open( true, lang, form );
+					await watch( page );
+					await save( page );
+					await page.waitForFunction( () => window.times.went, null, { timeout: 5000 } ).catch( () => {} );
+					const times = await page.evaluate( () => window.times );
+					assert.deepEqual( times.focus, [ true, false ], 'the focus, and its ring' );
+					assert.ok( times.full, 'it was fully shown before it left' );
+					assert.ok( times.life > 0.85, 'its line is whole when it is fully shown: ' + times.life );
+					assert.ok( times.went, 'it left' );
+					const life = times.went - times.full;
+					assert.ok( life > LIFE - 100 && life < LIFE + 400, `shown for ${ Math.round( life ) } ms` );
+					await close();
+				} );
+			}
+		}
+		await check( '390 touch: saved with a keyboard (Tab to Save, Enter), the notice has the ring and stays while it has the focus', async () => {
+			const { page, close } = await open( true, 'en', form );
+			await page.locator( '[name="first_name"]' ).tap();
+			await page.evaluate( () => document.activeElement.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Tab', bubbles: true } ) ) );
+			await page.locator( '[type="submit"]' ).focus();
+			await page.keyboard.press( 'Enter' );
+			await page.waitForSelector( '.mizzey-addresses__notice' );
+			await page.waitForTimeout( 1150 + LIFE + 500 );
+			assert.equal( await left( page ), 1 );
+			assert.equal( await page.evaluate( () => document.activeElement.matches( '.mizzey-addresses__notice:focus-visible' ) ), true );
 			await focusAway( page );
+			await gone( page );
+			await close();
+		} );
+		await check( 'every other notice, 1440 (toast.js): a mouse and the focus hold its line and its life, and it leaves when they go', async () => {
+			const { page, close } = await open( false, 'en' );
+			const there = () => page.locator( '#toast .mizzey-notice:not(.is-leaving)' ).count();
+			for ( const [ what, hold, release ] of [
+				[ 'hover', () => page.locator( '#toast .mizzey-notice__text' ).hover(), () => page.mouse.move( 0, 0 ) ],
+				[ 'focus', () => page.evaluate( () => document.querySelector( '#toast .mizzey-notice__action' ).focus() ), () => focusAway( page ) ],
+			] ) {
+				await page.evaluate( () => window.toast() );
+				assert.equal( await line( page, '#toast' ), 'running' );
+				await hold();
+				assert.equal( await line( page, '#toast' ), 'paused', what );
+				await page.waitForTimeout( TOAST + 300 );
+				assert.equal( await there(), 1, what );
+				await release();
+				await page.waitForFunction( () => ! document.querySelector( '#toast .mizzey-notice' ), null, { timeout: TOAST + 600 } );
+			}
+			await page.evaluate( () => window.toast() );
 			await page.evaluate( () => document.querySelector( '#toast .mizzey-notice' ).classList.add( 'is-held' ) );
 			assert.equal( await line( page, '#toast' ), 'paused', 'is-held' );
 			await close();
-			const touch = await open( true, 'en' );
-			await touch.page.locator( '#toast .mizzey-notice__text' ).tap();
-			assert.equal( await line( touch.page, '#toast' ), 'running' );
-			await touch.close();
 		} );
+		for ( const lang of [ 'en', 'ar' ] ) {
+			await check( `every other notice, 390 touch ${ lang } (toast.js): after a tap on its text it leaves on time`, async () => {
+				const { page, close } = await open( true, lang );
+				await page.evaluate( () => window.toast() );
+				await page.locator( '#toast .mizzey-notice__text' ).tap();
+				assert.equal( await line( page, '#toast' ), 'running' );
+				await page.waitForFunction( () => ! document.querySelector( '#toast .mizzey-notice' ), null, { timeout: TOAST + 600 } );
+				await close();
+			} );
+		}
 		await browser.close();
 	}
 	if ( failures.length ) {

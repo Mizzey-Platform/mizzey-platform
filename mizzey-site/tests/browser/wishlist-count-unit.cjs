@@ -4,7 +4,8 @@
  * lands the count changes once and the badge swells to 1.35 with a 4 px Persimmon ring at .3, from a filled cart
  * (3 to 4) and from an empty one (the badge appears). The count is the move's own answer, with no second request, and a
  * header read asked before it does not overwrite it. A product card's add keeps its own bump (1.25, no ring). With
- * reduced motion there is no bump and no ring.
+ * reduced motion there is no bump and no ring. Moves pressed close together leave the header on the last count, whatever
+ * order their answers and their pictures arrive in; leaving the page before the answer still tells it.
  *
  * Chromium and WebKit, a phone with touch (390 by 844) and 1440 wide, English and Arabic. Served by Playwright's request
  * routing on a made-up address, so no site is touched. Run: node mizzey-site/tests/browser/wishlist-count-unit.cjs
@@ -30,18 +31,19 @@ const FILES = {
 	'/lazy.js': 'export const tuck = () => {}; export const reached = () => () => {};',
 };
 const PICTURE = 'data:image/svg+xml,' + encodeURIComponent( '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#263b73"/></svg>' );
-const COUNTS = JSON.stringify( [ '0 saved items', '1 saved item' ] ).replace( /"/g, '&quot;' );
-const pageOf = ( lang, count ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ CSS }</style>
+const countsOf = ( items ) => JSON.stringify( [ 0, ...items ].map( ( item, at ) => `${ at } saved` ) ).replace( /"/g, '&quot;' );
+const itemOf = ( { id, picture = true } ) => `<li class="mizzey-wishlist__item"><article class="mizzey-card is-wished" data-product-id="${ id }">
+<div class="mizzey-card__well" style="inline-size:160px;block-size:160px">${ picture ? `<img class="mizzey-card__image" src="${ PICTURE }" alt="">` : '' }</div>
+<h3 class="mizzey-card__name"><a href="#">Green powder</a></h3>
+<button type="button" class="mizzey-wishlist__move" data-mizzey-wishlist-move="${ id }">Move to cart</button></article></li>`;
+const pageOf = ( lang, count, items ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ CSS }</style>
 <script type="importmap">{"imports":{"@wordpress/interactivity":"/api.js","mizzey-theme/header-lazy":"/lazy.js"}}</script>
-<script>window.inPlaceNavigation = { push( fn ) { fn( { register( name, script ) { script.mount( document.body ); } } ); } };</script></head><body>
+<script>window.inPlaceNavigation = { push( fn ) { fn( { register( name, script ) { window.leavePage = script.mount( document.body ); } } ); } };</script></head><body>
 <header class="mizzey-header"><a class="mizzey-header__cart" href="/cart/" style="display:inline-flex;position:relative;inline-size:44px;block-size:44px">
 <span class="mizzey-count" aria-hidden="true"${ count ? '' : ' hidden' }>${ count }</span><span class="mizzey-header__cart-label"></span></a></header>
-<div class="mizzey-wishlist" data-mizzey-wishlist="${ ORIGIN }/wp-json/mizzey/v1/wishlist/items" data-nonce="n0nce" data-counts="${ COUNTS }" data-failed="Couldn't move it.">
-<span data-mizzey-wishlist-count>1 saved item</span>
-<ul class="mizzey-wishlist__list" role="list"><li class="mizzey-wishlist__item"><article class="mizzey-card is-wished" data-product-id="11">
-<div class="mizzey-card__well" style="inline-size:160px;block-size:160px"><img class="mizzey-card__image" src="${ PICTURE }" alt=""></div>
-<h3 class="mizzey-card__name"><a href="#">Green powder</a></h3>
-<button type="button" class="mizzey-wishlist__move" data-mizzey-wishlist-move="11">Move to cart</button></article></li></ul>
+<div class="mizzey-wishlist" data-mizzey-wishlist="${ ORIGIN }/wp-json/mizzey/v1/wishlist/items" data-nonce="n0nce" data-counts="${ countsOf( items ) }" data-failed="Couldn't move it.">
+<span data-mizzey-wishlist-count></span>
+<ul class="mizzey-wishlist__list" role="list">${ items.map( itemOf ).join( '' ) }</ul>
 <template data-mizzey-wishlist-empty><div><h1 class="mizzey-wishlist__empty-title" tabindex="-1">Your wishlist is empty</h1></div></template>
 <template data-mizzey-wishlist-moved><div class="mizzey-wishlist__moved" role="status" tabindex="-1"><span class="mizzey-wishlist__moved-name"></span></div></template>
 </div><script type="module">import '/header.js'; import '/wishlist-page.js'; window.stores[ 'mizzey/header' ].callbacks.init(); window.ready = true;</script></body></html>`;
@@ -68,13 +70,15 @@ const pageOf = ( lang, count ) => `<!doctype html><html lang="${ lang }" dir="${
 				console.log( `not ok - ${ engine }: ${ name }\n${ error.message }` );
 			}
 		};
-		const open = async ( { phone, lang = 'en', count, reduced = false, headerDelay = 0, answer = count + 1 } ) => {
+		const open = async ( { phone, lang = 'en', count, reduced = false, headerDelay = 0, answer = count + 1, items = [ { id: 11 } ] } ) => {
 			const context = await browser.newContext( {
 				...( phone ? { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } } : { viewport: { width: 1440, height: 900 } } ),
 				reducedMotion: reduced ? 'reduce' : 'no-preference',
 			} );
 			const page = await context.newPage();
 			const reads = [];
+			// The server's cart: it counts the moves in the order they reach it; an item's `delay` holds only its answer.
+			let inCart = answer - 1;
 			await page.route( ORIGIN + '/**', async ( route ) => {
 				const { pathname } = new URL( route.request().url() );
 				const json = ( body ) => route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( body ) } );
@@ -87,7 +91,12 @@ const pageOf = ( lang, count ) => `<!doctype html><html lang="${ lang }" dir="${
 					await new Promise( ( done ) => setTimeout( done, headerDelay ) );
 					return json( { cart: { count } } ).catch( () => {} );
 				}
-				return route.request().method() === 'POST' ? json( { items: [], count: answer } ) : route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: pageOf( lang, count ) } );
+				if ( route.request().method() === 'POST' ) {
+					const counted = ++inCart;
+					await new Promise( ( done ) => setTimeout( done, items.find( ( item ) => pathname.endsWith( `/${ item.id }/cart` ) ).delay || 0 ) );
+					return json( { items: [], count: counted } );
+				}
+				return route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: pageOf( lang, count, items ) } );
 			} );
 			await page.goto( ORIGIN + '/my-account/wishlist/' );
 			await page.waitForFunction( () => window.ready );
@@ -159,6 +168,39 @@ const pageOf = ( lang, count ) => `<!doctype html><html lang="${ lang }" dir="${
 				await press( page, true );
 				await page.waitForTimeout( 1500 );
 				assert.deepEqual( await page.evaluate( () => window.seen.map( ( s ) => s.text ) ), [ '4' ], `an answer after ${ headerDelay } ms` );
+				await close();
+			}
+		} );
+		for ( const phone of [ true, false ] ) {
+			for ( const [ what, items ] of [
+				[ 'the first flies, the second has no picture', [ { id: 11 }, { id: 12, picture: false } ] ],
+				[ 'the first answer is the slower one, the second has no picture', [ { id: 11, delay: 500 }, { id: 12, picture: false } ] ],
+				[ 'the first answer is the slower one, both fly', [ { id: 11, delay: 500 }, { id: 12 } ] ],
+				[ 'both fly', [ { id: 11 }, { id: 12 } ] ],
+			] ) {
+				await check( `WISH-04, ${ phone ? 390 : 1440 }: two moves close together (${ what }): the count goes 3, 4, 5 and stays`, async () => {
+					const { page, reads, close } = await open( { phone, count: 3, items } );
+					// Both within one frame, as two quick presses.
+					await page.evaluate( () => document.querySelectorAll( '[data-mizzey-wishlist-move]' ).forEach( ( button ) => button.click() ) );
+					await page.waitForFunction( () => document.querySelectorAll( '.mizzey-wishlist__moved' ).length === 2, null, { timeout: 5000 } );
+					await page.waitForTimeout( 1200 );
+					const after = await page.evaluate( () => ( { seen: window.seen.map( ( s ) => s.text ), shown: document.querySelector( '.mizzey-count' ).textContent, classes: document.querySelector( '.mizzey-count' ).className } ) );
+					assert.deepEqual( after, { seen: [ '4', '5' ], shown: '5', classes: 'mizzey-count' } );
+					assert.equal( reads.length, 0 );
+					await close();
+				} );
+			}
+		}
+		await check( 'WISH-04: leaving the Wishlist in place before the answer still brings the header to the new count, and leaves no picture behind', async () => {
+			for ( const picture of [ true, false ] ) {
+				const { page, close } = await open( { phone: true, count: 3, items: [ { id: 11, picture, delay: 400 } ] } );
+				await press( page, true );
+				await page.evaluate( () => {
+					window.leavePage();
+					document.querySelector( '.mizzey-wishlist' ).remove();
+				} );
+				await page.waitForTimeout( 1500 );
+				assert.deepEqual( await page.evaluate( () => [ window.seen.map( ( s ) => s.text ), document.querySelectorAll( '.mizzey-wishlist__flight' ).length, document.querySelector( '.mizzey-count' ).className ] ), [ [ '4' ], 0, 'mizzey-count' ] );
 				await close();
 			}
 		} );

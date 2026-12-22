@@ -13,7 +13,7 @@
  * - The cart's count follows an add or a removal without a reload: on WooCommerce's own events (the classic
  *   "added_to_cart" and "removed_from_cart", the blocks' "wc-blocks_added_to_cart" and "wc-blocks_removed_from_cart")
  *   the header asks GET mizzey/v1/header and shows its answer; "mizzey-cart-changed" (the product card, the mini
- *   cart) already carries the server's count, which is shown when the product's flight lands (detail.landing ms
+ *   cart, the Wishlist) already carries the server's count, which is shown when the product's flight lands (detail.landing ms
  *   later), with the bump and the roll of C1-Motion-Playground: the badge swells on the bouncy spring while the old
  *   number rolls out and the new one in, 12 px in the direction of the change. Under reduced motion it just changes.
  *   The count changes only when the server has answered (motion never claims success early); a header read that

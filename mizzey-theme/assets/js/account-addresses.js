@@ -179,8 +179,12 @@
             { opacity: 0, transform: `translateY(calc(${tokens.getPropertyValue('--mizzey-space-4').trim()} * -1))` },
             { opacity: 1, transform: 'none' }
         ], { duration: drop, delay: gap, easing, fill: 'backwards' });
-        root.querySelector('.mizzey-addresses__notice')?.animate([{ opacity: 0 }, { opacity: 1 }],
+        const notice = root.querySelector('.mizzey-addresses__notice');
+        notice?.animate([{ opacity: 0 }, { opacity: 1 }],
             { duration: time('account-card'), delay: gap + drop, easing, fill: 'backwards' });
+        // Its life starts once it is fully shown.
+        const life = notice?.querySelector('.mizzey-notice__life');
+        if (life) { life.style.animationDelay = `${gap + drop + time('account-card')}ms`; }
         const tick = card.querySelector('.mizzey-addresses__saved');
         tick?.animate([{ opacity: 1 }, { opacity: 0 }],
             { duration: time(7), delay: gap + drop + time('account-card') + SAVED_TICK_HOLD, easing, fill: 'forwards' })
@@ -238,7 +242,12 @@
         } finally { pending = false; }
     };
     document.addEventListener('pointerdown', () => { pointer = true; root.dataset.pointer = ''; }, true);
-    document.addEventListener('keydown', () => { pointer = false; delete root.dataset.pointer; }, true);
+    document.addEventListener('keydown', (event) => {
+        // A touch screen's own keyboard, its Go and Enter too, is not keyboard use: only Tab leaves a field by the keys.
+        if (matchMedia('(hover: none)').matches && event.key !== 'Tab' && event.target.matches?.('input, select, textarea')) { return; }
+        pointer = false;
+        delete root.dataset.pointer;
+    }, true);
     document.addEventListener('input', (event) => {
         if (root.contains(event.target) && event.target.matches('input[name="city"]')) {
             const district = event.target.form.elements.district;
