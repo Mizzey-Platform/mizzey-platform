@@ -396,7 +396,14 @@ async function run( engineName, engine ) {
 			const context = await browser.newContext( { viewport: { width: 390, height: 900 }, hasTouch: true } );
 			const page = await context.newPage();
 			await page.route( plan.en, ( route ) => ( route.request().method() === 'GET' ? route.fulfill( { status: 200, contentType: 'text/html; charset=UTF-8', body: cached } ) : route.continue() ) );
+			const broken = [];
+			page.on( 'requestfailed', ( request ) => broken.push( `${ request.url() } ${ request.failure()?.errorText }` ) );
+			page.on( 'pageerror', ( error ) => broken.push( error.message ) );
 			await page.goto( plan.en, { waitUntil: 'load', timeout: TIMEOUT } );
+			// The page's scripts have taken the form over; a press before that is the no-script press, checked below.
+			await page.waitForFunction( () => window.inPlaceNavigation?.register, null, { timeout: 15000 } ).catch( () => {
+				throw new Error( `The cached page's scripts never started: ${ broken.join( '; ' ) || 'nothing failed to load' }` );
+			} );
 			const email = `${ plan.tag }-${ engineName }-cached-${ visitor }@example.com`;
 			await page.locator( '.mizzey-signup__input' ).tap();
 			await page.fill( '.mizzey-signup__input', email );
