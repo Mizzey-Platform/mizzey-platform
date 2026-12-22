@@ -303,6 +303,8 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const all = [ ...doc.scripts ];
 	await styles( doc );
 	if ( ! current() || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
+	// A quiet refresh keeps the shopper where they have scrolled to by now (read first: the emptied islands shorten the page).
+	if ( quiet ) { scroll = scrollY; }
 	emit( 'before-leave', { root: old, url: location.href } );
 	commit();
 	unmountAll();
@@ -317,8 +319,6 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const parts = surroundings( doc, next );
 	const fresh = document.adoptNode( next );
 	fresh.id ||= old.id;
-	// A quiet refresh keeps the shopper where they have scrolled to by now.
-	if ( quiet ) { scroll = scrollY; }
 	old.replaceWith( fresh );
 	router.typed = false;
 	marks( doc );
