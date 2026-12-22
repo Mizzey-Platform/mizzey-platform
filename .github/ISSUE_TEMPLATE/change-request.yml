@@ -6,8 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        **No work starts on this until it is agreed in writing under MS-CHG-2026-028**,
-        with its cost and its effect on the timeline stated first. Raising it here records it.
+        **Nothing is delivered or charged until it is agreed in writing under MS-CHG-2026-028**,
+        with its cost and its effect on the timeline stated first. Raising it here records it. The developer may
+        prepare the work before that, at his own risk.
   - type: textarea
     id: want
     attributes:
