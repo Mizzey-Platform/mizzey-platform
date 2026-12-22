@@ -544,9 +544,11 @@ async function phone( browser, l, engine ) {
 	await page.waitForFunction( () => document.documentElement.classList.contains( 'mizzey-search-open' ), null, { timeout: 20000 } ).catch( () => {} );
 	await page.waitForSelector( '.mizzey-suggest__group--terms .mizzey-suggest__option', { timeout: 15000 } ).catch( () => {} );
 	const text = await page.$eval( '.mizzey-suggest__group--terms .mizzey-suggest__option', ( o ) => o.textContent.trim() ).catch( () => '' );
-	// The search may be the page's own (the same address): wait for the new page, not for an address.
-	await Promise.all( [ page.waitForNavigation( { timeout: 30000 } ).catch( () => {} ), page.tap( '.mizzey-suggest__group--terms .mizzey-suggest__option' ).catch( () => {} ) ] );
-	await page.waitForLoadState( 'domcontentloaded' ).catch( () => {} );
+	// The search may be the page's own (the same address): wait for a new page that has the words, not for an address.
+	// The mark tells the page left from the one that comes; a wait for "a navigation" can end on an earlier one.
+	await page.evaluate( () => { window.mizzeyLeaving = true; } );
+	await page.tap( '.mizzey-suggest__group--terms .mizzey-suggest__option' ).catch( () => {} );
+	await page.waitForFunction( ( said ) => ! window.mizzeyLeaving && 'complete' === document.readyState && new URL( location.href ).searchParams.get( 's' ) === said, text, { timeout: 30000 } ).catch( () => {} );
 	check( '' !== text && new URL( page.url() ).searchParams.get( 's' ) === text, `${ L }: a tapped suggestion searches it on the first tap (${ text })` );
 	check( ! ( await focusRing( page ) ), `${ L }: after the tap, no focus ring` );
 

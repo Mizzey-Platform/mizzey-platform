@@ -248,7 +248,7 @@ const moreLook = ( page ) => page.evaluate( () => {
 			check( where.hidden, `${ lang } FR-013 the button's tooltip is hidden while the menu is open (${ where.text })` );
 			await shot( page, `account-menu-${ lang }-overview-1440` );
 			check( true, `${ lang } measured: ${ JSON.stringify( { menu: s.box, more: await moreLook( page ), look: seen } ) }` );
-			await page.mouse.click( 700, 700 );
+			await page.mouse.click( 8, 700 ); // the page's empty side: a tile of the Overview is a link
 			await sleep( 400 );
 			s = await state( page );
 			check( ! s.open && s.expanded === 'false', `${ lang } FR-013 a click outside closes the menu` );
@@ -263,6 +263,7 @@ const moreLook = ( page ) => page.evaluate( () => {
 			await page.keyboard.press( 'Tab' );
 			s = await state( page );
 			check( s.focusOnButton && s.ring, `${ lang } FR-013 the keyboard focus shows a ring on the button` );
+			await sleep( 500 ); // the page still scrolls back from the footer's focus, and a scroll closes the menu
 			await page.keyboard.press( 'Enter' );
 			await sleep( 300 );
 			check( ( await state( page ) ).open, `${ lang } FR-013 Enter opens the menu` );

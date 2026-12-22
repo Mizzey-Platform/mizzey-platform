@@ -1237,11 +1237,15 @@ function assets(): void
     policies_assets(['mizzey-account']);
     wp_enqueue_style('mizzey-policies');
     wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter', 'mizzey-theme/policies', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])], is_file($js) ? (string) filemtime($js) : false);
-    wp_enqueue_script_module('mizzey-theme/account');
     // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
     // and signed out, since the code step answers in place and can bring the step in without a page load.
     $step = ! is_user_logged_in() || (class_exists(CompleteProfile::class) && class_exists(CodeStep::class)
         && (null !== CompleteProfile::refused() || null !== CodeStep::confirmed()));
+    // Not on the signed-in Wishlist, which has no card or profile form: a script module the page before does not name
+    // in its import map would make the Wishlist load in full instead of in place (specs/069 FR-014).
+    if ($step || ! is_wc_endpoint_url('wishlist')) {
+        wp_enqueue_script_module('mizzey-theme/account');
+    }
     if ($step) {
         $phone = get_theme_file_path('assets/js/phone.js');
         wp_enqueue_script_module('mizzey-theme/phone', get_theme_file_uri('assets/js/phone.js'), [], is_file($phone) ? (string) filemtime($phone) : false);
