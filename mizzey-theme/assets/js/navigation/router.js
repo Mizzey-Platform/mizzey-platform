@@ -151,7 +151,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 		end();
 		if ( mine === token ) {
 			emit( 'failed', { url: href, reason: String( error?.message || error ) } );
-			push ? location.assign( href ) : location.reload();
+			push ? location.assign( href ) : ( quiet && router.typed ) || location.reload();
 		}
 	};
 	loading = href;
@@ -264,8 +264,8 @@ if ( api && mainOf( document ) ) {
 		go( location.href, { push: false, scroll: positions.get( key ) ?? event.state?.navigationScroll ?? 0 } );
 	} );
 	// A page shown again by Back or Forward from the browser's caches may be from before a sign-in, a sign-out or a cart
-	// change: it is asked for again and, quietly, put where it is.
-	addEventListener( 'pageshow', ( event ) => ( event.persisted || /^(back_forward|reload)$/.test( performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type ) ) && go( location.href, { push: false, scroll: ( event.persisted ? history.state?.navigationScroll : initialScroll ) ?? scrollY, quiet: true } ) );
+	// change: it is asked for again and, quietly, put where it is. The test reads the load's type: back_forward or reload.
+	addEventListener( 'pageshow', ( event ) => ( event.persisted || /^[br]/.test( performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type ) ) && go( location.href, { push: false, scroll: ( event.persisted ? history.state?.navigationScroll : initialScroll ) ?? scrollY, quiet: true } ) );
 	html.dataset.navigationState = 'ready';
 	// The rest (the swap, prefetch, the memory cache, speculation rules) after the page has loaded, on idle, or after
 	// two seconds on a page never idle.

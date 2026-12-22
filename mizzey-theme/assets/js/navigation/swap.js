@@ -286,6 +286,11 @@ function marks( doc ) {
 	}
 }
 
+// A quiet refresh never replaces a form in use, nor does its failure reload it (router.js): typed in since the page was
+// shown, or a field has the focus.
+addEventListener( 'input', () => ( router.typed = true ), true );
+addEventListener( 'pageshow', () => ( router.typed = false ) );
+
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
  * stylesheets change with it, inside the transition, so nothing changes before the old page is captured.
@@ -295,7 +300,7 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
 	await styles( doc );
-	if ( ! current() || ( quiet && document.querySelector( 'dialog[open]' ) ) ) { return null; }
+	if ( ! current() || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) || document.activeElement?.closest?.( 'input, select, textarea' ) ) ) ) { return null; }
 	emit( 'before-leave', { root: old, url: location.href } );
 	commit();
 	unmountAll();
@@ -311,6 +316,7 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const fresh = document.adoptNode( next );
 	fresh.id ||= old.id;
 	old.replaceWith( fresh );
+	router.typed = false;
 	marks( doc );
 	document.title = doc.title;
 	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );

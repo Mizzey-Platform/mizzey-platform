@@ -195,6 +195,7 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 - A page fetched is kept only if the server allows it (not `no-store` or `private`, not a signed-in page); one that may
   not be kept is used once, shortly after its prefetch. A page shown from memory is fetched again once on screen and
   replaced where it is if its content changed (stale while revalidate).
+- A quiet refresh never replaces a form in use: once a field is entered or typed in, the page on screen stays.
 - A quiet refresh skips a pending navigation or an open dialog, including one opened while its styles load. It never
   closes a dialog or reports a page view. Prefetch and quiet revalidation send `X-In-Place-Navigation: prefetch`;
   displayed requests send `navigate`. Speculative renders leave queued commerce actions in the session.
