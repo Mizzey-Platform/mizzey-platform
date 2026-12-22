@@ -105,7 +105,7 @@ final class WelcomeDiscount
         $coupon = new \WC_Coupon();
         $coupon->set_code('welcome-' . strtolower(wp_generate_password(10, false, false)));
         $coupon->set_props([
-            'description'                 => sprintf('Welcome discount for customer #%d, from template #%d', $user->ID, $template->get_id()),
+            'description'                 => sprintf(/* translators: 1: customer ID, 2: template coupon ID. Staff only, on the coupon screen. */ __('Welcome discount for customer #%1$d, from template #%2$d', 'mizzey-site'), $user->ID, $template->get_id()),
             'discount_type'               => $template->get_discount_type(),
             'amount'                      => $template->get_amount(),
             'individual_use'              => $template->get_individual_use('edit'),
