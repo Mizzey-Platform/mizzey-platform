@@ -262,8 +262,9 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                 $check(null === $ask($shipped->get_order_number(), 'buyer154@example.invalid', 'bad-nonce')['order'], "$locale: invalid nonce discloses nothing");
                 t154_clear($key);
                 $lookups = 0;
-                $observe = static function ($id) use (&$lookups) { ++$lookups; return $id; };
-                add_filter('woocommerce_shortcode_order_tracking_order_id', $observe);
+                // The order's own query: the typed number is read before the count, the order never past it.
+                $observe = static function ($args) use (&$lookups) { $lookups += isset($args['post__in']) ? 1 : 0; return $args; };
+                add_filter('woocommerce_order_query_args', $observe);
                 try {
                     for ($i = 0; $i < 10; ++$i) {
                         $check($ask($shipped->get_order_number())['order'] instanceof \WC_Order, "$locale: lookup within limit succeeds");
@@ -277,9 +278,9 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
                         && $before['until'] > time() && $before['until'] <= time() + 15 * MINUTE_IN_SECONDS
                         && $before === WindowCounter::read($counter, time(), $limit->window)
                         && null !== $refused['refused'] && $refused['refused']->retryAfter > 0
-                        && str_contains(content($refused), failure_notice(false, true)) && ! str_contains(content($refused), failure_notice()), "$locale: eleventh lookup of one order refused, told to try later, before resolution, fixed window unchanged");
+                        && str_contains(content($refused), failure_notice(false, true)) && ! str_contains(content($refused), failure_notice()), "$locale: eleventh lookup of one order refused, told to try later, the order never looked up, fixed window unchanged");
                 } finally {
-                    remove_filter('woocommerce_shortcode_order_tracking_order_id', $observe);
+                    remove_filter('woocommerce_order_query_args', $observe);
                 }
             } finally {
                 t154_clear($key);
