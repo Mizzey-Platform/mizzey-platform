@@ -237,7 +237,7 @@ const body = () => panel.lastElementChild;
 let lent = [];
 async function becomeCart( cart, id, picked, from ) {
 	const mini = document.getElementById( 'mizzey-mini-cart' );
-	const parts = mini && [ '.mizzey-minicart__body', '.mizzey-minicart__foot', '.mizzey-minicart__count' ].map( ( s ) => mini.querySelector( s ) );
+	const parts = mini && [ '.mizzey-minicart__body', '.mizzey-minicart__foot', '.mizzey-minicart__count', '.mizzey-minicart__saved' ].map( ( s ) => mini.querySelector( s ) );
 	if ( ! parts || parts.includes( null ) ) {
 		return false;
 	}
@@ -262,7 +262,9 @@ async function becomeCart( cart, id, picked, from ) {
 	const title = panel.querySelector( '#mizzey-look-title' );
 	const words = mini.querySelector( '#mizzey-mini-cart-title' ).firstChild.textContent.trim();
 	dialog.classList.add( 'is-cart', 'mizzey-minicart' );
-	fill( parts[ 0 ], parts[ 1 ] );
+	// The saved row (specs/076) comes along after the footer, in the mini cart's own reading order (16a); the
+	// stylesheet draws the footer last, so it still stands on the footer.
+	fill( parts[ 0 ], parts[ 1 ], parts[ 3 ] );
 	title.replaceChildren( words, ' ', parts[ 2 ] );
 	title.tabIndex = -1;
 	// The new heading is said: the focus goes to it, with no ring after a tap.

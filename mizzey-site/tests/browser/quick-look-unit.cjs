@@ -138,6 +138,9 @@ function rest_url($p) { return '${ ORIGIN }/wp-json/' . $p; }
 function get_option($o) { return 'excl'; }
 function home_url($p = '') { return '/'; }
 function wp_enqueue_style($s) {}
+// Saved for later's part of the mini cart state (specs/076): a guest, with a made-up REST nonce.
+function wp_create_nonce($a) { return 'rest-nonce'; }
+function is_user_logged_in() { return false; }
 function wp_interactivity_state($s, $st) { $GLOBALS['mini_state'] = $st; }
 require $argv[1] . '/mizzey-theme/inc/icons.php';
 require $argv[1] . '/mizzey-theme/inc/components.php';
@@ -1010,6 +1013,18 @@ const equal = ( got, want, what ) => {
 			return { cart: d.classList.contains( 'is-cart' ), product: !! d.querySelector( '.mizzey-look__product' ), lines: d.querySelectorAll( '.mizzey-minicart__line' ).length };
 		} );
 		equal( got, { cart: false, product: true, lines: 0 }, 'after the refusal' );
+		await page.context().close();
+	} );
+	await check( '076 16a: the saved row is lent in the mini cart\'s own order (after the footer) and goes home after it', async () => {
+		const page = await ready( 'desktop', { product: CREATINE, real: true, cart: true } );
+		await add( page, 'desktop' );
+		await carted( page );
+		const lent = await page.evaluate( () => [ ...document.querySelector( 'dialog.mizzey-look .mizzey-minicart__body' ).parentNode.children ].map( ( n ) => n.className.split( ' ' )[ 0 ] ) );
+		equal( lent, [ 'mizzey-minicart__body', 'mizzey-minicart__foot', 'mizzey-minicart__saved' ], 'the panel\'s order' );
+		await page.goBack();
+		await shut( page );
+		await page.waitForFunction( () => ! document.querySelector( 'dialog.mizzey-look' ).classList.contains( 'is-cart' ), null, { timeout: 3000 } ).catch( () => {} );
+		equal( await page.evaluate( () => !! document.querySelector( '#mizzey-mini-cart .mizzey-minicart__body + .mizzey-minicart__foot + .mizzey-minicart__saved' ) ), true, 'home in its order' );
 		await page.context().close();
 	} );
 	await check( 'AC-6 one Back closes the cart panel, the page stays, the mini cart\'s parts go home, and the next Quick Look is the product again', async () => {

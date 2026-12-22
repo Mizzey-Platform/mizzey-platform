@@ -369,6 +369,19 @@
 	object-fit: contain;
 }
 
+/* As the picture lands the header's count bumps larger than for a card's add: 1.35 with a 4 px ring at .3 (frame 4).
+   wishlist-page.js marks the badge; header.js starts and ends the bump on its own spring and time (header.css). */
+@media (prefers-reduced-motion: no-preference) {
+	.mizzey-header__cart .mizzey-count.is-bumping.is-landed { animation-name: mizzey-count-land; }
+}
+
+@keyframes mizzey-count-land {
+	40% {
+		transform: scale(1.35);
+		box-shadow: 0 0 0 var(--mizzey-space-1) color-mix(in srgb, var(--mizzey-color-role-accent) 30%, transparent);
+	}
+}
+
 /* The card's place after the move: the confirmation, with View cart. */
 .mizzey-wishlist__moved {
 	flex: 1;

@@ -1,0 +1,1685 @@
+/**
+ * Database-free checks of Saved for later's Mizzey box (specs/076, the C1-Save-For-Later board) in a real browser: the
+ * markup cart-page.php prints for the box is served with the theme's own tokens.css, cart-page.css, cart-only.css and
+ * cart-page.js on a made-up address, so no site and no database are touched. English and Arabic, at 390 and 1440, and WebKit with touch
+ * for no ring after a tap. Every request off the page is refused.
+ *
+ * The mini cart under an empty cart with saves (C1-Save-For-Later "Mini cart"): its markup is mini-cart.php's own
+ * render(), printed by the PHP command line through the theme's test shim, with mini-cart.js on the Interactivity API
+ * the local WordPress ships (read only); the Store API and mizzey/v1/saved are answered here.
+ * Run: node mizzey-site/tests/browser/save-for-later-unit.cjs
+ */
+const assert = require( 'node:assert/strict' );
+const fs = require( 'node:fs' );
+const path = require( 'node:path' );
+const { execFileSync } = require( 'node:child_process' );
+const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
+
+const ORIGIN = 'http://store.test';
+const read = ( ...parts ) => fs.readFileSync( path.join( THEME, 'assets', ...parts ) );
+const CSS = [ 'tokens.css', 'cart-page.css', 'cart-only.css', 'mini-cart.css' ].map( ( name ) => read( 'css', name ).toString() ).join( '\n' );
+const FILES = {
+	'/cart-page.js': [ 'text/javascript', read( 'js', 'cart-page.js' ) ],
+	'/stepper.js': [ 'text/javascript', '' ],
+	'/saved-moves.js': [ 'text/javascript', read( 'js', 'saved-moves.js' ) ],
+	'/saved-refusal.js': [ 'text/javascript', read( 'js', 'saved-refusal.js' ) ],
+	'/coming-soon.webp': [ 'image/webp', read( 'images', 'coming-soon-112.webp' ) ],
+};
+
+const EN = { dir: 'ltr', lang: 'en', title: 'Saved for later', aside: 'Not part of your order', cart: 'Move to cart', remove: 'Remove', wish: 'Move to Wishlist',
+	all: 'Show all 12 saved items', fewer: 'Show fewer', kept: 'Saved items are kept for 180 days.', dropped: 'Price dropped', rose: 'Price rose', was: 'Was', gone: 'Not available now', sold: 'No longer sold', save: 'Save for later', wishLine: 'Move to wishlist' };
+const AR = { dir: 'rtl', lang: 'ar', title: 'محفوظ لوقت لاحق', aside: 'ليست ضمن طلبك', cart: 'انقل إلى السلة', remove: 'إزالة', wish: 'انقل إلى المفضلة',
+	all: 'عرض كل المنتجات المحفوظة (12)', fewer: 'عرض أقل', kept: 'تبقى المنتجات المحفوظة 180 يومًا.', dropped: 'انخفض السعر', rose: 'ارتفع السعر', was: 'كان', gone: 'غير متوفر حاليًا', sold: 'لم يعد متاحًا للبيع', save: 'احفظ لوقت لاحق', wishLine: 'انقل إلى المفضلة' };
+
+/** A price as saved_row() prints it: English one left-to-right run; Arabic as the cart line, the digits isolated in the page's direction. */
+const money = ( amount, w = EN ) => w.dir === 'rtl' ? `<span class="mizzey-cart__money"><span dir="ltr">${ amount }</span>&nbsp;ج.م</span>` : `<bdi dir="ltr" class="mizzey-cart__money">EGP ${ amount }</bdi>`;
+const note = ( text, extra = '' ) => `<p class="mizzey-saved__note${ extra }"><svg class="mizzey-icon" width="16" height="16" aria-hidden="true"></svg><span>${ text }</span></p>`;
+
+/** One card as saved_row() prints it; `kind` picks the board's price or availability state. */
+function card( w, id, kind ) {
+	const prices = kind === 'sold' ? '' : `<div class="mizzey-saved__prices"><span class="mizzey-saved__price">${ money( '1,750', w ) }</span>${
+		kind === 'dropped' ? `<s class="mizzey-saved__was"><span class="mizzey-visually-hidden">${ w.was }</span> ${ money( '2,035', w ) }</s>` : '' }</div>`;
+	const notes = kind === 'dropped' ? `<span class="mizzey-saved__flag mizzey-saved__flag--dropped">${ w.dropped }</span>`
+		: kind === 'rose' ? `<p class="mizzey-saved__note mizzey-saved__note--rose"><svg class="mizzey-icon" width="16" height="16" aria-hidden="true"></svg><span>${ w.rose }</span> <span class="mizzey-saved__then">${ w.was } ${ money( '3,650', w ) }</span></p>`
+			: kind === 'gone' ? note( w.gone, ' mizzey-saved__note--off' ) : kind === 'sold' ? note( w.sold, ' mizzey-saved__note--off' ) : '';
+	const move = kind === 'gone' || kind === 'sold' ? '' : `<button class="mizzey-saved__cart" type="submit" name="mizzey_saved" value="cart" aria-describedby="mizzey-saved-${ id }">${ w.cart }</button>`;
+	return `<li class="mizzey-saved__row${ kind === 'gone' || kind === 'sold' ? ' mizzey-saved__row--off' : '' }" data-saved="${ id }" data-quantity="2"><div class="mizzey-saved__lead"><a class="mizzey-saved__tile" href="#p" tabindex="-1" aria-hidden="true"><img class="mizzey-saved__image" alt="" width="128" height="128" src="/coming-soon.webp"></a>${ prices }</div>
+<div class="mizzey-saved__main"><a class="mizzey-saved__name" id="mizzey-saved-${ id }" href="#p" title="A long product title that runs over two lines on the card for sure">A long product title that runs over two lines on the card for sure</a>
+<p class="mizzey-saved__options">150 g<span class="mizzey-saved__qty"> · Qty 2</span></p>${ notes }</div>
+<form class="mizzey-saved__form" method="post" action="/cart/">${ move }<div class="mizzey-cart__links"><button class="mizzey-cart__link mizzey-saved__remove" type="submit" name="mizzey_saved" value="remove">${ w.remove }</button>${ kind === 'sold' ? '' : `<button class="mizzey-cart__link mizzey-saved__wishlist" type="submit" name="mizzey_saved" value="wishlist">${ w.wish }</button>` }</div></form></li>`;
+}
+
+/** The box as saved_section() prints it, with `count` cards (folded with Show all from 12); `kinds` repeat over the cards. */
+function box( w, count, kinds = [ 'dropped', 'rose', 'gone', 'sold', '' ], ids = Array.from( { length: count }, ( _, i ) => i + 1 ) ) {
+	const rows = ids.map( ( id, i ) => card( w, id, kinds[ i % kinds.length ] ) ).join( '' );
+	const more = count >= 12 ? `<button class="mizzey-saved__more" type="button" aria-expanded="false" aria-controls="mizzey-saved-list" data-all="${ w.all }" data-fewer="${ w.fewer }">${ w.all }</button>` : '';
+	return `<details class="mizzey-saved" id="saved" open data-saved-count="${ count }"><summary class="mizzey-saved__summary"><img class="mizzey-saved__picture" src="/coming-soon.webp" alt="" width="112" height="112">
+<h2 class="mizzey-saved__title">${ w.title } <span class="mizzey-saved__count"><bdi>(${ count })</bdi></span></h2><span class="mizzey-saved__aside">${ w.aside }</span><svg class="mizzey-saved__chevron" width="20" height="20"></svg></summary>
+<div class="mizzey-saved__box"><div class="mizzey-saved__inside"><svg class="mizzey-saved__wave" viewBox="0 0 172 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12C28 0 52 22 86 12S144 2 172 12V24H0Z"/></svg>
+<ul class="mizzey-saved__list${ count >= 12 ? ' mizzey-saved__list--folded' : '' }" id="mizzey-saved-list" role="list">${ rows }</ul></div></div>${ more }<p class="mizzey-saved__kept">${ w.kept }</p></details>`;
+}
+
+/** One cart line's links as line() prints them (Remove, Save for later, Move to wishlist). */
+const line = ( w ) => `<ul class="mizzey-cart__lines" role="list" style="list-style:none;margin:0;padding:0"><li class="mizzey-cart__line"><span class="mizzey-cart__tile" aria-hidden="true"></span><div class="mizzey-cart__main"><div class="mizzey-cart__links"><a class="mizzey-cart__link" href="#r">${ w.remove }</a><button class="mizzey-cart__link mizzey-cart__save" type="submit">${ w.save }</button><button class="mizzey-cart__link mizzey-cart__move" type="submit">${ w.wishLine }</button></div></div></li></ul>`;
+
+const page = ( w, count, empty = false, kinds = undefined ) => `<!doctype html><html lang="${ w.lang }" dir="${ w.dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${ CSS }</style>
+<script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/stepper.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js"}}</script></head><body style="margin:0">
+<main class="mizzey-cart${ empty ? ' mizzey-cart--empty' : '' }" style="max-inline-size:840px;padding:16px;margin-inline:auto">${ empty ? '<div class="mizzey-empty mizzey-cart__empty"><a class="mizzey-cart__start" href="#s" style="display:block">Start shopping</a></div>' : line( w ) }${ box( w, count, kinds ) }</main>
+<div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart"}' role="status"></div>
+<template id="mizzey-cart-error"><p class="mizzey-cart__error" role="alert"><svg width="20" height="20"></svg><span></span></p></template>
+<template id="mizzey-cart-updating"><span class="mizzey-loader" role="img" aria-label="Updating"><i></i><i></i><i></i></span></template>
+<template id="mizzey-cart-saved-stepper"><span class="mizzey-stepper mizzey-cart__stepper mizzey-saved__stepper" role="group" data-label="Quantity of %s"><button type="button" class="mizzey-stepper__button mizzey-cart__less" aria-label="Decrease quantity"><svg width="22" height="22"></svg></button><span class="mizzey-stepper__value" dir="ltr"><span class="mizzey-cart__qty"></span></span><button type="button" class="mizzey-stepper__button mizzey-cart__more" aria-label="Increase quantity"><svg width="22" height="22"></svg></button></span></template>
+<script type="module" src="/cart-page.js"></script></body></html>`;
+
+/* ---- The moves (C1-Account-Motion-Additions 5.1, 5.2) and where focus goes after them (16b) ------------------------- */
+
+FILES[ '/toast.js' ] = [ 'text/javascript', read( 'js', 'toast.js' ) ];
+
+/** A cart line as line() prints it, with its picture, name, stepper and links (Save for later posts value "save"). */
+const cartLine = ( w, key ) => `<li class="mizzey-cart__line" data-key="${ key }" style="padding-block:16px;border-block-end:1px solid #ccc"><a class="mizzey-cart__tile" href="#t" tabindex="-1" aria-hidden="true"><img alt="" width="96" height="96" src="/coming-soon.webp"></a>
+<div><a class="mizzey-cart__name" href="#t">Tea ${ key }</a><form class="mizzey-cart__form" method="post"><span class="mizzey-stepper"><button class="mizzey-stepper__button mizzey-cart__more" type="submit" name="q" value="more">+</button></span><div class="mizzey-cart__links"><button class="mizzey-cart__link mizzey-cart__save" type="submit" name="mizzey_line" value="save">${ w.save }</button></div></form></div></li>`;
+const grid = ( w, keys, count, ids = undefined ) => `<div class="mizzey-cart__grid"><section class="mizzey-cart__lines"><ul role="list" style="list-style:none;margin:0;padding:0">${ keys.map( ( key ) => cartLine( w, key ) ).join( '' ) }</ul><div class="mizzey-cart__toasts-spot"></div><a class="mizzey-cart__continue" href="#shop">Continue shopping</a></section>${ box( w, count, [ '' ], ids ) }</div>`;
+
+const FAILED = 'Something went wrong. Try again.';
+const REFUSED = 'This item could not be saved. Try again.';
+
+/** The cart page with lines and the box, the real toast module and the cart's notices; `api` answers as the routes do. */
+async function openMoves( browser, w, keys, count, options = {} ) {
+	// The saved ids as the box holds them: an id leaves with its card and comes back with an Undo.
+	const state = { keys: [ ...keys ], ids: Array.from( { length: count }, ( _, i ) => i + 1 ), sent: [] };
+	const answer = ( extra ) => JSON.stringify( { ...extra, mizzey_page: { html: '<h1 tabindex="-1">Cart</h1>' + grid( w, state.keys, state.ids.length, state.ids ), count: state.keys.length, nonce: 'n', items: [] } } );
+	const html = `<!doctype html><html lang="${ w.lang }" dir="${ w.dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${ CSS }</style>
+<style>${ options.real ? read( 'css', 'components.css' ) : '.mizzey-cart-toasts{position:fixed;inset-block-end:24px;inset-inline-end:24px;display:flex;flex-direction:column}' }</style>
+<script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/toast.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js"}}</script></head><body style="margin:0">
+<main class="mizzey-cart" style="max-inline-size:840px;padding:16px;margin-inline:auto"><h1 tabindex="-1">Cart</h1>${ grid( w, keys, count ) }</main>
+${ options.real ? toasts( w, { site: '/wp-json/mizzey/v1/', store: '/wp-json/wc/store/v1/cart', failed: FAILED, note: options.arrived || '' } ) : `<div class="mizzey-cart-toasts" aria-live="polite"></div>
+<div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart","failed":"${ FAILED }"}' role="status"></div>` }
+${ options.real ? '' : [ 'saved', 'unsaved', 'note', 'moved' ].map( ( kind ) => `<template id="mizzey-cart-toast-${ kind }"><div class="mizzey-notice" role="status"><p class="mizzey-notice__text"></p><a class="mizzey-notice__action" href="#undo">Undo</a></div></template>` ).join( '' ) }
+<template id="mizzey-cart-updating"><span class="mizzey-loader" role="img" aria-label="Updating"><i></i><i></i><i></i></span></template>
+<template id="mizzey-cart-error"><p class="mizzey-cart__error" role="alert"><svg width="20" height="20"></svg><span></span></p></template>
+<script type="module" src="/cart-page.js"></script></body></html>`;
+	const made = await browser.newContext( { viewport: { width: 1440, height: 1400 }, ...options.context } );
+	await made.route( '**/*', async ( route ) => {
+		const url = new URL( route.request().url() );
+		if ( url.origin !== ORIGIN ) return route.abort();
+		// A failed download of saved-moves.js (a dropped connection).
+		if ( options.noMoves && url.pathname === '/saved-moves.js' ) return route.abort();
+		const file = FILES[ url.pathname ];
+		if ( file ) return route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } );
+		if ( ! url.pathname.startsWith( '/wp-json/' ) ) return route.fulfill( { contentType: 'text/html', body: html } );
+		const json = ( body ) => route.fulfill( { contentType: 'application/json', body } );
+		// The read after a refused write: the cart as the server has it.
+		if ( route.request().method() === 'GET' ) return json( answer( {} ) );
+		const [ , id, kind ] = url.pathname.match( /saved\/(\w+)\/?(\w*)$/ ) || [];
+		state.sent.push( url.pathname );
+		// The server takes a moment, as it does (`delay`, 150 ms unless a check says otherwise).
+		await new Promise( ( done ) => setTimeout( done, options.delay ?? 150 ) );
+		if ( options.refuse === id ) return route.fulfill( { status: 409, contentType: 'application/json', body: JSON.stringify( { message: REFUSED, code: 'mizzey_saved_refused' } ) } );
+		if ( id === 'save' ) {
+			const { key } = JSON.parse( route.request().postData() );
+			state.was = state.keys.indexOf( key );
+			state.keys = state.keys.filter( ( one ) => one !== key );
+			state.ids.push( Math.max( 0, ...state.ids ) + 1 );
+			return json( answer( { id: state.ids.at( -1 ), message: options.say || 'Saved for later', note: options.note } ) );
+		}
+		state.ids = state.ids.filter( ( one ) => one !== Number( id ) );
+		if ( kind === 'cart' ) {
+			// An Undo of a save says so, and the server puts the line back in its old place (SavedForLater::place()).
+			const place = JSON.parse( route.request().postData() ).undo ? state.was : state.keys.length;
+			state.keys.splice( place, 0, 'k' + id );
+			return json( answer( { key: 'k' + id, message: 'Moved to cart' } ) );
+		}
+		if ( kind === 'undo' ) state.ids = [ ...state.ids, Number( id ) ].sort( ( a, b ) => a - b );
+		return json( answer( { message: options.say || 'Removed', token: 't', ...( kind === 'undo' && options.undoNote ? { note: options.undoNote } : {} ) } ) );
+	} );
+	const tab = await made.newPage();
+	await tab.goto( ORIGIN + '/cart/' );
+	await tab.waitForFunction( () => performance.getEntriesByType( 'resource' ).some( ( e ) => e.name.endsWith( '/cart-page.js' ) ) );
+	await tab.waitForTimeout( 50 );
+	return { made, tab, state };
+}
+
+/** The cart's notices and words as messages() prints them, from cart-page.php itself on the test shim. */
+const MESSAGES = `namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';
+function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function add_action(...$a) {} function add_filter(...$a) {}
+function wc_get_account_endpoint_url($e) { return '/wishlist/'; } function wp_json_encode($v) { return json_encode($v); }
+require_once $theme . '/inc/icons.php'; require_once $theme . '/inc/components.php'; require_once $theme . '/inc/cart-page.php'; require $argv[3];
+echo \\MizzeySite\\Theme\\CartPage\\messages(json_decode($argv[4], true)); }`;
+const toasts = ( w, config ) => execFileSync( 'php', [ '-r', MESSAGES, '--', w.lang, THEME, path.join( __dirname, '..', '..', 'src', 'Cart', 'SavedForLater.php' ), JSON.stringify( config ) ], { encoding: 'utf8' } );
+const NEWEST = { en: 'We kept your 50 most recent saved items.', ar: 'احتفظنا بأحدث 50 منتجًا محفوظًا.' };
+
+/** Where each selector stands, frame by frame, for about a second from now. */
+const track = ( tab, selectors ) => tab.evaluate( ( list ) => {
+	window.frames_ = [];
+	const loop = () => {
+		window.frames_.push( list.map( ( one ) => document.querySelector( one )?.getBoundingClientRect().y ?? null ) );
+		if ( window.frames_.length < 75 ) requestAnimationFrame( loop );
+	};
+	requestAnimationFrame( loop );
+}, selectors );
+
+/** Where one selector's box stands (x, y, width), frame by frame, for about a second from now. */
+const trackBox = ( tab, selector ) => tab.evaluate( ( one ) => {
+	window.boxes_ = [];
+	const loop = () => {
+		const box = document.querySelector( one )?.getBoundingClientRect();
+		window.boxes_.push( box ? [ box.x, box.y, box.width, box.bottom ] : null );
+		if ( window.boxes_.length < 75 ) requestAnimationFrame( loop );
+	};
+	requestAnimationFrame( loop );
+}, selector );
+
+/** A smooth move: it went the whole way over several frames, never more than a third of it in one. */
+function smooth( frames, column, label ) {
+	const ys = frames.map( ( row ) => row[ column ] ).filter( ( y ) => y !== null );
+	const total = Math.abs( ys[ ys.length - 1 ] - ys[ 0 ] );
+	const steps = ys.slice( 1 ).map( ( y, i ) => Math.abs( y - ys[ i ] ) );
+	assert.ok( total > 40, `${ label } moved (${ Math.round( total ) } px)` );
+	assert.ok( steps.filter( ( step ) => step > 0.5 ).length >= 5, `${ label } moved over several frames` );
+	assert.ok( Math.max( ...steps ) < total / 3, `${ label }: no one-frame jump (largest step ${ Math.round( Math.max( ...steps ) ) } of ${ Math.round( total ) } px)` );
+	return ys;
+}
+
+async function open( browser, w, count, width, options = {} ) {
+	const made = await browser.newContext( { viewport: { width, height: 900 }, ...options } );
+	await made.route( '**/*', ( route ) => {
+		const url = new URL( route.request().url() );
+		if ( url.origin !== ORIGIN ) return route.abort();
+		const file = FILES[ url.pathname ];
+		if ( url.pathname.startsWith( '/wp-json/' ) ) return options.api ? options.api( route ) : route.fulfill( { status: 404, contentType: 'application/json', body: '{}' } );
+		// The refusal's own module, held back as a slow connection would (the loader stays until it answers).
+		if ( url.pathname === '/saved-refusal.js' && options.refusalLate ) return options.refusalLate.then( () => route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } ) );
+		return file ? route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } ) : route.fulfill( { contentType: 'text/html', body: page( w, count, options.empty, options.kinds ) } );
+	} );
+	const tab = await made.newPage();
+	await tab.goto( ORIGIN + '/cart/' );
+	await tab.waitForFunction( () => document.querySelector( '.mizzey-saved' ) && performance.getEntriesByType( 'resource' ).some( ( e ) => e.name.endsWith( '/cart-page.js' ) ) );
+	await tab.waitForTimeout( 50 );
+	return { made, tab };
+}
+
+const box4 = ( tab, selector ) => tab.locator( selector ).first().evaluate( ( el ) => {
+	const r = el.getBoundingClientRect();
+	const s = getComputedStyle( el );
+	return { w: Math.round( r.width ), h: Math.round( r.height ), x: Math.round( r.x ), y: Math.round( r.y ), radius: s.borderRadius, pad: s.padding, bg: s.backgroundColor, display: s.display, font: s.fontSize + '/' + ( Math.round( parseFloat( s.lineHeight ) * 100 ) / 100 ) + 'px ' + s.fontWeight };
+} );
+
+
+/* ---- The mini cart under an empty cart with saves ---------------------------------------------------------------- */
+
+const INTERACTIVITY = ( () => {
+	for ( let dir = path.resolve( THEME, '..' ); dir !== path.dirname( dir ); dir = path.dirname( dir ) ) {
+		const file = path.join( dir, 'app', 'wp', 'wp-includes', 'js', 'dist', 'script-modules', 'interactivity', 'index.min.js' );
+		if ( fs.existsSync( file ) ) return file;
+	}
+	return process.env.MIZZEY_WP_PATH ? path.join( process.env.MIZZEY_WP_PATH, 'wp-includes', 'js', 'dist', 'script-modules', 'interactivity', 'index.min.js' ) : null;
+} )();
+
+/** render() and its state, from mini-cart.php itself (the shim stands in for WordPress). */
+const RENDER = `namespace MizzeySite\\Theme\\Header { function classes(string ...$n): string { return implode(' ', $n); } }
+namespace MizzeySite\\Theme\\CartPage { function saved_logo(): string { return '<span class="mizzey-saved__logo" aria-hidden="true"><img class="mizzey-saved__logo-image" alt="" width="280" height="96" src="/coming-soon.webp"></span>'; } }
+namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';
+function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function _x($t, $c, $d = 'default') { return __($t, $d); }
+function _nx($s, $p, $n, $c, $d = 'default') { return _n($s, $p, $n, $d); } function esc_url_raw($u) { return $u; }
+function rest_url($p = '') { return 'http://store.test/wp-json/' . $p; } function wp_create_nonce($a) { return 'rest-nonce'; }
+function is_user_logged_in() { return '1' === $GLOBALS['argv'][3]; } function wc_get_cart_url() { return 'http://store.test/cart/'; }
+function wc_get_checkout_url() { return 'http://store.test/checkout/'; } function wc_get_page_permalink($p) { return 'http://store.test/shop/'; }
+function home_url($p = '') { return 'http://store.test' . $p; } function get_theme_file_uri($p) { return '/' . $p; }
+function get_theme_file_path($p) { return '/none/' . $p; } function add_action(...$a) {} function add_filter(...$a) {} function wp_enqueue_style(...$a) {}
+function wp_interactivity_state($s, $st) { $GLOBALS['mini_state'] = $st; } function get_option($o) { return 'excl'; } function is_admin() { return false; }
+function WC() { return null; } require $theme . '/inc/icons.php'; require $theme . '/inc/components.php'; require $theme . '/inc/mini-cart.php';
+echo json_encode(['html' => \\MizzeySite\\Theme\\MiniCart\\render(), 'state' => $GLOBALS['mini_state']]); }`;
+const rendered = ( lang, signed ) => JSON.parse( execFileSync( 'php', [ '-r', RENDER, '--', lang, THEME, signed ? '1' : '0' ], { encoding: 'utf8' } ) );
+
+const PRICES = { currency_minor_unit: 2, currency_thousand_separator: ',', currency_decimal_separator: '.', currency_prefix: 'EGP ', currency_suffix: '' };
+// The options as the server's own code sends them (SavedForLater::labels()), never a shape written here.
+const asked = ( ...args ) => JSON.parse( execFileSync( 'php', [ path.join( __dirname, '_saved-server.php' ), ...args ], { encoding: 'utf8' } ) );
+const OPTIONS = asked( 'options' );
+const SAVES = [ 1, 2, 3 ].map( ( id ) => ( { id, product_id: 10 + id, variation_id: 0, name: 'A long product title that runs over two lines on the card for sure ' + id, url: '#p' + id,
+	options: id === 2 ? [] : OPTIONS, quantity: id === 1 ? 2 : 1, price: 'EGP 1,750', was: '', price_change: null, price_note: '', availability: id === 2 ? 'not_available' : 'available',
+	label: id === 2 ? 'Not available now' : '', image: '/coming-soon.webp', srcset: '' } ) );
+const LINE = { key: 'k1', name: 'Tea', permalink: '#t', images: [], variation: [], prices: { price: '175000', ...PRICES }, quantity: 1, quantity_limits: { minimum: 1, maximum: 10, multiple_of: 1, editable: true } };
+
+/** A shop page with the mini cart open at `width`; the server is this test: `seen` keeps every request to the APIs. */
+async function openMini( browser, w, width, options = {} ) {
+	const { html, state } = rendered( w.lang, options.signed );
+	const seen = [];
+	// The ids removed; `options.slow` holds every read after the first back that long, as a slow server would.
+	const gone = new Set();
+	let reads = 0;
+	// `options.lines` starts the cart with a line; `options.count` is the saved count the cart reports; `options.listFails` fails the list read.
+	let lines = options.lines ? [ LINE ] : [];
+	const count = options.count ?? null;
+	const made = await browser.newContext( { viewport: { width, height: 900 }, ...options.context } );
+	await made.route( '**/*', async ( route ) => {
+		const request = route.request();
+		const url = new URL( request.url() );
+		if ( url.origin !== ORIGIN ) return route.abort();
+		const json = ( body, status = 200 ) => route.fulfill( { status, contentType: 'application/json', body: JSON.stringify( body ) } );
+		if ( url.pathname.startsWith( '/wp-json/' ) ) {
+			seen.push( { path: url.pathname, method: request.method(), headers: request.headers(), body: request.postData() } );
+			if ( url.pathname.endsWith( '/cart' ) && request.method() === 'GET' && url.pathname.includes( 'wc/store' ) ) {
+				if ( reads++ && options.slow ) await new Promise( ( done ) => setTimeout( done, options.slow ) );
+				return json( { items: lines, items_count: lines.length, totals: { total_items: lines.length ? '175000' : '0', ...PRICES }, extensions: { 'mizzey-saved': { count: options.one ? 1 - gone.size : count ?? ( lines.length ? 2 : 3 ) } } } );
+			}
+			if ( url.pathname === '/wp-json/mizzey/v1/saved' && options.listFails ) return json( { message: 'no' }, 500 );
+			if ( url.pathname === '/wp-json/mizzey/v1/saved' ) {
+				const items = ( options.one ? SAVES.slice( 0, 1 ) : lines.length ? SAVES.slice( 1 ) : SAVES ).filter( ( item ) => ! gone.has( item.id ) ).map( ( item ) => ( options.sold && item.id === 2 ? { ...item, availability: 'no_longer_sold', label: 'No longer sold', price: '' } : item ) );
+				return json( { items, note: '', nonce: 'cart-nonce' } );
+			}
+			const act = url.pathname.match( /saved\/(\d+)\/(\w+)$/ );
+			if ( act && options.dropped ) return route.abort( 'internetdisconnected' );
+			if ( act && act[ 2 ] === 'cart' ) {
+				lines = [ LINE ];
+				return json( { status: 200, message: 'Moved to your cart' } );
+			}
+			if ( act ) gone[ act[ 2 ] === 'undo' ? 'delete' : 'add' ]( Number( act[ 1 ] ) );
+			if ( act && act[ 2 ] === 'remove' ) return json( { status: 200, message: 'Removed', token: 'a'.repeat( 32 ), undo_seconds: 5 } );
+			if ( act && act[ 2 ] === 'undo' ) return json( { status: 200, message: 'Back in your saved items', note: options.undoNote || '' } );
+			return json( { message: 'no' }, 404 );
+		}
+		const file = { '/mini-cart.js': [ 'text/javascript', read( 'js', 'mini-cart.js' ) ], '/stepper.js': [ 'text/javascript', '' ], '/wp-interactivity.js': [ 'text/javascript', fs.readFileSync( INTERACTIVITY ) ],
+			'/assets/css/mini-cart-saves.css': [ 'text/css', read( 'css', 'mini-cart-saves.css' ) ],
+			'/assets/images/coming-soon-112.webp': [ 'image/webp', read( 'images', 'coming-soon-112.webp' ) ], '/coming-soon.webp': [ 'image/webp', read( 'images', 'coming-soon-112.webp' ) ] }[ url.pathname ];
+		if ( file ) return route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } );
+		const css = [ 'tokens.css', 'components.css', 'mini-cart.css' ].map( ( name ) => read( 'css', name ).toString() ).join( '\n' );
+		return route.fulfill( { contentType: 'text/html', body: `<!doctype html><html lang="${ w.lang }" dir="${ w.dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ css }</style>${ options.context?.hasTouch ? `<script>${ read( 'js', 'early-taps.js' ) }</script>` : '' }
+<script type="importmap">{"imports":{"@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/stepper":"/stepper.js"}}</script>
+<script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': state } } ) }</script></head><body style="margin:0">${ html }
+<script type="module">import '/wp-interactivity.js'; import { openMiniCart } from '/mini-cart.js'; window.told = []; document.addEventListener( 'mizzey-cart-changed', ( e ) => window.told.push( e.detail.count ) ); window.openMini = openMiniCart; document.documentElement.setAttribute( 'data-mizzey-ready', '' );</script></body></html>` } );
+	} );
+	const tab = await made.newPage();
+	await tab.goto( ORIGIN + '/shop/' );
+	await tab.waitForFunction( () => typeof window.openMini === 'function' );
+	await tab.evaluate( () => window.openMini() );
+	await tab.locator( options.lines || options.count === 0 || options.listFails ? '#mizzey-mini-cart[data-state="ready"]' : '.mizzey-minicart__saves:not([hidden])' ).waitFor( { state: 'attached', timeout: 5000 } );
+	await tab.evaluate( () => Promise.all( document.getAnimations().map( ( a ) => a.finished.catch( () => null ) ) ) );
+	await tab.waitForTimeout( 400 );
+	return { made, tab, seen };
+}
+
+/** On a touch screen a tap leaves :hover behind; the notices still go after their five seconds, on the page and in the drawer. */
+async function touchNotes( browser, name, check ) {
+	const touch = { hasTouch: true, isMobile: true };
+	const tap = async ( tab, spot ) => {
+		await spot.scrollIntoViewIfNeeded();
+		const r = await spot.boundingBox();
+		await tab.touchscreen.tap( r.x + r.width / 2, r.y + r.height / 2 );
+	};
+	await check( `${ name } touch, page: a notice that was tapped goes after five seconds`, async () => {
+		const { made, tab } = await openMoves( browser, EN, [ 'k1', 'k2' ], 2, { real: true, context: { ...touch, viewport: { width: 390, height: 1400 } } } );
+		await tap( tab, tab.locator( '[data-key="k1"] .mizzey-cart__save' ) );
+		const notice = tab.locator( '.mizzey-cart-toasts .mizzey-notice' );
+		await notice.waitFor( { timeout: 5000 } );
+		await tab.waitForTimeout( 600 );
+		await tap( tab, notice.locator( '.mizzey-notice__text' ) );
+		await tab.waitForTimeout( 1000 );
+		assert.equal( await notice.count(), 1, 'A tap does not close it' );
+		await tab.waitForTimeout( 5200 );
+		assert.equal( await notice.count(), 0, 'Gone' );
+		await made.close();
+	} );
+	if ( ! INTERACTIVITY || ! fs.existsSync( INTERACTIVITY ) ) return;
+	await check( `${ name } touch, mini cart: the note goes five seconds after a tap on it, and after a tapped Undo`, async () => {
+		const { made, tab } = await openMini( browser, EN, 390, { context: touch } );
+		const note = tab.locator( '.mizzey-minicart__note-box' );
+		await tap( tab, tab.locator( '.mizzey-minicart__card-link' ).first() );
+		const undo = tab.locator( '.mizzey-minicart__undo' );
+		await undo.waitFor( { state: 'visible', timeout: 5000 } );
+		await tab.waitForTimeout( 300 );
+		const ringed = () => tab.evaluate( () => document.querySelectorAll( ':focus-visible' ).length );
+		assert.equal( await ringed(), 0, 'No ring after the tap on Remove' );
+		assert.equal( await note.evaluate( ( el ) => el.matches( ':focus-within' ) ), false, 'The tap does not put the focus on Undo, which would hold the note' );
+		await tap( tab, undo );
+		await tab.waitForTimeout( 300 );
+		assert.equal( await ringed(), 0, 'No ring after the tap on Undo' );
+		await tab.waitForTimeout( 1000 );
+		assert.equal( await undo.isVisible(), false, 'Undo is used' );
+		assert.equal( await note.isVisible(), true, 'Its answer shows' );
+		await tab.waitForTimeout( 5000 );
+		assert.equal( await note.isVisible(), false, 'Gone after a tapped Undo' );
+		await tap( tab, tab.locator( '.mizzey-minicart__card-link' ).first() );
+		await undo.waitFor( { state: 'visible', timeout: 5000 } );
+		await tap( tab, note.locator( 'span' ).last() );
+		await tab.waitForTimeout( 5900 );
+		assert.equal( await note.isVisible(), false, 'Gone after a tap on its words' );
+		await made.close();
+	} );
+}
+
+( async () => {
+	const loaded = loadPlaywright();
+	if ( ! loaded ) {
+		console.log( 'SKIP: Playwright was not found.' );
+		return;
+	}
+	const failures = [];
+	const check = async ( name, body ) => {
+		// MZ_ONLY runs only the checks whose name holds it, for a quick loop.
+		if ( process.env.MZ_ONLY && ! name.includes( process.env.MZ_ONLY ) ) return;
+		try {
+			await body();
+			console.log( 'ok - ' + name );
+		} catch ( error ) {
+			failures.push( name );
+			console.log( 'not ok - ' + name + '\n  ' + String( error.message ).split( '\n' ).slice( 0, +( process.env.MZ_LINES || 4 ) ).join( '\n  ' ) );
+		}
+	};
+	const chromium = await loaded.pw.chromium.launch( loaded.launch );
+
+	for ( const w of [ EN, AR ] ) {
+		const ar = w.dir === 'rtl';
+		const pick = ( en, arabic ) => ( ar ? arabic : en );
+		const shadow = ( tab, selector ) => tab.locator( selector ).first().evaluate( ( el ) => getComputedStyle( el ).boxShadow );
+		// The 1px ring at Royal Indigo 8% (the colour may compute as rgba or as color(srgb ...)).
+		const RING = /(rgba\(38, 59, 115, 0\.08\)|color\(srgb 0\.149\d* 0\.231\d* 0\.45\d* \/ 0\.08\)) 0px 0px 0px 1px/;
+		const end = ( b ) => b.y + b.h;
+
+		await check( `${ w.lang } 1440: the lid, the box and three cards to a row, measured against the board`, async () => {
+			const { made, tab } = await open( chromium, w, 3, 1440, { kinds: [ '' ] } );
+			assert.equal( await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => el.open ), true, 'Open from 768' );
+			const lid = await box4( tab, '.mizzey-saved__summary' );
+			assert.deepEqual( [ lid.w, lid.h, lid.radius, lid.pad ], [ 840, 72, '20px', pick( '0px 24px 0px 10px', '0px 10px 0px 24px' ) ], 'Lid 840x72, radius 20, padding 0 24 0 10' );
+			assert.ok( ( await shadow( tab, '.mizzey-saved__summary' ) ).match( RING ), 'Lid ring shadow' );
+			assert.equal( await tab.locator( '.mizzey-saved__chevron' ).isVisible(), false, 'No chevron on the desktop lid' );
+			const pic = await box4( tab, '.mizzey-saved__picture' );
+			assert.deepEqual( [ pic.w, pic.h, pic.radius ], [ 52, 52, '14px' ], 'Coming soon picture 52 at radius 14' );
+			assert.ok( ( await shadow( tab, '.mizzey-saved__picture' ) ).match( RING ), 'Picture tile ring shadow' );
+			assert.equal( ( await box4( tab, '.mizzey-saved__title' ) ).font, pick( '20px/28px 900', '21px/30px 900' ), 'Heading 20/28 900 (Arabic 21/30)' );
+			assert.equal( ( await box4( tab, '.mizzey-saved__count' ) ).font, pick( '16px/24px 500', '17px/28.05px 500' ), 'Count 16/24 500 (Arabic 17/28)' );
+			const aside = await box4( tab, '.mizzey-saved__aside' );
+			assert.equal( aside.font, pick( '13px/20px 400', '14px/22px 400' ), 'Not part of your order 13/20 (Arabic 14/22)' );
+			assert.equal( ar ? aside.x - lid.x : lid.x + lid.w - ( aside.x + aside.w ), 24, 'The aside ends 24 from the lid edge' );
+			const outer = await box4( tab, '.mizzey-saved__box' );
+			assert.deepEqual( [ outer.w, outer.x - lid.x, outer.pad, outer.radius ], [ 824, 8, '10px', '28px' ], 'White box 824 inset 8, padding 10, radius 28' );
+			assert.ok( ( await shadow( tab, '.mizzey-saved__box' ) ).match( RING ), 'Box ring shadow' );
+			assert.equal( outer.y - end( lid ), 10, 'Box 10 under the lid' );
+			const inside = await box4( tab, '.mizzey-saved__inside' );
+			assert.deepEqual( [ inside.w, inside.pad, inside.radius ], [ 804, '18px 20px 20px', '20px' ], 'Indigo inside 804: padding 18 20 20, radius 20 (the logo at 110)' );
+			assert.match( await tab.locator( '.mizzey-saved__inside' ).evaluate( ( el ) => getComputedStyle( el ).backgroundImage ), /linear-gradient/ );
+			assert.equal( ( await box4( tab, '.mizzey-saved__wave' ) ).h, 44, 'One wave, 44 high' );
+			const ys = await tab.locator( '.mizzey-saved__row' ).evaluateAll( ( els ) => els.map( ( el ) => Math.round( el.getBoundingClientRect().y ) ) );
+			assert.equal( new Set( ys ).size, 1, 'Three cards on one row' );
+			const one = await box4( tab, '.mizzey-saved__row' );
+			// The board's Arabic card is 357 because its options line falls back to a 23 high face; ours is the 22 token line.
+			assert.deepEqual( [ one.w, one.h, one.radius, one.pad, one.bg ], [ 244, pick( 346, 356 ), '20px', '12px 12px 4px', 'rgb(255, 255, 255)' ], 'Card 244x346 (Arabic 357), white, radius 20, padding 12 12 4' );
+			const image = await box4( tab, '.mizzey-saved__tile' );
+			assert.deepEqual( [ image.w, image.h, image.y - one.y ], [ 128, 128, 12 ], 'Picture 128, 12 under the card top' );
+			const price = await box4( tab, '.mizzey-saved__price' );
+			assert.equal( price.font, pick( '17px/24px 700', '18px/24px 700' ), 'Price 17/24 700 (Arabic 18/24)' );
+			assert.equal( price.y - end( image ), 8, 'Price 8 under the picture' );
+			assert.equal( await tab.locator( '.mizzey-saved__price' ).first().evaluate( ( el ) => getComputedStyle( el ).color ), 'rgb(38, 59, 115)', 'Price Indigo' );
+			const name = await box4( tab, '.mizzey-saved__name' );
+			assert.equal( name.font, pick( '16px/24px 500', '17px/28.05px 500' ), 'Name 16/24 500 (Arabic 17/28)' );
+			assert.equal( name.y - end( price ), 2, 'Name 2 under the price' );
+			assert.ok( name.h <= pick( 48, 56 ), 'Name clamps at two lines' );
+			const move = await box4( tab, '.mizzey-saved__cart' );
+			assert.deepEqual( [ move.w, move.h, move.radius, move.bg, move.font ], [ 220, 44, '999px', 'rgb(238, 241, 250)', pick( '15px/24px 500', '16px/24px 500' ) ], 'Move to cart: tinted pill 220x44, 15/24 (Arabic 16/24)' );
+			const links = await box4( tab, '.mizzey-saved__row .mizzey-cart__links' );
+			assert.equal( links.y, end( move ), 'The links straight under Move to cart' );
+			assert.equal( end( one ) - end( links ), 4, 'Card ends 4 under the links' );
+			assert.equal( await tab.locator( '.mizzey-saved__row .mizzey-cart__links' ).first().evaluate( ( el ) => getComputedStyle( el ).columnGap ), '16px', 'Links 16 apart' );
+			assert.match( await tab.locator( '.mizzey-saved__remove' ).first().evaluate( ( el ) => getComputedStyle( el ).textDecorationLine ), /underline/, 'Links underlined' );
+			assert.ok( ( await box4( tab, '.mizzey-saved__remove' ) ).h >= 44, 'Remove 44 high' );
+			const kept = await box4( tab, '.mizzey-saved__kept' );
+			assert.deepEqual( [ kept.x - lid.x, kept.w, kept.pad ], [ 8, 824, '12px 10px 4px' ], 'Kept line under the box, padding 12 10 4' );
+			assert.equal( await tab.locator( '.mizzey-saved__kept' ).evaluate( ( el ) => getComputedStyle( el ).textAlign ), 'start' );
+			assert.equal( await tab.locator( '.mizzey-saved__kept' ).textContent(), w.kept );
+			if ( ar ) {
+				const [ a, b ] = await tab.locator( '.mizzey-saved__row' ).evaluateAll( ( els ) => els.slice( 0, 2 ).map( ( el ) => el.getBoundingClientRect().x ) );
+				assert.ok( a > b, 'Arabic: the first card stands on the right' );
+			}
+			await made.close();
+		} );
+
+		await check( `${ w.lang } 1440: the board's price and availability states as notes under the options, the feet in line`, async () => {
+			const { made, tab } = await open( chromium, w, 5, 1440 );
+			const rows = tab.locator( '.mizzey-saved__row' );
+			const at = async ( n, selector ) => rows.nth( n ).locator( selector ).first().evaluate( ( el ) => {
+				const r = el.getBoundingClientRect();
+				const s = getComputedStyle( el );
+				return { y: Math.round( r.y ), bottom: Math.round( r.bottom ), font: s.fontSize + '/' + s.lineHeight + ' ' + s.fontWeight, color: s.color, bg: s.backgroundColor, opacity: s.opacity };
+			} );
+			assert.equal( await rows.nth( 0 ).locator( 's.mizzey-saved__was' ).count(), 1, 'A drop strikes the old price' );
+			const flag = await at( 0, '.mizzey-saved__flag--dropped' );
+			assert.deepEqual( [ flag.bg, flag.color, flag.font ], [ 'rgb(255, 106, 74)', 'rgb(30, 30, 30)', pick( '12px/24px 700', '13px/24px 700' ) ], 'Price dropped: Ink 12/24 700 on Persimmon (Arabic 13/24)' );
+			assert.equal( flag.y - ( await at( 0, '.mizzey-saved__options' ) ).bottom, 4, 'The label 4 under the options' );
+			assert.equal( ( await at( 0, '.mizzey-saved__cart' ) ).y - flag.bottom, 12, 'Move to cart 12 under the label' );
+			assert.equal( await rows.nth( 1 ).locator( 's' ).count(), 0, 'A rise is never struck' );
+			const rose = await at( 1, '.mizzey-saved__note--rose' );
+			assert.deepEqual( [ rose.font, rose.color ], [ pick( '13px/20px 500', '14px/22px 500' ), 'rgb(110, 117, 140)' ].map( ( v, i ) => ( i === 1 ? rose.color : v ) ), 'Price rose 13/20 500' );
+			assert.equal( rose.color, await rows.nth( 1 ).locator( '.mizzey-saved__options' ).evaluate( ( el ) => getComputedStyle( el ).color ), 'Price rose: muted' );
+			assert.equal( await rows.nth( 1 ).locator( '.mizzey-saved__note--rose svg' ).evaluate( ( el ) => Math.round( el.getBoundingClientRect().width ) ), 16, 'A 16 icon' );
+			assert.match( ( await rows.nth( 1 ).locator( '.mizzey-saved__then' ).textContent() ).replace( /\u00a0/g, ' ' ), ar ? new RegExp( '^' + w.was + ' 3,650 ج.م$' ) : /^Was EGP 3,650$/ );
+			const gone = await at( 2, '.mizzey-saved__note' );
+			assert.deepEqual( [ gone.font, gone.color ], [ pick( '13px/20px 500', '14px/22px 500' ), 'rgb(30, 30, 30)' ], 'Not available now: 13/20 500 Ink' );
+			assert.equal( ( await at( 2, '.mizzey-saved__image' ) ).opacity, '0.4', 'Not available: picture at 40%' );
+			const off = await at( 2, '.mizzey-saved__price' );
+			assert.equal( off.font.split( ' ' )[ 1 ], '500', 'Not available: price 500' );
+			assert.equal( off.color, rose.color, 'Not available: price muted' );
+			assert.equal( await rows.nth( 2 ).locator( '.mizzey-saved__cart' ).count(), 0, 'Not available now: no Move to cart' );
+			assert.equal( await rows.nth( 3 ).locator( '.mizzey-saved__price, .mizzey-saved__cart' ).count(), 0, 'No longer sold: no price, Remove only' );
+			assert.equal( ( await at( 3, '.mizzey-saved__image' ) ).opacity, '0.4', 'No longer sold: picture at 40%' );
+			const feet = await rows.evaluateAll( ( els ) => els.slice( 0, 3 ).map( ( el ) => Math.round( el.querySelector( '.mizzey-cart__links' ).getBoundingClientRect().y ) ) );
+			assert.equal( new Set( feet ).size, 1, 'The links line up along the row, got ' + feet );
+			assert.doesNotMatch( await tab.locator( '.mizzey-saved' ).textContent(), /\b\d+ (left|in stock)\b/i );
+			if ( ar ) {
+				const order = await tab.locator( '.mizzey-saved__price .mizzey-cart__money' ).first().evaluate( ( el ) => {
+					const digits = el.querySelector( '[dir="ltr"]' ).getBoundingClientRect();
+					const all = el.getBoundingClientRect();
+					return { digitsEnd: Math.round( all.right - digits.right ), digitsStart: Math.round( digits.left - all.left ) };
+				} );
+				assert.ok( order.digitsEnd <= 1 && order.digitsStart > 10, 'Arabic: the digits on the right, the currency on the left, got ' + JSON.stringify( order ) );
+			}
+			await made.close();
+		} );
+
+		for ( const width of [ 1440, 390 ] ) {
+			await check( `${ w.lang } ${ width }: E2, the box's last measures as the board draws them`, async () => {
+				const { made, tab } = await open( chromium, w, 4, width, { kinds: [ '', 'rose', '', 'sold' ] } );
+				const big = width >= 768;
+				// N6: the logo 18 under the inside top on the desktop (logo at 110), the cards 16 under it (12 on a phone).
+				await tab.evaluate( () => document.querySelector( '.mizzey-saved__list' ).insertAdjacentHTML( 'beforebegin', '<span class="mizzey-saved__logo" aria-hidden="true"><img class="mizzey-saved__logo-image" alt="" src="/coming-soon.webp"></span>' ) );
+				const inside = await box4( tab, '.mizzey-saved__inside' );
+				const logo = await box4( tab, '.mizzey-saved__logo-image' );
+				const list = await box4( tab, '.mizzey-saved__list' );
+				if ( big ) assert.equal( logo.y - inside.y, 18, 'Logo 18 under the inside top' );
+				assert.equal( list.y - end( logo ), big ? 16 : 12, 'Cards under the logo' );
+				// N6: the count 6 after the title, on its baseline.
+				const gap = await tab.locator( '.mizzey-saved__title' ).evaluate( ( el, rtl ) => {
+					const range = document.createRange();
+					range.selectNodeContents( el.firstChild );
+					const words = range.getBoundingClientRect();
+					const count = el.querySelector( '.mizzey-saved__count' ).getBoundingClientRect();
+					return Math.round( rtl ? words.left - count.right : count.left - words.right );
+				}, ar );
+				assert.equal( gap, 6, 'The count 6 after the title' );
+				// N6: the name 12 under the card top on a phone; 8 under the picture of a card no longer sold.
+				const one = await box4( tab, '.mizzey-saved__row' );
+				if ( ! big ) assert.equal( ( await box4( tab, '.mizzey-saved__name' ) ).y, one.y + 12, 'Name 12 under the card top' );
+				const sold = tab.locator( '.mizzey-saved__row' ).nth( 3 );
+				const soldGap = await sold.evaluate( ( el ) => Math.round( el.querySelector( '.mizzey-saved__name' ).getBoundingClientRect().y - el.querySelector( '.mizzey-saved__tile' ).getBoundingClientRect().bottom ) );
+				if ( big ) assert.equal( soldGap, 8, 'No longer sold: name 8 under the picture' );
+				// N6: a wrapped "Was EGP 3,650" starts flush with the name.
+				const flush = await tab.locator( '.mizzey-saved__row' ).nth( 1 ).evaluate( ( el, rtl ) => {
+					const then = el.querySelector( '.mizzey-saved__then' ).getClientRects()[ 0 ];
+					const said = el.querySelector( '.mizzey-saved__note--rose > span' ).getBoundingClientRect();
+					const name = el.querySelector( '.mizzey-saved__name' ).getBoundingClientRect();
+					return { wrapped: then.top >= said.bottom - 1, off: Math.round( rtl ? name.right - then.right : then.left - name.left ) };
+				}, ar );
+				if ( flush.wrapped ) assert.equal( flush.off, 0, 'Was flush with the name' );
+				// N6: a move in flight keeps its links underlined.
+				await tab.locator( '.mizzey-saved__row' ).first().evaluate( ( el ) => el.classList.add( 'is-moving' ) );
+				assert.match( await tab.locator( '.mizzey-saved__row .mizzey-saved__remove' ).first().evaluate( ( el ) => getComputedStyle( el ).textDecorationLine ), /none/, 'The waiting card\'s links carry no underline (board 8)' );
+				// N6: names on one line keep the two-line height (Arabic as English).
+				const before = ( await box4( tab, '.mizzey-saved__row' ) ).h;
+				await tab.evaluate( () => document.querySelectorAll( '.mizzey-saved__name' ).forEach( ( el ) => { el.textContent = 'Tea'; } ) );
+				if ( big ) assert.equal( ( await box4( tab, '.mizzey-saved__row' ) ).h, before, 'Short names keep the card height' );
+				// N6: a title with no spaces breaks at the card's edge within the clamp.
+				const cut = await tab.locator( '.mizzey-saved__name' ).first().evaluate( ( el ) => { el.textContent = 'W'.repeat( 96 ); return [ el.scrollWidth, el.clientWidth ]; } );
+				assert.ok( cut[ 0 ] <= cut[ 1 ], 'No cut letter, got ' + cut );
+				// #4: Arabic digits in Inter, as the cart line.
+				const faces = await tab.evaluate( () => [ '.mizzey-saved__price [dir="ltr"]', '.mizzey-saved__count bdi' ].map( ( s ) => getComputedStyle( document.querySelector( s ) ).fontFamily ) );
+				for ( const face of faces ) assert.match( face, /^"?Inter"?,/, 'Digits in Inter, got ' + face );
+				await made.close();
+			} );
+		}
+
+		for ( const width of [ 1440, 390 ] ) {
+			await check( `${ w.lang } ${ width }: AC-9 no script, the quantity field 80 by 52 beside Move to cart in one row, its label for screen readers only`, async () => {
+				const { made, tab } = await open( chromium, w, 4, width, { kinds: [ '', 'rose', '', 'sold' ] } );
+				// The theme's screen-reader-only rule (components.css is not in this harness's styles).
+				const hidden = /\.mizzey-visually-hidden\.mizzey-visually-hidden\s*\{[^}]*\}/.exec( read( 'css', 'components.css' ).toString() )[ 0 ];
+				await tab.addStyleTag( { content: hidden } );
+				// A phone opens folded: the lid opens the box.
+				if ( width < 768 ) await tab.locator( '.mizzey-saved__summary' ).click();
+				// The row as saved_row() prints it when ?mizzey_fewer names the card.
+				await tab.locator( '.mizzey-saved__row .mizzey-saved__cart' ).first().evaluate( ( el ) => {
+					el.outerHTML = '<div class="mizzey-saved__amount-row"><label class="mizzey-saved__amount-label mizzey-visually-hidden" for="mizzey-saved-quantity-1">Quantity</label><input class="mizzey-saved__amount" id="mizzey-saved-quantity-1" type="number" name="quantity" min="1" max="2" value="2" inputmode="numeric">' + el.outerHTML + '</div>';
+				} );
+				const row = await box4( tab, '.mizzey-saved__amount-row' );
+				const field = await box4( tab, '.mizzey-saved__amount' );
+				const move = await box4( tab, '.mizzey-saved__amount-row .mizzey-saved__cart' );
+				const label = await box4( tab, '.mizzey-saved__amount-label' );
+				assert.equal( row.display, 'flex', 'The row is flex' );
+				assert.ok( label.w <= 1 && label.h <= 1, 'The label is for screen readers only, got ' + JSON.stringify( label ) );
+				assert.equal( field.h, 52, 'Field 52 high' );
+				assert.equal( field.w, 80, 'Field 80 wide' );
+				assert.equal( field.y, move.y, 'Field and Move to cart on one line' );
+				assert.equal( ar ? field.x - ( move.x + move.w ) : move.x - ( field.x + field.w ), 8, 'Move to cart 8 after the field' );
+				assert.equal( field.w + 8 + move.w, row.w, 'Move to cart takes the rest of the row' );
+				const s = await tab.locator( '.mizzey-saved__amount' ).evaluate( ( el ) => {
+					const c = getComputedStyle( el );
+					return { align: c.textAlign, family: c.fontFamily, border: c.borderTopWidth + ' ' + c.borderTopStyle, radius: c.borderTopLeftRadius };
+				} );
+				assert.equal( s.align, 'center', 'Centred number' );
+				assert.match( s.family, /^"?Inter"?,/, 'Latin digits, got ' + s.family );
+				assert.match( s.border, /^1(\.5)?px solid$/, 'The field border (1.5, drawn 1 at 1x), got ' + s.border );
+				assert.equal( s.radius, '16px', 'The field radius' );
+				// Rings only for the keyboard: a tap leaves no outline.
+				await tab.locator( '.mizzey-saved__amount' ).click();
+				assert.equal( await tab.locator( '.mizzey-saved__amount' ).evaluate( ( el ) => getComputedStyle( el ).outlineStyle ), 'none', 'No ring after a tap' );
+				await tab.keyboard.press( 'Shift+Tab' );
+				await tab.keyboard.press( 'Tab' );
+				assert.equal( await tab.locator( '.mizzey-saved__amount' ).evaluate( ( el ) => el === document.activeElement && getComputedStyle( el ).outlineStyle ), 'solid', 'The ring for the keyboard' );
+				await made.close();
+			} );
+		}
+
+		await check( `${ w.lang } 1440: E2, the kept line under Show all is 24 high`, async () => {
+			const { made, tab } = await open( chromium, w, 12, 1440 );
+			assert.equal( ( await box4( tab, '.mizzey-saved__kept' ) ).h, pick( 24, 26 ), 'Kept 24 under Show all (Arabic 26, its 22 line)' );
+			await made.close();
+		} );
+
+		await check( `${ w.lang } 1440: twelve fold to the first row, Show all opens in place under the box, Show fewer folds back`, async () => {
+			const { made, tab } = await open( chromium, w, 12, 1440 );
+			const seen = () => tab.locator( '.mizzey-saved__row:visible' ).count();
+			assert.equal( await seen(), 3, 'The first row only' );
+			const more = tab.locator( '.mizzey-saved__more' );
+			assert.equal( await more.textContent(), w.all );
+			const m = await box4( tab, '.mizzey-saved__more' );
+			const inside = await box4( tab, '.mizzey-saved__inside' );
+			const outer = await box4( tab, '.mizzey-saved__box' );
+			assert.ok( m.y >= outer.y + outer.h, 'Under the box' );
+			assert.equal( ar ? inside.x + inside.w - ( m.x + m.w ) : m.x - inside.x, 0, 'Start-aligned with the inside' );
+			assert.deepEqual( [ m.h, m.font ], [ 48, pick( '16px/24px 500', '17px/28.05px 500' ) ], 'Show all 48 high, 16/24 500' );
+			assert.equal( await more.evaluate( ( el ) => getComputedStyle( el ).color ), 'rgb(38, 59, 115)', 'Indigo' );
+			await more.click();
+			assert.equal( await seen(), 12 );
+			assert.equal( await more.textContent(), w.fewer );
+			assert.equal( await more.getAttribute( 'aria-expanded' ), 'true' );
+			await more.click();
+			assert.equal( await seen(), 3 );
+			await made.close();
+		} );
+
+		await check( `${ w.lang } 390: folded at first, the lid is the button with the closed box under it`, async () => {
+			const { made, tab } = await open( chromium, w, 3, 390 );
+			assert.equal( await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => el.open ), false, 'Folded below 768' );
+			const lid = await box4( tab, '.mizzey-saved__summary' );
+			assert.deepEqual( [ lid.w, lid.h, lid.pad ], [ 358, 60, pick( '1px 12px 1px 10px', '1px 10px 1px 12px' ) ], 'Phone lid 358x60, padding 1 12 1 10' );
+			const pic = await box4( tab, '.mizzey-saved__picture' );
+			assert.deepEqual( [ pic.w, pic.h, pic.radius ], [ 40, 40, '14px' ], 'Picture 40 at radius 14' );
+			assert.equal( ( await box4( tab, '.mizzey-saved__title' ) ).font, pick( '16px/24px 900', '17px/28.05px 900' ), 'Heading 16/24 900 (Arabic 17/28)' );
+			assert.equal( ( await box4( tab, '.mizzey-saved__count' ) ).font, pick( '13px/20px 500', '14px/22px 500' ), 'Count 13/20 (Arabic 14/22)' );
+			const chevron = await box4( tab, '.mizzey-saved__chevron' );
+			assert.equal( chevron.w, 24, 'Chevron 24' );
+			assert.equal( ar ? chevron.x - lid.x : lid.x + lid.w - ( chevron.x + chevron.w ), 12, 'Chevron 12 from the lid edge' );
+			assert.equal( await tab.locator( '.mizzey-saved__aside' ).isVisible(), false );
+			assert.equal( ( await box4( tab, '.mizzey-saved' ) ).h, 77, 'Folded: the lid and the closed box strip, 77 in all' );
+			const strip = await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => {
+				const s = getComputedStyle( el, '::after' );
+				return [ s.width, s.height, s.marginTop, s.borderRadius ];
+			} );
+			assert.deepEqual( strip, [ '346px', '14px', '3px', '4px 4px 16px 16px' ], 'The closed box strip 346x14, 3 under, radius 4 4 16 16' );
+			await made.close();
+		} );
+
+		await check( `${ w.lang } 390: open, the box and the card in two columns as the board`, async () => {
+			const { made, tab } = await open( chromium, w, 3, 390, { kinds: [ '' ] } );
+			await tab.locator( '.mizzey-saved__summary' ).click();
+			const lid = await box4( tab, '.mizzey-saved__summary' );
+			const outer = await box4( tab, '.mizzey-saved__box' );
+			assert.deepEqual( [ outer.w, outer.x - lid.x, outer.radius, outer.pad ], [ 346, 6, '24px', '8px' ], 'Box 346 inset 6, radius 24, padding 8' );
+			const inside = await box4( tab, '.mizzey-saved__inside' );
+			assert.deepEqual( [ inside.w, inside.radius, inside.pad ], [ 330, '18px', '6px 10px 10px' ], 'Inside 330, radius 18, padding 6 10 10' );
+			assert.equal( ( await box4( tab, '.mizzey-saved__wave' ) ).h, 34, 'Wave 34' );
+			const rows = await tab.locator( '.mizzey-saved__row' ).evaluateAll( ( els ) => els.map( ( el ) => Math.round( el.getBoundingClientRect().y ) ) );
+			const one = await box4( tab, '.mizzey-saved__row' );
+			assert.equal( rows[ 1 ] - ( rows[ 0 ] + one.h ), 10, 'Cards 10 apart' );
+			assert.deepEqual( [ one.w, one.h, one.radius, one.pad ], [ 310, pick( 176, 178 ), '18px', pick( '10px 12px 2px 10px', '10px 10px 2px 12px' ) ], 'Card 310x176, radius 18, padding 10 12 2 10' );
+			const tile = await box4( tab, '.mizzey-saved__tile' );
+			assert.deepEqual( [ tile.w, tile.h ], [ 92, 92 ], 'Picture 92' );
+			const price = await box4( tab, '.mizzey-saved__price' );
+			assert.ok( price.y >= tile.y + tile.h, 'The price under the picture' );
+			assert.equal( price.font, pick( '15px/22px 700', '16px/22px 700' ), 'Price 15/22 700 (Arabic 16/22)' );
+			const name = await box4( tab, '.mizzey-saved__name' );
+			assert.equal( name.font, pick( '13px/20px 500', '14px/22px 500' ), 'Name 13/20 500 (Arabic 14/22)' );
+			assert.equal( ar ? one.x + one.w - ( name.x + name.w ) : name.x - one.x, 114, 'The right column 114 in' );
+			assert.equal( name.y, one.y + 12, 'Name 12 under the card top (N6)' );
+			const move = await box4( tab, '.mizzey-saved__cart' );
+			assert.equal( move.w, 184, 'Move to cart 184 in the right column' );
+			assert.equal( move.x, name.x + ( ar ? name.w - 184 : 0 ), 'Move to cart in the name\'s column' );
+			const links = await box4( tab, '.mizzey-saved__row .mizzey-cart__links' );
+			assert.equal( ar ? one.x + one.w - ( links.x + links.w ) : links.x - one.x, 10, 'The links from the card padding start' );
+			assert.equal( await tab.locator( '.mizzey-saved__row .mizzey-cart__links' ).first().evaluate( ( el ) => getComputedStyle( el ).columnGap ), '20px', 'Links 20 apart' );
+			assert.equal( ( await box4( tab, '.mizzey-saved__kept' ) ).pad, '12px 8px 4px', 'Kept line padding 12 8 4' );
+			const doc = await tab.evaluate( () => document.documentElement.scrollWidth );
+			assert.ok( doc <= 390, 'Nothing overflows at 390, got ' + doc );
+			await made.close();
+		} );
+
+		for ( const width of [ 320, 360, 375, 390, 1440 ] ) {
+			await check( `${ w.lang } ${ width }: N3, a cart line's links stay inside the line, one row from the line's edge under the picture (ui fix 5)`, async () => {
+				const { made, tab } = await open( chromium, w, 1, width );
+				const links = tab.locator( '.mizzey-cart__line .mizzey-cart__links' );
+				const edge = await tab.locator( '.mizzey-cart__line' ).evaluate( ( el ) => { const r = el.getBoundingClientRect(); return [ r.left, r.right ]; } );
+				const boxes = await links.locator( '.mizzey-cart__link' ).evaluateAll( ( els ) => els.map( ( el ) => { const r = el.getBoundingClientRect(); return [ r.left, r.right, Math.round( r.y ), Math.round( r.height ) ]; } ) );
+				for ( const [ l, r ] of boxes ) assert.ok( l >= edge[ 0 ] - 0.5 && r <= edge[ 1 ] + 0.5, `Inside the line ${ edge }, got ${ l }..${ r }` );
+				const rows = [ ...new Set( boxes.map( ( x ) => x[ 2 ] ) ) ];
+				assert.equal( rows.length, 1, 'One row, got ' + rows );
+				if ( width < 375 ) assert.ok( Math.abs( ar ? edge[ 1 ] - boxes[ 0 ][ 1 ] : boxes[ 0 ][ 0 ] - edge[ 0 ] ) <= 0.5, `From the line's edge ${ edge }, got ${ boxes[ 0 ] }` );
+				assert.equal( await links.evaluate( ( el ) => getComputedStyle( el ).columnGap ), width < 768 ? '12px' : '16px' );
+				const doc = await tab.evaluate( () => document.documentElement.scrollWidth );
+				assert.ok( doc <= width, 'Nothing overflows, got ' + doc );
+				await made.close();
+			} );
+		}
+
+		for ( const width of [ 320, 390, 1440 ] ) await check( `${ w.lang } ${ width }: ui fix 7, 9, 13 and 14, the landing, the waiting card, the state icons and the digits as the board`, async () => {
+			const { made, tab } = await open( chromium, w, 5, width );
+			const seen = await tab.evaluate( ( desktop ) => {
+				const one = ( selector ) => document.querySelector( selector );
+				const style = ( el ) => getComputedStyle( el );
+				const at = ( el ) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right }; };
+				if ( desktop ) document.documentElement.style.setProperty( '--mizzey-header-visible-bottom', '121px' );
+				const head = document.createElement( 'i' );
+				head.style.cssText = 'position:absolute;block-size:calc(var(--mizzey-control-strip-phone) + var(--mizzey-control-header-phone))';
+				document.body.append( head );
+				const rose = one( '.mizzey-saved__note--rose' );
+				const words = at( rose.querySelector( 'span' ) );
+				const off = one( '.mizzey-saved__note--off svg' );
+				const offColour = style( off ).color;
+				const stroke = style( off ).strokeWidth;
+				off.parentElement.className = 'mizzey-saved__note mizzey-saved__note--back';
+				const row = one( '.mizzey-saved__row' );
+				const button = row.querySelector( '.mizzey-saved__cart' );
+				button.innerHTML = '<span class="mizzey-loader"><span class="mizzey-loader__dot"></span><span class="mizzey-loader__dot"></span><span class="mizzey-loader__dot"></span></span>';
+				row.classList.add( 'is-moving' );
+				// components.css, not in this fixture, lays the loader out as a row of blocks.
+				button.firstChild.style.display = 'inline-flex';
+				const dots = [ ...button.querySelectorAll( '.mizzey-loader__dot' ) ].map( ( el ) => ( { x: el.offsetLeft, w: el.offsetWidth } ) ).sort( ( a, b ) => a.x - b.x );
+				const was = one( '.mizzey-saved__was' );
+				return {
+					margin: parseFloat( style( one( '.mizzey-saved' ) ).scrollMarginBlockStart ), header: desktop ? 121 : head.offsetHeight,
+					offColour, back: style( off ).color, stroke, roseColour: style( rose ).color,
+					words, then: at( rose.querySelector( '.mizzey-saved__then' ) ),
+					row: style( row ).backgroundColor, faded: [ ...row.children ].map( ( el ) => style( el ).opacity ),
+					dots, links: [ ...row.querySelectorAll( '.mizzey-cart__link' ) ].map( ( el ) => style( el ).textDecorationLine ),
+					digits: [ '.mizzey-saved__price [dir="ltr"]', '.mizzey-saved__was [dir="ltr"]', '.mizzey-saved__count', '.mizzey-saved__then [dir="ltr"]' ].map( ( s ) => style( one( s ) ).fontVariantNumeric ),
+					was: [ style( was ).fontSize, style( was ).lineHeight ], flag: [ style( one( '.mizzey-saved__flag' ) ).fontSize, style( one( '.mizzey-saved__flag' ) ).lineHeight ],
+				};
+			}, width === 1440 );
+			assert.ok( seen.header > 0, 'The header tokens resolve' );
+			assert.equal( seen.margin, seen.header + 16, 'The link lands 16 under the header' );
+			assert.deepEqual( [ seen.offColour, seen.back, seen.roseColour ], [ 'rgb(91, 100, 128)', 'rgb(38, 59, 115)', 'rgb(91, 100, 128)' ], 'State colours' );
+			assert.equal( parseFloat( seen.stroke ), 2.25 );
+			if ( width < 768 ) assert.ok( seen.then.y >= seen.words.y + 16, 'Was on a row of its own' );
+			else {
+				assert.ok( Math.abs( seen.then.y - seen.words.y ) < 2, 'Was on the same row' );
+				const gap = ar ? seen.words.x - seen.then.r : seen.then.x - seen.words.r;
+				assert.ok( Math.abs( gap - 8 ) <= 0.5, '8 before Was, got ' + gap );
+			}
+			assert.equal( seen.row, 'rgb(255, 255, 255)', 'The card stays white' );
+			assert.ok( seen.faded.every( ( o ) => o === '0.6' ), 'What it holds at 60%: ' + seen.faded );
+			assert.deepEqual( seen.dots.map( ( d ) => d.w ), [ 6, 6, 6 ] );
+			assert.equal( seen.dots[ 2 ].x + 6 - seen.dots[ 0 ].x, 22, 'The loader is 22 wide' );
+			assert.ok( seen.links.every( ( l ) => l === 'none' ), 'Plain links while it waits' );
+			assert.ok( seen.digits.every( ( d ) => d.includes( 'tabular-nums' ) ), 'Tabular digits: ' + seen.digits );
+			if ( ar ) assert.deepEqual( [ seen.was, seen.flag ], [ [ '13px', '20px' ], [ '13px', '24px' ] ], 'Arabic sizes' );
+			await made.close();
+		} );
+
+		await check( `${ w.lang } 390 and 1440: under an empty cart the box stands 40 (56 from 768) under Start shopping`, async () => {
+			for ( const [ width, gap ] of [ [ 390, 40 ], [ 1440, 56 ] ] ) {
+				const { made, tab } = await open( chromium, w, 3, width, { empty: true } );
+				assert.equal( await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => el.open ), true );
+				const start = await box4( tab, '.mizzey-cart__start' );
+				const lid = await box4( tab, '.mizzey-saved__summary' );
+				assert.equal( lid.y - end( start ), gap, width + ': ' + gap + ' under Start shopping' );
+				if ( width === 390 ) assert.deepEqual( [ lid.x, lid.w ], [ 16, 358 ], 'Lid x16 w358' );
+				else assert.equal( lid.w, 840, 'On the 840 measure' );
+				await made.close();
+			}
+		} );
+
+		await check( `${ w.lang }: a pressed Save for later is the soft tint pill at 96%`, async () => {
+			const { made, tab } = await open( chromium, w, 1, 1440 );
+			// #14: base.css presses every button to .97; Save for later presses once, to .96 as drawn.
+			await tab.addStyleTag( { content: fs.readFileSync( path.join( THEME, 'assets', 'css', 'base.css' ), 'utf8' ) } );
+			const save = tab.locator( '.mizzey-cart__save' );
+			const before = await box4( tab, '.mizzey-cart__save' );
+			const b = await save.boundingBox();
+			await tab.mouse.move( b.x + 4, b.y + b.height / 2 );
+			await tab.mouse.down();
+			await tab.waitForTimeout( 200 );
+			const pressed = await save.evaluate( ( el ) => {
+				const s = getComputedStyle( el );
+				return [ s.backgroundColor, s.paddingInline || s.paddingLeft + ' ' + s.paddingRight, s.borderRadius, s.transform + ' ' + s.scale ];
+			} );
+			const during = await box4( tab, '.mizzey-cart__save' );
+			await tab.mouse.up();
+			assert.equal( pressed[ 0 ], 'rgb(223, 229, 246)', 'Soft tint' );
+			assert.match( pressed[ 1 ], /^8px/, 'Padding 0 8, so the ring clears its neighbours (ui fix 15)' );
+			assert.equal( pressed[ 2 ], '999px', 'A pill' );
+			assert.equal( pressed[ 3 ], 'none 0.96', 'At 96%, one scale only' );
+			assert.equal( during.y + during.h / 2, before.y + before.h / 2, 'Nothing moves (it settles about its centre)' );
+			await made.close();
+		} );
+	}
+
+	await check( 'reduced motion: a saved line fades only, nothing travels', async () => {
+		const { made, tab } = await open( chromium, EN, 3, 1440, { reducedMotion: 'reduce' } );
+		const name = await tab.evaluate( () => {
+			const li = document.createElement( 'li' );
+			li.className = 'mizzey-cart__line is-saving';
+			document.querySelector( 'main' ).prepend( li );
+			return getComputedStyle( li ).animationName;
+		} );
+		assert.equal( name, 'mizzey-saved-fade' );
+		await made.close();
+	} );
+	for ( const w of [ EN, AR ] ) {
+		await check( `${ w.lang }, 7a (5.1): Save for later, the line travels to the box, the line under it and the box close the gap without a jump`, async () => {
+			const { made, tab } = await openMoves( chromium, w, [ 'k1', 'k2' ], 2 );
+			await track( tab, [ '[data-key="k2"]', '.mizzey-saved__summary', '.mizzey-cart__continue' ] );
+			await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+			await tab.waitForTimeout( 250 );
+			const during = await tab.evaluate( () => {
+				const ghost = document.querySelector( '.mizzey-cart--flight .mizzey-cart__line.is-flying' );
+				return [ !! ghost, ghost?.closest( '[inert]' ) !== null, getComputedStyle( document.querySelector( '.mizzey-saved__picture' ) ).transform ];
+			} );
+			assert.deepEqual( during.slice( 0, 2 ), [ true, true ], 'Its ghost travels, out of reach and unread' );
+			await tab.waitForTimeout( 1000 );
+			const frames = await tab.evaluate( () => window.frames_ );
+			smooth( frames, 0, 'The line under it' );
+			smooth( frames, 1, 'The box' );
+			smooth( frames, 2, 'Continue shopping' );
+			assert.match( during[ 2 ], /matrix\(1, 0, 0, 1, 0, -[1-4]/, 'The lid lifts (to 4)' );
+			assert.equal( await tab.locator( '.mizzey-cart--flight' ).count(), 0, 'The ghost is gone by the end' );
+			assert.equal( await tab.locator( '.mizzey-saved__row' ).count(), 3, 'The box holds it' );
+			await made.close();
+		} );
+
+		await check( `${ w.lang }, 7a (5.1) with a quick server: Continue shopping glides the rest of the way, and the notice stands still`, async () => {
+			const { made, tab } = await openMoves( chromium, w, [ 'k1', 'k2' ], 2, { delay: 0 } );
+			await track( tab, [ '.mizzey-cart__continue' ] );
+			await trackBox( tab, '.mizzey-cart-toasts' );
+			await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+			await tab.waitForTimeout( 1250 );
+			smooth( await tab.evaluate( () => window.frames_ ), 0, 'Continue shopping' );
+			// N1: the notice is fixed to the window; nothing around it may carry it (a transformed ancestor would).
+			const feet = ( await tab.evaluate( () => window.boxes_ ) ).map( ( box ) => box[ 3 ] );
+			assert.ok( Math.max( ...feet ) - Math.min( ...feet ) < 1, `The notice stands at its place on every frame (${ Math.round( Math.min( ...feet ) ) } to ${ Math.round( Math.max( ...feet ) ) })` );
+			assert.equal( await tab.locator( '.mizzey-cart-toasts .mizzey-notice' ).count(), 1, 'Its notice is up' );
+			await made.close();
+		} );
+
+		await check( `${ w.lang }, 7b (5.2): Move to cart, the card travels to the end of the cart and the box moves down without a jump`, async () => {
+			const { made, tab } = await openMoves( chromium, w, [ 'k1' ], 3 );
+			const card = await box4( tab, '[data-saved="3"]' );
+			await track( tab, [ '[data-key="k3"]', '.mizzey-saved__summary', '[data-saved="1"]', '.mizzey-cart__continue' ] );
+			await tab.locator( '[data-saved="3"] .mizzey-saved__cart' ).click();
+			await tab.waitForTimeout( 1250 );
+			const frames = await tab.evaluate( () => window.frames_ );
+			const ys = smooth( frames, 0, 'The line out of the box' );
+			assert.ok( Math.abs( ys[ 0 ] - card.y ) < 40, `It starts where the card stood (${ Math.round( ys[ 0 ] ) } by ${ card.y })` );
+			smooth( frames, 1, 'The box' );
+			smooth( frames, 2, 'A card that stays in the box' );
+			smooth( frames, 3, 'Continue shopping' );
+			assert.equal( await tab.locator( '[data-key="k3"] .mizzey-cart__links' ).evaluate( ( el ) => getComputedStyle( el ).opacity ), '1', 'Its links in by the end' );
+			await made.close();
+		} );
+	}
+
+	await check( 'a refused Save for later: the line reopens in place (no sweep from afar) and its own ghost goes', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 2, { refuse: 'save' } );
+		const line = await tab.locator( '[data-key="k1"]' ).boundingBox();
+		await trackBox( tab, '[data-key="k1"]' );
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+		await tab.waitForTimeout( 1250 );
+		const boxes = ( await tab.evaluate( () => window.boxes_ ) ).filter( ( box ) => box && box[ 2 ] );
+		for ( const [ x, y ] of boxes ) assert.ok( Math.abs( x - line.x ) < 1 && Math.abs( y - line.y ) < 1, `Every frame in its place (${ Math.round( x ) }, ${ Math.round( y ) } by ${ line.x }, ${ line.y })` );
+		assert.equal( await tab.locator( '[data-key="k1"]' ).isVisible(), true, 'The line is back' );
+		assert.equal( await tab.locator( '[data-key="k1"] .mizzey-cart__error' ).textContent(), REFUSED, 'With the server\'s sentence' );
+		assert.equal( await tab.locator( '.mizzey-cart--flight' ).count(), 0, 'Its ghost is gone' );
+		await made.close();
+	} );
+
+	await check( 'two quick saves: each line lands in the box, no ghost stays, Continue shopping never jumps', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2', 'k3' ], 2 );
+		await track( tab, [ '.mizzey-cart__continue' ] );
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+		await tab.waitForTimeout( 60 );
+		await tab.locator( '[data-key="k2"] .mizzey-cart__save' ).click();
+		await tab.waitForTimeout( 1250 );
+		const ys = ( await tab.evaluate( () => window.frames_ ) ).map( ( row ) => row[ 0 ] );
+		const steps = ys.slice( 1 ).map( ( y, i ) => Math.abs( y - ys[ i ] ) );
+		assert.ok( Math.max( ...steps ) < Math.abs( ys[ ys.length - 1 ] - ys[ 0 ] ) / 3, `No one-frame jump (largest step ${ Math.round( Math.max( ...steps ) ) })` );
+		assert.equal( await tab.locator( '.mizzey-cart--flight' ).count(), 0, 'No ghost stays' );
+		assert.equal( await tab.locator( '.mizzey-saved__row' ).count(), 4, 'The box holds both' );
+		assert.equal( await tab.locator( '[data-key]:visible' ).count(), 1, 'One line left in the cart' );
+		await made.close();
+	} );
+
+	await check( 'saved-moves.js failed to load: the card is back with the failure sentence, a saved line goes with the plain notice', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 3, { noMoves: true } );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).click();
+		await tab.waitForFunction( () => document.querySelector( '[data-saved="2"] .mizzey-cart__error' ), null, { timeout: 5000 } );
+		const card = tab.locator( '[data-saved="2"]' );
+		assert.equal( await card.evaluate( ( el ) => el.classList.contains( 'is-moving' ) ), false, 'Not busy' );
+		assert.equal( await card.locator( '.mizzey-saved__cart' ).getAttribute( 'aria-busy' ), null );
+		assert.equal( await card.locator( '.mizzey-saved__cart' ).textContent(), EN.cart, 'Move to cart says its own words again' );
+		assert.equal( await card.locator( '[aria-disabled="true"]' ).count(), 0, 'Its links work again' );
+		assert.equal( await card.locator( '.mizzey-cart__error' ).textContent(), FAILED );
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+		await tab.waitForFunction( () => document.querySelector( '.mizzey-cart-toasts .mizzey-notice' ), null, { timeout: 5000 } );
+		assert.equal( await tab.locator( '[data-key="k1"]' ).isVisible(), false, 'The saved line is out of the cart' );
+		assert.equal( await tab.locator( '.mizzey-cart-toasts .mizzey-notice__text' ).textContent(), 'Saved for later', 'With the plain notice' );
+		await made.close();
+	} );
+
+	/** The card settled after a failure: its own words, links on, the sentence under it, and no frame loop left running. */
+	const settledWith = async ( tab, id, sentence ) => {
+		await tab.waitForFunction( ( one ) => document.querySelector( `[data-saved="${ one }"] .mizzey-cart__error` ), id, { timeout: 5000 } );
+		const card = tab.locator( `[data-saved="${ id }"]` );
+		assert.equal( await card.evaluate( ( el ) => el.classList.contains( 'is-moving' ) ), false, 'Not busy' );
+		assert.equal( await card.locator( '.mizzey-saved__cart' ).getAttribute( 'aria-busy' ), null );
+		assert.equal( await card.locator( '.mizzey-saved__cart' ).textContent(), EN.cart, 'Move to cart says its own words again' );
+		assert.equal( await card.locator( '[aria-disabled="true"]' ).count(), 0, 'Its links work again' );
+		assert.equal( await card.locator( '.mizzey-cart__error' ).textContent(), sentence );
+		const frames = await tab.evaluate( () => new Promise( ( done ) => {
+			let calls = 0;
+			const own = window.requestAnimationFrame;
+			window.requestAnimationFrame = ( fn ) => own( fn, calls++ );
+			setTimeout( () => done( calls ), 300 );
+		} ) );
+		assert.ok( frames < 3, `The move's frame loop stopped (${ frames } frames asked for in 300 ms)` );
+	};
+
+	await check( 'E3 #1: the refusal module fails to download after a failed move: the card is back with the failure sentence and takes a second press', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1' ], 3 );
+		await made.route( '**/saved-refusal.js', ( route ) => route.abort() );
+		await made.route( '**/wp-json/**', ( route ) => route.abort() );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).click();
+		await settledWith( tab, '2', FAILED );
+		await made.unroute( '**/wp-json/**' );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).click();
+		await tab.waitForFunction( () => ! document.querySelector( '[data-saved="2"]' ) && document.querySelector( '[data-key="k2"]' ), null, { timeout: 5000 } );
+		await made.close();
+	} );
+
+	await check( 'E3 #1: the refusal module fails to download after a 409: the card is back with the failure sentence', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1' ], 3, { refuse: '2' } );
+		await made.route( '**/saved-refusal.js', ( route ) => route.abort() );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).click();
+		await settledWith( tab, '2', FAILED );
+		await made.close();
+	} );
+
+	await check( 'E3 #2: a partial Move to cart glides as a whole one, and keyboard focus stays on the card acted on', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1' ], 3 );
+		await made.route( '**/wp-json/mizzey/v1/saved/2/cart', async ( route ) => {
+			await new Promise( ( done ) => setTimeout( done, 150 ) );
+			route.fulfill( { contentType: 'application/json', body: JSON.stringify( { key: 'k2', message: 'Moved to cart', remaining: 1, mizzey_page: { html: '<h1 tabindex="-1">Cart</h1>' + grid( EN, [ 'k1', 'k2' ], 3, [ 1, 2, 3 ] ), count: 2, nonce: 'n', items: [] } } ) } );
+		} );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).focus();
+		await track( tab, [ '.mizzey-cart__continue', '.mizzey-saved' ] );
+		await tab.keyboard.press( 'Enter' );
+		await tab.waitForTimeout( 1400 );
+		const frames = await tab.evaluate( () => window.frames_ );
+		smooth( frames, 0, 'Continue shopping' );
+		smooth( frames, 1, 'The saved box' );
+		assert.equal( await tab.evaluate( () => document.activeElement?.matches( '[data-saved="2"] .mizzey-saved__cart' ) ), true, 'Focus on the card acted on (its Move to cart)' );
+		await made.close();
+	} );
+
+	await check( 'E3 #3: with script on a ?mizzey_fewer page, Move to cart posts the typed quantity of the no-script field', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1' ], 3 );
+		const bodies = [];
+		await made.route( '**/wp-json/mizzey/v1/saved/2/cart', ( route ) => {
+			bodies.push( JSON.parse( route.request().postData() ) );
+			return route.fallback();
+		} );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).evaluate( ( el ) => {
+			el.outerHTML = '<div class="mizzey-saved__amount-row"><input class="mizzey-saved__amount" type="number" name="quantity" min="1" max="2" value="2">' + el.outerHTML + '</div>';
+		} );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__amount' ).fill( '1' );
+		await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).click();
+		await tab.waitForFunction( () => document.querySelector( '[data-key="k2"]' ), null, { timeout: 5000 } );
+		assert.equal( bodies[ 0 ]?.quantity, 1, 'The typed quantity is posted' );
+		await made.close();
+	} );
+
+	await check( '16b keyboard after a mouse action: Undo pressed from the keyboard puts focus on the line that came back', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 2 );
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+		await tab.waitForFunction( () => document.querySelector( '.mizzey-cart-toasts .mizzey-notice__action' ), null, { timeout: 5000 } );
+		await tab.locator( '.mizzey-cart-toasts .mizzey-notice__action' ).focus();
+		await tab.keyboard.press( 'Enter' );
+		await tab.waitForFunction( () => document.activeElement?.closest( '[data-key]' )?.dataset.key === 'k3', null, { timeout: 5000 } );
+		await made.close();
+	} );
+
+	await check( 'keyboard Move to cart: focus goes to the next card, the one before when it was the last, then the lid', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1' ], 3 );
+		const moveFrom = async ( id, to ) => {
+			await tab.locator( `[data-saved="${ id }"] .mizzey-saved__cart` ).focus();
+			await tab.keyboard.press( 'Enter' );
+			await tab.waitForFunction( ( want ) => want ? document.activeElement?.closest( '[data-saved]' )?.dataset.saved === want : document.activeElement?.matches( '.mizzey-saved__summary' ), to, { timeout: 5000 } );
+		};
+		await moveFrom( 2, '3' );
+		await moveFrom( 3, '1' );
+		await moveFrom( 1, '' );
+		await made.close();
+	} );
+
+	await check( '7a reduced motion: no ghost, the line fades in place', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 2, { context: { reducedMotion: 'reduce' } } );
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+		await tab.waitForTimeout( 60 );
+		assert.equal( await tab.locator( '.mizzey-cart--flight' ).count(), 0, 'Nothing travels' );
+		assert.equal( await tab.locator( '[data-key="k1"]' ).evaluate( ( el ) => getComputedStyle( el ).animationName ), 'mizzey-saved-fade' );
+		await made.close();
+	} );
+
+	await check( '16b keyboard: Save for later puts focus on its Undo, Undo on the line that came back', async () => {
+		const { made, tab, state } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 2 );
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).focus();
+		await tab.keyboard.press( 'Enter' );
+		await tab.waitForFunction( () => document.activeElement?.matches( '.mizzey-cart-toasts .mizzey-notice__action' ), null, { timeout: 5000 } );
+		await tab.keyboard.press( 'Enter' );
+		await tab.waitForFunction( () => document.activeElement?.closest( '[data-key]' )?.dataset.key === 'k3', null, { timeout: 5000 } );
+		assert.equal( state.sent[ 1 ], '/wp-json/mizzey/v1/saved/3/cart', 'Undo moves the saved line back' );
+		assert.deepEqual( state.keys, [ 'k3', 'k2' ], 'ui fix 2: asked as an Undo, so back in its old place' );
+		assert.equal( await tab.evaluate( () => getComputedStyle( document.activeElement ).outlineStyle ), 'solid', 'With the ring' );
+		await made.close();
+	} );
+
+	await check( 'ui fix 2: Undo pressed with the pointer puts the line back in its old place', async () => {
+		const { made, tab, state } = await openMoves( chromium, EN, [ 'k1', 'k2', 'k4' ], 2 );
+		await tab.locator( '[data-key="k2"] .mizzey-cart__save' ).click();
+		await tab.locator( '.mizzey-cart-toasts .mizzey-notice__action' ).click();
+		await tab.locator( '[data-key="k3"]' ).waitFor( { timeout: 5000 } );
+		assert.deepEqual( state.keys, [ 'k1', 'k3', 'k4' ] );
+		await made.close();
+	} );
+
+	for ( const w of [ EN, AR ] ) for ( const width of [ 320, 360, 390, 1440 ] ) {
+		const name = ( long ) => asked( 'say', w.lang, long );
+		const said = { en: [ '%s saved for later.', '%s removed from your saved items.' ], ar: [ 'تم حفظ %s لوقت لاحق.', 'تمت إزالة %s من المحفوظات.' ] }[ w.lang ];
+		const long = w === EN ? 'Colgate Optic White Advanced Teeth Whitening Toothpaste, Sparkling White, 3.2 oz, Pack of 3' : 'معجون أسنان كولجيت أوبتيك وايت المتقدم لتبييض الأسنان بنكهة النعناع عبوة من 3 قطع';
+		await check( `${ w.lang } ${ width }: ui fix 3 and 12, a long title in a notice is shortened: two lines at most, the board's height, its own icon`, async () => {
+			for ( const [ from, text, symbol ] of [ [ '[data-key="k1"] .mizzey-cart__save', said[ 0 ], 'bookmark' ], [ '[data-saved="1"] .mizzey-saved__remove', said[ 1 ], 'trash' ] ] ) {
+				const { made, tab } = await openMoves( chromium, w, [ 'k1', 'k2' ], 2, { real: true, say: text.replace( '%s', name( long ) ), context: { viewport: { width, height: 900 } } } );
+				if ( ! await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => el.open ) ) await tab.locator( '.mizzey-saved__summary' ).click();
+				await tab.locator( from ).click();
+				const card = tab.locator( '.mizzey-cart-toasts .mizzey-notice' );
+				await card.waitFor( { timeout: 5000 } );
+				await tab.waitForTimeout( 700 );
+				const box = await box4( tab, '.mizzey-cart-toasts .mizzey-notice' );
+				const lines = await card.locator( '.mizzey-notice__text' ).evaluate( ( el ) => Math.round( el.getBoundingClientRect().height / parseFloat( getComputedStyle( el ).lineHeight ) ) );
+				assert.ok( lines <= 2, `${ symbol }: two lines at most, got ${ lines } (${ box.h } high)` );
+				assert.equal( box.h, lines === 1 ? 56 : w === EN ? 64 : 68, symbol + ' height' );
+				if ( width === 1440 ) assert.equal( await card.locator( '.mizzey-notice__text' ).evaluate( ( el ) => el.scrollHeight - el.clientHeight ), 0, 'On a desktop the whole sentence shows' );
+				assert.equal( await card.locator( '.mizzey-notice__icon .mizzey-icon--' + symbol ).count(), 1, symbol );
+				assert.equal( await card.locator( '.mizzey-notice__action' ).evaluate( ( el ) => getComputedStyle( el ).fontWeight ), '500', 'Undo 500' );
+				assert.equal( ( await box4( tab, '.mizzey-cart-toasts .mizzey-notice__text' ) ).font.replace( '20.02px', '20px' ), w === EN ? '13px/20px 500' : '14px/22px 500' );
+				await made.close();
+			}
+		} );
+		await check( `${ w.lang } ${ width }: ui fix 6, the 50 newest is a notice beside the save's own, and on arrival, with its close button and life line`, async () => {
+			const { made, tab } = await openMoves( chromium, w, [ 'k1' ], 2, { real: true, note: NEWEST[ w.lang ], arrived: NEWEST[ w.lang ], context: { viewport: { width, height: 900 } } } );
+			const card = tab.locator( '.mizzey-cart-toasts .mizzey-notice', { hasText: NEWEST[ w.lang ] } );
+			await card.first().waitFor( { timeout: 5000 } );
+			assert.equal( await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => el.open ), width > 767, 'Seen while the box is folded on a phone' );
+			for ( const part of [ '.mizzey-notice__close', '.mizzey-notice__life', '.mizzey-icon--info' ] ) assert.equal( await card.first().locator( part ).count(), 1, part );
+			assert.equal( await card.first().locator( '.mizzey-notice__action' ).count(), 0 );
+			// The arrival's own goes first, so the one after the save can only be the save's.
+			await card.first().locator( '.mizzey-notice__close' ).click();
+			await card.first().waitFor( { state: 'detached', timeout: 5000 } );
+			await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+			await tab.locator( '.mizzey-cart-toasts .mizzey-icon--bookmark' ).waitFor( { timeout: 5000 } );
+			assert.equal( await card.count(), 1, 'Said with the save too' );
+			assert.equal( await tab.locator( '.mizzey-cart-toasts .mizzey-notice' ).last().locator( '.mizzey-icon--bookmark' ).count(), 1, 'The Undo stays the nearest' );
+			await made.close();
+		} );
+	}
+
+	await check( 'AC-4, page: an Undo that drops the oldest other save says so in the same notice, one that drops none does not', async () => {
+		for ( const undoNote of [ NEWEST.en, '' ] ) {
+			const { made, tab, state } = await openMoves( chromium, EN, [ 'k1' ], 2, { real: true, undoNote } );
+			await tab.locator( '[data-saved] .mizzey-saved__remove' ).first().click();
+			await tab.locator( '.mizzey-cart-toasts .mizzey-notice__action' ).click();
+			await tab.waitForTimeout( 900 );
+			assert.ok( state.sent.some( ( to ) => to.endsWith( '/undo' ) ), 'Undo sent' );
+			assert.equal( await tab.locator( '.mizzey-cart-toasts .mizzey-notice:has( .mizzey-icon--info )', { hasText: NEWEST.en } ).count(), undoNote ? 1 : 0 );
+			await made.close();
+		}
+	} );
+
+	await check( 'ui fix 8, reduced motion: what a save moves fades in over 200 ms where it now stands', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 2, { context: { reducedMotion: 'reduce' } } );
+		await tab.evaluate( () => {
+			window.faded = [];
+			const real = Element.prototype.animate;
+			Element.prototype.animate = function ( frames, time ) {
+				window.faded.push( [ this.dataset.key || this.dataset.saved || this.className, JSON.stringify( frames ), time?.duration ?? time ] );
+				return real.call( this, frames, time );
+			};
+		} );
+		await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).click();
+		await tab.waitForTimeout( 900 );
+		const faded = ( await tab.evaluate( () => window.faded ) ).filter( ( one ) => /opacity/.test( one[ 1 ] ) );
+		assert.ok( faded.some( ( one ) => one[ 0 ] === 'k2' ), 'The line under it: ' + JSON.stringify( faded ) );
+		assert.ok( faded.some( ( one ) => /^(3|mizzey-saved)/.test( one[ 0 ] ) ), 'The box: ' + JSON.stringify( faded ) );
+		assert.ok( faded.every( ( one ) => one[ 2 ] === 200 ), '200 ms' );
+		assert.equal( await tab.evaluate( () => document.getAnimations().length ), 0, 'Over by then' );
+		await made.close();
+	} );
+
+	await check( '16b keyboard: Remove of a saved card puts focus on its Undo, Undo on the card that came back', async () => {
+		const { made, tab } = await openMoves( chromium, EN, [ 'k1' ], 3 );
+		await tab.locator( '[data-saved="3"] .mizzey-saved__remove' ).focus();
+		await tab.keyboard.press( 'Enter' );
+		await tab.waitForFunction( () => document.activeElement?.matches( '.mizzey-cart-toasts .mizzey-notice__action' ), null, { timeout: 5000 } );
+		await tab.keyboard.press( 'Enter' );
+		await tab.waitForFunction( () => document.activeElement?.closest( '[data-saved]' )?.dataset.saved === '3', null, { timeout: 5000 } );
+		await made.close();
+	} );
+	{
+		const FEWER = 'Not that many are available. Choose a lower quantity.';
+		// The saved route refuses the move as SavedForLater::toCart does; `hold` keeps the answer back until it is let go.
+		const refusing = ( sent, hold, said = { message: FEWER, code: 'quantity' } ) => async ( route ) => {
+			const request = route.request();
+			if ( request.method() !== 'POST' ) return route.fulfill( { status: 404, contentType: 'application/json', body: '{}' } );
+			sent.push( { path: new URL( request.url() ).pathname, body: JSON.parse( request.postData() || '{}' ) } );
+			if ( hold ) await hold;
+			return route.fulfill( { status: 409, contentType: 'application/json', body: JSON.stringify( { status: 409, ...said } ) } );
+		};
+
+		await check( 'fix 4, cart page: a refused move turns the quantity into the board\'s stepper and moves a lower one', async () => {
+			const sent = [];
+			const { made, tab } = await open( chromium, EN, 3, 1440, { api: refusing( sent ) } );
+			const row = tab.locator( '[data-saved="1"]' );
+			await row.locator( '.mizzey-saved__cart' ).click();
+			const stepper = row.locator( '.mizzey-saved__stepper' );
+			await stepper.waitFor( { state: 'visible', timeout: 5000 } );
+			assert.equal( sent[ 0 ].path, '/wp-json/mizzey/v1/saved/1/cart' );
+			const box = await box4( tab, '[data-saved="1"] .mizzey-saved__stepper' );
+			assert.deepEqual( [ box.w, box.h, box.pad ], [ 140, 52, '4px' ], 'The board\'s 140 by 52 stepper' );
+			assert.equal( await stepper.getAttribute( 'aria-label' ), 'Quantity of A long product title that runs over two lines on the card for sure' );
+			assert.equal( await stepper.locator( '.mizzey-cart__qty' ).textContent(), '2', 'Starts at the saved quantity' );
+			assert.equal( await row.locator( '.mizzey-cart__more' ).isDisabled(), true, 'Never more than is saved' );
+			assert.equal( await row.locator( '.mizzey-saved__options' ).textContent(), '150 g', 'The options keep their words, the quantity is the stepper' );
+			assert.equal( await row.locator( '.mizzey-cart__links + .mizzey-cart__error' ).textContent(), FEWER, 'The sentence under the links' );
+			assert.equal( await tab.locator( '[data-saved="2"] .mizzey-saved__stepper' ).count(), 0, 'Only that card' );
+			const said = await box4( tab, '[data-saved="1"] .mizzey-cart__error' );
+			const whole = await box4( tab, '[data-saved="1"]' );
+			assert.equal( whole.y + whole.h - said.y - said.h, 10, 'E2: the card ends 10 under the sentence' );
+			assert.equal( await row.locator( '.mizzey-cart__more' ).evaluate( ( el ) => getComputedStyle( el ).backgroundColor ), 'rgb(38, 59, 115)', 'E2: the plus at the saved quantity drawn Indigo' );
+			await row.locator( '.mizzey-cart__less' ).click();
+			// The step is saved-refusal.js's, already there, answering in the next task at the latest.
+			await tab.waitForFunction( () => document.querySelector( '[data-saved="1"] .mizzey-cart__qty' ).textContent === '1', null, { timeout: 2000 } );
+			assert.equal( await row.locator( '.mizzey-cart__less' ).isDisabled(), true, 'Minus waits at one' );
+			await row.locator( '.mizzey-saved__cart' ).click();
+			await tab.waitForFunction( () => document.querySelectorAll( '[data-saved="1"] .mizzey-cart__error' ).length === 1 && document.querySelector( '[data-saved="1"] .mizzey-saved__cart:not([aria-busy])' ) );
+			assert.equal( sent.length, 2 );
+			assert.equal( sent[ 1 ].body.quantity, 1, 'The lower quantity is posted' );
+			assert.equal( sent[ 0 ].body.quantity, undefined, 'The first move asks for what is saved' );
+			await made.close();
+		} );
+
+		await check( 'fix 4, cart page keyboard: after a refused move focus goes to the stepper', async () => {
+			const { made, tab } = await open( chromium, EN, 3, 1440, { api: refusing( [] ) } );
+			await tab.locator( '[data-saved="1"] .mizzey-saved__cart' ).focus();
+			await tab.keyboard.press( 'Enter' );
+			await tab.waitForFunction( () => document.activeElement?.closest( '.mizzey-saved__stepper' ), null, { timeout: 5000 } );
+			assert.equal( await tab.evaluate( () => document.activeElement.className ), 'mizzey-stepper__button mizzey-cart__less' );
+			await made.close();
+		} );
+
+		await check( 'split: the refusal module loads only on a refusal, and the loader stays until it answers', async () => {
+			let go;
+			const late = new Promise( ( done ) => ( go = done ) );
+			const { made, tab } = await open( chromium, EN, 3, 1440, { api: refusing( [] ), refusalLate: late } );
+			const asked = () => tab.evaluate( () => performance.getEntriesByType( 'resource' ).some( ( e ) => e.name.endsWith( '/saved-refusal.js' ) ) );
+			const button = tab.locator( '[data-saved="1"] .mizzey-saved__cart' );
+			await button.focus();
+			await tab.keyboard.press( 'Enter' );
+			await tab.waitForFunction( () => performance.getEntriesByType( 'resource' ).some( ( e ) => e.name.endsWith( '/saved-moves.js' ) ), null, { timeout: 5000 } );
+			await tab.waitForTimeout( 300 );
+			assert.equal( await button.getAttribute( 'aria-busy' ), 'true', 'The loader stays while the refusal module is on its way' );
+			assert.equal( await tab.locator( '[data-saved="1"] .mizzey-saved__stepper' ).count(), 0 );
+			go();
+			await tab.waitForFunction( () => document.activeElement?.closest( '.mizzey-saved__stepper' ), null, { timeout: 5000 } );
+			assert.equal( await asked(), true );
+			assert.equal( await button.getAttribute( 'aria-busy' ), null, 'Settled as the stepper takes the focus' );
+			await made.close();
+		} );
+
+		await check( 'item 10, cart page: nothing more fits (full), so no stepper but the sentence, and keyboard focus stays on Move to cart', async () => {
+			const FULL = 'Your cart already has as many of this item as it can take. It stays in your saved items.';
+			const { made, tab } = await open( chromium, EN, 3, 1440, { api: refusing( [], null, { message: FULL, code: 'full' } ) } );
+			const row = tab.locator( '[data-saved="1"]' );
+			await row.locator( '.mizzey-saved__cart' ).focus();
+			await tab.keyboard.press( 'Enter' );
+			await tab.waitForFunction( () => document.querySelector( '[data-saved="1"] .mizzey-cart__error' ), null, { timeout: 5000 } );
+			assert.equal( await row.locator( '.mizzey-saved__stepper' ).count(), 0, 'No stepper: there is nothing lower to choose' );
+			assert.equal( await row.locator( '.mizzey-cart__error' ).textContent(), FULL );
+			assert.equal( await tab.evaluate( () => document.activeElement?.matches( '[data-saved="1"] .mizzey-saved__cart' ) ), true, 'Focus on Move to cart, never the h1' );
+			await made.close();
+		} );
+
+		await check( 'ui fix 10, cart page: a refusal that is not about quantity stands under the links', async () => {
+			const { made, tab } = await open( chromium, EN, 3, 390, { api: refusing( [], null, { message: 'We could not confirm that Tea is in stock.', code: 'unconfirmed' } ) } );
+			await tab.locator( '.mizzey-saved__summary' ).click();
+			await tab.locator( '[data-saved="1"] .mizzey-saved__cart' ).click();
+			await tab.locator( '[data-saved="1"] .mizzey-cart__error' ).waitFor( { timeout: 5000 } );
+			assert.equal( await tab.locator( '[data-saved="1"] .mizzey-cart__links + .mizzey-cart__error' ).count(), 1 );
+			await made.close();
+		} );
+
+		await check( 'fix 5, cart page: a move in flight shows the loader in that card\'s button and greys its links only', async () => {
+			const sent = [];
+			let go;
+			const hold = new Promise( ( done ) => ( go = done ) );
+			const { made, tab } = await open( chromium, EN, 3, 1440, { api: refusing( sent, hold ) } );
+			const row = tab.locator( '[data-saved="1"]' );
+			await row.locator( '.mizzey-saved__cart' ).click();
+			await row.locator( '.mizzey-saved__cart .mizzey-loader' ).waitFor( { state: 'attached', timeout: 5000 } );
+			assert.equal( await row.locator( '.mizzey-saved__cart' ).getAttribute( 'aria-busy' ), 'true' );
+			const colour = ( selector ) => tab.locator( selector ).first().evaluate( ( el ) => getComputedStyle( el ).color );
+			assert.equal( await colour( '[data-saved="1"] .mizzey-saved__remove' ), 'rgb(123, 132, 160)', 'Its links greyed' );
+			assert.equal( await row.locator( '.mizzey-saved__remove' ).getAttribute( 'aria-disabled' ), 'true' );
+			assert.notEqual( await colour( '[data-saved="2"] .mizzey-saved__remove' ), 'rgb(123, 132, 160)', 'Other cards stay as they are' );
+			assert.equal( await tab.locator( '[data-saved="2"] .mizzey-saved__cart' ).getAttribute( 'aria-busy' ), null );
+			await row.locator( '.mizzey-saved__remove' ).click( { force: true } );
+			await tab.waitForTimeout( 200 );
+			assert.equal( sent.length, 1, 'Its links do nothing while it moves' );
+			go();
+			await row.locator( '.mizzey-cart__error' ).waitFor( { timeout: 5000 } );
+			assert.equal( await row.locator( '.mizzey-saved__cart .mizzey-loader' ).count(), 0, 'The loader goes with the answer' );
+			assert.equal( await row.locator( '.mizzey-saved__cart' ).textContent(), 'Move to cart' );
+			assert.equal( await row.locator( '.mizzey-saved__remove' ).getAttribute( 'aria-disabled' ), null );
+			await made.close();
+		} );
+	}
+
+	await check( 'keyboard: Tab shows the ring on the lid, the name and Move to cart', async () => {
+		const { made, tab } = await open( chromium, EN, 3, 1440 );
+		const ring = () => tab.evaluate( () => [ document.activeElement.className, getComputedStyle( document.activeElement ).outlineStyle ] );
+		// Past the cart line's three actions (Remove, Save for later, Move to Wishlist), then the box.
+		for ( let i = 0; i < 4; i++ ) {
+			await tab.keyboard.press( 'Tab' );
+		}
+		{ const got = await ring(); assert.deepEqual( got, [ 'mizzey-saved__summary', 'solid' ], JSON.stringify( got ) ); }
+		await tab.keyboard.press( 'Tab' );
+		{ const got = await ring(); assert.deepEqual( got, [ 'mizzey-saved__name', 'solid' ], JSON.stringify( got ) ); }
+		await tab.keyboard.press( 'Tab' );
+		{ const got = await ring(); assert.deepEqual( got, [ 'mizzey-saved__cart', 'solid' ], JSON.stringify( got ) ); }
+		await made.close();
+	} );
+
+	if ( INTERACTIVITY && fs.existsSync( INTERACTIVITY ) ) {
+		for ( const w of [ EN, AR ] ) {
+			for ( const width of [ 1440, 390 ] ) {
+				await check( `fix 2, ${ w.lang } ${ width } mini cart with lines: the saved row pinned above the footer as the board draws it`, async () => {
+					const { made, tab } = await openMini( chromium, w, width, { lines: true } );
+					await tab.locator( '.mizzey-minicart__saved:not([hidden])' ).waitFor( { timeout: 5000 } );
+					// Read after the summary (16a), drawn on it: the body and the footer stay next to each other, which Quick Look's cart panel lends.
+					const place = await tab.locator( '.mizzey-minicart__saved' ).evaluate( ( el ) => [ !! el.closest( '.mizzey-minicart__body' ), el.previousElementSibling?.classList.contains( 'mizzey-minicart__foot' ), !! document.querySelector( '.mizzey-minicart__body + .mizzey-minicart__foot' ) ] );
+					assert.deepEqual( place, [ false, true, true ], 'Outside the scroll area, after the footer in the reading order' );
+					const row = await box4( tab, '.mizzey-minicart__saved' );
+					const panel = await box4( tab, '#mizzey-mini-cart .mizzey-overlay__panel' );
+					const foot = await box4( tab, '.mizzey-minicart__foot' );
+					assert.deepEqual( [ row.w, row.h, row.x ], [ panel.w, 64, panel.x ], 'Full drawer width, 64 high' );
+					assert.equal( row.y + row.h, foot.y, 'On the footer' );
+					const look = await tab.locator( '.mizzey-minicart__saved' ).evaluate( ( el ) => { const s = getComputedStyle( el ); return [ s.paddingInlineStart, s.paddingInlineEnd, s.columnGap, s.boxShadow, s.textDecorationLine ]; } );
+					assert.deepEqual( look, [ width > 767 ? '24px' : '16px', width > 767 ? '16px' : '8px', '12px', 'rgba(38, 59, 115, 0.08) 0px -1px 0px 0px', 'none' ], 'Padding, gap 12, the hairline above, no underline' );
+					const mark = await box4( tab, '.mizzey-minicart__saved .mizzey-savedmark' );
+					const ink = w.dir === 'rtl' ? panel.x + panel.w - mark.x - mark.w : mark.x - panel.x;
+					assert.deepEqual( [ mark.w, ink ], [ 32, width > 767 ? 24 : 16 ], 'The box mark 32 at the start' );
+					const line = await tab.locator( '.mizzey-minicart__saved .mizzey-savedmark__box' ).evaluate( ( el ) => [ getComputedStyle( el ).getPropertyValue( '--mizzey-savedmark-line' ).trim(), getComputedStyle( el ).borderTopColor ] );
+					// The board draws 1.5 on a 24 grid, so 2 at 32.
+					assert.deepEqual( line, [ '2px', 'rgb(38, 59, 115)' ], 'Its Indigo outline, 1.5 of 24' );
+					const words = await box4( tab, '.mizzey-minicart__saved-words' );
+					assert.equal( words.font, w.dir === 'rtl' ? '17px/28.05px 500' : '16px/24px 500', 'The words 16/24 500 (Arabic 17/28)' );
+					assert.equal( await tab.locator( '.mizzey-minicart__saved-words' ).evaluate( ( el ) => getComputedStyle( el ).color ), 'rgb(30, 30, 30)', 'Ink' );
+					assert.equal( ( await tab.locator( '.mizzey-minicart__saved-words' ).textContent() ).trim(), w.dir === 'rtl' ? 'محفوظ لوقت لاحق (2)' : 'Saved for later (2)' );
+					const go = await box4( tab, '.mizzey-minicart__saved-go' );
+					const end = w.dir === 'rtl' ? go.x - panel.x : panel.x + panel.w - go.x - go.w;
+					assert.deepEqual( [ go.w, go.h, end ], [ 24, 24, width > 767 ? 16 : 8 ], 'A 24 chevron at the end' );
+					assert.equal( await tab.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), true, 'No sideways scroll' );
+					await made.close();
+				} );
+			}
+			for ( const width of [ 1440, 390, 360, 320 ] ) {
+				await check( `fix 13, ${ w.lang } ${ width } mini cart empty with saves: the box, the card and its links row as the board draws them`, async () => {
+					const { made, tab } = await openMini( chromium, w, width, { context: { viewport: { width, height: 844 } } } );
+					await tab.locator( '.mizzey-minicart__card' ).first().waitFor( { timeout: 5000 } );
+					const rtl = w.dir === 'rtl';
+					const panel = await box4( tab, '#mizzey-mini-cart .mizzey-overlay__panel' );
+					const lid = await box4( tab, '.mizzey-minicart__saves-lid' );
+					const box = await box4( tab, '.mizzey-minicart__saves-box' );
+					assert.equal( box.x - lid.x, 6, 'The box 6 inside the lid\'s edges' );
+					assert.equal( box.w, lid.w - 12, 'And as wide' );
+					if ( width === 1440 ) assert.equal( box.w, 360, 'Box 360 on the desktop' );
+					if ( width === 390 ) assert.equal( box.w, 346, 'Box 346 on the phone' );
+					const inside = await box4( tab, '.mizzey-minicart__saves-inside' );
+					assert.equal( ( await box4( tab, '.mizzey-minicart__saves-wave' ) ).h, 34, 'Wave 34' );
+					const logo = await box4( tab, '.mizzey-minicart__saves-logo img' );
+					assert.deepEqual( [ logo.h, logo.y - inside.y ], [ 24, 6 ], 'Logo 24 high, 6 under the inside top' );
+					const card = await box4( tab, '.mizzey-minicart__card' );
+					const parts = await tab.locator( '.mizzey-minicart__card' ).first().evaluate( ( el ) => [ '.mizzey-minicart__card-cart', '.mizzey-minicart__card-name', '.mizzey-minicart__card-options', '.mizzey-minicart__card-side', '.mizzey-minicart__card-main' ].map( ( s ) => Math.round( el.querySelector( s ).getBoundingClientRect().height ) ) );
+					assert.equal( parts[ 0 ], 44, 'Move to cart on one line, got ' + parts );
+					assert.deepEqual( [ card.y - inside.y, card.w, card.h ], [ 42, inside.w - 20, rtl ? 178 : 176 ], 'Card 42 under the inside top, 176 high (Arabic 178: board 8.1.5 draws 179 because its options line falls back to a 23 high face; ours is the 22 token line)' );
+					if ( width === 1440 ) assert.equal( card.w, 324, 'Card 324 on the desktop' );
+					const pad = await tab.locator( '.mizzey-minicart__card-cart' ).first().evaluate( ( el ) => [ getComputedStyle( el ).paddingInlineStart, getComputedStyle( el ).paddingInlineEnd ] );
+					const ends = rtl && width < 360 ? '4px' : '12px';
+					assert.deepEqual( pad, [ ends, ends ], 'Move to cart padding-inline 12 (Arabic 4 and 15 type below 360, so it stays on one line)' );
+					const first = tab.locator( '.mizzey-minicart__card' ).first();
+					const links = await first.locator( '.mizzey-minicart__card-link' ).evaluateAll( ( all ) => all.filter( ( el ) => el.offsetParent ).map( ( el ) => { const r = el.getBoundingClientRect(); return { x: Math.round( r.x ), r: Math.round( r.right ), y: Math.round( r.y ), h: Math.round( r.height ), lines: Math.round( el.getBoundingClientRect().height / 20 ) }; } ) );
+					const start = rtl ? card.x + card.w - links[ 0 ].r : links[ 0 ].x - card.x;
+					assert.deepEqual( [ start, links[ 0 ].y - card.y, links[ 0 ].h ], [ 10, rtl ? 132 : 130, 44 ], 'Remove on a row of its own at the card\'s edge, 130 under its top (Arabic 132, board 133 with its 23 options line)' );
+					assert.ok( await first.locator( '.mizzey-minicart__card-links' ).evaluate( ( el ) => ! el.closest( '.mizzey-minicart__card-main' ) ), 'The links row is not in the words column' );
+					const title = await box4( tab, '.mizzey-minicart__saves-title' );
+					const count = await box4( tab, '.mizzey-minicart__saves-count' );
+					assert.ok( count.y < title.y + 20, `The count stays on the title's first line (${ count.y } vs ${ title.y })` );
+					// N4: the count on the title's baseline.
+					const lines = await tab.locator( '.mizzey-minicart__saves-title' ).evaluate( ( el ) => {
+						const words = [ ...el.childNodes ].find( ( n ) => n.nodeType === 3 && n.textContent.trim() );
+						const span = document.createElement( 'span' );
+						words.replaceWith( span );
+						span.append( words );
+						const mark = () => { const i = document.createElement( 'i' ); i.style.cssText = 'display:inline-block;inline-size:0;block-size:0'; return i; };
+						const a = mark();
+						const b = mark();
+						span.prepend( a );
+						el.querySelector( '.mizzey-minicart__saves-count' ).append( b );
+						return [ a.getBoundingClientRect().y, b.getBoundingClientRect().y ];
+					} );
+					assert.ok( Math.abs( lines[ 0 ] - lines[ 1 ] ) < 0.6, 'The count on the title\'s baseline, got ' + lines );
+					assert.equal( await tab.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), true, 'No sideways scroll' );
+					if ( width < 768 ) {
+						// When the saves run past the sheet (Arabic's larger type), its body scrolls: measured at the end of the scroll.
+						const scrolled = await tab.locator( '.mizzey-minicart__shop' ).evaluate( ( el ) => {
+							let up = el.parentElement;
+							while ( up && up.scrollHeight <= up.clientHeight + 1 ) up = up.parentElement;
+							if ( up && up !== document.documentElement && up !== document.body ) up.scrollTop = up.scrollHeight;
+							return !! up;
+						} );
+						const shop = await box4( tab, '.mizzey-minicart__shop' );
+						if ( ! rtl ) assert.equal( scrolled, false, 'English fits the sheet with no scroll' );
+						assert.ok( shop.y + shop.h <= panel.y + panel.h - 16, `Start shopping in the sheet, 16 from its bottom (${ shop.y + shop.h } vs ${ panel.y + panel.h }; lid ${ lid.y }, box ${ box.y }+${ box.h }, card ${ card.y }, all ${ ( await box4( tab, '.mizzey-minicart__saves-all' ) ).y }, title ${ title.y }+${ title.h })` );
+						assert.equal( await tab.evaluate( () => document.documentElement.scrollHeight <= innerHeight ), true, 'No body overflow' );
+						const wrapped = await first.locator( '.mizzey-minicart__card-links' ).evaluate( ( el ) => [ ...el.children ].filter( ( c ) => c.offsetParent ).map( ( c ) => c.getBoundingClientRect().y ) );
+						assert.equal( new Set( wrapped.map( Math.round ) ).size, 1, 'The links on one line' );
+					}
+					await made.close();
+				} );
+			}
+			const all =w.dir === 'rtl' ? null : 'See all 3 saved items';
+			await check( `${ w.lang } 1440 mini cart, empty with saves: the first two saves as cards, See all, Start shopping, measured against the board`, async () => {
+				const { made, tab, seen } = await openMini( chromium, w, 1440 );
+				const drawer = await box4( tab, '#mizzey-mini-cart .mizzey-overlay__panel' );
+				assert.equal( drawer.w, 420, 'Drawer 420 wide' );
+				const edge = await tab.locator( '#mizzey-mini-cart .mizzey-overlay__panel' ).evaluate( ( el, rtl ) => { const r = el.getBoundingClientRect(); return Math.abs( Math.round( rtl ? r.left : innerWidth - r.right ) ); }, w.dir === 'rtl' );
+				assert.equal( edge, 0, w.dir === 'rtl' ? 'Arabic: out of the left edge' : 'Out of the right edge' );
+				const read = seen.find( ( r ) => r.path === '/wp-json/mizzey/v1/saved' );
+				assert.ok( read, 'The saves are read from mizzey/v1/saved' );
+				assert.equal( read.headers[ 'x-wp-nonce' ], 'rest-nonce', 'Read as the signed-in shopper when there is one' );
+				// The first read after the drawer opens is the view ('open'); both ask for the pictures (mini-cart.php).
+				assert.equal( read.headers[ 'x-mizzey-mini' ], 'open', 'Asks for the pictures, as the view' );
+				assert.equal( await tab.locator( 'link[href^="/assets/css/mini-cart-saves.css"]' ).count(), 1, 'The saves\' stylesheet, added once by mini-cart.js' );
+				assert.equal( await tab.evaluate( () => [ ...document.styleSheets ].some( ( sheet ) => ( sheet.href || '' ).includes( 'mini-cart-saves.css' ) && sheet.cssRules.length ) ), true, 'And loaded' );
+				assert.equal( await tab.locator( '.mizzey-minicart__card' ).count(), 2, 'The first two saves only' );
+				const disc = await box4( tab, '.has-saves .mizzey-empty__disc' );
+				assert.deepEqual( [ disc.w, disc.h ], [ 56, 56 ], 'Empty cart on one row: disc 56' );
+				assert.equal( await tab.locator( '.mizzey-minicart__empty .mizzey-empty > .mizzey-button' ).isVisible(), false, 'Its own button moves to the foot' );
+				const lid = await box4( tab, '.mizzey-minicart__saves-lid' );
+				assert.deepEqual( [ lid.h, lid.radius ], [ 60, '20px' ], 'Lid 60 high, radius 20' );
+				const pic = await box4( tab, '.mizzey-minicart__saves-picture' );
+				assert.deepEqual( [ pic.w, pic.h, pic.radius ], [ 40, 40, '14px' ], 'Picture 40 at radius 14' );
+				assert.equal( ( await tab.locator( '.mizzey-minicart__saves-count' ).textContent() ).trim(), '(3)' );
+				const outer = await box4( tab, '.mizzey-minicart__saves-box' );
+				assert.deepEqual( [ outer.pad, outer.radius ], [ '8px', '24px' ], 'White box: padding 8, radius 24' );
+				assert.equal( outer.y - ( lid.y + lid.h ), 10, 'Box 10 under the lid' );
+				const inside = await box4( tab, '.mizzey-minicart__saves-inside' );
+				assert.deepEqual( [ inside.pad, inside.radius ], [ '6px 10px 10px', '18px' ], 'Indigo inside: padding 6 10 10, radius 18' );
+				const card = await box4( tab, '.mizzey-minicart__card' );
+				assert.deepEqual( [ card.radius, card.pad, card.bg ], [ '18px', w.dir === 'rtl' ? '10px 10px 2px 12px' : '10px 12px 2px 10px', 'rgb(255, 255, 255)' ], 'Card white, radius 18, padding 10 12 2 10' );
+				const tile = await box4( tab, '.mizzey-minicart__card-tile' );
+				assert.deepEqual( [ tile.w, tile.h ], [ 92, 92 ], 'Picture 92' );
+				const ar = w.dir === 'rtl';
+				const pick = ( en, arabic ) => ( ar ? arabic : en );
+				assert.equal( ( await box4( tab, '.mizzey-minicart__card-price' ) ).font, pick( '15px/22px 700', '16px/22px 700' ), 'Price 15/22 700 (Arabic 16/22)' );
+				// N4: Arabic steps up as board 8.1.5.
+				for ( const [ sel, en, arabic ] of [ [ '.mizzey-minicart__saves-title', '16px/24px 900', '17px/28px 900' ], [ '.mizzey-minicart__saves-count', '13px/20px 500', '14px/22px 500' ], [ '.mizzey-minicart__card-name', '13px/20px 500', '14px/22px 500' ], [ '.mizzey-minicart__card-link', '13px/20px 500', '14px/22px 500' ], [ '.mizzey-minicart__saves-all', '13px/20px 500', '14px/22px 500' ] ] ) {
+					assert.equal( ( await box4( tab, sel ) ).font, pick( en, arabic ), sel );
+				}
+				// N4: the board's ring shadow on the lid, the box and the 40 picture, as the cart page.
+				const RING = /(rgba\(38, 59, 115, 0\.08\)|color\(srgb 0\.149\d* 0\.231\d* 0\.45\d* \/ 0\.08\)) 0px 0px 0px 1px/;
+				for ( const sel of [ '.mizzey-minicart__saves-lid', '.mizzey-minicart__saves-box', '.mizzey-minicart__saves-picture' ] ) {
+					assert.match( await tab.locator( sel ).first().evaluate( ( el ) => getComputedStyle( el ).boxShadow ), RING, sel + ' ring' );
+				}
+				// #4: the digits in Inter in both languages.
+				for ( const sel of [ '.mizzey-minicart__card-price', '.mizzey-minicart__saves-count' ] ) {
+					assert.match( await tab.locator( sel ).first().evaluate( ( el ) => getComputedStyle( el ).fontFamily ), /^"?Inter"?,/, sel + ' in Inter' );
+				}
+				assert.ok( ( await box4( tab, '.mizzey-minicart__card-name' ) ).h <= pick( 40, 44 ), 'Name clamps at two lines of 20 (Arabic 22)' );
+				const move = await box4( tab, '.mizzey-minicart__card-cart' );
+				assert.deepEqual( [ move.h, move.radius, move.bg, move.font ], [ 44, '999px', 'rgb(238, 241, 250)', pick( '15px/24px 500', '16px/24px 500' ) ], 'Move to cart: tinted pill, 44 high' );
+				assert.equal( move.w, card.w - 22 - 12 - 92, 'Move to cart spans the words column' );
+				assert.ok( ( await box4( tab, '.mizzey-minicart__card-link' ) ).h >= 44, 'Remove 44 high' );
+				const second = tab.locator( '.mizzey-minicart__card' ).nth( 1 );
+				assert.equal( await second.locator( '.mizzey-minicart__card-cart' ).isVisible(), false, 'Not available now: no Move to cart' );
+				assert.equal( ( await second.locator( '.mizzey-minicart__card-note' ).textContent() ).trim(), 'Not available now', 'The server\'s word, no stock figure' );
+				assert.equal( await tab.locator( '.mizzey-minicart__card-link:visible' ).count(), 2, 'A guest: Remove only, no Move to Wishlist' );
+				const see = tab.locator( '.mizzey-minicart__saves-all' );
+				if ( all ) assert.equal( ( await see.textContent() ).trim(), all );
+				assert.match( await see.getAttribute( 'href' ), /\/cart\/#saved$/ );
+				assert.equal( ( await box4( tab, '.mizzey-minicart__saves-all' ) ).h, 48, 'See all 48 high' );
+				const shop = await box4( tab, '.mizzey-minicart__shop' );
+				assert.equal( shop.h, 52, 'Start shopping 52 high' );
+				assert.ok( shop.y > ( await box4( tab, '.mizzey-minicart__saves-all' ) ).y, 'Start shopping last' );
+				assert.equal( await tab.locator( '.mizzey-minicart__foot' ).isVisible(), false, 'No subtotal footer' );
+				assert.equal( await tab.locator( '.mizzey-minicart__saved' ).isVisible(), false, 'The lines\' one link is not shown here' );
+				await made.close();
+			} );
+		}
+
+		await check( 'mini cart: Move to cart sends the cart page\'s action, then the cart reads again and the header is told', async () => {
+			const { made, tab, seen } = await openMini( chromium, EN, 1440 );
+			await tab.locator( '.mizzey-minicart__card-cart' ).first().click();
+			await tab.locator( '.mizzey-minicart__list:not([hidden]) .mizzey-minicart__line' ).first().waitFor( { timeout: 5000 } );
+			const post = seen.find( ( r ) => r.method === 'POST' );
+			assert.equal( post.path, '/wp-json/mizzey/v1/saved/1/cart', 'The cart page\'s route' );
+			assert.equal( post.headers[ 'x-mizzey-nonce' ], 'cart-nonce', 'The cart nonce from the list' );
+			assert.equal( post.headers[ 'x-wp-nonce' ], 'rest-nonce' );
+			assert.match( JSON.parse( post.body ).request, /^[0-9a-f-]{36}$/, 'A request id for a safe retry' );
+			assert.equal( await tab.locator( '.mizzey-minicart__saves' ).isVisible(), false, 'With a line the box goes' );
+			assert.equal( await tab.locator( '.mizzey-minicart__saved' ).isVisible(), true, 'The one link to the saves stays' );
+			assert.deepEqual( await tab.evaluate( () => window.told.slice( -1 ) ), [ 1 ], 'mizzey-cart-changed with the server\'s count' );
+			assert.equal( ( await tab.locator( '.mizzey-minicart__note-box > [data-wp-text]' ).textContent() ).trim(), 'Moved to your cart' );
+			assert.equal( await tab.locator( '.mizzey-minicart__undo' ).isVisible(), false, 'No Undo after a move' );
+			await made.close();
+		} );
+
+		await check( 'mini cart: Remove shows the server\'s word with Undo, Undo sends the token, both notes go after five seconds', async () => {
+			const { made, tab, seen } = await openMini( chromium, EN, 1440 );
+			await tab.locator( '.mizzey-minicart__card-link' ).first().click();
+			const undo = tab.locator( '.mizzey-minicart__undo' );
+			await undo.waitFor( { state: 'visible', timeout: 5000 } );
+			await tab.mouse.move( 5, 5 );
+			await tab.waitForTimeout( 4000 );
+			assert.equal( await undo.isVisible(), true, 'Undo still stands after four seconds' );
+			await undo.click();
+			await tab.mouse.move( 5, 5 );
+			await tab.waitForTimeout( 300 );
+			const sent = seen.find( ( r ) => r.path.endsWith( '/undo' ) );
+			assert.ok( sent, 'Undo posted' );
+			assert.equal( JSON.parse( sent.body ).token, 'a'.repeat( 32 ) );
+			await tab.waitForTimeout( 5100 );
+			assert.equal( await tab.locator( '.mizzey-minicart__note-box' ).isVisible(), false, 'Gone after five seconds' );
+			await tab.locator( '.mizzey-minicart__card-link' ).first().click();
+			await undo.waitFor( { state: 'visible', timeout: 5000 } );
+			await tab.mouse.move( 5, 5 );
+			await tab.waitForTimeout( 5600 );
+			assert.equal( await undo.isVisible(), false, 'A removal\'s Undo goes after five seconds too' );
+			await made.close();
+		} );
+
+		await check( 'AC-4, mini cart: an Undo that drops the oldest other save says so', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { undoNote: NEWEST.en } );
+			await tab.locator( '.mizzey-minicart__card-link' ).first().click();
+			await tab.locator( '.mizzey-minicart__undo' ).click();
+			await tab.waitForTimeout( 500 );
+			assert.equal( ( await tab.locator( '.mizzey-minicart__note-box > span' ).last().textContent() ).trim(), NEWEST.en );
+			await made.close();
+		} );
+
+		await check( 'mini cart: no link with the old count between a removal and the cart\'s answer', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { slow: 900, one: true } );
+			const link = tab.locator( '.mizzey-minicart__saved' );
+			await tab.evaluate( () => {
+				window.links = [];
+				const loop = () => {
+					const el = document.querySelector( '.mizzey-minicart__saved' );
+					if ( el.offsetParent ) window.links.push( el.textContent );
+					requestAnimationFrame( loop );
+				};
+				loop();
+			} );
+			await tab.locator( '.mizzey-minicart__card-link' ).first().click();
+			await tab.waitForTimeout( 600 );
+			assert.equal( await tab.locator( '.mizzey-minicart__card' ).count(), 0, 'The card has gone' );
+			await tab.waitForTimeout( 1000 );
+			assert.deepEqual( await tab.evaluate( () => window.links ), [], 'No old count at any frame' );
+			assert.equal( await link.isVisible(), false );
+			// The count is true again with the next answer: Undo brings the card back.
+			await tab.locator( '.mizzey-minicart__undo' ).click();
+			await tab.locator( '.mizzey-minicart__card' ).waitFor( { timeout: 5000 } );
+			await made.close();
+		} );
+
+		await check( 'mini cart: a removal changes every saved count at once, before the cart answers; one save has no "See all"', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { slow: 1500 } );
+			const said = () => tab.evaluate( () => [ '.mizzey-minicart__saves-count', '.mizzey-minicart__saves-all' ].map( ( s ) => document.querySelector( s ).textContent.trim() ) );
+			assert.deepEqual( await said(), [ '(3)', 'See all 3 saved items' ] );
+			for ( const now of [ [ '(2)', 'See all 2 saved items' ], [ '(1)', 'Saved for later (1)' ] ] ) {
+				await tab.locator( '.mizzey-minicart__card-link' ).first().click();
+				await tab.waitForTimeout( 400 );
+				assert.deepEqual( await said(), now );
+				await tab.waitForTimeout( 200 );
+			}
+			await made.close();
+		} );
+
+		await check( 'mini cart: the connection drops during a move: our sentence, never the browser\'s, and the card stays', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { dropped: true } );
+			const cards = await tab.locator( '.mizzey-minicart__card' ).count();
+			await tab.locator( '.mizzey-minicart__card-link' ).first().click();
+			await tab.waitForTimeout( 500 );
+			const words = await tab.evaluate( () => JSON.parse( document.getElementById( 'wp-script-module-data-@wordpress/interactivity' ).textContent ).state[ 'mizzey/mini-cart' ].words.error );
+			assert.ok( words );
+			assert.equal( ( await tab.locator( '.mizzey-minicart__note-box > span' ).last().textContent() ).trim(), words );
+			assert.equal( await tab.locator( '.mizzey-minicart__card' ).count(), cards );
+			await made.close();
+		} );
+
+		await check( 'mini cart: a signed-in shopper also gets Move to Wishlist', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { signed: true } );
+			assert.equal( await tab.locator( '.mizzey-minicart__card' ).first().locator( '.mizzey-minicart__card-link:visible' ).count(), 2 );
+			await made.close();
+		} );
+
+		await check( 'fix 8, mini cart: a save no longer sold offers Remove only, as the board\'s item states', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { signed: true, sold: true } );
+			const cards = tab.locator( '.mizzey-minicart__card' );
+			assert.equal( await cards.nth( 0 ).locator( '.mizzey-minicart__card-link:visible' ).count(), 2, 'A sold save keeps Move to Wishlist' );
+			assert.deepEqual( await cards.nth( 1 ).locator( '.mizzey-minicart__card-link:visible' ).allTextContents(), [ 'Remove' ] );
+			assert.equal( await cards.nth( 1 ).locator( '.mizzey-minicart__card-cart' ).isVisible(), false, 'Nothing to move' );
+			await made.close();
+		} );
+
+		await check( 'fix 1, mini cart: Start shopping shows only under an empty cart with saves', async () => {
+			const shown = async ( options ) => {
+				const { made, tab } = await openMini( chromium, EN, 1440, options );
+				await tab.waitForTimeout( 300 );
+				const visible = await tab.locator( '.mizzey-minicart__shop' ).isVisible();
+				await made.close();
+				return visible;
+			};
+			assert.equal( await shown( { lines: true } ), false, 'With a line: not shown' );
+			assert.equal( await shown( { count: 0 } ), false, 'Empty without saves: not shown' );
+			assert.equal( await shown( {} ), true, 'Empty with saves: shown' );
+		} );
+
+		await check( 'fix 6, mini cart: an empty cart whose saved list cannot be read still links to the saves', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { listFails: true } );
+			const link = tab.locator( '.mizzey-minicart__saved' );
+			await link.waitFor( { state: 'visible', timeout: 5000 } );
+			assert.match( await link.getAttribute( 'href' ), /\/cart\/#saved$/ );
+			assert.equal( await tab.locator( '.mizzey-minicart__saves' ).isVisible(), false, 'No cards without the list' );
+			await made.close();
+		} );
+
+		await check( 'E3 #4, mini cart: a failed first read keeps the drawer open\'s view for the next read that succeeds', async () => {
+			const options = { listFails: true };
+			const { made, tab, seen } = await openMini( chromium, EN, 1440, options );
+			options.listFails = false;
+			await tab.evaluate( () => window.openMini() );
+			await tab.locator( '.mizzey-minicart__saves:not([hidden])' ).waitFor( { state: 'attached', timeout: 5000 } );
+			const reads = seen.filter( ( r ) => r.path === '/wp-json/mizzey/v1/saved' ).map( ( r ) => r.headers[ 'x-mizzey-mini' ] );
+			assert.deepEqual( reads, [ 'open', 'open' ], 'The read that succeeds still counts the open' );
+			await made.close();
+		} );
+
+		for ( const w of [ EN, AR ] ) await check( `ui fix 1, ${ w.lang }: the saves draw with the options the server really sends, each with its label`, async () => {
+			const { made, tab } = await openMini( chromium, w, 390 );
+			assert.equal( await tab.locator( '.mizzey-minicart__card' ).count(), 2 );
+			const words = ( await tab.locator( '.mizzey-minicart__card-options' ).first().textContent() ).replace( /[\u2066-\u2069]/g, '' );
+			assert.match( words, /^Colour: Black · Size: 72 strips · / );
+			await made.close();
+		} );
+
+		for ( const keys of [ false, true ] ) await check( `ui fix 4, mini cart ${ keys ? 'keyboard' : 'pointer' }: after Remove only that card waits, Undo answers at once, focus never falls to the page`, async () => {
+			const { made, tab, seen } = await openMini( chromium, EN, 390, { slow: 1500 } );
+			await tab.evaluate( () => {
+				window.states = [];
+				const drawer = document.querySelector( '#mizzey-mini-cart' );
+				new MutationObserver( () => window.states.push( drawer.dataset.state ) ).observe( drawer, { attributes: true, attributeFilter: [ 'data-state' ] } );
+			} );
+			const link = tab.locator( '.mizzey-minicart__card-link' ).first();
+			const undo = tab.locator( '.mizzey-minicart__undo' );
+			if ( keys ) {
+				await link.focus();
+				await tab.keyboard.press( 'Enter' );
+				await tab.waitForFunction( () => document.activeElement?.classList.contains( 'mizzey-minicart__undo' ), null, { timeout: 1000 } );
+			} else await link.click();
+			await undo.waitFor( { state: 'visible', timeout: 1000 } );
+			assert.deepEqual( await tab.evaluate( () => window.states.filter( ( one ) => one === 'loading' ) ), [], 'No skeletons' );
+			assert.equal( await tab.locator( '.mizzey-minicart__card' ).first().isVisible(), true, 'The next save stays' );
+			await tab.waitForTimeout( 100 );
+			assert.equal( await tab.evaluate( () => !! document.activeElement.closest( '#mizzey-mini-cart' ) ), true, 'Focus in the drawer' );
+			if ( keys ) await tab.keyboard.press( 'Enter' ); else await undo.click();
+			await tab.waitForTimeout( 200 );
+			assert.ok( seen.some( ( r ) => r.path.endsWith( '/undo' ) ), 'Undo went to the server while the cart was still read again' );
+			await tab.waitForFunction( () => document.querySelectorAll( '.mizzey-minicart__card' ).length === 2 && /for sure 1/.test( document.querySelector( '.mizzey-minicart__card' ).textContent ), null, { timeout: 5000 } );
+			await undo.waitFor( { state: 'hidden', timeout: 5000 } );
+			await tab.waitForTimeout( 150 );
+			assert.equal( await tab.evaluate( () => !! document.activeElement.closest( '#mizzey-mini-cart' ) ), true, 'Focus in the drawer after the Undo' );
+			await made.close();
+		} );
+
+		for ( const w of [ EN, AR ] ) await check( `${ w.lang } 390: ui fix 16, the drawer's empty block as the board`, async () => {
+			const { made, tab } = await openMini( chromium, w, 390 );
+			const seen = await tab.evaluate( () => {
+				const at = ( s ) => document.querySelector( s ).getBoundingClientRect();
+				const empty = '.mizzey-minicart__empty .mizzey-empty__';
+				const title = getComputedStyle( document.querySelector( empty + 'title' ) );
+				return { icon: at( empty + 'disc svg' ).width, gap: at( empty + 'text' ).top - at( empty + 'title' ).bottom, title: [ title.fontSize, title.lineHeight ] };
+			} );
+			assert.equal( seen.icon, 28, 'Icon' );
+			assert.ok( Math.abs( seen.gap ) < 0.5, 'No gap between title and sentence, got ' + seen.gap );
+			if ( w === AR ) assert.deepEqual( seen.title, [ '17px', '28px' ] );
+			await made.close();
+		} );
+
+		await check( 'ui fix 4, mini cart: Undo holds while it has the focus', async () => {
+			const { made, tab } = await openMini( chromium, EN, 390 );
+			await tab.locator( '.mizzey-minicart__card-link' ).first().focus();
+			await tab.keyboard.press( 'Enter' );
+			await tab.waitForFunction( () => document.activeElement?.classList.contains( 'mizzey-minicart__undo' ), null, { timeout: 2000 } );
+			await tab.waitForTimeout( 6500 );
+			assert.equal( await tab.locator( '.mizzey-minicart__undo' ).isVisible(), true );
+			await made.close();
+		} );
+
+		await check( 'fix 7, mini cart keyboard: Undo from the keyboard keeps focus in the drawer', async () => {
+			const { made, tab, seen } = await openMini( chromium, EN, 1440 );
+			await tab.locator( '.mizzey-minicart__card-link' ).first().focus();
+			await tab.keyboard.press( 'Enter' );
+			await tab.waitForFunction( () => document.activeElement?.classList.contains( 'mizzey-minicart__undo' ), null, { timeout: 5000 } );
+			await tab.keyboard.press( 'Enter' );
+			await tab.waitForFunction( () => document.querySelector( '#mizzey-mini-cart' ).contains( document.activeElement ) && document.activeElement !== document.body
+				&& ! document.activeElement.classList.contains( 'mizzey-minicart__undo' ), null, { timeout: 5000 } );
+			assert.ok( seen.some( ( r ) => r.path.endsWith( '/undo' ) ), 'Undo posted' );
+			await made.close();
+		} );
+
+		await check( 'mini cart keyboard: the ring on Move to cart, focus to Undo after a removal', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440 );
+			await tab.locator( '.mizzey-minicart__card-cart' ).first().focus();
+			await tab.keyboard.press( 'Tab' );
+			await tab.keyboard.press( 'Shift+Tab' );
+			assert.equal( await tab.evaluate( () => getComputedStyle( document.activeElement ).outlineStyle ), 'solid', 'Ring from the keyboard' );
+			await tab.keyboard.press( 'Tab' );
+			await tab.keyboard.press( 'Enter' );
+			await tab.waitForFunction( () => document.activeElement?.classList.contains( 'mizzey-minicart__undo' ), null, { timeout: 5000 } );
+			await made.close();
+		} );
+
+		await check( 'mini cart, reduced motion: a busy card only fades', async () => {
+			const { made, tab } = await openMini( chromium, EN, 1440, { context: { reducedMotion: 'reduce' } } );
+			const card = await tab.locator( '.mizzey-minicart__card' ).first().evaluate( ( el ) => {
+				el.classList.add( 'is-busy' );
+				return [ getComputedStyle( el ).transform, getComputedStyle( el.firstElementChild ).opacity ];
+			} );
+			assert.deepEqual( card, [ 'none', '0.6' ], 'Its content at 60%, nothing moves' );
+			await made.close();
+		} );
+	} else {
+		console.log( 'SKIP: the Interactivity API module was not found (mini cart checks).' );
+	}
+	await touchNotes( chromium, 'Chromium', check );
+	await chromium.close();
+
+	const webkit = await loaded.pw.webkit.launch().catch( () => null );
+	if ( webkit ) {
+		await check( 'WebKit touch: no ring after a tap on the lid or Show all', async () => {
+			const { made, tab } = await open( webkit, EN, 12, 390, { hasTouch: true, isMobile: true } );
+			const tap = async ( selector ) => {
+				const r = await tab.locator( selector ).first().boundingBox();
+				await tab.touchscreen.tap( r.x + r.width / 2, r.y + r.height / 2 );
+				await tab.waitForTimeout( 100 );
+			};
+			const ring = ( selector ) => tab.locator( selector ).first().evaluate( ( el ) => getComputedStyle( el ).outlineStyle );
+			await tap( '.mizzey-saved__summary' );
+			assert.equal( await ring( '.mizzey-saved__summary' ), 'none', 'No ring on the lid after a tap' );
+			await tap( '.mizzey-saved__more' );
+			assert.equal( await ring( '.mizzey-saved__more' ), 'none', 'No ring on Show all after a tap' );
+			await made.close();
+		} );
+		await check( 'WebKit touch, 16b: a tapped Save for later moves no focus and leaves no ring', async () => {
+			const { made, tab, state } = await openMoves( webkit, EN, [ 'k1', 'k2' ], 2, { context: { hasTouch: true, isMobile: true, viewport: { width: 390, height: 1400 } } } );
+			const r = await tab.locator( '[data-key="k1"] .mizzey-cart__save' ).boundingBox();
+			await tab.touchscreen.tap( r.x + r.width / 2, r.y + r.height / 2 );
+			await tab.locator( '.mizzey-cart-toasts .mizzey-notice' ).waitFor( { timeout: 5000 } );
+			await tab.waitForTimeout( 100 );
+			assert.equal( state.sent[ 0 ], '/wp-json/mizzey/v1/saved/save' );
+			const where = await tab.evaluate( () => [ document.activeElement.matches( '.mizzey-notice__action, .mizzey-cart__more' ), getComputedStyle( document.activeElement ).outlineStyle ] );
+			assert.deepEqual( where, [ false, 'none' ], 'Focus not moved, no ring' );
+			await made.close();
+		} );
+			if ( INTERACTIVITY && fs.existsSync( INTERACTIVITY ) ) {
+				await check( 'WebKit touch: no ring after a tap on the mini cart\'s Remove or Undo', async () => {
+					const { made, tab, seen } = await openMini( webkit, EN, 390, { context: { hasTouch: true, isMobile: true } } );
+					const tap = async ( selector ) => {
+						const r = await tab.locator( selector ).first().boundingBox();
+						await tab.touchscreen.tap( r.x + r.width / 2, r.y + r.height / 2 );
+						await tab.waitForTimeout( 300 );
+					};
+					await tab.locator( '.mizzey-minicart__card-link' ).first().scrollIntoViewIfNeeded();
+					await tap( '.mizzey-minicart__card-link' );
+					await tab.locator( '.mizzey-minicart__undo' ).waitFor( { state: 'visible', timeout: 5000 }  );
+					assert.ok( seen.some( ( r ) => r.path.endsWith( '/remove' ) ), 'The tap sent Remove' );
+					assert.equal( await tab.evaluate( () => getComputedStyle( document.activeElement ).outlineStyle ), 'none', 'No ring after the tap on Remove, and focus not moved to Undo' );
+					await tap( '.mizzey-minicart__undo' );
+					assert.equal( await tab.evaluate( () => getComputedStyle( document.activeElement ).outlineStyle ), 'none', 'No ring after the tap on Undo' );
+					await made.close();
+				} );
+			}
+		await touchNotes( webkit, 'WebKit', check );
+		await webkit.close();
+	} else {
+		console.log( 'SKIP: WebKit was not found.' );
+	}
+
+	if ( failures.length ) {
+		console.log( `\n${ failures.length } failed` );
+		process.exitCode = 1;
+	}
+} )();
