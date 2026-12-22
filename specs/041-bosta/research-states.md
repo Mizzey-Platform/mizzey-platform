@@ -2,7 +2,7 @@
 
 Date: 2026-12-20. Scope: outside facts only.
 
-Primary source (S1): https://docs.bosta.co/docs/how-to/get-delivery-status-via-webhook ("Get Shipment Status via Webhook"). It was read through a summarising fetch, so names are paraphrased or near-verbatim, not a byte-exact copy. Re-check against the live page before hard-coding labels.
+Primary source (S1): https://docs.bosta.co/docs/how-to/get-delivery-status-via-webhook ("Get Shipment Status via Webhook"). The names below may be shorter than the page's own wording. Compare them with the live page before relying on an exact label.
 Local source (S2): `app/wp/wp-content/plugins/bosta-woocommerce/includes/class-bosta-webhook-handler.php`.
 
 Not found: any official statement of which states are terminal. The "Terminal" column below is an inference and is marked as such. The GET /deliveries/business/{trackingNumber} response shape was not read (the API reference at https://docs.bosta.co/api is a live runner, not fetchable as text). It is unconfirmed that the `state` there uses the same codes. The Bosta plugin treats the same code set as the webhook `state`.
@@ -63,7 +63,7 @@ SEND, EXCHANGE, CUSTOMER_RETURN_PICKUP, RTO, SIGN_AND_RETURN, FXF_SEND (S1). Cre
 | `businessReference` | string | the reference sent at creation (our order id) |
 | `numberOfAttempts` | number | delivery attempts made |
 
-Local plugin also reads `description` (S2 line 255) as a status text. This field was not in the S1 summary: unconfirmed in official docs.
+Local plugin also reads `description` (S2 line 255) as a status text. This field is not among those noted from S1: unconfirmed in official docs.
 
 ## Exception codes (`exceptionCode`, S1)
 
@@ -75,6 +75,6 @@ Return (to business): 20 Business changed address; 21 Business requested postpon
 
 - Which states Bosta calls terminal (all "terminal" marks are inferred).
 - Whether GET /deliveries/business/{trackingNumber} returns the same numeric `state` plus a state `value` text (API reference not readable here).
-- Exact official label text (S1 was read paraphrased).
+- The exact official label text.
 - Webhook auth or signature header (not in what was read).
 - Whether 25 and 60 occur outside Fulfillment orders.

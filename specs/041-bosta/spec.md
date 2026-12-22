@@ -78,16 +78,35 @@ Collected.
 
 | Bosta code | Bosta's name | Default |
 |---|---|---|
-| 10, 11, 20, 40, 60 | Pickup requested, Waiting for route, Route assigned, Picking up, Returned to stock | Informational: no change |
+| 10, 11, 20, 40 | Pickup requested, Waiting for route, Route assigned, Picking up | Informational: no change |
 | 21, 22, 23, 24, 25, 30 | Picked up from business, Picking up from consignee, Picked up from consignee, Received at warehouse, Fulfilled, In transit between hubs | In transit (Shipped) |
 | 41 | Picked up | Out for delivery |
 | 45 | Delivered | Delivered (cash: COD Collected) |
 | 46 | Returned to business | No default: needs review. Bosta lists it for Exchange, Customer return pickup and RTO, never for Send (a failed Send comes back as RTO) |
+| 60 | Returned to stock | No default: needs review. It ends the parcel's journey without a delivery |
 | 47, 48, 49, 100, 101, 102, 103, 104, 105 | Exception, Terminated, Canceled, Lost, Damaged, Investigation, Awaiting your action, Archived, On hold | No default: needs review, so staff look at each |
 
 Bosta's official plugin stores the state code and its description from the webhook (`bosta_state_code`,
 `bosta_status`) but not the delivery `type`, and 46 does not tell a failed delivery from an expected return, so 46
-always needs review. A review one code set stays until staff clear it: a later code does not clear it, even one that moves the order.
+always needs review.
+
+### A review and the codes that follow it
+
+A review one code set stays until staff mark the order reviewed, or until staff map every code in it. A later code does
+not clear it, even one that moves the order. A delivery is the exception, so that none is lost:
+
+| While a review is open | What happens |
+|---|---|
+| A failed attempt (47) alone is in review, then a delivery | The delivery answers it: the review closes by itself, a note says so, and the order moves (card: Delivered; cash: COD Collected with the amount) |
+| Anything else is in review, then a delivery | The delivery is held with the review: nothing is collected or applied. The review's text names it and one note says it, once however often Bosta sends it again |
+| Staff mark that order reviewed | The held delivery applies on the same save. If staff chose on that save a status a delivery cannot follow (Delivery Failed), their choice stands and a note says the delivery was not applied |
+| Another code that needs review | It joins the review: both texts show, and mapping closes the review only when every code in it is mapped |
+| The same code from Bosta again, after staff cleared its review | A new review opens (a second failed attempt). Saving the order does not open one |
+
+"A delivery" is a code mapped to delivered. One the order cannot take yet (still Processing, for example) moves nothing
+and needs review itself, a failed attempt before it included. For a code left to staff on purpose, the review tells
+them to check the parcel with Bosta, mark it reviewed, then set the order status by hand; only a code nobody knows asks
+them to map it.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -118,7 +137,10 @@ always needs review. A review one code set stays until staff clear it: a later c
 - The delivery estimate's language is part of the shipping package, so WooCommerce's cached rates are kept per language.
 - A carrier status the store could not apply is logged (source `mizzey-shipping`, warning) as well as put in review.
 - No table saved: the default legend applies (AC-4, AC-5); an exception (47) or a cancellation, loss or hold needs
-  review; so does 46 (returned to business).
+  review; so do 46 (returned to business) and 60 (returned to stock).
+- A delivery that arrives while a review is open is never lost: it answers a failed attempt, and is held behind any
+  other review until staff mark it reviewed (FR-010).
+- Staff moved the order ahead by hand, then an older code arrives: not applied (FR-011).
 - Staff save the table: it wins entirely, so a code they leave blank needs review even where the default maps it.
 
 ## Native coverage
@@ -151,15 +173,19 @@ always needs review. A review one code set stays until staff clear it: a later c
 - **FR-008**: Each rate MAY carry an English and an Arabic estimate; the customer sees the one of their language (AC-2).
 - **FR-009**: The table and the remittance MUST need `manage_woocommerce` or `edit_shop_orders` and a nonce.
 - **FR-010**: An order whose carrier status is in review MUST NOT reach Delivered or COD Collected by any route
-  (carrier, staff, list, bulk, REST) until staff mark the status reviewed on the order (AC-4, AC-5).
+  (carrier, staff, list, bulk, REST) until staff mark the status reviewed on the order (AC-4, AC-5). A delivery that
+  follows a failed attempt (47), the only code in review, closes that review and applies. Behind any other review it
+  MUST be held, named in the review, and applied when staff mark the order reviewed.
 - **FR-011**: A code that ranks behind what the order already reached (in transit, out for delivery, then delivered
-  or returned) MUST NOT move it back (AC-4).
+  or returned) MUST NOT move it back, whether the carrier or staff put the order there (AC-4).
 - **FR-012**: A remittance MUST be refused before the carrier reported the cash collected, while the status is in
   review, and with an amount that is not plain digits or a date that does not exist; staff moving a cash order to
   COD Collected MUST record what was collected and when (AC-6).
-- **FR-013**: Saving the table MUST re-check every order in review, not a first page of them (AC-4).
+- **FR-013**: Saving the table MUST re-check every order in review, not a first page of them; a review closes only when
+  every code in it is mapped (AC-4).
 - **FR-014**: While staff have saved no table, the default legend (I-08, D-47) MUST map Bosta's codes as listed in
-  Status legend, show them on the screen as the starting values, and leave 46 to staff;
+  Status legend, show them on the screen as the starting values, and leave the codes with no
+  default (46, 47 and 60 among them) to staff;
   once staff save the table, it MUST win entirely (AC-4, AC-5).
 
 ## Optional safeguards (not owed)
@@ -184,10 +210,13 @@ Contractual stage: S1. Engineering timing: November 2026 (D-22, D-27).
 
 - The Bosta plugin's webhook writes `bosta_state_code` and `bosta_status` on the order and saves it; its own mapping
   (which takes code 46 as completed) is commented out in the version installed (P-012).
-- The default legend (D-47) follows Bosta's published codes; the official names were read through a summary of the
-  page, so staff should compare the screen with Bosta's legend when the account is live. Codes with no default stay
+- The default legend (D-47) follows Bosta's published codes. The names above may be shorter than Bosta's own wording,
+  so staff should compare the screen with Bosta's legend when the account is live. Codes with no default stay
   in review, the safe default ADR-0002 asks for.
 - Known limit: on a returning (RTO) parcel, Bosta sends 41 for the leg heading back, so an order still at Shipped can
   show Out for delivery before 46 puts it in review.
 - Known limit: 45 is taken as delivered because the plugin keeps neither `isConfirmedDelivery` nor `cod`. A cash order
   stays at COD Collected until staff record the remittance; on a card order Delivered is the end.
+- Known limit: with the default table no Bosta code sets Delivery Failed by itself; staff set it after a review. The
+  failed delivery limit of specs/070 counts only that status, so it depends on staff setting it. A parcel the courier
+  lost or damaged (100, 101) should not be set to Delivery Failed: it would count against the customer.

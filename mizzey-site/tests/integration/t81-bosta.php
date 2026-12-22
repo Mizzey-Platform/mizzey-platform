@@ -10,7 +10,8 @@
  * AC-2: a rate carries its estimate in the customer's language.
  * AC-3: the carrier layer reads the plugin; the tracking number fills the order's shipment unless staff gave one.
  * AC-4: the default legend moves an order through Bosta's codes and leaves exceptions and 46 to staff; a review one
- *       code set stays through later codes, a move included; a table staff save wins entirely. An unmapped code, or a
+ *       code set stays through later codes, a move included; a delivery answers a failed attempt (47), and behind any
+ *       other review is held until staff mark it reviewed; a table staff save wins entirely. An unmapped code, or a
  *       refused move, never moves the order and marks it for review; mapping it moves it.
  * AC-5: returned to origin is its own state, never delivered.
  * AC-6: a delivered cash order is COD Collected with the amount kept once; the remittance moves it to Delivered;
@@ -113,7 +114,7 @@ run(
 		$o = $bosta( $legend, 41, 'Picked up' );
 		$check( $o->has_status( StatusModel::OUT_FOR_DELIVERY ), 'AC-4 default: picked up for delivery (41) is out for delivery (' . $o->get_status() . ')' );
 		$o = $bosta( $legend, 47, 'Exception' );
-		$check( $o->has_status( StatusModel::OUT_FOR_DELIVERY ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), 'no mapping' ), 'AC-4 default: an exception (47) has no default, the order stays and is in review' );
+		$check( $o->has_status( StatusModel::OUT_FOR_DELIVERY ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), 'check the parcel with Bosta' ), 'AC-4 default: an exception (47) is left to staff: the order stays, in review, and the text says to check the parcel with Bosta' );
 		$staff = (int) wp_insert_user( array( 'user_login' => "{$tag}lgd", 'user_pass' => wp_generate_password( 24 ), 'user_email' => "{$tag}lgd@example.invalid", 'role' => 'shop_manager' ) );
 		$s->track_user( $staff );
 		wp_set_current_user( $staff );
@@ -126,7 +127,15 @@ run(
 		$legend_cash = $make( 'cod', StatusModel::SHIPPED );
 		$o           = $bosta( $legend_cash, 45, 'Delivered' );
 		$check( $o->has_status( StatusModel::COD_COLLECTED ) && wc_format_decimal( $o->get_total() ) === (string) $o->get_meta( CodReconciliation::COLLECTED ), 'AC-6 default: a delivered cash order is COD Collected with the amount kept (' . $o->get_status() . ')' );
-		foreach ( array( 46, 48, 49, 100, 101, 102, 103, 104, 105 ) as $code ) {
+		// The whole default table, as the spec's Status legend lists it.
+		$expected = array_fill_keys( array( 10, 11, 20, 40 ), 'informational' ) + array_fill_keys( array( 21, 22, 23, 24, 25, 30 ), 'in-transit' ) + array( 41 => 'out-for-delivery', 45 => 'delivered' );
+		$default  = CarrierStatus::map();
+		ksort( $expected );
+		ksort( $default );
+		$check( $expected === $default, 'AC-4 default: the table in force is the spec\'s, code for code (' . wp_json_encode( $default ) . ')' );
+		$to_staff = array( 46, 47, 48, 49, 60, 100, 101, 102, 103, 104, 105 );
+		$check( $to_staff === array_map( 'intval', CarrierStatus::DEFAULT_REVIEW ), 'AC-4 default: the codes left to staff are the spec\'s' );
+		foreach ( $to_staff as $code ) {
 			$check( null === CarrierStatus::stateFor( (string) $code ), "AC-4 default: Bosta code {$code} has no default, staff look at it" );
 		}
 		// Returned to business (46): Bosta sends it for an exchange, a customer return pickup and a returning parcel alike.
@@ -141,6 +150,76 @@ run(
 		$bosta( $moved, 47, 'Exception' );
 		$o = $bosta( $moved, 24, 'Received at warehouse' );
 		$check( $o->has_status( StatusModel::SHIPPED ) && str_contains( (string) $o->get_meta( CarrierStatus::REVIEW ), ' 47 ' ), 'AC-4 default: an exception (47) then received at warehouse (24) moves the order to Shipped and keeps the review 47 set (' . $o->get_status() . ')' );
+
+		// ---- AC-4, AC-6: a delivery while a review is open is never lost ------------------------------------------
+		$meta  = static fn ( \WC_Order $o, string $key ): string => (string) $o->get_meta( $key );
+		$noted = static fn ( int $id, string $text ): int => count( array_filter( wc_get_order_notes( array( 'order_id' => $id ) ), static fn ( $n ) => str_contains( $n->content, $text ) ) );
+		// Staff mark the order reviewed on its form, which also posts the status the form was opened with.
+		$review_form = static function ( int $id ) use ( $staff, $fresh ): string {
+			wp_set_current_user( $staff );
+			$_POST = array( CarrierStatus::CLEAR => '1', CarrierStatus::CLEAR . '_nonce' => wp_create_nonce( CarrierStatus::CLEAR ), 'order_status' => 'wc-' . $fresh( $id )->get_status() );
+			CarrierStatus::reviewed( $id );
+			$posted = (string) $_POST['order_status'];
+			$_POST  = array();
+			wp_set_current_user( 0 );
+			return $posted;
+		};
+		// The same handler inside the carrier's own request, as WordPress frames it: a repeated code is a new report.
+		$webhook = static function ( int $id, int $state, string $description ) use ( $bosta ): \WC_Order {
+			$request = new \WP_REST_Request( 'POST', "/bosta/v1/webhook/orders/{$id}" );
+			apply_filters( 'rest_request_before_callbacks', null, array(), $request );
+			$o = $bosta( $id, $state, $description );
+			apply_filters( 'rest_request_after_callbacks', null, array(), $request );
+			return $o;
+		};
+		foreach ( array( 'fixture_card' => 'completed', 'cod' => StatusModel::COD_COLLECTED ) as $method => $end ) {
+			$amount = static fn ( \WC_Order $o ): string => 'cod' === $method ? (string) wc_format_decimal( $o->get_total() ) : '';
+			// 47 then 45: the delivery answers the failed attempt.
+			$id = $make( $method, StatusModel::SHIPPED );
+			$bosta( $id, 47, 'Exception' );
+			$o = $bosta( $id, 45, 'Delivered' );
+			$check( $o->has_status( $end ) && '' === $meta( $o, CarrierStatus::REVIEW ) && '' === $meta( $o, CarrierStatus::REVIEW_CODES ) && '' === $meta( $o, CarrierStatus::HELD ) && 'bosta:45' === $meta( $o, CarrierStatus::APPLIED ) && $amount( $o ) === $meta( $o, CodReconciliation::COLLECTED ), "AC-4, AC-6 ({$method}) a failed attempt (47) then a delivery (45): the review closes by itself and the order moves (" . $o->get_status() . ', ' . $meta( $o, CodReconciliation::COLLECTED ) . ')' );
+			$check( 1 === $noted( $id, 'was followed by a delivery' ), "AC-4 ({$method}) one note says the delivery followed the attempt that needed review" );
+			// 46 then 45: held, sent again and saved again, then applied on the save that marks it reviewed.
+			$id = $make( $method, StatusModel::SHIPPED );
+			$bosta( $id, 46, 'Returned to business' );
+			$bosta( $id, 45, 'Delivered' );
+			$webhook( $id, 45, 'Delivered' );
+			$fresh( $id )->save();
+			$o = $fresh( $id );
+			$check( $o->has_status( StatusModel::SHIPPED ) && 'bosta:46|review|' === $meta( $o, CarrierStatus::APPLIED ) && str_starts_with( $meta( $o, CarrierStatus::HELD ), '45|' ) && '' === $meta( $o, CodReconciliation::COLLECTED ) && '' === $meta( $o, CarrierStatus::REACHED ), "AC-4, AC-6 ({$method}) returned (46) then a delivery (45): held, nothing collected or applied (" . $o->get_status() . ', ' . $meta( $o, CarrierStatus::HELD ) . ')' );
+			$check( 1 === substr_count( $meta( $o, CarrierStatus::REVIEW ), 'has since reported 45, Delivered. It applies when you mark this reviewed.' ) && 1 === $noted( $id, 'has since reported 45' ), "AC-4 ({$method}) the review and one note name the held delivery, once however often it is sent or saved" );
+			$posted = $review_form( $id );
+			$o      = $fresh( $id );
+			$check( $o->has_status( $end ) && 'wc-' . $end === $posted && '' === $meta( $o, CarrierStatus::REVIEW ) && '' === $meta( $o, CarrierStatus::HELD ) && 'bosta:45' === $meta( $o, CarrierStatus::APPLIED ) && $amount( $o ) === $meta( $o, CodReconciliation::COLLECTED ), "AC-4, AC-6 ({$method}) marked reviewed: the held delivery applies on that save, and the form's status follows it (" . $o->get_status() . ', ' . $posted . ')' );
+		}
+		// A second failed attempt, after staff cleared the first.
+		$again = $make( 'fixture_card', StatusModel::SHIPPED );
+		$webhook( $again, 47, 'Exception' );
+		$review_form( $again );
+		$fresh( $again )->save();
+		$check( '' === $meta( $fresh( $again ), CarrierStatus::REVIEW ), 'AC-4 saving the order after staff cleared a review does not open it again' );
+		$o = $webhook( $again, 47, 'Exception' );
+		$check( '47=' === $meta( $o, CarrierStatus::REVIEW_CODES ) && str_contains( $meta( $o, CarrierStatus::REVIEW ), ' 47 ' ), 'AC-4 a second failed attempt (47) opens a new review' );
+		// A second code joins the review.
+		$two = $make( 'fixture_card', StatusModel::SHIPPED );
+		$bosta( $two, 46, 'Returned to business' );
+		$o = $bosta( $two, 104, 'Archived' );
+		$check( '46=,104=' === $meta( $o, CarrierStatus::REVIEW_CODES ) && str_contains( $meta( $o, CarrierStatus::REVIEW ), ' 46 ' ) && str_contains( $meta( $o, CarrierStatus::REVIEW ), ' 104 ' ), 'AC-4 returned (46) then archived (104): the review keeps both texts and both codes (' . $meta( $o, CarrierStatus::REVIEW_CODES ) . ')' );
+		update_option( CarrierStatus::MAP, array( '46' => 'informational' ), false );
+		CarrierStatus::recheck();
+		$check( '' !== $meta( $fresh( $two ), CarrierStatus::REVIEW ), 'AC-4 mapping one of the two codes does not close the review' );
+		update_option( CarrierStatus::MAP, array( '46' => 'informational', '104' => 'informational' ), false );
+		CarrierStatus::recheck();
+		$o = $fresh( $two );
+		$check( '' === $meta( $o, CarrierStatus::REVIEW ) && $o->has_status( StatusModel::SHIPPED ), 'AC-4 mapping both closes it' );
+		delete_option( CarrierStatus::MAP );
+		// Staff moved the order ahead by hand.
+		$by_hand = $make( 'fixture_card', StatusModel::SHIPPED );
+		$fresh( $by_hand )->update_status( StatusModel::OUT_FOR_DELIVERY );
+		$o = $bosta( $by_hand, 24, 'Received at warehouse' );
+		$check( $o->has_status( StatusModel::OUT_FOR_DELIVERY ) && '' === $meta( $o, CarrierStatus::REVIEW ), 'AC-4 a late code (24) does not move back an order staff put ahead (' . $o->get_status() . ')' );
+
 		// Staff saving the table: their table wins entirely, a row left blank stays blank.
 		update_option( CarrierStatus::MAP, array( '21' => 'in-transit' ), false );
 		$o = $bosta( $make( 'fixture_card', StatusModel::SHIPPED ), 45, 'Delivered' );

@@ -15,7 +15,7 @@ order's shipment with the carrier's tracking. `CodReconciliation` keeps collecte
 | Item | Value |
 |---|---|
 | Code | `mizzey-site/src/Shipping/Carrier.php`, `BostaCarrier.php`, `CarrierStatus.php`, `CodReconciliation.php`, `DeliveryEstimate.php` |
-| Data | Order meta `bosta_tracking_number`, `bosta_state_code`, `bosta_status` (the plugin's); `_mizzey_carrier_code_applied`, `_mizzey_carrier_needs_review`, `_mizzey_cod_collected`, `_mizzey_cod_collected_at`, `_mizzey_cod_remitted`, `_mizzey_cod_remitted_at`, `_mizzey_cod_remittance_ref`; options `mizzey_carrier_status_map`, `mizzey_carrier_codes_seen` (not autoloaded); rate settings `mizzey_estimate_en`, `mizzey_estimate_ar` |
+| Data | Order meta `bosta_tracking_number`, `bosta_state_code`, `bosta_status` (the plugin's); `_mizzey_carrier_code_applied`, `_mizzey_carrier_needs_review`, `_mizzey_carrier_review_codes`, `_mizzey_carrier_held`, `_mizzey_carrier_rank`, `_mizzey_cod_collected`, `_mizzey_cod_collected_at`, `_mizzey_cod_remitted`, `_mizzey_cod_remitted_at`, `_mizzey_cod_remittance_ref`; options `mizzey_carrier_status_map`, `mizzey_carrier_codes_seen` (not autoloaded); rate settings `mizzey_estimate_en`, `mizzey_estimate_ar` |
 | Extension points | `woocommerce_after_order_object_save`, `mizzey_order_shipment`, `woocommerce_get_sections_shipping`, `woocommerce_settings_shipping`, `woocommerce_settings_save_shipping`, `woocommerce_admin_order_data_after_*`, `woocommerce_process_shop_order_meta`, the HPOS list filters, `woocommerce_shipping_instance_form_fields_*`, `woocommerce_package_rates`, `mizzey_carriers` |
 | Testing | `t81-bosta`, driving the plugin's own webhook handler (`Bosta_Webhook_Handler::handle_status_update`) as Bosta's call would; mutation evidence |
 

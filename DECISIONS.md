@@ -2714,12 +2714,15 @@ change no fee, stage or date.
 
 ## 2026-12-20 - D-47: Bosta status legend default
 
-Recorded by the main session under the owner's rules of 20 December 2026 (take the recommended option) and of
-4 November 2026 (no developer role after handover: self-service admin). Settles I-08 (specs/041-bosta).
+Follows the owner's rulings of 20 December 2026 (take the recommended option) and 4 November 2026 (staff run the store
+from the admin screens after handover). Settles I-08 (specs/041-bosta).
 
 | Question | Ruling or decision |
 |---|---|
-| The legend (I-08) | A default map from Bosta's published state codes (docs.bosta.co, "Get Shipment Status via Webhook"): 21, 22, 23, 24, 25, 30 in transit; 41 out for delivery; 45 delivered (cash: COD Collected); 10, 11, 20, 40, 60 informational |
+| The legend (I-08) | A default map from Bosta's published state codes (docs.bosta.co, "Get Shipment Status via Webhook"): 21, 22, 23, 24, 25, 30 in transit; 41 out for delivery; 45 delivered (cash: COD Collected); 10, 11, 20, 40 informational |
 | Returned to business (46) | Always needs review. Bosta's page lists 46 only for Exchange, Customer return pickup and RTO, never for Send (a failed Send comes back as RTO), and its plugin stores no delivery type |
-| Codes with no default | 46, 47, 48, 49, 100 to 105 (returned to business, exception, terminated, cancelled, lost, damaged, investigation, awaiting action, archived, on hold): review, so staff look at each |
+| Codes with no default | 46, 47, 48, 49, 60, 100 to 105 (returned to business, exception, terminated, cancelled, returned to stock, lost, damaged, investigation, awaiting action, archived, on hold): review, so staff look at each |
+| A delivery while a review is open | It is never lost. After a failed attempt (47) alone it closes the review and applies. Behind any other review it is held, named in the review, and applied on the save where staff mark the order reviewed. Other later codes do not clear a review |
+| Repeats and order of codes | A second code joins the open review, which mapping closes only when every code in it is mapped. A code Bosta sends again after staff cleared its review opens a new one; a plain save does not. A late code never moves an order back from where the carrier or staff put it |
+| Known limit | With the default table no code sets Delivery Failed by itself: staff set it after a review, and the failed delivery limit (specs/070) counts only that. A parcel the courier lost or damaged (100, 101) should not be set to it |
 | Staff control | The default applies while no table is saved and is shown on WooCommerce, Settings, Shipping, Carrier statuses as the starting values; once staff save the screen, their table wins entirely, a blank row included. Applied once, never backwards, never delivered without a mapping, unchanged |
