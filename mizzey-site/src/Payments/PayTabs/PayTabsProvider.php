@@ -66,6 +66,12 @@ final class PayTabsProvider implements PaymentProvider
     /** Seconds a page with no final result is offered again instead of asking PayTabs for a new one. */
     public const OPEN_PAGE = 15 * MINUTE_IN_SECONDS;
 
+    /**
+     * Minutes a payment page lives (PayTabs' `paypage_ttl`: 1 to 20, 20 when it is not sent). Less than WooCommerce holds
+     * an unpaid order's stock (SecurityCommand::HOLD_STOCK_MINUTES), so a card is not taken after the stock is released.
+     */
+    public const PAGE_MINUTES = 20;
+
     /** The highest attempt number an order may reach. */
     public const MAX_ATTEMPTS = 50;
 
@@ -300,6 +306,7 @@ final class PayTabsProvider implements PaymentProvider
             'callback'         => self::callbackUrl(),
             'return'           => $order->get_checkout_order_received_url(),
             'hide_shipping'    => true,
+            'paypage_ttl'      => self::PAGE_MINUTES,
         ];
     }
 

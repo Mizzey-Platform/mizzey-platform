@@ -118,6 +118,21 @@ Then check WooCommerce, Settings, Shipping, Address list: Last attempt says Upda
 courier does not answer at deploy, the bundled list stays, the refresh tries once more 15 minutes later and then
 daily; run the command again when the courier answers. Each result is also logged (`mizzey-address-list`).
 
+## After a deploy: how long an unpaid order holds its stock
+
+An unpaid card order holds its stock for 30 minutes (specs/070, FR-010). Run once on staging and once on production,
+after the deploy. It writes 30 only when the setting is unset or still WooCommerce's own 60, so a value staff chose, before
+or after, is kept; run again, it changes nothing. When the write fails it says so and can be run again, and it warns when
+WooCommerce's stock management is off, because then no stock is held or released:
+
+```bash
+wp mizzey security order-baseline
+```
+
+Then check WooCommerce, Settings, Products, Inventory: Hold stock (minutes) says 30, or the value staff chose.
+Never set it under 25: PayTabs' payment page lives 20 minutes (`paypage_ttl`, sent with each payment). WooCommerce
+checks for unpaid orders every 30 minutes, so at 30 an order is released 30 to 60 minutes after its last change.
+
 ## The translation plugin family
 
 `mizzey-release.json` lists the five plugins under `plugins.server_supplied`, each with its folder, the version
