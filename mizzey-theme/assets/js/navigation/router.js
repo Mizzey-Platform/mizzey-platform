@@ -147,9 +147,8 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	request?.abort();
 	const mine = ++token;
 	quietly = quiet;
-	const controller = ( request = new AbortController() );
-	const { signal } = controller;
-	const timer = setTimeout( () => controller.abort(), config.timeout || 15000 );
+	const { signal } = ( request = new AbortController() );
+	const timer = setTimeout( () => request.abort(), config.timeout || 15000 );
 	signal.addEventListener( 'abort', () => { clearTimeout( timer ); progress?.done(); } );
 	// The page may be left: Safari stops the fetch then, and that failure loads nothing in full. Not a cancel, since the
 	// browser also says it for a press that leaves nothing (an address of an email or a phone, a file).
@@ -169,9 +168,9 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	const swapping = import( 'in-place-navigation/swap' );
 	// An early rejection must also be handled if a delayed or abandoned change never awaits the module.
 	swapping.catch( () => {} );
-	let doc = null;
-	let url = null;
-	let status = 200;
+	let doc;
+	let url;
+	let status;
 	try {
 		if ( delay ) {
 			await new Promise( ( resolve ) => {

@@ -572,7 +572,7 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 	const kept = async ( { before = [], active = null, then = () => {}, at } ) => {
 		const heard = {};
 		const region = { querySelectorAll: () => before, contains: ( el ) => !! el?.inside };
-		const module = await swapModule( { at, listen: ( name, callback ) => ( heard[ name ] = callback ), document: { activeElement: active, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		const module = await swapModule( { at, listen: ( name, callback ) => { const all = heard[ name ]; heard[ name ] = ( event ) => { all?.( event ); callback( event ); }; }, document: { activeElement: active, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
 		then( heard );
 		const fetched = { scripts: [], querySelector: () => ( {} ), querySelectorAll: () => [] };
 		let replaced = false;
@@ -585,12 +585,13 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 	const press = ( inside ) => ( heard ) => heard.click( { target: { closest: ( selector ) => ( selector === 'form button' ? { inside } : null ) } } );
 	assert.equal( await kept( { then: press( true ) } ), true, 'the first of two options chosen: not in the address yet' );
 	assert.equal( await kept( { then: press( false ) } ), false, 'a button of the header' );
+	assert.equal( await kept( { then: ( heard ) => { press( true )( heard ); heard.pageshow( { persisted: true } ); } } ), false, 'chosen before, and the page shown again by Back' );
 	assert.equal( await kept( { at: 'https://store.test/a/?attribute_size=20' } ), true, 'an option chosen since' );
 	assert.equal( await kept( { at: 'https://store.test/a/#reviews' } ), false, 'a part of the page gone to' );
 	assert.equal( await kept( { before: [ field( true, 'sara@' ) ] } ), true, 'typed before the script loaded' );
 	assert.equal( await kept( { before: [ field( true ) ] } ), false, 'nothing typed' );
 	assert.equal( await kept( { active: field( false ), then: ( heard ) => heard.input( { target: field( false ) } ) } ), false, 'the header search' );
-	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow(); } } ), false, 'shown again by Back' );
+	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow( {} ); } } ), false, 'shown again by Back' );
 } );
 
 /** The few element features the toolbar reconcile uses. */

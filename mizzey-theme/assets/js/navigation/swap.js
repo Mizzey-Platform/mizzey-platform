@@ -293,9 +293,11 @@ function marks( doc ) {
 // fields stay through a change, so they never hold it.
 router.typed = [ ...mainOf( document )?.querySelectorAll( 'input[type="text"], input[type="email"], input[type="tel"], textarea' ) || [] ].some( ( field ) => field.value !== field.defaultValue );
 addEventListener( 'input', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target ) ), true );
-// An option of a form pressed, and not yet in the address: a choice still half made.
-addEventListener( 'click', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target.closest?.( 'form button' ) ) ), true );
 addEventListener( 'pageshow', () => ( router.typed = false ) );
+// Nor one whose form has had a button pressed while it was asked for: an option chosen and not yet in the address.
+let chosen = false;
+addEventListener( 'click', ( event ) => ( chosen ||= !! mainOf( document )?.contains( event.target.closest?.( 'form button' ) ) ), true );
+addEventListener( 'pageshow', () => ( chosen = false ) );
 
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
@@ -307,7 +309,7 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const all = [ ...doc.scripts ];
 	await styles( doc );
 	// A quiet refresh is dropped too once the page changed its own address meanwhile (an option chosen or cleared).
-	if ( ! current() || ( quiet && ( url.search !== location.search || router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
+	if ( ! current() || ( quiet && ( url.search !== location.search || chosen || router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
 	// A quiet refresh keeps the shopper where they have scrolled to by now (read first: the emptied islands shorten the page).
 	if ( quiet ) { scroll = scrollY; }
 	emit( 'before-leave', { root: old, url: location.href } );
