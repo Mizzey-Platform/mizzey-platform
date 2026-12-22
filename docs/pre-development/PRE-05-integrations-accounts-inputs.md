@@ -124,8 +124,8 @@ client selects it (OD-05). Collection and remittance run through the carrier (en
 |---|---|
 | Purpose | Individual shipments created from the order, tracking codes returned, pickup requests, carrier status reflected on the order through an explicit mapping, and cash on delivery collected and remitted |
 | Register rows | INT-02 (P1-L, S1). SHIP-08, SHIP-09, SHIP-12, SHIP-13, SHIP-16 (P1-L, S1). SHIP-01, SHIP-03, SHIP-14, SHIP-15, SHIP-17 (P1, S1). SHIP-10, SHIP-11 (DEF, not included). Client row CR-03. Decisions OD-07, OD-20. Risk R-08 |
-| Stage 1 owner | **Client and Developer.** Client: opens the carrier account. Developer: the status mapping needs the Bosta status code legend, which is not yet obtained (`stack.lock.json`; `PROGRESS.md` puts it with "Client or Bosta") |
-| Client or provider account or input required | A carrier account in the name of Mizzey, an API key, and the rate card by governorate (CR-03). The carrier's cash on delivery collection and remittance cycle (OD-20). The Bosta status code legend. CR-03 is written provider-neutral; Bosta is the developer recommendation at OD-07 |
+| Stage 1 owner | **Client and Developer.** Client: opens the carrier account. Developer: the status mapping, whose Bosta status code legend is settled (D-47, 20 December 2026; `specs/041-bosta`) |
+| Client or provider account or input required | A carrier account in the name of Mizzey, an API key, and the rate card by governorate (CR-03). The carrier's cash on delivery collection and remittance cycle (OD-20). The Bosta status code legend is no longer needed from the client (D-47). CR-03 is written provider-neutral; Bosta is the developer recommendation at OD-07 |
 | Credentials needed later | The API key. "Before shipping build" (CR-03); "Before stage 4" (MS-DEP-2026-026 section 2; Project Plan section 4). Live "with a real shipment created" at go-live (checklist item 6) |
 | Sandbox or mock availability | A fake adapter where no sandbox exists (local environments plan). The Bosta plugin, version 4.5.7, is installed and tested on the local runtime, with its status mapping dormant in that version (`stack.lock.json`). Whether Bosta offers a sandbox is not stated in any source read |
 | Recurring or estimated cost status | Courier charges per parcel, on the carrier rate card, taken from sales (Statement of Work section 8). No account or plugin fee is itemised in any issued document |
@@ -391,7 +391,7 @@ account inputs on 5 October 2026.
 |---|---|---|---|
 | Payment merchant account, approved, and wallet approval | Client and Provider | "Start first: longest lead item" | CR-01, PAY-15 |
 | Carrier account, API key and rate card | Client | "Before shipping build"; "Before stage 4" | CR-03 |
-| Bosta status code legend; remittance cycle | Client or Bosta | "Before shipping build" for OD-20 | SHIP-14, OD-20 |
+| Remittance cycle (the Bosta status code legend is settled, D-47) | Client or Bosta | "Before shipping build" for OD-20 | SHIP-14, OD-20 |
 | Google, Meta and TikTok accounts | Client | "Before stage 4" | MS-DEP-2026-026 section 2 |
 | Merchant Center, Search Console and Bing Webmaster accounts | Client | Not stated | Entries 3.8, 3.9 |
 | Business email domain; sender email | Client | "Before stage 4"; "Before launch" | MS-DEP-2026-026; CR-12 |

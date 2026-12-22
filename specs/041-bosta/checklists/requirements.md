@@ -32,4 +32,5 @@
 ## Notes
 
 - Native coverage names the official Bosta plugin because SHIP-08 contracts it by name.
-- The account, rate card, status legend and remittance cycle are the open items CR-03, I-08 and OD-20.
+- The account, rate card and remittance cycle are the open items CR-03 and OD-20. The status legend (I-08) is settled
+  by D-47.
