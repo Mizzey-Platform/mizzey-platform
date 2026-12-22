@@ -347,9 +347,16 @@ function language_row(): string
 
 function assets(): void
 {
-    if (! function_exists('is_account_page') || ! is_account_page() || ! is_user_logged_in()) {
+    if (! function_exists('is_account_page') || ! is_user_logged_in()) {
         return;
     }
+    if (! is_account_page()) {
+        if (\InPlaceNavigation\runs_here()) {
+            section_modules();
+        }
+        return;
+    }
+    section_modules();
     $file = get_theme_file_path('assets/css/account-hub.css');
     wp_enqueue_style('mizzey-account-hub', get_theme_file_uri('assets/css/account-hub.css'), ['mizzey-account', 'mizzey-order-status'], is_file($file) ? (string) filemtime($file) : null);
     if ('wishlist' === current_section()) {
@@ -358,7 +365,25 @@ function assets(): void
         wp_enqueue_style('mizzey-page', get_theme_file_uri('assets/css/page.css'), ['mizzey-header'], is_file($page) ? (string) filemtime($page) : null);
         \MizzeySite\Theme\PageTitle\wishlist_script();
     }
-    $js = get_theme_file_path('assets/js/account-hub.js');
-    wp_enqueue_script_module('mizzey-theme/account-hub', get_theme_file_uri('assets/js/account-hub.js'), [], is_file($js) ? (string) filemtime($js) : false);
+    wp_enqueue_script_module('mizzey-theme/account-hub');
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
+
+/**
+ * The script modules of the account's sections, registered for a signed-in shopper on every page that changes in place:
+ * a section reached in place loads only modules the first page's import map names (specs/071 FR-025). Registered and
+ * named is not loaded; each section's page still enqueues its own.
+ */
+function section_modules(): void
+{
+    \MizzeySite\Theme\Account\modules();
+    \MizzeySite\Theme\PageTitle\wishlist_script(false);
+    foreach (['account-hub', 'account-order', 'account-orders', 'phone'] as $name) {
+        $file = get_theme_file_path('assets/js/' . $name . '.js');
+        wp_register_script_module('mizzey-theme/' . $name, get_theme_file_uri('assets/js/' . $name . '.js'), [], is_file($file) ? (string) filemtime($file) : false);
+    }
+}
+add_filter('mizzey_navigation_modules', static fn(array $ids): array => ! is_user_logged_in() ? $ids : array_merge(
+    $ids,
+    ['mizzey-theme/account', 'mizzey-theme/account-hub', 'mizzey-theme/account-order', 'mizzey-theme/account-orders', 'mizzey-theme/phone', 'mizzey-theme/wishlist-page']
+));

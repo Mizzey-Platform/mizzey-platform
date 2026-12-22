@@ -4,7 +4,8 @@
  *
  * - parse: an answer changes the page in place only when it is a page of this site (a success, or a drawn 404, 410,
  *   429 or 500), HTML, not redirected to an address that loads in full, with a content region, no script module this page
- *   cannot load, in the language shown, with the WordPress toolbar if and only if this page has it (the sign-in state);
+ *   cannot load, in the language shown, with the WordPress toolbar if and only if this page has it, and drawn for the same sign-in state as this page
+ *   (config.cache.private: a session that ended or began since);
  *   otherwise it throws and the router loads the address in full.
  * - Changed with the region: the title, the head (config.head), new stylesheets (waited for), the body's classes,
  *   the page's script data, the parts it keeps at the end of the body, the classic scripts and script modules it has
@@ -58,7 +59,8 @@ export function parse( got, href ) {
 	}
 	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
 	const toolbar = ( page ) => !! page.getElementById( 'wpadminbar' );
-	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) || toolbar( doc ) !== toolbar( document ) ) {
+	const signedIn = ( classes = '' ) => !! config.cache?.private && words( classes ).includes( config.cache.private );
+	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) || toolbar( doc ) !== toolbar( document ) || signedIn( doc.body?.className ) !== signedIn( serverBody ) ) {
 		throw new Error( 'not in place' );
 	}
 	// A page the limit refused: a quiet refresh keeps the one on screen (show).
@@ -82,6 +84,10 @@ function region() {
 const skin = config.progress || {};
 const bone = skin.class + '-skeleton';
 let saying = 0;
+// Where the skeleton shows: the region, or the panel in it (config.progress.panel).
+let covered = null;
+/** The part of a page that changes between the pages of a panel, under a head and links they share. */
+const panelOf = ( doc ) => ( skin.panel ? mainOf( doc )?.querySelector( skin.panel.selector ) : null );
 
 /** The page type of an address: the link's hint, the first type whose paths or params match, or "page". */
 function typeOf( href, link ) {
@@ -115,20 +121,30 @@ function build( items, into ) {
  * config.progress.label said once in the polite live region: config.progress.shapes[type] built in a
  * <div class="<class>-skeleton" data-type="<type>">. The type is the link's data-navigation-skeleton, else the first of
  * config.progress.types whose paths are in the address (or whose params it has), else "page". No address: it goes.
+ *
+ * config.progress.panel (optional: { selector, types, frame }) names pages that share a head and links: from a page with
+ * the panel (selector, in the region) to one of its types, only the panel shows the skeleton. From any other page the
+ * region shows it, with frame (a shape: the shared head and links) before the shape.
  */
 export function skeleton( href = '', link = null ) {
-	const main = mainOf( document );
 	const status = document.getElementById( 'navigation-status' );
 	clearTimeout( saying );
-	main?.querySelector( ':scope > .' + bone )?.remove();
-	main?.classList.toggle( skin.class + '-busy', !! href );
+	covered?.querySelector( ':scope > .' + bone )?.remove();
+	covered?.classList.remove( skin.class + '-busy' );
+	covered?.removeAttribute( 'aria-busy' );
+	covered = null;
+	const type = href && typeOf( href, link );
+	const shared = !! href && ( skin.panel?.types || [] ).includes( type );
+	const panel = shared ? panelOf( document ) : null;
+	const main = panel || mainOf( document );
 	if ( ! main || ! href ) {
-		main?.removeAttribute( 'aria-busy' );
 		status?.textContent === skin.label && ( status.textContent = '' );
 		return;
 	}
-	const type = typeOf( href, link );
-	const bones = Object.assign( document.createElement( 'div' ), { className: bone } );
+	covered = main;
+	main.classList.add( skin.class + '-busy' );
+	const bones = Object.assign( document.createElement( 'div' ), { className: bone + ( panel ? ' ' + bone + '--panel' : '' ) } );
+	shared && ! panel && build( skin.panel.frame || [], bones );
 	build( ( skin.shapes || {} )[ type ] || ( skin.shapes || {} ).page || [], bones );
 	bones.dataset.type = type;
 	bones.setAttribute( 'aria-hidden', 'true' );
@@ -339,19 +355,22 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	return fresh;
 }
 
-/** Focus the new page's main heading, or its region, and say its title. */
+/**
+ * Focus the new page's main heading, or its region, and say its title. A page script that put the focus in the page as
+ * it was mounted (a field the address names, a message) keeps it there.
+ */
 function land( fresh ) {
 	const heading = fresh.querySelector( 'h1' );
 	const target = heading?.getClientRects().length ? heading : fresh;
 	target.hasAttribute( 'tabindex' ) || target.setAttribute( 'tabindex', '-1' );
-	target.focus( { preventScroll: true } );
+	fresh.contains( document.activeElement ) || target.focus( { preventScroll: true } );
 	const status = region();
 	status.textContent = '';
 	setTimeout( () => ( status.textContent = document.title ), 100 );
 }
 
 /** Run the change in a view transition, or with config.transition drawn on the region, or at once. */
-async function transition( update, signal ) {
+async function transition( update, signal, both ) {
 	if ( matchMedia( '(prefers-reduced-motion: reduce)' ).matches || document.visibilityState !== 'visible' ) {
 		return update();
 	}
@@ -362,7 +381,9 @@ async function transition( update, signal ) {
 		[ moving.ready, moving.finished ].forEach( ( promise ) => promise.catch( () => {} ) );
 		return moving.updateCallbackDone;
 	}
-	const leaving = mainOf( document ).animate( { opacity: [ getComputedStyle( mainOf( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
+	// Between two pages of a panel only the panel moves: the head and links they share stay still.
+	const part = ( doc ) => ( both && panelOf( doc ) ) || mainOf( doc );
+	const leaving = part( document ).animate( { opacity: [ getComputedStyle( part( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
 	const stop = () => leaving.cancel();
 	signal?.addEventListener( 'abort', stop, { once: true } );
 	try {
@@ -372,7 +393,7 @@ async function transition( update, signal ) {
 		signal?.removeEventListener( 'abort', stop );
 		stop();
 	}
-	mainOf( document ).animate(
+	part( document ).animate(
 		{ opacity: [ 0, 1 ], transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] },
 		{ duration: ms( look.enter ), delay: ms( look.enterDelay ), easing: read( look.enterEasing ), fill: 'backwards' }
 	);
@@ -383,7 +404,7 @@ export async function show( doc, url, scroll, quiet, { feedback = null, current 
 	if ( refresh && doc.refused ) { return null; }
 	let fresh = null;
 	const update = async () => ( fresh = await swap( doc, url, scroll, current, commit, refresh ) );
-	await ( quiet ? update() : transition( update, signal ) );
+	await ( quiet ? update() : transition( update, signal, panelOf( document ) && panelOf( doc ) ) );
 	if ( ! fresh || ! current() ) { return fresh; }
 	if ( feedback ) {
 		const target = fresh.querySelector( feedback.focus );

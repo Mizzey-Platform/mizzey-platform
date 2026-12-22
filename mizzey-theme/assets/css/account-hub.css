@@ -273,3 +273,12 @@
 	.mizzey-hub__thumb { --mizzey-failed-size: var(--mizzey-control-account-order-image-desktop); --mizzey-failed-glyph: var(--mizzey-control-icon-dense); }
 	.mizzey-hub__wishlist .mizzey-hub__thumb { --mizzey-failed-size: var(--mizzey-control-field); --mizzey-failed-glyph: var(--mizzey-control-icon); }
 }
+
+/* From one section to another only the panel changes (specs/071 FR-025): the heading and the links are their own groups
+   in the page transition, shown at once, as base.css does with the header and the tab bar. */
+.mizzey-account:not(:has(.mizzey-hub)) > .mizzey-account__head { view-transition-name: mizzey-account-head; }
+.mizzey-account:not(:has(.mizzey-hub)) > .mizzey-account-nav { view-transition-name: mizzey-account-nav; }
+::view-transition-group(mizzey-account-head), ::view-transition-group(mizzey-account-nav),
+::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav),
+::view-transition-new(mizzey-account-head), ::view-transition-new(mizzey-account-nav) { animation: none; }
+::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav) { display: none; }

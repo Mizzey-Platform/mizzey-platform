@@ -132,7 +132,7 @@ function page_url(int $page): string
 
 function assets(): void
 {
-    if (! function_exists('is_account_page') || ! is_account_page() || ! is_user_logged_in() || ! is_wc_endpoint_url('orders')) {
+    if (! function_exists('is_account_page') || ! is_account_page() || ! is_user_logged_in() || 'orders' !== WC()->query->get_current_endpoint()) {
         return;
     }
     $file = get_theme_file_path('assets/css/account-orders.css');

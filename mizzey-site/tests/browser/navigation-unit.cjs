@@ -51,7 +51,7 @@ async function fixture( options = {} ) {
 		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
 		performance: { getEntriesByType: () => [], now: () => Date.now() },
 		MutationObserver: class { constructor( tell ) { this.tell = tell; } observe() { observers.push( this.tell ); } },
-		navigator: options.navigator || {}, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+		navigator: { vendor: '', ...options.navigator }, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
 		fetch: options.fetch || ( () => new Promise( () => {} ) ),
 	};
 	sandbox.self = sandbox.window = sandbox;
@@ -436,7 +436,7 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 } );
 
 /** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
-async function swapModule( { document = {}, parsed = null, listen = () => {} } = {} ) {
+async function swapModule( { document = {}, parsed = null, listen = () => {}, config = {} } = {} ) {
 	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
 		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
@@ -444,7 +444,7 @@ async function swapModule( { document = {}, parsed = null, listen = () => {} } =
 		DOMParser: class { parseFromString() { return parsed; } },
 	} );
 	const exportsById = {
-		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: { inPlace: () => true } },
+		'in-place-navigation': { config: { region: 'main', ...config }, read: ( n ) => n, router: { inPlace: () => true } },
 		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
 		'in-place-navigation/events': { emit() {} },
 	};
@@ -548,6 +548,64 @@ test( 'a page whose toolbar state differs from the one shown loads in full', asy
 		const swap = await swapModule( { document: { getElementById: ( id ) => 'wpadminbar' === id ? ( shown ? {} : null ) : {} }, parsed: fetched( next ) } );
 		ok ? assert.ok( swap.parse( got, 'https://store.test/b/' ).doc ) : assert.throws( () => swap.parse( got, 'https://store.test/b/' ), /not in place/ );
 	}
+} );
+
+/* The My Account sections of a signed-in visitor (FR-025), as inc/navigation.php prints them. */
+const ACCOUNT = {
+	fullLoad: {
+		paths: [ '/my-account/', '/ar/%d8%ad%d8%b3%d8%a7%d8%a8%d9%8a/' ],
+		params: [ 'customer-logout', '_wpnonce', 'action', 'key' ],
+		except: [ '/my-account/$', '/my-account/orders/', '/my-account/view-order/', '/my-account/edit-address/', '/my-account/edit-account/', '/my-account/wishlist/' ],
+		languages: [ 'ar' ],
+	},
+	prefetch: { hover: 65, concurrent: 2, exclude: [ '/my-account/' ] },
+};
+const ARABIC = {
+	...ACCOUNT,
+	fullLoad: { ...ACCOUNT.fullLoad, except: [ '/ar/%d8%ad%d8%b3%d8%a7%d8%a8%d9%8a/$', '/ar/%d8%ad%d8%b3%d8%a7%d8%a8%d9%8a/%d8%b7%d9%84%d8%a8%d8%a7%d8%aa/', '/ar/%d8%ad%d8%b3%d8%a7%d8%a8%d9%8a/orders/' ] },
+};
+
+test( 'FR-025 the sections of My Account change in place, in English and Arabic; the rest of the account loads in full', async ( t ) => {
+	const inPlace = async ( config, at, hrefs ) => {
+		const f = await fixture( { config } );
+		t.after( f.cleanup );
+		f.location.href = 'https://store.test' + at;
+		return hrefs.filter( ( href ) => f.router.inPlace( f.anchor( 'https://store.test' + href ) ) );
+	};
+	const sections = [ '/my-account/', '/my-account/?ref=menu', '/my-account/orders/', '/my-account/orders/2/', '/my-account/view-order/31/', '/my-account/edit-address/', '/my-account/edit-address/billing/', '/my-account/edit-account/', '/my-account/wishlist/' ];
+	assert.deepEqual( await inPlace( ACCOUNT, '/product/', sections ), sections );
+	const arabic = [ '/ar/%d8%ad%d8%b3%d8%a7%d8%a8%d9%8a/', '/ar/%d8%ad%d8%b3%d8%a7%d8%a8%d9%8a/%d8%b7%d9%84%d8%a8%d8%a7%d8%aa/2/', '/ar/%d8%ad%d8%b3%d8%a7%d8%a8%d9%8a/orders/' ];
+	assert.deepEqual( await inPlace( ARABIC, '/ar/', arabic ), arabic, 'the English slug under /ar/ too' );
+	assert.deepEqual( await inPlace( ACCOUNT, '/product/', [
+		'/my-account/customer-logout/', '/my-account/lost-password/', '/my-account/register/', '/my-account/unknown/', '/my-account/orders/?_wpnonce=1',
+		'/my-account/edit-account/?action=confirm', '/my-account/?key=1', '/my-account/?customer-logout=1', '/ar/%d8%ad%d8%b3%d8%a7%d8%a8%d9%8a/orders/',
+	] ), [] );
+	// Signed out: as before, only the Wishlist.
+	assert.deepEqual( await inPlace( { ...ACCOUNT, fullLoad: { ...ACCOUNT.fullLoad, except: [ '/my-account/wishlist/' ] } }, '/product/', sections ), [ '/my-account/wishlist/' ] );
+} );
+
+test( 'FR-025 an ended session: the answer drawn for a signed-out visitor loads in full, never the sign-in card in place', async () => {
+	const page = ( className ) => ( { body: { className }, querySelector: ( s ) => ( 'main' === s ? {} : null ), getElementById: () => null } );
+	const got = { ok: true, status: 200, url: 'https://store.test/b/', type: 'text/html', text: '' };
+	for ( const [ shown, next, ok ] of [ [ 'logged-in x', 'y logged-in', true ], [ 'x', 'y', true ], [ 'logged-in', 'woocommerce-account', false ], [ 'home', 'logged-in', false ] ] ) {
+		const swap = await swapModule( { config: { cache: { private: 'logged-in' } }, document: { body: { className: shown }, getElementById: ( id ) => ( 'wpadminbar' === id ? null : {} ) }, parsed: page( next ) } );
+		ok ? assert.ok( swap.parse( got, got.url ).doc ) : assert.throws( () => swap.parse( got, got.url ), /not in place/, `${ shown } then ${ next }` );
+	}
+} );
+
+test( 'FR-025 no page of the account is asked for ahead, by a touch or a press', async ( t ) => {
+	const f = await fixture( { config: ACCOUNT } );
+	t.after( f.cleanup );
+	await f.module( 'in-place-navigation/prefetch' );
+	const asked = [];
+	f.router.load = ( href ) => ( asked.push( href ), Promise.resolve( { ok: true, text: '' } ) );
+	for ( const href of ACCOUNT.fullLoad.except ) {
+		const link = Object.assign( f.anchor( 'https://store.test' + href.replace( '$', '' ) ), { closest: ( selector ) => ( selector === 'a[href]' ? link : null ) } );
+		f.event( 'touchstart', { target: link, button: 0 } );
+		f.event( 'pointerdown', { target: link, button: 0 } );
+	}
+	await pause( 5 );
+	assert.deepEqual( asked, [] );
 } );
 
 /** The router with swap.js's own decisions, and a page the server drew with status 429. */

@@ -60,6 +60,10 @@ from a classic script as from a module:
 
 The test t147 runs this example as it stands.
 
+A script that puts the focus in its content while it mounts keeps it: the router then leaves the heading alone. A
+script first loaded by a change listens on the document after the router does, so a link it answers there itself
+(one that opens a dialog) carries `data-navigation="off"`.
+
 ## Events
 
 Sent on `document`, each with a `detail`:
@@ -128,7 +132,7 @@ custom property, read as the page computes it.
 | `wait` | `300` | ms before a slow change shows the skeleton of the page it goes to |
 | `timeout` | `15000` | ms before a change gives up and loads in full |
 | `transition` | `{}` | Durations and easings where a view transition cannot be used |
-| `progress` | `{ class, fade, style, label, types, shapes, bone, parts }` | The loading look (see below): the class on the root while loading, the durations of its fade, the skeleton stylesheet, the word said while loading, the page types, their shapes, the classes every shape takes |
+| `progress` | `{ class, fade, style, label, types, shapes, bone, parts, panel }` | The loading look (see below): the class on the root while loading, the durations of its fade, the skeleton stylesheet, the word said while loading, the page types, their shapes, the classes every shape takes, the panel some types share |
 | `analytics` | `null` | The name of a window function told of each page view |
 | `fullLoad` | see below | What always loads in full |
 | `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000, exclude: [] }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page, the paths never prefetched (a private page that changes in place) |
@@ -137,7 +141,7 @@ custom property, read as the page computes it.
 | `modules` (not printed) | `[]` | Script modules a page reached in place may load, named in the import map from the start |
 
 A page changes in place only where the server runs the router: `in_place_navigation_runs` (this site leaves the
-checkout, the account pages and the cart out).
+checkout, the cart and the signed-out account pages out).
 
 ## The loading look
 
@@ -160,6 +164,10 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
 - `done()` takes the skeleton, the busy class and `aria-busy` away, and the root takes `<class>-done` for the
   durations in `progress.fade`, added up, then neither class.
 
+`progress.panel` (optional, `{ selector, types, frame }`) is for pages that share a head and links: from a page with
+the panel to one of its `types` only the panel shows the skeleton (`<class>-skeleton--panel`) and moves; from any other
+page the shape is `frame`, then the type's own.
+
 The page type is, in this order: the tapped link's (or an ancestor's) `data-navigation-skeleton`; the first key of
 `progress.types` whose `paths` appear in the address or whose `params` it has; else `page`.
 
@@ -179,11 +187,12 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 - A link in or under `data-navigation="off"`, or with an attribute of `fullLoad.attributes` (`download`, `hreflang`).
 - A link to another origin, opening another tab, with a modifier key or a middle click.
 - An address under `fullLoad.paths` (administration, sign-in; this site adds the account pages, the cart, the
-  checkout) and not under `fullLoad.except` (this site's account Wishlist), with a query parameter of `fullLoad.params` (a nonce, an action, a language, an add to cart, a sign-out),
+  checkout) and not under `fullLoad.except` (the account's sections for a signed-in visitor; a path ending in `$` is that
+  address alone), with a query parameter of `fullLoad.params` (a nonce, an action, a language, an add to cart, a sign-out),
   in another language of `fullLoad.languages`, ending in `.php` or a file extension of `fullLoad.extensions`.
 - A page whose answer is not HTML, not 200 (a drawn 404, 410 or 429 shows at its address, a drawn 500 at the address
   shown), redirected to one of the above, needs a script module the first page did not name, has the WordPress
-  toolbar when the page shown has not or the other way round (the sign-in state changed), or does not come in time.
+  toolbar or the signed-in body class when the page shown has not or the other way round (the sign-in state changed), or does not come in time.
 - With the toolbar, nothing loads in full for it: the toolbar stays, its menus keep the handlers WordPress bound at
   the first load, and its page items (Edit Product, Edit Category) follow the page shown.
 

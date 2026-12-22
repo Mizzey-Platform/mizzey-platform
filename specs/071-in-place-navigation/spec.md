@@ -95,7 +95,8 @@ page by a normal load. 2. Given a page that must load in full (Classification of
   and its page items (Edit Product, Edit Category) follow the page shown. A page whose toolbar state differs from the
   one shown (signed in or out in another tab) loads in full.
 - A page whose scripts or styles differ from the current one: its assets load before it shows, once.
-- A session that expired while browsing: the next request answers as a page load would (sign-in required).
+- A session that expired while browsing: the next request answers as a page load would (sign-in required). In My Account the
+  answer is the sign-in card, so the address loads in full: never the card under a signed-in header (FR-025).
 - The server answers an error or a redirect to another site: a normal load of that address.
 - Two quick taps: the last one wins; the first request is abandoned.
 
@@ -201,6 +202,13 @@ Every press MUST feel answered at once, whether the next page is put in place or
 - **FR-024 Address card**: The account's address card has even space on its sides (24, and 32 from 1024), measured to
   the words. An address names an area once when the street line is the area itself: on the card, on the Overview and on
   an order's page. Stored addresses do not change.
+- **FR-025 My Account in place**: For a signed-in shopper the Overview, Orders with its pages, one order, Addresses,
+  Profile and Wishlist MUST open in place from each other, the header's menu and the tab bar, in English and Arabic.
+  Each section shows its own skeleton when the answer takes longer than 300 ms, with its first content where the real
+  one lands; between Orders, Addresses, Profile and Wishlist the head and the links stay still and only the panel under
+  them changes. The account's pages stay `no-store`: never kept in memory, fetched ahead or stored, and Back asks the
+  server again. Signing in or out, a new account, a password reset, guest tracking, checkout, payment and any address
+  with a key or a nonce still load in full (FR-006).
 
 ## Delivery stage
 
@@ -228,6 +236,7 @@ built on this layer and in place from the start.
 | 1 | The navigation core: the router on the storefront, the persistent parts, the transition everywhere, history and scroll, focus, the full-load list, the fallback, analytics page views, loading feedback and the current page in the menu; then the module structure and its public interface (FR-013) and the speed practices (FR-014). Proven on home, category, product and Back | FR-001 to FR-006, FR-009, FR-010, FR-012 to FR-014 |
 | 2 | Every Stage 2 page through it, and each of its scripts starting and stopping cleanly; prefetch | FR-005, FR-011 |
 | 3 | Actions in place: filters, sorting, pagination with the address kept; product options; wishlist | FR-007 |
+| 4 | The signed-in My Account sections open in place, each with its skeleton and its scripts starting and stopping cleanly | FR-005, FR-011, FR-025 |
 
 The sign-in card and the code step are made in-place inside 068 slice 4 (run C), and joined to this layer in slice 1.
 
@@ -244,8 +253,9 @@ slice is the scripts on each page.
 | Brands index | Yes | brands.js (find a brand) | Ran once a document, its scroll listener kept | Page script with an unmount |
 | Product | Yes | product details, buy box, gallery, quantity stepper (ui.js loads stepper.js and toast.js), Quick Look opener, product cards | Details and opener registered; the buy box's init left its scroll, resize, back-forward cache and screen listeners, its name observer and the bar's mark on the body; the stepper's script loaded only when the first page loaded in full had a stepper | The buy box's init returns its cleanup; ui.js registers a page script that loads the stepper's and the toasts' scripts on a page with a stepper reached in place (a page loaded in full keeps the after-load timing, D-21) |
 | Text and policy pages, 404 | Yes | reveal.js only | Registered | Unchanged |
-| Wishlist | Yes (the one account page in place) | wishlist-page.js, product cards | Registered; cards as home | Cards as home |
-| Other My Account sections, cart, checkout, order pay, order received | No, full load by design (FR-006) | account, cart and checkout scripts | Out of this slice | Unchanged |
+| Wishlist | Yes (the one account page in place until slice 4) | wishlist-page.js, product cards | Registered; cards as home | Cards as home |
+| Other My Account sections | No in this slice; signed in, yes since slice 4 (FR-025) | account scripts | Out of this slice | Slice 4: page scripts with an unmount |
+| Cart, checkout, order pay, order received | No, full load by design (FR-006) | cart and checkout scripts | Out of this slice | Unchanged |
 
 The scripts that stay as they are: header.js, header-lazy.js, mini-cart.js, search.js, search-panel.js, site-parts.js,
 ui.js (apart from the stepper loader above), toast.js, stepper.js, overlay-motion.js, haptics.js, early-taps.js, after-load.js and Quick Look's look.js act on the
@@ -257,9 +267,9 @@ next cards read it again, when a change tells only the count, when a read fails,
 later read has taken its place. The hero's focus listeners are on its stop signal too: a focused arrow taken
 away with the page fires focusout after the hero has stopped, which restarted its timer on a hero no longer shown.
 
-Prefetch (FR-011) is slice 1's prefetch.js: it asks only for links that change in place, so the cart, checkout, the
-account pages and sign-out are never prefetched. The Wishlist changes in place but is private, so the theme names it
-in `prefetch.exclude` (the account's Wishlist of `fullLoad.except`, and the storefront Wishlist page in the language
+Prefetch (FR-011) is slice 1's prefetch.js: it asks only for links that change in place, so the cart, checkout
+and sign-out are never prefetched. The account's sections change in place but are private, so the theme names them
+in `prefetch.exclude` (those of `fullLoad.except`, and the storefront Wishlist page in the language
 shown), checked for every intent (hover, touch, press, idle); unit tests prove both, and t147 checks the theme's values
 for a guest and signed in. The speculation rules exclude the full-load paths and are off for a signed-in visitor. A change to
 the wishlist (the card's heart, the buy box's, the Wishlist page) says `mizzey-wishlist-changed`, one of the events

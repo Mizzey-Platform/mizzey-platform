@@ -110,7 +110,7 @@ function inPlace( link, event ) {
 		( url.hash && page( url ) === shown ) ||
 		languageOf( url ) !== languageOf( location ) ||
 		/\.php$/.test( url.pathname ) ||
-		( ( list.paths || [] ).some( ( p ) => url.pathname.startsWith( p ) ) && ! ( list.except || [] ).some( ( p ) => url.pathname.startsWith( p ) ) ) ||
+		( ( list.paths || [] ).some( ( p ) => url.pathname.startsWith( p ) ) && ! ( list.except || [] ).some( ( p ) => ( url.pathname + '$' ).startsWith( p ) ) ) ||
 		( list.params || [] ).some( ( name ) => url.searchParams.has( name ) ) ||
 		( file.includes( '.' ) && ( list.extensions || [] ).includes( file.split( '.' ).pop().toLowerCase() ) )
 	);

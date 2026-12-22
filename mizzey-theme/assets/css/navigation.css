@@ -153,6 +153,183 @@
 	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 1.5);
 }
 
+/* The signed-in account (FR-025): each section's own shapes at the sizes account-hub.css, account-orders.css,
+   account-order.css, account-addresses.css and account-profile.css give the real ones. Between two sections that share
+   the head and the links only the panel under them changes (--panel): it has no space of its own round it. */
+.mizzey-nav-skeleton--panel {
+	max-inline-size: none;
+	padding: 0;
+}
+
+.mizzey-nav-skeleton__account-nav,
+.mizzey-nav-skeleton__hub-head {
+	display: grid;
+	gap: var(--mizzey-space-3);
+}
+
+:is(.mizzey-nav-skeleton__account-nav, .mizzey-nav-skeleton__hub-head) > .mizzey-nav-skeleton__member {
+	--mizzey-skeleton-inline: 100%;
+	--mizzey-skeleton-block: var(--mizzey-control-disc);
+	border-radius: var(--mizzey-radius-card);
+}
+
+.mizzey-nav-skeleton__pills {
+	display: flex;
+	min-block-size: var(--mizzey-control-target-min);
+	gap: var(--mizzey-space-1);
+	overflow: hidden;
+}
+
+.mizzey-nav-skeleton__pill {
+	--mizzey-skeleton-inline: var(--mizzey-control-disc);
+	--mizzey-skeleton-block: var(--mizzey-control-target-min);
+	flex-shrink: 0;
+	border-radius: var(--mizzey-radius-pill);
+}
+
+.mizzey-nav-skeleton__crumb {
+	display: none;
+}
+
+.mizzey-nav-skeleton__account-title {
+	--mizzey-skeleton-inline: min(60%, calc(var(--mizzey-space-9) * 3));
+	--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height));
+}
+
+/* The greeting is its title and one line of words. */
+.mizzey-nav-skeleton__greeting {
+	display: grid;
+	align-content: space-between;
+	min-block-size: calc(var(--mizzey-type-account-heading-phone-font-size) * var(--mizzey-type-account-heading-phone-line-height) + 1lh);
+	font: var(--mizzey-type-latin-body);
+}
+
+.mizzey-nav-skeleton__hub,
+.mizzey-nav-skeleton__address-list,
+.mizzey-nav-skeleton__addresses,
+.mizzey-nav-skeleton__order,
+.mizzey-nav-skeleton__profile {
+	display: grid;
+	align-content: start;
+	align-items: start;
+	gap: var(--mizzey-space-4);
+}
+
+.mizzey-nav-skeleton__orders {
+	display: grid;
+	gap: var(--mizzey-space-3);
+}
+
+.mizzey-nav-skeleton__hub-tile {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 2);
+}
+
+.mizzey-nav-skeleton__hub-tile--wide {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 4);
+}
+
+.mizzey-nav-skeleton__hub-tile--full {
+	--mizzey-skeleton-block: var(--mizzey-control-button-regular);
+}
+
+/* The section's cards: the real card's surface, corner and space, bones for its words. */
+.mizzey-nav-skeleton__order-card,
+.mizzey-nav-skeleton__order-panel,
+.mizzey-nav-skeleton__address-card,
+.mizzey-nav-skeleton__profile-card {
+	display: grid;
+	align-content: start;
+	gap: var(--mizzey-space-3);
+	padding: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-1);
+}
+
+.mizzey-nav-skeleton__address-card,
+.mizzey-nav-skeleton__profile-card {
+	gap: var(--mizzey-space-4);
+	padding: var(--mizzey-space-5);
+}
+
+.mizzey-nav-skeleton__profile-card {
+	border-radius: var(--mizzey-radius-tile);
+}
+
+.mizzey-nav-skeleton__text {
+	--mizzey-skeleton-block: var(--mizzey-space-4);
+}
+
+.mizzey-nav-skeleton__text--short {
+	--mizzey-skeleton-inline: 40%;
+}
+
+.mizzey-nav-skeleton__pictures,
+.mizzey-nav-skeleton__row {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+}
+
+.mizzey-nav-skeleton__picture {
+	--mizzey-skeleton-inline: var(--mizzey-control-field);
+	--mizzey-skeleton-block: var(--mizzey-control-field);
+	flex-shrink: 0;
+	border-radius: var(--mizzey-radius-sm);
+}
+
+/* A field with its label and message lines (the control's own height, the lines' room round it). */
+.mizzey-nav-skeleton__field {
+	--mizzey-skeleton-block: var(--mizzey-control-field);
+	margin-block-start: var(--mizzey-space-5);
+	border-radius: var(--mizzey-radius-field);
+}
+
+.mizzey-nav-skeleton__action {
+	--mizzey-skeleton-block: var(--mizzey-control-button-regular);
+	border-radius: var(--mizzey-radius-pill);
+}
+
+.mizzey-nav-skeleton__profile-card > .mizzey-nav-skeleton__action {
+	--mizzey-skeleton-inline: var(--mizzey-control-button-min);
+}
+
+/* Inner sections: 12 from the title to the first card on a phone (account-hub.css). */
+@media (max-width: 1023px) {
+	/* The links run to 16 past the text on both sides, as the real row does. */
+	.mizzey-nav-skeleton__pills {
+		margin-inline: calc(var(--mizzey-space-4) * -1);
+		padding-inline: var(--mizzey-space-4);
+	}
+
+	.mizzey-nav-skeleton__account-nav + .mizzey-nav-skeleton__account-heading {
+		margin-block-end: calc(var(--mizzey-space-3) - var(--mizzey-space-4));
+	}
+
+	.mizzey-account:not(:has(.mizzey-profile)) .mizzey-nav-skeleton--panel[data-type="profile"] {
+		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-3));
+	}
+
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel:not([data-type="profile"]) {
+		margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-4));
+	}
+
+	.mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+		padding-block-start: var(--mizzey-space-4);
+	}
+
+	.mizzey-nav-skeleton[data-type="overview"] {
+		gap: var(--mizzey-space-account-head);
+	}
+}
+
+/* The Arabic title of Profile takes a second line on a phone narrower than this: its panel keeps that line free. */
+@media (max-width: 450px) {
+	.mizzey-account:lang(ar):not(:has(.mizzey-profile)) .mizzey-nav-skeleton--panel[data-type="profile"] {
+		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-3) + var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height));
+	}
+}
+
 @media (min-width: 1024px) {
 	.mizzey-nav-skeleton {
 		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
@@ -182,6 +359,129 @@
 	.mizzey-nav-skeleton__product {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--mizzey-space-7);
+	}
+
+	.mizzey-nav-skeleton:is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+		gap: var(--mizzey-space-6);
+		padding-block-start: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton[data-type="overview"] {
+		padding-block-start: var(--mizzey-space-6);
+	}
+
+	.mizzey-nav-skeleton.mizzey-nav-skeleton--panel {
+		padding: 0;
+	}
+
+	.mizzey-nav-skeleton__account-nav {
+		grid-template-columns: var(--mizzey-control-account-nav-member-inline) minmax(0, 1fr);
+		align-items: center;
+		gap: var(--mizzey-space-5);
+		padding: var(--mizzey-space-4);
+		padding-inline-end: var(--mizzey-space-5);
+		border-radius: var(--mizzey-radius-tile);
+		background: var(--mizzey-gradient-panel);
+	}
+
+	.mizzey-nav-skeleton__hub-head {
+		grid-template-columns: var(--mizzey-control-account-member-inline) minmax(0, 1fr);
+		align-items: center;
+		gap: var(--mizzey-space-6);
+	}
+
+	.mizzey-nav-skeleton__hub-head > .mizzey-nav-skeleton__member {
+		--mizzey-skeleton-block: var(--mizzey-control-account-member-block);
+	}
+
+	.mizzey-nav-skeleton__crumb {
+		--mizzey-skeleton-inline: calc(var(--mizzey-space-9) * 3);
+		display: block;
+		margin-block: calc((var(--mizzey-control-target-min) - var(--mizzey-space-3)) / 2) calc((var(--mizzey-control-target-min) - var(--mizzey-space-3)) / 2 + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__account-title {
+		--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-font-size) * var(--mizzey-type-account-inner-heading-line-height));
+	}
+
+	.mizzey-nav-skeleton__hub {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: stretch;
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__hub-tile {
+		--mizzey-skeleton-block: 100%;
+		min-block-size: calc(var(--mizzey-space-9) * 3);
+	}
+
+	.mizzey-nav-skeleton__hub-tile--wide {
+		grid-column: span 2;
+	}
+
+	.mizzey-nav-skeleton__hub-tile--full {
+		--mizzey-skeleton-inline: calc(var(--mizzey-space-7) * 6);
+		--mizzey-skeleton-block: var(--mizzey-control-button-regular);
+		grid-column: 1 / -1;
+		min-block-size: 0;
+	}
+
+	.mizzey-nav-skeleton__orders,
+	.mizzey-nav-skeleton__address-list {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__addresses {
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__addresses > .mizzey-nav-skeleton__action {
+		--mizzey-skeleton-inline: calc(var(--mizzey-control-button-min) * 1.5);
+	}
+
+	.mizzey-nav-skeleton__address-card,
+	.mizzey-nav-skeleton__profile-card {
+		padding: var(--mizzey-space-6);
+	}
+
+	.mizzey-nav-skeleton__profile {
+		grid-template-columns: minmax(0, 1fr) var(--mizzey-control-profile-side);
+		gap: var(--mizzey-space-5);
+	}
+
+	/* The first card 24 under the title there. */
+	.mizzey-nav-skeleton[data-type="profile"] > .mizzey-nav-skeleton__account-heading {
+		margin-block-end: calc(var(--mizzey-space-5) - var(--mizzey-space-6));
+	}
+
+	/* The panel alone: the head above it still keeps the space of the page being left. */
+	.mizzey-account:not(:has(.mizzey-profile)) .mizzey-nav-skeleton--panel[data-type="profile"] {
+		margin-block-start: calc(var(--mizzey-space-5) - var(--mizzey-space-6));
+	}
+
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel:not([data-type="profile"]) {
+		margin-block-start: calc(var(--mizzey-space-6) - var(--mizzey-space-5));
+	}
+
+	/* First and last name share a row there. */
+	.mizzey-nav-skeleton__field--phone {
+		display: none;
+	}
+
+	/* One order: the status, then its items in the wide column, the totals beside them. */
+	.mizzey-nav-skeleton__order {
+		grid-template-columns: minmax(0, 1fr) var(--mizzey-control-account-order-summary);
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__order-panel {
+		grid-column: 1;
+		padding: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__order-panel--totals {
+		grid-area: 1 / 2 / span 2;
 	}
 }
 
