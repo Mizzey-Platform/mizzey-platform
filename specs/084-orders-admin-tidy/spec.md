@@ -110,8 +110,9 @@ A shop manager opens a paid order and sees, in the order details under Customer,
 ### User Story 3 - Reading the order list (Priority: High)
 
 1. **Given** the order list at 1440 wide, **Then** the list's own filters wrap over as many rows as they need, the
-   courier's buttons and filters sit together on a line of their own under them, the page numbers sit at the end of
-   that line at the size they have on the Products list, where they also come last for the keyboard, and each status
+   courier's buttons and filters sit together on a line of their own under them, the page numbers come last at the size
+   they have on the Products list (at the end of that line where it has room, as from about 1600 wide, otherwise on a
+   line of their own at its end, as at 1440), where they also come last for the keyboard, and each status
    tab stays on one line (AC-7).
 2. **Given** a member of staff who never changed Screen Options, **Then** the table shows the columns of AC-8 and no
    Paymob column (AC-8, AC-10).
@@ -291,7 +292,8 @@ None.
   guard refuses for that order and user.
 - **SC-003**: At 1440 wide the order list's top bar is the list's own filters, wrapping over as many rows as they
   need, then the courier's buttons and filters kept together as one group on a line of their own, with the pagination
-  at the end of that line, where it also comes last for the keyboard: the keyboard order follows what is seen.
+  last (at the end of that line where it has room, otherwise on a line of its own at its end), where it also comes last
+  for the keyboard: the keyboard order follows what is seen.
 
 ## Delivery stage
 

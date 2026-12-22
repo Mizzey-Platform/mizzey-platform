@@ -319,6 +319,9 @@ class Render(unittest.TestCase):
         html = run([{"do": "render", "order": order("processing"), "caps": caps(True)}])[0]
         self.assertIn('<p id="mizzey-next-steps-title" class="mizzey-next-steps-title">Next step</p>', html)
         self.assertNotIn("<strong>", html)
+        css = (ROOT / "mizzey-site" / "assets" / "admin-plugin-styles.css").read_text(encoding="utf-8") if "ROOT" in globals() else ""
+        if css:
+            self.assertIn("#order_data .mizzey-next-steps .mizzey-next-steps-title", css, "WooCommerce's #order_data p colour is outranked")
 
     def test_refunded_order_prints_nothing(self) -> None:
         self.assertEqual(run([{"do": "render", "order": order("refunded"), "caps": caps(True)}])[0], "")

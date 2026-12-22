@@ -136,12 +136,15 @@
 	}
 	.wrap .tablenav .bosta_custom_button { inline-size: 100%; }
 	.wrap .tablenav .bosta_status_search_tags { inline-size: 100%; margin: 0 0 8px; }
-	.wrap .tablenav .bosta-filter-select { inline-size: 100%; min-height: 40px; margin: 0; font-size: 16px; line-height: 2.5; }
+	.wrap .tablenav .bosta-filter-select { inline-size: 100%; max-inline-size: none; min-height: 40px; margin: 0; font-size: 16px; line-height: 2.5; }
+	/* WooCommerce gives every input in this bar 32px of height; a phone checkbox is WordPress's 25 square. */
+	.wrap .tablenav .mizzey-unremitted input[type="checkbox"] { height: 25px; min-height: 0; width: 25px; margin: 0; }
 }
 
 /* The next-step row on the order screen (specs/084, FR-001): its title and spacing as the fields beside it. */
 .mizzey-next-steps p { margin: 0; }
-.mizzey-next-steps .mizzey-next-steps-title { margin-block-end: 4px; font-size: 13px; font-weight: 400; line-height: 1.5; color: #1e1e1e; }
+/* #order_data: WooCommerce greys every paragraph of the order details by id; the title is a field label. */
+#order_data .mizzey-next-steps .mizzey-next-steps-title { margin-block-end: 4px; font-size: 13px; font-weight: 400; line-height: 1.5; color: #1e1e1e; }
 .mizzey-next-steps .mizzey-next-steps-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Cancel without a reason (US2.1): WordPress's error look on the reason field, in a line kept free beforehand so

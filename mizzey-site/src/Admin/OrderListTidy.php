@@ -44,8 +44,15 @@ final class OrderListTidy
             return $labels;
         }
         $status = (string) $order->get_status();
-        if ($status !== '' && empty($labels[$status])) {
-            $labels[$status] = wc_get_order_status_name($status);
+        if ($status === '') {
+            return $labels;
+        }
+        $name = (string) wc_get_order_status_name($status);
+        if (empty($labels[$status])) {
+            $labels[$status] = $name;
+        } elseif (stripos((string) $labels[$status], $name) !== 0) {
+            // The mark can be cut, so its tip starts with the full name before WooCommerce's own words.
+            $labels[$status] = $name . ': ' . $labels[$status];
         }
         return $labels;
     }

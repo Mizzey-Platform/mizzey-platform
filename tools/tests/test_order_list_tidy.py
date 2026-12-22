@@ -117,7 +117,7 @@ class HiddenColumns(unittest.TestCase):
                               {"do": "labels", "labels": own, "status": None}])
         self.assertEqual(cut["delivery-failed"], "Delivery Failed / Returned to Origin")
         self.assertEqual(cut["processing"], own["processing"])
-        self.assertEqual(kept, own, "WooCommerce's own tip for its own status stays")
+        self.assertEqual(kept["processing"], "Processing: Payment has been received.", "a cut name is in the tip before WooCommerce's own words")
         self.assertEqual(odd, own)
 
     def test_fr009_status_names_hooked_on_woocommerces_own_status_tip(self) -> None:
@@ -193,6 +193,8 @@ class CourierRow(unittest.TestCase):
         self.assertRegex(phone, r"\.bulkactions \.button,[^{]*\{[^}]*min-height: 40px;")
         self.assertRegex(phone, r"\.bosta-filter-select \{[^}]*inline-size: 100%;[^}]*min-height: 40px;")
         self.assertRegex(phone, r"\.bosta_custom_button \{[^}]*inline-size: 100%;")
+        self.assertRegex(phone, r"\.bosta-filter-select \{[^}]*max-inline-size: none;")
+        self.assertRegex(phone, r"\.mizzey-unremitted input\[type=\"checkbox\"\] \{[^}]*height: 25px;[^}]*width: 25px;")
 
     def test_fr011_title_and_table_header_take_wordpress_colours(self) -> None:
         self.assertIn("color: #1d2327", exact(".wrap .wp-heading-inline"))
