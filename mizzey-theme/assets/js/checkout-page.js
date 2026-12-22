@@ -677,9 +677,10 @@ if (form) {
             fetching = false;
         }
     });
-    // The invisible bot check's module (spec 070) comes on a guest's first focus or press here, not with the page.
+    // The invisible bot check's module (spec 070) comes on a guest's first focus or press here, not with the page;
+    // Place order waits for it ten seconds at most (turnstile.js's WAIT), then goes and the server decides.
     const slot = root.querySelector('[data-mizzey-turnstile]');
-    const robot = () => import('mizzey-site/turnstile').catch(() => {});
+    const robot = () => Promise.race([import('mizzey-site/turnstile'), new Promise((go) => { setTimeout(go, 10000); })]).catch(() => {});
     if (slot) { for (const type of ['focusin', 'pointerdown']) { root.addEventListener(type, robot, { once: true }); } }
     // Placing: both Place order buttons wait with the three marks, read as busy, and cannot be pressed twice.
     // The button stays the same element and is never disabled while it waits, so the focus stays on it (a disabled

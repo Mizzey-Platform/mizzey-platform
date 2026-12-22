@@ -138,8 +138,9 @@ BUDGETS = {
     "pay page": {"styles": 3 * KB, "scripts": 20 * KB, "images": 0},
     # specs/070 slice 2: the bot check's own script module (mizzey-site/assets/turnstile.js), imported by a challenged
     # form's own script on the first focus or press in that form while keys are set (sign-in, create account, lost
-    # password, tracking, the review form, guest checkout), so in no page's load. The few lines that import it are in
-    # those scripts and count in their pages' budgets. Measured 22 December 2026 at 1,491 B (as shipped) plus the
+    # password, tracking, the review form, guest checkout), so in no page's load. Of the scripts with the few lines
+    # that import it, only the checkout's (checkout-page.js) is in a budget here; account.js, account-tracking.js and
+    # the review form's entry.js are in none. Measured 22 December 2026 at 1,491 B (as shipped) plus the
     # runtime as recorded (16,070 B), rounded up to a whole KB.
     "bot check": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/085: the console warning, a script module ui.js imports after the page's load event, in no page's load.

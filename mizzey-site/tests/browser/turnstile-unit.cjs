@@ -20,6 +20,8 @@ const SCRIPT = fs.readFileSync( path.join( REPO, 'mizzey-site', 'assets', 'turns
 const ACCOUNT = fs.readFileSync( path.join( REPO, 'mizzey-theme', 'assets', 'js', 'account.js' ), 'utf8' );
 const LAST = 'document.addEventListener( type, botCheck, true );\n}';
 const LOADER = ACCOUNT.slice( ACCOUNT.indexOf( '// The bot check (specs/070, FR-001)' ), ACCOUNT.indexOf( LAST ) + LAST.length );
+// The checkout's own import of the module, waited for by Place order.
+const ROBOT = fs.readFileSync( path.join( REPO, 'mizzey-theme', 'assets', 'js', 'checkout-page.js' ), 'utf8' ).match( /^ *(const robot = .*)$/m )[ 1 ];
 
 // Cloudflare's api.js, as far as our script uses it: render() adds the hidden field and calls back with a token.
 const STUB = `window.turnstile = {
@@ -48,7 +50,7 @@ document.getElementById( 'sign-in' ).addEventListener( 'submit', ( event ) => {
 <script type="module">${ LOADER }</script></body></html>`;
 
 async function open( browser, options = {} ) {
-	const { blocked = false, slow = 0, missing = false, ...contextOptions } = options;
+	const { blocked = false, slow = 0, missing = false, stalled = false, ...contextOptions } = options;
 	const gate = { blocked };
 	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, ...contextOptions } );
 	const loads = [];
@@ -66,6 +68,9 @@ async function open( browser, options = {} ) {
 			modules.push( url.pathname );
 			if ( missing ) {
 				return route.abort();
+			}
+			if ( stalled ) {
+				return; // The connection is open and no byte ever comes.
 			}
 			await new Promise( ( done ) => setTimeout( done, slow ) );
 			return route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } );
@@ -139,6 +144,31 @@ async function check( name, run ) {
 		await tab.waitForFunction( () => ( window.__sent || [] ).length > 0, null, { timeout: 3000 } );
 		await tab.waitForTimeout( 200 );
 		assert.deepEqual( await tab.evaluate( () => window.__sent ), [ null ] );
+		await context.close();
+	} );
+
+	await check( 'when our own module never arrives the form waits ten seconds, as for Cloudflare, and is sent once for the server to decide', async () => {
+		const { context, tab } = await open( browser, { stalled: true } );
+		await tab.clock.install();
+		await tab.click( 'button' );
+		await tab.clock.runFor( 9000 );
+		assert.deepEqual( await tab.evaluate( () => [ window.__sent, document.getElementById( 'sign-in' ).getAttribute( 'aria-busy' ) ] ), [ undefined, 'true' ] );
+		await tab.click( 'button' );
+		await tab.clock.runFor( 2000 );
+		assert.deepEqual( await tab.evaluate( () => [ window.__sent, document.getElementById( 'sign-in' ).getAttribute( 'aria-busy' ) ] ), [ [ null ], null ] );
+		await tab.clock.runFor( 30000 );
+		assert.deepEqual( await tab.evaluate( () => window.__sent ), [ null ] );
+		await context.close();
+	} );
+
+	await check( 'Place order stops waiting for our own module after the same ten seconds, and goes on without a token', async () => {
+		const { context, tab } = await open( browser, { stalled: true } );
+		await tab.clock.install();
+		await tab.evaluate( `window.__bot = 'waiting'; ${ ROBOT } robot().then( ( bot ) => { window.__bot = bot === undefined ? 'none' : 'here'; } ); 0` );
+		await tab.clock.runFor( 9000 );
+		assert.equal( await tab.evaluate( () => window.__bot ), 'waiting' );
+		await tab.clock.runFor( 2000 );
+		assert.equal( await tab.evaluate( () => window.__bot ), 'none' );
 		await context.close();
 	} );
 

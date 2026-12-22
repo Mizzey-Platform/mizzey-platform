@@ -56,7 +56,7 @@ class WP_Error { public array $errors = []; public array $error_data = [];
 function _x($t, $c, $d = 'default') { $k = $c . "\\4" . $t; $r = __($k, $d); return $r === $k ? __($t, $d) : $r; }
 function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function esc_attr__($t, $d = 'default') { return esc_attr(__($t, $d)); }
 function wp_strip_all_tags($t) { return trim(strip_tags($t)); } function sanitize_text_field($t) { return trim(strip_tags($t)); } function wp_unslash($t) { return $t; } function sanitize_user($t) { return trim($t); }
-function admin_url($p = '') { return '${ ORIGIN }/wp-admin/' . $p; } function wc_get_page_permalink($p) { return '${ ORIGIN }/my-account/'; }
+function admin_url($p = '') { return '${ ORIGIN }/wp-admin/' . $p; } function determine_locale() { return $GLOBALS['mizzey_preview_locale']; } function wc_get_page_id($p) { return 11; } function get_permalink($p) { return '${ ORIGIN }/my-account/'; }
 function add_query_arg($k, $v, $u) { return $u . (str_contains($u, '?') ? '&' : '?') . $k . '=' . rawurlencode($v); }
 function remove_query_arg($k, $u) { foreach ((array) $k as $one) { $u = preg_replace('/([?&])' . $one . '=[^&]*&?/', '$1', $u); } return rtrim($u, '?&'); }
 function home_url($p = '') { return '${ ORIGIN }' . $p; } function get_bloginfo($k = '', $f = '') { return 'Mizzey'; }
@@ -80,7 +80,8 @@ foreach ($codes as $key => [$state, $code]) {
 	$text = $errors->get_error_message();
 	$wait = 'locked-soon' === $key ? 2 : 840;
 	if ('locked' === $state) { $text = StaffDoor::lockWords($wait); }
-	$notice = '' === $state ? '' : ('wrong' === $state ? StaffDoor::shown($text) : StaffDoor::notice($state, $text));
+	/* wp-login.php (7.2) wraps a single error in a paragraph of its own before login_errors. */
+	$notice = '' === $state ? '' : ('wrong' === $state ? StaffDoor::shown('<p>' . $text . '</p>') : StaffDoor::notice($state, $text));
 	ob_start(); StaffDoor::bar(); $bar = ob_get_clean();
 	$classes = StaffDoor::bodyClass(array_merge(['login-action-login', 'wp-core-ui', 'admin-color-modern'], is_rtl() ? ['rtl'] : [], ['locale-' . (is_rtl() ? 'ar' : 'en-us'), 'corex-login', 'corex-appearance-dark']));
 	$out[$key] = ['state' => $state, 'bar' => $bar, 'head' => StaffDoor::head($corex), 'notice' => $notice, 'message' => in_array($state, ['signed-out', 'expired'], true), 'classes' => implode(' ', $classes),
@@ -90,7 +91,7 @@ $out['corexInput'] = $corex;
 $out['enqueued'] = ['style' => array_keys($GLOBALS['enqueued']['style']), 'script' => array_keys($GLOBALS['enqueued']['script'])];
 $out['words'] = ['email' => __('Work email', 'mizzey-site'), 'remember' => __('Keep me signed in on this device', 'mizzey-site'), 'submit' => __('Sign in', 'mizzey-site'),
 	'lost' => __('Trouble signing in?', 'mizzey-site'), 'nobody' => _x('Your name', 'staff keycard', 'mizzey-site'), 'member' => __('Staff member', 'mizzey-site'),
-	'wrong' => wp_strip_all_tags(StaffDoor::wrongWords(wc_get_page_permalink('myaccount'))), 'eyebrow' => __('Staff entrance', 'mizzey-site'), 'lock' => StaffDoor::lockWords(840),
+	'wrong' => wp_strip_all_tags(StaffDoor::wrongWords(get_permalink(11))), 'eyebrow' => __('Staff entrance', 'mizzey-site'), 'lock' => StaffDoor::lockWords(840),
 	'welcome' => __('Welcome in', 'mizzey-site'), 'busy' => __('Checking', 'mizzey-site')];
 echo json_encode($out, JSON_UNESCAPED_UNICODE); }`;
 const parts = {};
@@ -1004,6 +1005,14 @@ async function signIn( engine, name, lang, width, options = {} ) {
 			await link.waitFor();
 			const look = await link.evaluate( ( a ) => ( { words: a.parentElement.textContent, line: getComputedStyle( a ).textDecorationLine, size: getComputedStyle( a ).fontSize === getComputedStyle( a.parentElement ).fontSize } ) );
 			assert.deepEqual( look, { words: rendered( lang ).words.wrong, line: 'underline', size: true } );
+			// The notice as drawn: one paragraph holds the words, at 400 wide two label lines (the Arabic fits on one).
+			const drawn = await page.locator( '.mizzey-staff-notice--wrong' ).evaluate( ( box ) => {
+				box.style.inlineSize = '400px';
+				const text = box.querySelector( '.mizzey-staff-notice__text' );
+				const { fontSize, lineHeight, fontWeight } = getComputedStyle( text );
+				return { paragraphs: box.querySelectorAll( 'p' ).length, words: text.textContent, type: [ fontSize, Math.round( parseFloat( lineHeight ) ), fontWeight ], box: [ box.offsetWidth, box.offsetHeight ] };
+			} );
+			assert.deepEqual( drawn, { paragraphs: 1, words: rendered( lang ).words.wrong, type: [ '13px', 20, '500' ], box: [ 400, 'ar' === lang ? 56 : 64 ] } );
 			await Promise.all( [ page.waitForURL( '**/my-account/' ), link.click() ] );
 			await context.close();
 		} );

@@ -96,7 +96,10 @@ final class Turnstile
         add_action('woocommerce_after_checkout_validation', [self::class, 'classicCheckout'], 4, 2);
     }
 
-    /** Registered on the front end while a pair of keys is set, never enqueued. */
+    /**
+     * Registered on the front end while a pair of keys is set, never enqueued. Before the theme's init callback (10),
+     * which names it in every page's import map for the in-place navigation (specs/071).
+     */
     public static function module(): void
     {
         if (is_admin() || ! function_exists('wp_register_script_module') || ! (TurnstileSettings::ready('managed') || TurnstileSettings::ready('invisible'))) {
@@ -204,10 +207,15 @@ final class Turnstile
         return $valid !== null && ! SignupCheck::spent($valid) && self::verify('review', $challenge) && SignupCheck::spend($valid);
     }
 
-    /** The sentence a refused review reads: a page open past the signup token's life needs a reload, not another try. */
+    /**
+     * The sentence a refused review reads: a page open past the signup token's life, or whose token a sent review has
+     * used, needs a reload, not another try.
+     */
     public static function reviewMessage(mixed $token, mixed $trap): string
     {
-        return SignupCheck::expired('review', $token, $trap) ? __('Please reload the page and try again.', 'mizzey-site') : self::message();
+        $valid = SignupCheck::inspect('review', $token, $trap);
+
+        return SignupCheck::expired('review', $token, $trap) || ($valid !== null && SignupCheck::spent($valid)) ? __('Please reload the page and try again.', 'mizzey-site') : self::message();
     }
 
     /**
@@ -246,12 +254,7 @@ final class Turnstile
             return self::$taken[$memo] = false;
         }
         $answer = self::siteverify($secret, $token);
-        $reply  = null;
-        if (! is_wp_error($answer) && (int) wp_remote_retrieve_response_code($answer) === 200) {
-            $decoded = json_decode((string) wp_remote_retrieve_body($answer), true);
-            $reply   = is_array($decoded) ? $decoded : null;
-        }
-        $verdict = self::judge($reply, $form, (string) wp_parse_url(home_url(), PHP_URL_HOST), $secret);
+        $verdict = self::judge(self::reply($answer), $form, (string) wp_parse_url(home_url(), PHP_URL_HOST), $secret);
         self::reached($secret, $verdict !== 'open');
         if ($verdict === 'open') {
             self::opened($form, is_wp_error($answer) ? $answer->get_error_message() : 'answer ' . (int) wp_remote_retrieve_response_code($answer));
@@ -272,6 +275,19 @@ final class Turnstile
     }
 
     /**
+     * Siteverify's own answer, whatever the HTTP status: Cloudflare sends a bad request and a wrong or missing secret
+     * with 400 and the usual JSON. Anything else (no answer, a gateway's page) is null, no answer.
+     *
+     * @return array<string,mixed>|null
+     */
+    private static function reply(mixed $answer): ?array
+    {
+        $reply = is_wp_error($answer) ? null : json_decode((string) wp_remote_retrieve_body($answer), true);
+
+        return is_array($reply) && array_key_exists('success', $reply) ? $reply : null;
+    }
+
+    /**
      * Whether this server reached Cloudflare lately: the last siteverify's outcome, kept for a minute, or, when none
      * is kept, a probe (siteverify with a stand-in token; any proper answer means Cloudflare is there).
      */
@@ -282,12 +298,7 @@ final class Turnstile
             return $kept === '1';
         }
         $answer = self::siteverify($secret, 'probe');
-        $reply  = null;
-        if (! is_wp_error($answer) && (int) wp_remote_retrieve_response_code($answer) === 200) {
-            $decoded = json_decode((string) wp_remote_retrieve_body($answer), true);
-            $reply   = is_array($decoded) ? $decoded : null;
-        }
-        $up = self::judge($reply, 'probe', 'probe', $secret) !== 'open';
+        $up     = self::judge(self::reply($answer), 'probe', 'probe', $secret) !== 'open';
         self::reached($secret, $up);
 
         return $up;

@@ -117,7 +117,8 @@ header; a normal browsing session never reaches it.
   sent with no token is refused only while the store's server can reach Cloudflare (a flag kept 60 seconds for each
   pair of keys, from that pair's last siteverify answer or a probe); when it cannot, the form goes through with the
   alert. A wrong secret for one pair opens only that pair's forms, with the alert. An answer that the request itself
-  was bad (`bad-request`) refuses the form and never marks Cloudflare as unreachable.
+  was bad (`bad-request`) refuses the form and never marks Cloudflare as unreachable. A form waits at most ten
+  seconds for the check's own script, as for Cloudflare's, then goes and the server decides.
 - Decided limit (fix round A, slice 2): a shopper whose own network blocks Cloudflare while the store's server
   reaches it is refused on the challenged forms ("Please try again."). The store cannot tell that shopper from a
   script that drops the token; the forms that matter most (signed-in checkout, Google sign-in) are not challenged.

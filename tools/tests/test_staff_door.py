@@ -53,7 +53,8 @@ function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES); 
 function esc_url($url) { return (string) $url; }
 function wp_json_encode($value) { return json_encode($value, JSON_UNESCAPED_UNICODE); }
 function admin_url($path = '') { return 'https://store.test/wp-admin/' . $path; }
-function wc_get_page_permalink($page) { return 'https://store.test/my-account/'; }
+function wc_get_page_id($page) { return 11; }
+function get_permalink($id) { return 'https://store.test/' . (12 === $id ? 'hesabi' : 'my-account') . '/'; }
 function add_query_arg($key, $value, $url) { return $url . (str_contains($url, '?') ? '&' : '?') . $key . '=' . rawurlencode($value); }
 function remove_query_arg($key, $url) { return preg_replace('/([?&])' . $key . '=[^&]*&?/', '$1', $url); }
 $GLOBALS['hooks'] = []; $GLOBALS['done'] = []; $GLOBALS['dequeued'] = []; $GLOBALS['moved'] = null;
@@ -202,12 +203,13 @@ class TheNotices(unittest.TestCase):
         state, shown = run("""
             [$state, $errors] = StaffDoor::refusal(new WP_Error('test_cookie', 'Cookies are blocked. <a href="https://wordpress.org/">Help</a>'), null);
             $p = new ReflectionProperty(StaffDoor::class, 'state'); $p->setValue(null, $state);
-            return [$state, StaffDoor::shown('<strong>Error:</strong> Cookies are blocked. <a href="https://wordpress.org/">Help</a><br />')];
+            return [$state, StaffDoor::shown('<p><strong>Error:</strong> Cookies are blocked. <a href="https://wordpress.org/">Help</a></p>')];
         """)
         self.assertEqual("notice", state)
         self.assertIn("mizzey-staff-notice--notice", shown)
         self.assertIn('role="alert"', shown)
         self.assertIn('<a href="https://wordpress.org/">Help</a>', shown)
+        self.assertEqual(1, shown.count("<p"), "WordPress's own paragraph is inside the notice's")
 
 
 class TheLanguageLink(unittest.TestCase):
@@ -267,7 +269,7 @@ class TheWrongEntrance(unittest.TestCase):
             [$state, $errors] = StaffDoor::refusal($error, null);
             (new ReflectionProperty(StaffDoor::class, 'state'))->setValue(null, $state);
             return [$error->get_error_codes(), $error->get_error_message(), $error->error_data, $state, $errors->get_error_codes(),
-                StaffDoor::shown($errors->get_error_message() . '<br />')];
+                StaffDoor::shown('<p>' . $errors->get_error_message() . '</p>')];
         };
     """
 
@@ -281,6 +283,9 @@ class TheWrongEntrance(unittest.TestCase):
         self.assertIn("Those details do not match. Customers sign in from "
                       '<a href="https://store.test/my-account/">My Account</a>.', right[5])
         self.assertIn("mizzey-staff-notice--wrong", right[5])
+        # wp-login.php (7.2) wraps a single error in <p> before login_errors: a paragraph in ours would end ours empty.
+        self.assertTrue(right[5].endswith('<p class="mizzey-staff-notice__text">Those details do not match. Customers sign in from '
+                                          '<a href="https://store.test/my-account/">My Account</a>.</p></div>'), right[5])
 
     def test_ac7_the_code_is_the_wrong_passwords_own_before_any_later_filter_reads_it(self) -> None:
         codes = run(self.DOOR + "return StaffDoor::wrongDoor(new WP_User(['read']))->get_error_codes();")
@@ -295,6 +300,19 @@ class TheWrongEntrance(unittest.TestCase):
             return $out;
         """)
         self.assertEqual([True, True, True, True], answers)
+
+    def test_ac7_the_doors_link_goes_to_my_account_in_the_doors_own_language(self) -> None:
+        # The Arabic door is the sign-in slug with wp_lang=ar, where WPML's own current language is English.
+        english, arabic, plain = run(self.DOOR + """
+            $said = static fn (string $locale): string => [$GLOBALS['locale'] = $locale, StaffDoor::wrongDoor(new WP_User(['read']))->get_error_message()][1];
+            $plain = $said('ar');
+            add_filter('wpml_object_id', static fn ($id, $type, $original, $lang) => 'ar' === $lang ? 12 : 11, 10, 4);
+            $GLOBALS['moved'] = static fn ($url, $lang) => 'ar' === $lang ? str_replace('store.test/', 'store.test/ar/', $url) : $url;
+            return [$said('en_US'), $said('ar'), $plain];
+        """)
+        self.assertIn('href="https://store.test/my-account/"', english)
+        self.assertIn('href="https://store.test/ar/hesabi/"', arabic)
+        self.assertIn('href="https://store.test/my-account/"', plain, "without WPML")
 
     def test_ac7_without_a_my_account_page_the_words_stand_alone(self) -> None:
         self.assertEqual("Those details do not match. Customers sign in from My Account.", run("return StaffDoor::wrongWords('');"))

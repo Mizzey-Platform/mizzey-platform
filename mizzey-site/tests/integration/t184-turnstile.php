@@ -113,6 +113,9 @@ run(
 		$rest  = isset( $map[0] ) ? str_replace( $map[0], '', $page ) : $page;
 		$check( $named && str_contains( $page, 'data-mizzey-turnstile="sign-in"' ), 'FR-001 the My Account page carries the slot and names our script module in its import map' );
 		$check( ! str_contains( $rest, 'assets/turnstile.js' ) && ! str_contains( $page, 'challenges.cloudflare.com' ), 'FR-001 the page loads neither our script nor Cloudflare\'s until the shopper starts on the form' );
+		$plain = two_factor_http( 'GET', home_url( '/' ) )['body'];
+		$named = 1 === preg_match( '#<script type="importmap"[^>]*>(.*?)</script>#s', $plain, $map ) && str_contains( $map[1], Turnstile::MODULE );
+		$check( $named && ! str_contains( str_replace( $map[0] ?? '', '', $plain ), 'assets/turnstile.js' ), 'FR-001 a page with no slot names the module too and loads nothing, so a move in place to a challenged page is not refused' );
 		$check( 'ar-eg' === Turnstile::language( 'ar' ) && 'en' === Turnstile::language( 'en_US' ), 'K-2 the widget speaks the page\'s language' );
 		$check( str_contains( $slot, '<noscript>' ) && str_contains( $slot, 'Turn on JavaScript in your browser to continue.' ), 'FR-001 with script off the slot asks the shopper to turn it on' );
 

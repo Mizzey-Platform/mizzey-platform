@@ -187,7 +187,7 @@ final class StaffReset
         }
     }
 
-    /** The same staff test as the door's entrance and the activity log. */
+    /** Who is staff: the door's refusal of shoppers, its lost password letter and this screen. The activity log applies the same test. */
     public static function staff(WP_User $user): bool
     {
         return user_can($user, 'edit_posts') || user_can($user, 'manage_woocommerce') || user_can($user, 'edit_shop_orders');

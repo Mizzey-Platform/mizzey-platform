@@ -5,7 +5,7 @@
 
 // The bot check (specs/070, FR-001): its module is imported on the first focus or press in a form that carries its slot,
 // never with the page. A form sent before the module is here waits for it, then is sent as the shopper sent it; if it
-// cannot be fetched the form goes as it is and the server decides. The same lines stand in account.js,
+// cannot be fetched, or is not here in ten seconds (turnstile.js's WAIT), the form goes as it is and the server decides. The same lines stand in account.js,
 // account-tracking.js and the review form's entry.js.
 let botReady = false;
 const botCheck = ( event ) => {
@@ -29,7 +29,7 @@ const botCheck = ( event ) => {
 	const { submitter } = event;
 	form.dataset.mizzeyBotWait = '1';
 	form.setAttribute( 'aria-busy', 'true' );
-	check.then( () => {
+	Promise.race( [ check, new Promise( ( go ) => { setTimeout( go, 10000 ); } ) ] ).then( () => {
 		const here = botReady;
 		delete form.dataset.mizzeyBotWait;
 		form.removeAttribute( 'aria-busy' );

@@ -18,8 +18,10 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.tests.test_console_notice import CORE, core_class
 
@@ -237,7 +239,9 @@ class Fr001Wiring(unittest.TestCase):
 
 class Fr013Review(unittest.TestCase):
     PRE = ("function wp_json_encode($v) { return json_encode($v); } function wp_salt($s = '') { return 'salt'; }"
-           " require $argv[1] . '/SignupCheck.php';")
+           " require $argv[1] . '/SignupCheck.php';"
+           " $GLOBALS['spent'] = []; $GLOBALS['wpdb'] = new class { public $options = 'wp_options'; public function prepare($sql, ...$a) { return $a[0]; }"
+           " public function get_var($name) { return in_array($name, $GLOBALS['spent'], true) ? $name : null; } };")
 
     def test_fr013_a_review_token_is_good_for_reviews_only(self) -> None:
         body = ("$t = \\MizzeySite\\Security\\SignupCheck::issue('review', time() - 10);"
@@ -254,6 +258,14 @@ class Fr013Review(unittest.TestCase):
         again = "Please try again."
         self.assertEqual(["Please reload the page and try again.", *[again] * 6], run(self.PRE + body, None))
 
+    def test_fr013_a_spent_review_token_asks_for_a_reload_too(self) -> None:
+        # A second press on a form whose first review went in: the same page never passes again, so "try again" is a dead end.
+        body = ("$t = \\MizzeySite\\Security\\SignupCheck::issue('review', time() - 10); $say = fn ($trap = '') => " + TS + "::reviewMessage($t, $trap);"
+                " $before = $say(); $GLOBALS['spent'][] = 'mizzey_signup_claim_' . \\MizzeySite\\Security\\SignupCheck::inspect('review', $t, '')['nonce'];"
+                " echo json_encode([$before, $say(), $say('filled')]);")
+        again = "Please try again."
+        self.assertEqual([again, "Please reload the page and try again.", again], run(self.PRE + body, None))
+
 
 class Fr001Verify(unittest.TestCase):
     """verify() with WordPress stubbed: each token is claimed once before siteverify, a token passes only the form it
@@ -269,7 +281,10 @@ function wp_remote_post($url, $args) {
     $GLOBALS['calls'][] = $args['body']['response'] ?? '';
     if (! empty($GLOBALS['input']['down'])) { return new WP_Error(); }
     $codes = $GLOBALS['input']['codes'][$args['body']['secret']] ?? null;
-    if ($codes) { return ['code' => 200, 'body' => json_encode(['success' => false, 'error-codes' => $codes])]; }
+    if (isset($GLOBALS['input']['body'])) { return ['code' => $GLOBALS['input']['code'], 'body' => $GLOBALS['input']['body']]; }
+    // As measured: these three come with HTTP 400 and the JSON body, every other answer with 200.
+    $fault = array_intersect((array) $codes, ['bad-request', 'invalid-input-secret', 'missing-input-secret']);
+    if ($codes) { return ['code' => $fault ? 400 : 200, 'body' => json_encode(['success' => false, 'error-codes' => $codes, 'messages' => []])]; }
     $ok = ($args['body']['response'] ?? '') !== '' && ($args['body']['response'] ?? '') !== 'probe';
     return ['code' => 200, 'body' => json_encode($ok ? ['success' => true] : ['success' => false, 'error-codes' => ['invalid-input-response']])];
 }
@@ -349,6 +364,25 @@ function wp_hash($v) { return md5($v); }
         out = self.verify(f"$out = [{TS}::verify('sign-in', 'tok'), {TS}::verify('register', '')];", {"codes": {PASS_SECRET: ["bad-request"]}})
         self.assertEqual([False, False], out["out"])
         self.assertEqual("1", out["transients"][REACH])
+        self.assertEqual(0, out["alerts"])
+
+    def test_edge_case_a_bad_request_to_the_probe_means_cloudflare_is_there(self) -> None:
+        out = self.verify(f"$out = {TS}::verify('sign-in', '');", {"codes": {PASS_SECRET: ["bad-request"]}})
+        self.assertEqual([False, ["probe"], "1", 0], [out["out"], out["calls"], out["transients"][REACH], out["alerts"]])
+
+    def test_edge_case_a_wrong_or_missing_secret_stays_open_with_the_alert(self) -> None:
+        for code in ("invalid-input-secret", "missing-input-secret"):
+            for token in ("tok", ""):
+                with self.subTest(code=code, token=token):
+                    out = self.verify(f"$out = {TS}::verify('sign-in', '{token}');", {"codes": {PASS_SECRET: [code]}})
+                    self.assertEqual([True, ["turnstile_open"], 1, "0"], [out["out"], out["kept"], out["alerts"], out["transients"][REACH]])
+
+    def test_edge_case_a_body_that_is_not_siteverifys_is_no_answer_whatever_its_status(self) -> None:
+        for status, body in ((502, "<html>Bad gateway</html>"), (200, ""), (403, '{"error":"blocked"}'), (200, '"ok"')):
+            for token in ("tok", ""):
+                with self.subTest(status=status, body=body, token=token):
+                    out = self.verify(f"$out = {TS}::verify('sign-in', '{token}');", {"code": status, "body": body})
+                    self.assertEqual([True, ["turnstile_open"], 1, "0"], [out["out"], out["kept"], out["alerts"], out["transients"][REACH]])
 
 
 class Fr001SignInLink(unittest.TestCase):
@@ -469,6 +503,22 @@ class Fr001Script(unittest.TestCase):
             with self.subTest(path=path.name):
                 self.assertIn("use MizzeySite\\Security\\Turnstile;", read(path))
                 self.assertIn("Turnstile::imports()", read(path))
+
+    def test_fr001_every_page_names_the_module_and_loads_nothing_so_in_place_moves_still_work(self) -> None:
+        """The in-place navigation (specs/071) refuses a page whose import map has a name the page on screen lacks."""
+        from tools.tests import test_console_notice as console
+
+        registered = "wp_register_script_module('mizzey-site/turnstile', 'https://example.com/turnstile.js', [], '1');\n"
+        with tempfile.TemporaryDirectory() as folder:
+            for on in (True, False):
+                core = console.CORE.replace("$init = eval(", (registered if on else "") + "$init = eval(")
+                with self.subTest(registered=on), mock.patch.object(console, "CORE", core):
+                    page = console.theme_page(True, Path(folder) / "init.php")
+                    self.assertNotIn("DOING_IT_WRONG", page)
+                    self.assertIn('"id":"mizzey-theme\\/ui-js-module"', page, "ui.js is printed")
+                    # Once: in the import map, never preloaded and never loaded with the page.
+                    self.assertEqual(1 if on else 0, page.count("turnstile.js"))
+                    self.assertEqual(on, '"mizzey-site/turnstile":"https://example.com/turnstile.js?ver=1"' in page)
 
     def test_fr001_the_loader_is_the_same_in_the_three_forms_scripts(self) -> None:
         blocks = set()

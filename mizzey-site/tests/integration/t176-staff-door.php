@@ -99,9 +99,11 @@ run(
 		$wrong_en = 'Those details do not match. Customers sign in from %s.';
 		$arabic   = (array) ( ( require dirname( __DIR__, 2 ) . '/languages/mizzey-site-ar.l10n.php' )['messages'] ?? array() );
 		$wrong_ar = (string) ( $arabic[ $wrong_en ] ?? '' );
-		$link     = static fn ( string $page ): string => '<a href="' . esc_url( (string) wc_get_page_permalink( 'myaccount' ) ) . '">' . $page . '</a>';
-		$wrong_en = sprintf( $wrong_en, 'My Account' );
-		$wrong_ar = '' === $wrong_ar ? '' : sprintf( $wrong_ar, (string) ( $arabic['My Account'] ?? '' ) );
+		/** My Account in a language, by WPML: the door's own address carries no language, so it must name it. */
+		$account  = static fn ( string $lang ): string => (string) apply_filters( 'wpml_permalink', (string) get_permalink( (int) apply_filters( 'wpml_object_id', wc_get_page_id( 'myaccount' ), 'page', true, $lang ) ), $lang );
+		$names    = array( 'en' => 'My Account', 'ar' => (string) ( $arabic['My Account'] ?? '' ) );
+		$wrong_en = sprintf( $wrong_en, $names['en'] );
+		$wrong_ar = '' === $wrong_ar ? '' : sprintf( $wrong_ar, $names['ar'] );
 
 		/** A fixture account with its own display name, enrolled when asked, remembered for clean-up. */
 		$make = function ( string $role, bool $enrol, string $also = '' ) use ( $s, &$identities, &$accounts ): array {
@@ -254,9 +256,10 @@ run(
 			$check( 200 === $right['status'] && $right['status'] === $wrong['status'] && $right['location'] === $wrong['location'], "AC-7 [$lang] and has the wrong password's status, with no move to another page ({$wrong['status']}, {$right['status']})" );
 			$check( '' !== $expected && $expected === wp_strip_all_tags( t176_notice( $right['body'] ) ) && $plain( $right['body'] ) === $plain( $wrong['body'] ), "AC-7 [$lang] and the wrong password's page, word for word (\"" . wp_strip_all_tags( t176_notice( $right['body'] ) ) . '")' );
 			$check( $mid > $start && $mid - $start === $end - $mid, "AC-7 [$lang] and counts towards CoreX's lock as the wrong one does (" . ( $mid - $start ) . ', ' . ( $end - $mid ) . ')' );
-			if ( 'en' === $lang ) {
-				$check( str_contains( t176_notice( $right['body'] ), $link( 'My Account' ) ), 'AC-7 the door\'s own notice links to the My Account sign-in' );
-			}
+			$href = 1 === preg_match( '#<a href="([^"]+)">([^<]+)</a>#', t176_notice( $right['body'] ), $m ) ? $m[1] : '';
+			$check( '' !== $href && esc_url( $account( $lang ) ) === $href && $names[ $lang ] === $m[2], "AC-7 [$lang] the door's own notice links to My Account in the door's language ($href)" );
+			$landed = two_factor_http( 'GET', '' !== $href ? $href : home_url( '/' ) );
+			$check( '' !== $href && 200 === $landed['status'] && 1 === preg_match( '/<html[^>]*\slang="' . $lang . '/', $landed['body'] ) && str_contains( $landed['body'], 'name="woocommerce-login-nonce"' ), "AC-7 [$lang] and the link opens the $lang sign-in form ({$landed['status']})" );
 		}
 
 		return $ok;

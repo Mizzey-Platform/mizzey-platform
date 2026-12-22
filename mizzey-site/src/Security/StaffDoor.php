@@ -326,7 +326,8 @@ final class StaffDoor
             return $html;
         }
         if (in_array(self::$state, ['notice', 'wrong'], true)) {
-            return self::box(self::$state, trim((string) preg_replace('#<br\s*/?>\s*$#i', '', trim($html))));
+            // WordPress hands a single error over in a <p> of its own; the notice's words are a paragraph already.
+            return self::box(self::$state, (string) preg_replace('#^\s*<p>((?:(?!</?p\b).)*)</p>\s*$#is', '$1', $html));
         }
 
         return self::notice(self::$state, wp_strip_all_tags($html));
@@ -502,9 +503,19 @@ final class StaffDoor
         return StaffReset::staff($user);
     }
 
+    /**
+     * My Account in the language the door speaks. WPML's own current language is English at the Arabic door's address
+     * (see speak()), so the page and its address are asked for by language.
+     */
     private static function account(): string
     {
-        return function_exists('wc_get_page_permalink') ? (string) wc_get_page_permalink('myaccount') : '';
+        $page = function_exists('wc_get_page_id') ? (int) wc_get_page_id('myaccount') : 0;
+        if ($page <= 0) {
+            return '';
+        }
+        $language = str_starts_with((string) determine_locale(), 'ar') ? 'ar' : 'en';
+
+        return (string) apply_filters('wpml_permalink', (string) get_permalink((int) apply_filters('wpml_object_id', $page, 'page', true, $language)), $language);
     }
 
     /** The logo for the Indigo footer, as the footer block names it, or an empty string (the name stands in). */
