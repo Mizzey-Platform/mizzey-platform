@@ -133,7 +133,8 @@ should be easy to reach.
 2. **Given** the menu open, **When** they press Escape, choose outside it or change page, **Then** it closes, and
    Escape returns focus to the account control.
 3. **Given** Sign out in the menu, **Then** the customer is signed out as the hub's Sign out does (WooCommerce's
-   sign-out address with its nonce) and lands where that one lands.
+   sign-out address with its nonce) and lands on the home page in their language. The link never
+   carries the staff sign-in address, as WordPress's own would (specs/070 FR-001a).
 4. **Given** a signed-in customer, **When** they choose the Wishlist pill, the header's heart or the phone's Wishlist
    tab, **Then** their list opens inside My Account: the member card, the section pills with Wishlist current, the
    breadcrumbs on desktop and the inner title, with the list itself as the wishlist draws it.
@@ -322,7 +323,8 @@ Slices 2 to 5 need 1. Slice 7 needs 068 slice 5. Slice 8 needs 2 and 071 slices 
 - The account menu and the Wishlist inside My Account are the owner's rulings of 7 December 2026 on the account
   screens (ACCT-01, ACCT-08): ways into the contracted sections, not a new feature, and not charged. The menu reuses the
   drawn More list, so no design round is needed; the owner sees it before the merge.
-- Sign out from the menu lands where WooCommerce's sign-out lands today (the sign-in page), as the hub's Sign out does.
+- Sign out, from the menu or the hub, lands on the home page (22 December 2026): a customer who has just signed out is
+  not asked to sign in again. It was WooCommerce's default, the sign-in page.
 
 ### Open items
 

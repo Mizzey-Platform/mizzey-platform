@@ -82,6 +82,7 @@ require_once __DIR__ . '/src/Storefront/SearchSuggestions.php';
 require_once __DIR__ . '/src/Storefront/ContactLinks.php';
 require_once __DIR__ . '/src/Storefront/Promotions.php';
 require_once __DIR__ . '/src/Storefront/PromoStrip.php';
+require_once __DIR__ . '/src/Storefront/PictureTurn.php';
 require_once __DIR__ . '/src/Storefront/PromoPlaces.php';
 require_once __DIR__ . '/src/Storefront/TermContent.php';
 require_once __DIR__ . '/src/Storefront/Preview.php';
@@ -129,6 +130,7 @@ require_once __DIR__ . '/src/Security/CommentSurface.php';
 require_once __DIR__ . '/src/Security/TwoFactor.php';
 require_once __DIR__ . '/src/Security/TwoFactorIssuer.php';
 require_once __DIR__ . '/src/Security/StaffDoor.php';
+require_once __DIR__ . '/src/Security/PrivateDoor.php';
 require_once __DIR__ . '/src/Security/StaffChallenge.php';
 require_once __DIR__ . '/src/Security/StaffReset.php';
 require_once __DIR__ . '/src/Security/SignupCheck.php';
@@ -439,6 +441,7 @@ MizzeySite\Storefront\ContactLinks::register();
 
 // Promotional banners and each category's, brand's and collection's page content: specs/060-store-content.
 MizzeySite\Storefront\Promotions::register();
+MizzeySite\Storefront\PictureTurn::register();
 // Their strip and where it stands: specs/066, slice 7 (SSC-09).
 MizzeySite\Storefront\PromoPlaces::register();
 MizzeySite\Storefront\TermContent::register();
@@ -605,6 +608,8 @@ MizzeySite\Accounts\PhoneSignIn::register();
 MizzeySite\Accounts\RegistrationForm::register();
 MizzeySite\Accounts\PasswordRules::register();
 MizzeySite\Accounts\CompleteProfile::register();
+MizzeySite\Accounts\AccountAccess::register();
+MizzeySite\Security\PrivateDoor::register();
 MizzeySite\Accounts\DisplayName::register();
 // The drawn reset screens: one password field, the address on the confirmation, expired told from used (specs/068).
 MizzeySite\Accounts\PasswordResetForm::register();

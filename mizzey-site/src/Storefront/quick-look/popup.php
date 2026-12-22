@@ -30,8 +30,6 @@ trait QuickLookPopup
     {
         return [
             'close' => self::icon('close', 20),
-            'zz'    => function_exists('MizzeySite\Theme\Components\zz') ? \MizzeySite\Theme\Components\zz() : '',
-            'dots'  => function_exists('MizzeySite\Theme\Components\loader') ? \MizzeySite\Theme\Components\loader(['label' => '']) : '',
             'words' => [
                 'open'    => __('Quick look', 'mizzey-site'),
                 /* translators: %s: the product's name. The name of the control on a product's card, read aloud. */

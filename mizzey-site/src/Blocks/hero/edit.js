@@ -26,7 +26,7 @@
 	function SlideMedia( { imageId, focus } ) {
 		const media = useSelect( ( select ) => ( imageId ? select( 'core' ).getMedia( imageId, { context: 'view' } ) : null ), [ imageId ] );
 		const style = { '--mizzey-photo-focus': `${ Math.round( focus.x * 100 ) }% ${ Math.round( focus.y * 100 ) }%` };
-		return el( 'div', { className: 'mizzey-hero__media', style }, media && media.source_url ? el( 'img', { className: 'mizzey-hero__image', src: media.source_url, alt: '' } ) : null );
+		return el( 'div', { className: 'mizzey-hero__media', style }, media && media.source_url ? el( 'img', { className: `mizzey-hero__image${ media.mizzey_as_is ? ' mizzey-as-is' : '' }`, src: media.source_url, alt: '' } ) : null );
 	}
 
 	function Edit( { attributes, setAttributes } ) {

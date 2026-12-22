@@ -16,7 +16,8 @@ sends; KB is 1024 bytes):
 - **Product**: every page, plus the header and the mini cart's stylesheet, the gallery and buying area (slice 9) and
   the product card and rail its lower part carries (slice 10). The buying area's modules fetched only after a press
   (`zoom.js`, the zoom's gestures, on the first zoom; `motion.js`, the flight to the cart and the share popover's
-  place, on the first press) are not in the page's load. The van in the delivery box is slice 1's image, counted on
+  place, on the first press; `lens.js` with `lens.css`, the magnifier, as a mouse first moves over the photo) are not
+  in the page's load. The van in the delivery box is slice 1's image, counted on
   the home page.
 - **Listing** (slice 6): every page, plus the header and the mini cart's stylesheet, the category listing's stylesheet
   and script, and the product
@@ -300,7 +301,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
         template["scripts"] = template["scripts"] + [quick / "open.js"]
     # shared.js (21 Dec 2026) is both looks'; the overlay-motion.js it imports is the theme's, loaded by ui.js as any
     # overlay opens and counted in the phone feel's budget.
-    look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", quick / "shared.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
+    look = {"styles": [quick / "look.css", buy / "buy" / "style.css", buy / "buy" / "lens.css"], "scripts": [quick / "look.js", quick / "shared.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", buy / "buy" / "lens.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
     checkout = enqueued(THEME / "inc" / "checkout-page.php")
     popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
     pay = {"styles": [THEME / "assets" / "css" / "order-pay.css"], "scripts": [THEME / "assets" / "js" / "order-pay.js"], "images": []}

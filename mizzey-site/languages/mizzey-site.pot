@@ -2322,6 +2322,16 @@ msgid "Key features"
 msgstr ""
 
 #: mizzey-site/src/Storefront/ProductBuy.php
+msgid "Link not copied"
+msgstr ""
+
+#. translators: %s: the product's name. Said before the product's link when a customer shares it.
+#: mizzey-site/src/Storefront/ProductPage.php
+#, php-format
+msgid "Found this on Mizzey: %s"
+msgstr ""
+
+#: mizzey-site/src/Storefront/ProductBuy.php
 msgid "Link copied"
 msgstr ""
 
@@ -8779,4 +8789,23 @@ msgid "Turn on JavaScript in your browser to continue."
 #: mizzey-site/src/Security/EmailCap.php:56
 #: mizzey-site/src/Security/LimitSettings.php:46
 msgid "Please try again in a few minutes."
+msgstr ""
+
+#: mizzey-site/src/Security/PrivateDoor.php
+msgid "Your request is confirmed. We will email you when it is done."
+msgstr ""
+
+#: mizzey-site/src/Security/PrivateDoor.php
+msgid "This link has expired or was already used. Ask for a new one from your profile."
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "Has writing"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "This picture has words or a logo in it"
+msgstr ""
+
+#: mizzey-site/src/Storefront/PictureTurn.php
+msgid "Banner pictures turn round on the Arabic pages. Tick this so the words in the picture never read backwards."
 msgstr ""

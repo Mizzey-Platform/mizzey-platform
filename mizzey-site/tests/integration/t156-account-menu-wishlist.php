@@ -313,6 +313,8 @@ run(
             $menu   = t156_menu(t156_get($account, $customers['nameless'])['body']);
             $logout = (string) (end($menu['items'])['href'] ?? '');
             $check(str_contains($logout, '_wpnonce='), "{$lang} FR-013 Sign out carries WooCommerce's nonce ({$logout})");
+            // The staff sign-in page's address is private: no page of a customer carries it, as its link or in its sign-out.
+            $check(str_contains($logout, (string) wp_parse_url($account, PHP_URL_PATH)) && ! str_contains($logout, 'wp-login.php') && ! str_contains($logout, 'action=logout'), "{$lang} FR-013 Sign out is the store's own address, never the staff sign-in page's ({$logout})");
             $bare = remove_query_arg('_wpnonce', $logout);
             t156_get($bare, $customers['nameless'], '', false);
             $check(null !== t156_menu(t156_get($account, $customers['nameless'])['body']), "{$lang} FR-013 a sign-out address without the nonce does not sign out");
@@ -402,10 +404,23 @@ run(
             $plan['languages'][$lang] = ['home' => $home, 'account' => $account, 'orders' => $orders, 'place' => $place, 'store' => $store, 'words' => array_merge(array_slice($words, 1), [$signOut]), 'title' => 'Nour', 'email' => (string) get_userdata($customers['owner'])->user_email, 'moving' => $moving, 'mine' => $mine];
         }
 
-        // Sign out with the nonce, last: the session is ended and the account page asks to sign in again.
-        $menu   = t156_menu(t156_get($plan['languages']['en']['account'], $customers['nameless'])['body']);
-        $logout = t156_get((string) (end($menu['items'])['href'] ?? ''), $customers['nameless']);
-        $check(in_array($logout['code'], [301, 302, 303], true), 'FR-013 Sign out with the nonce signs out (' . $logout['code'] . ' ' . $logout['location'] . ')');
+        // Sign out with the nonce, last: the session is ended, on the home page in the page's language.
+        foreach (['en' => 'nameless', 'ar' => 'other'] as $lang => $who) {
+            $menu   = t156_menu(t156_get($plan['languages'][$lang]['account'], $customers[$who])['body']);
+            $logout = t156_get((string) (end($menu['items'])['href'] ?? ''), $customers[$who], '', false);
+            $check(302 === $logout['code'] && untrailingslashit($plan['languages'][$lang]['home']) === untrailingslashit($logout['location']), "{$lang} FR-013 Sign out with the nonce signs out and lands on the home page ({$logout['code']} {$logout['location']})");
+            $check(null === t156_menu(t156_get($plan['languages'][$lang]['home'], $customers[$who])['body']), "{$lang} FR-013 the session is ended");
+        }
+        // With sign-in protection on, CoreX writes the staff address into WordPress's sign-out link: a customer's never has it.
+        $door  = static fn ($url) => str_replace('wp-login.php', 't156-staff-door/', (string) $url);
+        $who   = get_current_user_id();
+        add_filter('logout_url', $door, 20);
+        wp_set_current_user($customers['owner']);
+        $theirs = wc_logout_url();
+        wp_set_current_user(0);
+        remove_filter('logout_url', $door, 20);
+        wp_set_current_user($who);
+        $check(! str_contains($theirs, 't156-staff-door') && str_contains($theirs, '_wpnonce='), 'FR-013 the private staff address is never in a customer\'s sign-out link');
 
         foreach (['chromium', 'webkit'] as $engine) {
             // A session of its own per engine: the run ends by signing out, which ends the session it used.

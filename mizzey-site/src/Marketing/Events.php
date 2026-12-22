@@ -80,14 +80,18 @@ final class Events
 
     /**
      * A search with one result is sent straight to that product by WooCommerce, so no results page is shown: the
-     * search is queued and pushed on the product page instead.
+     * search is queued and pushed on the product page instead. WooCommerce asks this of every product search, before it
+     * counts the results, so the count and the product are read here as it reads them next: a search that stays on its
+     * results page is pushed there alone (page()).
      *
      * @param mixed $redirect
      * @return mixed
      */
     public static function singleResult($redirect)
     {
-        if ($redirect && is_search()) {
+        $query   = $GLOBALS['wp_query'] ?? null;
+        $product = $redirect && is_search() && $query instanceof \WP_Query && 1 === absint($query->found_posts) ? wc_get_product($query->post) : null;
+        if ($product instanceof \WC_Product && $product->is_visible()) {
             self::queue(['event' => 'search', 'params' => ['search_term' => self::term((string) get_search_query(false)), 'results_count' => 1]]);
         }
 
