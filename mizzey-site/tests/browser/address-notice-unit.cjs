@@ -4,8 +4,8 @@
  *
  * - On a touch screen a tap does not hold it: the browser keeps :hover on what was tapped last, so hover counts only
  *   where the device hovers.
- * - With a mouse, hover holds it, and so does the focus; on a touch screen only a keyboard's focus does. If its life has
- *   ended while held, it leaves when the pointer or the focus goes.
+ * - With a mouse, hover holds it; the focus holds it only from the keyboard, with a mouse as on a touch screen. If its
+ *   life has ended while held, it leaves when the pointer or the focus goes.
  * - After a save it takes the focus, by a tap on Save or by the phone keyboard's Go alike without a ring, and its life
  *   starts once it is fully shown (C1-Motion-Moments 4.5: the card drops first).
  * - Every other notice (toast.js): a mouse and the focus hold its line and its life; after a tap it leaves on time.
@@ -127,7 +127,7 @@ ${ body }
 			await end( page );
 			await page.waitForTimeout( 100 );
 			assert.equal( await left( page ), 1, 'held by both' );
-			await page.evaluate( () => document.querySelector( '.mizzey-addresses__notice .mizzey-notice__close' ).focus() );
+			await page.evaluate( () => document.querySelector( '.mizzey-addresses__notice .mizzey-notice__close' ).focus( { focusVisible: true } ) );
 			await page.mouse.move( 700, 890 );
 			await page.waitForTimeout( 100 );
 			assert.equal( await left( page ), 1, 'the focus moved inside and still holds it' );
@@ -197,6 +197,21 @@ ${ body }
 					await close();
 				} );
 			}
+		}
+		for ( const lang of [ 'en', 'ar' ] ) {
+			await check( `1440 mouse ${ lang }: saved with a click, the pointer then away: the focus on it has no ring and does not hold it`, async () => {
+				const { page, close } = await open( false, lang, form );
+				await watch( page );
+				await page.locator( '[type="submit"]' ).click();
+				await page.mouse.move( 700, 890 );
+				await page.waitForFunction( () => window.times.went, null, { timeout: 5000 } ).catch( () => {} );
+				const times = await page.evaluate( () => window.times );
+				assert.deepEqual( times.focus, [ true, false ], 'the focus, and its ring' );
+				assert.ok( times.went, 'it left' );
+				const life = times.went - times.full;
+				assert.ok( life > LIFE - 100 && life < LIFE + 400, `shown for ${ Math.round( life ) } ms` );
+				await close();
+			} );
 		}
 		await check( '390 touch: saved with a keyboard (Tab to Save, Enter), the notice has the ring and stays while it has the focus', async () => {
 			const { page, close } = await open( true, 'en', form );

@@ -57,10 +57,10 @@
         const notice = life?.closest('.mizzey-addresses__notice');
         if (!notice) { return; }
         let ended = false;
-        // On a touch screen a tap leaves :hover and the focus behind, so only a keyboard's focus holds it there
-        // (components.css and account-addresses.css say the same).
+        // A save puts the focus on it by itself, and a tap leaves :hover behind: a keyboard's focus holds it, and a
+        // pointer only where the device hovers (components.css and account-addresses.css say the same).
         const leave = () => {
-            const held = matchMedia('(hover: hover)').matches ? ':hover, :focus-within' : ':focus-visible, :has(:focus-visible)';
+            const held = matchMedia('(hover: hover)').matches ? ':hover, :focus-visible, :has(:focus-visible)' : ':focus-visible, :has(:focus-visible)';
             if (!ended || notice.matches(held)) { return; }
             const had = notice.contains(document.activeElement);
             notice.remove();
