@@ -62,7 +62,7 @@ const parts = `<!doctype html><html><head><meta name="viewport" content="width=d
 <script type="importmap">{"imports":{"@wordpress/interactivity":"/wp.js"}}</script></head><body>
 <header class="mizzey-header"><button class="mizzey-header__language" id="language">Arabic</button> <a class="mizzey-header__help" id="help" href="/help/">Help</a> <a class="mizzey-header__account--named" id="named" href="/a/">Mona</a></header>
 <header class="mizzey-header mizzey-header--indigo"><div class="mizzey-header__bar" style="display:block"><button class="mizzey-header__language" id="on-indigo">Arabic</button></div></header>
-<p><button class="mizzey-button mizzey-button--primary" id="save">Save</button> <button class="mizzey-received__copy" id="copy">C</button></p>
+<p><button class="mizzey-button mizzey-button--primary" id="save">Save</button> <button class="mizzey-received__copy" id="copy">C</button> <a class="mizzey-chip" id="chip" href="/c/">Bags</a></p>
 <div class="mizzey-minicart" style="display:block;position:static;visibility:visible;opacity:1;transform:none"><button class="mizzey-stepper__button" id="more">+</button><button class="mizzey-stepper__button is-limit" id="limit">+</button></div>
 <div class="mizzey-card" id="card"><a href="/p/" id="product">Lamp</a></div>
 ${ TABBAR }
@@ -291,9 +291,14 @@ async function run() {
 				const full = await tab.evaluate( () => {
 					document.querySelector( '#two' ).click();
 					const seen = [ '#one', '#two' ].flatMap( ( id ) => { const s = getComputedStyle( document.querySelector( id ) ); return [ s.backgroundColor, s.color ]; } );
-					window.stop();
+					window.drawn = 0;
+					const count = () => { window.drawn++; requestAnimationFrame( count ); };
+					requestAnimationFrame( count );
+					addEventListener( 'beforeunload', () => sessionStorage.setItem( 'drawn', window.drawn ) );
 					return seen;
 				} );
+				await tab.waitForURL( '**/two/' );
+				ok( 'webkit' !== engine || await tab.evaluate( () => Number( sessionStorage.getItem( 'drawn' ) ) ) > 0, `${ where }: Safari draws the press before the next page starts to load` );
 				assert.deepEqual( full, [ 'rgba(0, 0, 0, 0)', 'rgb(38, 59, 115)', 'rgb(38, 59, 115)', 'rgb(255, 255, 255)' ], `${ where }: a full load moves the look at once` );
 				checks++;
 				await context.close();
@@ -328,10 +333,10 @@ async function run() {
 				return { rest, on, after: look() };
 			}, [ id, box ] );
 			const token = ( name ) => tab.evaluate( ( of ) => { const el = document.body.appendChild( document.createElement( 'i' ) ); el.style.backgroundColor = `var(${ of })`; const seen = getComputedStyle( el ).backgroundColor; el.remove(); return seen; }, name );
-			const [ indigo50, onBrand ] = [ await token( '--mizzey-color-indigo-50' ), await token( '--mizzey-color-neutral-on-brand-hover' ) ];
-			for ( const [ id, ground ] of [ [ '#language', indigo50 ], [ '#help', indigo50 ], [ '#named', indigo50 ], [ '#on-indigo', onBrand ] ] ) {
+			const [ indigo100, onBrand ] = [ await token( '--mizzey-color-indigo-100' ), await token( '--mizzey-color-neutral-on-brand-hover' ) ];
+			for ( const [ id, ground ] of [ [ '#language', indigo100 ], [ '#help', indigo100 ], [ '#named', indigo100 ], [ '#chip', indigo100 ], [ '#on-indigo', onBrand ] ] ) {
 				const seen = await tapped( id );
-				ok( seen.on.ground === ground && seen.rest.ground !== ground && seen.after.ground === seen.rest.ground, `${ where } ${ id }: the header's press ground ${ JSON.stringify( seen ) }` );
+				ok( seen.on.ground === ground && seen.rest.ground !== ground && seen.after.ground === seen.rest.ground, `${ where } ${ id }: the press ground ${ JSON.stringify( seen ) }` );
 				ok( ! ( still && seen.on.moved ), `${ where } ${ id }: moves nothing with reduced motion` );
 			}
 			for ( const [ id, box ] of [ [ '#save' ], [ '#copy' ], [ '#more' ], [ '#product', '#card' ] ] ) {

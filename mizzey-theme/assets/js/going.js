@@ -27,6 +27,8 @@ let asked = null;
 let up = true;
 let downAt = 0;
 const SHOWN = 160;
+/** Safari, and every browser on an iPhone: it stops drawing the page as soon as another starts to load. */
+const FREEZES = navigator.vendor.startsWith( 'Apple' );
 
 /**
  * The account's filled pill slides from the place it is on to the chosen one (account-hub.css). In a change in place
@@ -107,6 +109,19 @@ function stopped() {
 	setTimeout( line, 350 );
 }
 
+/** The press is drawn first and the page asked for after, one frame later; a newer press or Escape in between wins. */
+function follow( link ) {
+	let gone = false;
+	const go = () => {
+		if ( ! gone && held?.link === link ) {
+			gone = true;
+			location.assign( link.href );
+		}
+	};
+	requestAnimationFrame( () => requestAnimationFrame( go ) );
+	setTimeout( go, 100 ); // no frame comes while the page is hidden
+}
+
 /** A press that leads to another page: not a new tab, a file or a place on this page. A file the store
  * may refuse with a page of its own says its `type`, never `download`, which would save that page as the file. */
 function leading( event ) {
@@ -146,8 +161,13 @@ export function start( release ) {
 	// Last in the click's path, so whoever answers the press in place has said so.
 	addEventListener( 'click', ( event ) => {
 		if ( asked && ! event.defaultPrevented ) {
-			take( asked.link, true );
+			const { link } = asked;
+			take( link, true );
 			asked = null;
+			if ( FREEZES ) {
+				event.preventDefault();
+				follow( link );
+			}
 		}
 	} );
 	new MutationObserver( () => {

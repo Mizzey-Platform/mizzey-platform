@@ -10,15 +10,21 @@
 	transition: none;
 }
 
-/* The header's controls press on the ground they already have under a pointer, on White and on the indigo bar. */
+/* The header's controls press one step deeper than the ground a pointer gives them, so a press is told from a hover, also
+   with no motion; on the indigo bar on the ground they have there. */
 .mizzey-header :is(.mizzey-header__language, .mizzey-header__help, .mizzey-header__account--named) {
 	transition: scale var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out), background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
 }
 
 .mizzey-header :is(.mizzey-header__language, .mizzey-header__help, .mizzey-header__account--named, .mizzey-header__all:not([aria-expanded="true"])):is(:active, .is-pressed) {
-	background-color: var(--mizzey-color-indigo-50);
+	background-color: var(--mizzey-color-indigo-100);
 	opacity: 1;
 	transition: none;
+}
+
+/* A chip too, but for the filled ones, which keep their own ground and give a little. */
+.mizzey-chip:not(.mizzey-chip--chosen, .mizzey-chip--applied):is(:active, .is-pressed) {
+	background-color: var(--mizzey-color-indigo-100);
 }
 
 .mizzey-header--indigo .mizzey-header__bar :is(.mizzey-header__menu, .mizzey-button--icon, .mizzey-header__language, .mizzey-header__help, .mizzey-header__account--named):is(:active, .is-pressed) {
