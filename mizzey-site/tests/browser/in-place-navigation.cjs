@@ -185,7 +185,11 @@ async function open( browser, options = {}, init = null ) {
 	page.on( 'domcontentloaded', () => {
 		loads.count++;
 	} );
-	page.on( 'pageerror', ( error ) => check( false, 'no script error at ' + page.url() + ': ' + String( error.stack || error.message ).slice( 0, 1500 ) + ' scripts: ' + failedScripts.slice( -4 ).join( '; ' ) ) );
+	page.on( 'pageerror', ( error ) => {
+		// Not an error: WebKit's notice that a size change made while sizes were being told is told in the next frame.
+		if ( /^ResizeObserver loop/.test( error.message ) ) { return; }
+		check( false, 'no script error at ' + page.url() + ': ' + String( error.stack || error.message ).slice( 0, 1500 ) + ' scripts: ' + failedScripts.slice( -4 ).join( '; ' ) );
+	} );
 	await page.goto( plan.home, { waitUntil: 'load', timeout: 60000 } );
 	await page.waitForFunction( () => document.documentElement.dataset.navigationState === 'ready', null, { timeout: 15000 } ).catch( () => {} );
 	await page.evaluate( () => {
