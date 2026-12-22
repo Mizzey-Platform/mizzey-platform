@@ -268,8 +268,8 @@ run(
 		}
 
 		// ---- SC-006 a category, brand or collection page has a description (Lighthouse, spec 071) ------------
-		// Its own description where staff wrote one, else a sentence with its name and how many products it
-		// holds, in the visitor's language.
+		// Its own description where staff wrote one, else a sentence with its name, in the visitor's language. No
+		// count: a direct one leaves out the products of child categories (MetaDescription).
 		$cat = wp_insert_term( 't23 Lamps ' . wp_generate_password( 4, false ), 'product_cat' );
 		$own = wp_insert_term( 't23 Rugs ' . wp_generate_password( 4, false ), 'product_cat',
 			array( 'description' => 'Hand-woven rugs for every room.' ) );
@@ -296,16 +296,16 @@ run(
 				$s->note( "SC-006 category ({$kind}) description: '{$said[ $kind ]}'" );
 			}
 			$name     = get_term( (int) $cat['term_id'], 'product_cat' )->name;
-			$expected = sprintf( __( 'Shop %1$s at %2$s. Products: %3$s.', 'mizzey-site' ), $name, get_bloginfo( 'name' ), number_format_i18n( 0 ) );
+			$expected = sprintf( __( 'Shop %1$s at %2$s.', 'mizzey-site' ), $name, get_bloginfo( 'name' ) );
 			if ( $expected !== $said['derived'] || 'Hand-woven rugs for every room.' !== $said['own'] ) {
 				$s->note( 'FAIL SC-006: a category page without a description of its own emits none, or not its own' );
 				$ok = false;
 			}
 			switch_to_locale( 'ar' );
-			$arabic = __( 'Shop %1$s at %2$s. Products: %3$s.', 'mizzey-site' );
+			$arabic = __( 'Shop %1$s at %2$s.', 'mizzey-site' );
 			restore_previous_locale();
 			$s->note( "SC-006 the sentence in Arabic: '{$arabic}'" );
-			if ( 'Shop %1$s at %2$s. Products: %3$s.' === $arabic ) {
+			if ( 'Shop %1$s at %2$s.' === $arabic ) {
 				$s->note( 'FAIL SC-006: the derived description has no Arabic' );
 				$ok = false;
 			}
