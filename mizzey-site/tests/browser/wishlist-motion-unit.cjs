@@ -139,11 +139,12 @@ const PAGE = `<!doctype html><html lang="en"><head><style>${ CSS }</style></head
 			assert.match( flight.frames[ 0 ].transform, /translate\(0px, 0px\) scale\(1\)/, 'starts in place, over the picture' );
 			assert.ok( aim.x > 0 );
 			await page.waitForFunction( () => window.changed.length === 1, null, { timeout: 3000 } );
-			await page.waitForTimeout( 300 );
+			await page.waitForTimeout( await page.evaluate( () => window.changed[ 0 ].detail.landing ) + 300 );
 			const told = await page.evaluate( () => ( { changed: window.changed, left: document.querySelectorAll( '.mizzey-wishlist__flight' ).length } ) );
 			assert.equal( told.changed.length, 1, 'the count changes once' );
-			assert.ok( told.changed[ 0 ].at - pressed >= 590, 'the cart is told as the picture lands: ' + ( told.changed[ 0 ].at - pressed ) );
-			assert.ok( told.changed[ 0 ].at - pressed < 1500 );
+			const lands = told.changed[ 0 ].at + told.changed[ 0 ].detail.landing - pressed; // The header shows the count then.
+			assert.ok( lands >= 590, 'the count changes as the picture lands: ' + lands );
+			assert.ok( lands < 1500 );
 			assert.equal( told.left, 0, 'the copy is gone once it has landed' );
 			await page.close();
 		} );
@@ -164,7 +165,7 @@ const PAGE = `<!doctype html><html lang="en"><head><style>${ CSS }</style></head
 			assert.ok( go.at - pressed >= 690, 'the flight starts on the answer: ' + ( go.at - pressed ) );
 			assert.equal( go.delay + go.duration, 400, 'and lands 400 ms later' );
 			await page.waitForFunction( () => window.changed.length === 1, null, { timeout: 3000 } );
-			assert.ok( await page.evaluate( ( at ) => window.changed[ 0 ].at - at, go.at ) >= 390, 'the count changes as it lands' );
+			assert.ok( await page.evaluate( ( at ) => window.changed[ 0 ].at + window.changed[ 0 ].detail.landing - at, go.at ) >= 390, 'the count changes as it lands' );
 			await page.close();
 		} );
 		await check( 'C1-Motion-Moments 4.8 (21 Dec ruling): a refusal settles the picture back into the card with no flight, the count stays and the reason shows', async () => {
@@ -206,7 +207,7 @@ const PAGE = `<!doctype html><html lang="en"><head><style>${ CSS }</style></head
 			await page.waitForSelector( '.mizzey-wishlist__moved', { timeout: 3000 } );
 			const after = await page.evaluate( () => ( {
 				at: window.shown - window.flights[ 0 ].at,
-				told: window.changed[ 0 ] && window.shown - window.changed[ 0 ].at,
+				told: window.changed[ 0 ] && window.shown - window.changed[ 0 ].at - window.changed[ 0 ].detail.landing,
 				focus: document.activeElement.classList.contains( 'mizzey-wishlist__moved' ),
 				toasts: document.querySelectorAll( '.mizzey-card-toasts > *' ).length,
 			} ) );
