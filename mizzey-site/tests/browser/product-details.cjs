@@ -16,6 +16,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -29,8 +30,7 @@ const check = ( ok, what ) => {
 };
 setTimeout( () => {
 	checks.push( { ok: false, what: `the browser run timed out after: ${ step }` } );
-	console.log( JSON.stringify( { checks, shots } ) );
-	process.exit( 0 );
+	answer( { checks, shots } );
 }, 12 * 60000 ).unref();
 const TIMEOUT = 60000;
 const near = ( a, b, tolerance = 1 ) => typeof a === 'number' && Math.abs( a - b ) <= tolerance;
@@ -217,7 +217,7 @@ async function full( page, label, wide, rtl ) {
 ( async () => {
 	const playwright = loadPlaywright();
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { checks: [ { ok: false, what: 'Playwright was not found' } ], shots } ) );
+		answer( { checks: [ { ok: false, what: 'Playwright was not found' } ], shots } );
 		return;
 	}
 	const browser = await playwright.pw.chromium.launch( playwright.launch );
@@ -453,5 +453,5 @@ async function full( page, label, wide, rtl ) {
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks, shots } ) );
-} )();
+	answer( { checks, shots } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ], shots } ) );

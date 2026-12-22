@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadPlaywright } = require('./_theme-preview.cjs');
+const { answer, fail } = require( './_answer.cjs' );
 
 (async () => {
     const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -601,5 +602,5 @@ const { loadPlaywright } = require('./_theme-preview.cjs');
             results.push({ engine: fixture.engine, width: fixture.width, lang: fixture.lang, ...geometry, codeGeometry, boxGeometry });
         } finally { await context.close(); await browser.close(); }
     }
-    console.log(JSON.stringify({ test: 'account-profile', pass: true, artifacts, lanes: results }));
-})().catch((error) => { console.error(error.stack); process.exitCode = 1; });
+    answer({ test: 'account-profile', pass: true, artifacts, lanes: results });
+})().catch((error) => fail(error.stack));

@@ -16,6 +16,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -156,7 +157,7 @@ async function runIn( browserType, name, launch ) {
 ( async () => {
 	const playwright = loadPlaywright();
 	if ( ! playwright ) {
-		console.log( JSON.stringify( { error: 'Playwright was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' } ) );
+		answer( { error: 'Playwright was not found. Run `npx playwright install chromium`, or set PLAYWRIGHT_DIR.' } );
 		return;
 	}
 	for ( const [ name, launch ] of [ [ 'chromium', playwright.launch ], [ 'webkit', { headless: true } ] ] ) {
@@ -166,5 +167,5 @@ async function runIn( browserType, name, launch ) {
 			check( false, `the ${ name } run stopped: ${ e.message.split( '\n' )[ 0 ] }` );
 		}
 	}
-	console.log( JSON.stringify( { checks, shots } ) );
-} )();
+	answer( { checks, shots } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ], shots } ) );

@@ -15,6 +15,7 @@ const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const ENGINES = ( process.env.MIZZEY_ENGINES || 'chromium,webkit' ).split( ',' );
@@ -34,8 +35,7 @@ const check = ( ok, what ) => {
 process.on( 'unhandledRejection', () => {} );
 setTimeout( () => {
 	checks.push( { ok: false, what: `the browser run timed out after: ${ step }` } );
-	console.log( JSON.stringify( { checks } ) );
-	process.exit( 0 );
+	answer( { checks } );
 }, 90 * 60000 ).unref();
 
 /** A Playwright whose browser for this engine is installed. */
@@ -531,6 +531,5 @@ const parts = {
 			}
 		}
 	}
-	console.log( JSON.stringify( { checks } ) );
-	process.exit( 0 );
-} )();
+	answer( { checks } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ] } ) );

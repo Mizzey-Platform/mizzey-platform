@@ -25,6 +25,7 @@
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 const only = ( process.env.MIZZEY_PARTS || 'opening,box,price,sheets,toasts' ).split( ',' );
@@ -781,8 +782,7 @@ async function guarded( name, fn ) {
 		}
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks, measured } ) );
+	answer( { checks, measured } );
 } )().catch( ( error ) => {
-	console.log( JSON.stringify( { error: String( error && error.stack ? error.stack : error ), checks, measured } ) );
-	process.exit( 0 );
+	answer( { error: String( error && error.stack ? error.stack : error ), checks, measured } );
 } );

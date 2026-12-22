@@ -15,6 +15,7 @@ const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { answer } = require( './_answer.cjs' );
 
 process.on( 'unhandledRejection', () => {} );
 
@@ -202,7 +203,7 @@ const moreLook = ( page ) => page.evaluate( () => {
 ( async () => {
 	const found = playwright();
 	if ( ! found ) {
-		console.log( JSON.stringify( { skipped: engine + ' is not installed' } ) );
+		answer( { skipped: engine + ' is not installed' } );
 		return;
 	}
 	const { pw, launch } = found;
@@ -385,5 +386,5 @@ const moreLook = ( page ) => page.evaluate( () => {
 	} finally {
 		await browser.close();
 	}
-	console.log( JSON.stringify( { checks } ) );
-} )();
+	answer( { checks } );
+} )().catch( ( error ) => answer( { checks: [ ...checks, { ok: false, what: `the script stopped: ${ String( error && error.stack || error ).slice( 0, 1500 ) }` } ] } ) );
