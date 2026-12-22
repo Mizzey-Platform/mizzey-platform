@@ -133,6 +133,12 @@ run(
 
 		// ---- A real CoreX notification ---------------------------------------------------------------------------
 		SecurityAlerts::$sink = null;
+		// Only this scenario's two people are looked among: a test site holds staff accounts of runs that were cut off, and an
+		// alert goes to the 50 oldest at most.
+		$ours = static function ( \WP_User_Query $query ) use ( $owner, $manager ): void {
+			$query->set( 'include', array( $owner->ID, $manager->ID ) );
+		};
+		add_action( 'pre_get_users', $ours );
 		$works                = false;
 		update_option( SecurityAlerts::OPTION, array( 'administrator', 'shop_manager' ), false );
 		$sees                 = user_can( $manager->ID, \Corex\Access\CorexAbility::MANAGE_NOTIFICATIONS );
@@ -175,6 +181,7 @@ run(
 		$check( ( $sees || array() === $told ) && $sees === SecurityAlerts::send( 'burst', "{$tag} nobody", array( 'x' ), "{$tag}|nobody" ), 'with the email failing and nobody who can see a notification, nobody was told' );
 		$works = true;
 		delete_option( SecurityAlerts::OPTION );
+		remove_action( 'pre_get_users', $ours );
 
 		// ---- A lock, kept once -----------------------------------------------------------------------------------
 		$net     = "{$tag}_net";
