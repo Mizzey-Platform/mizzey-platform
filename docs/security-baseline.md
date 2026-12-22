@@ -14,7 +14,7 @@ This list grows as each part of the baseline lands. It does not claim the whole 
 | No generator mark | No WordPress, WooCommerce, CoreX or WPML version or product mark in pages or feeds | `Disclosure` | none | t39 |
 | XML-RPC refused | Every request to `xmlrpc.php`, `?rsd` included, answers 403; no pingback header or discovery link | `XmlRpc`, `Disclosure` | none | t39 |
 | No account discovery | Visitors cannot read the users API, resolve `?author=` numbers or read a users sitemap; editors keep the author list the block editor needs | `AccountDiscovery` | none | t39 |
-| Application passwords for administrators only | Customers and shop managers cannot create or use one; WooCommerce API keys are unaffected | `ApplicationPasswords` | none | t40 |
+| Application passwords for administrators, and for the stock feed's own account | Customers and shop managers cannot create or use one; the stock feed account's password opens the stock feed route and nothing more; WooCommerce API keys are unaffected | `ApplicationPasswords` | none | t40 |
 | One sign-in failure message | A wrong password and an unknown account read the same, on both sign-in pages and in both languages; CoreX's lockout keeps its own message, translated by Mizzey | `SignInMessages` | none | t40, t46 |
 | Password-recovery limit | After 3 requests for one account, or 10 from one address (an IPv6 address by its /64), in 15 minutes, further requests are refused and no email is sent | `RecoveryLimiter` | filter `mizzey_recovery_limits`: `account`, `address`, `window` (seconds) | t40 |
 | Comments only on products | Posts and pages take no comments; product reviews are as each product sets them; trackbacks and pingbacks are off | `CommentSurface` | none | t41 |

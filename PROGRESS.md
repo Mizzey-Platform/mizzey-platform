@@ -68,6 +68,8 @@ Live status. First action each session: read this, then continue from **Next**.
 3. Stage 4: the payment sandbox on staging, the courier proof, an SEO check on staging (spec 038 is built; the Google
    and Bing codes are entered at go-live), and analytics last.
 4. The full regression across the four stages.
+5. At go-live: set the store's stock source to its own stock (a new site starts on the ERP source, which nothing reads yet),
+   the trusted proxy ranges, the request limits' baseline, and the search engine codes.
 
 ## Next (3 December 2026): history
 
