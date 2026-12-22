@@ -60,7 +60,7 @@ The rows this work must keep whole. None of them asks for the warning or the cre
 |---|---|---|
 | F-1 | `mizzey-site/src` and `mizzey-theme` | No `Content-Security-Policy` header is sent by our code, so an inline script needs no nonce or hash today. `Security\Disclosure` (specs/007) removes every generator mark; nothing may bring a version or a product name back |
 | F-2 | `mizzey-theme/inc/performance.php` (`script()`), `Marketing\TagManager` (`consent-default.js`), `I18n\LanguagePreference::cachedPageScript` (`language-cache.js`) | The house pattern for a tiny script: a file under `assets/`, read by PHP, a placeholder replaced, printed with `wp_print_inline_script_tag` and an `id`. No request, no handle, no dependency |
-| F-3 | `tools/tests/test_byte_budgets.py` | Site scripts printed on every page are listed in the "every page" set and counted gzip-compressed as shipped. With the runtime as recorded, the room left on 22 December is 471 bytes on the product page, 536 on home, 667 on term pages and 1,058 on listing and search |
+| F-3 | `tools/tests/test_byte_budgets.py` | Site scripts printed on every page are listed in the "every page" set and counted gzip-compressed as shipped; a script module imported after the page's load event (the phone's feel, the terms popup) is on a budget of its own and in no page's load. With the runtime as recorded (16,070 B), the script room left on this branch on 22 December, the import line in `ui.js` included, is 52 bytes on home, 123 on the product page and 234 on term pages: too little for the warning printed inline, which is why it is a module (DT-1) |
 | F-4 | `mizzey-theme/assets/css/tokens.css` | `--mizzey-color-brand-royal-indigo: #263B73` and `--mizzey-color-brand-persimmon: #FF6A4A` |
 | F-5 | `mizzey-site/src/SecondRelease/ReleaseSwitch.php`, `Emails\Transport`, `Seo\SearchSettings`, `Marketing\TagManager` | There is no single Mizzey settings screen. Each store setting is its own page under WordPress's Settings menu. The two that only the Administrator opens (`manage_options`) are Second release and Email delivery; `ReleaseSwitch` is the model: Settings API, `register_setting` with a sanitise callback, off by default |
 | F-6 | `mizzey-site/src/Roles/` | No Mizzey role is granted `manage_options`. Shop manager, Marketing and the Stock feed role cannot open a `manage_options` page |
@@ -154,12 +154,15 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
 **The warning (slice 1)**
 
 - **FR-001 Where it prints.** `MizzeySite\Security\ConsoleNotice` registers one script module,
-  `mizzey-site/console`, on `wp_enqueue_scripts`, and never enqueues it. The theme names it as a dynamic import of
-  `mizzey-theme/ui`, its every-page module, so it is in the import map of every page the theme renders (the
+  `mizzey-site/console`, on `init` at priority 9 and never in wp-admin, and never enqueues it. The theme, on `init`
+  at priority 10, names it as a dynamic import of `mizzey-theme/ui`, its every-page module, only when it is
+  registered: WordPress drops an enqueued module that has any unregistered dependency, so with the plugin off or
+  older `ui.js` must still load. It is in the import map of every page the theme renders (the
   storefront, cart, checkout and My Account) and loaded with none of them; `ui.js` imports it in a timer after the
   page's load event, with the phone's feel. Its words are the module's data (`script_module_data_mizzey-site/console`),
-  which WordPress prints as a JSON tag, `id="wp-script-module-data-mizzey-site/console"`. Nothing is registered or
-  printed in wp-admin, on `login_footer`, in REST, feeds or emails (AC-5). The warning prints a moment after the page
+  which WordPress prints as a JSON tag, `id="wp-script-module-data-mizzey-site/console"`. Nothing is registered in
+  wp-admin. Other requests register the module but never enqueue it or print its data, so nothing reaches
+  `login_footer`, REST answers, feeds or emails (AC-5). The warning prints a moment after the page
   has loaded (22 December 2026: printed inline, it put the home, product and term pages over their D-21 budgets).
 - **FR-002 The script.** The source is `mizzey-site/assets/console-warning.js`, a module with no import and no
   export. It reads the three values (headline, sentence, and the credit line or an empty string) from its own data
@@ -185,7 +188,8 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
   is in no page's script list of `tools/tests/test_byte_budgets.py` but on its own "console warning" budget, as the
   other modules fetched after the page are, and no page's budget number is changed. The data tag with the Arabic
   strings and no credit is at most 1,024 bytes (AC-1).
-- **FR-008 No switch.** The warning has no setting. It is printed on every store that runs this plugin.
+- **FR-008 No switch.** The warning has no setting. It is printed on every store that runs this plugin with the
+  Mizzey theme: the theme's `ui.js` imports it, so under another theme nothing prints.
 
 **The credit (slice 2)**
 
@@ -230,7 +234,7 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
 
 | Change | Hook or mechanism | Ours or theirs |
 |---|---|---|
-| The console script | `wp_enqueue_scripts` (register the module), `script_module_data_mizzey-site/console` (its words); the theme's `mizzey-theme/ui` names it as a dynamic import | WordPress's script modules, our callbacks |
+| The console script | `init` at priority 9 (register the module, front end only), `script_module_data_mizzey-site/console` (its words); the theme's `mizzey-theme/ui` names it as a dynamic import when it is registered | WordPress's script modules, our callbacks |
 | The setting's page | `admin_menu` with `add_options_page`, `admin_init` with `register_setting` | WordPress's Settings API |
 | `/humans.txt` | `parse_request` (action), early, exact path match, then the answer and exit | WordPress's hook, our callback |
 | Dropping stored pages on save | None added: `PageCachePurge` on a saved option | Existing |
@@ -253,7 +257,7 @@ DT so these are not read as entries of `DECISIONS.md`.
 | DT-4 | The colours are constants checked against the theme tokens by a test, not read from the page's styles | Reading a custom property at run time costs bytes and touches layout. The test keeps the two in step |
 | DT-5 | The warning has no setting and is always on | It is a safety notice. A switch is one more thing to get wrong and nobody gains from turning it off |
 | DT-6 | No silence for automated browsers | It only uses `console.log`, which no check treats as a failure, and silence would stop the browser check from seeing it |
-| DT-7 | It fits inside today's byte budgets; no budget is raised | The budgets are the owner's numbers (D-21). The product page has 471 bytes left and the script is capped at 320. If the built script cannot meet the cap, the slice stops and reports |
+| DT-7 | No page's budget is raised; the module is on its own "console warning" budget | The budgets are the owner's numbers (D-21). Imported after the load event, the module is in no page's load (DT-1); only the import line in `ui.js` counts on every page. The file is capped at 512 bytes and 320 gzip-compressed (FR-007); if the built script cannot meet the cap, the slice stops and reports |
 | DT-8 | One new page under Settings, "Site credit", for Administrators only | There is no single Mizzey settings screen (F-5); store settings are pages under Settings, and the two launch switches the Administrator alone holds sit there. `manage_options` is held by no other Mizzey role (F-6) |
 | DT-9 | One option with three fields, and the Administrator types the whole credit line | "One setting" for whoever uses it, one read for the code. A free line keeps every word of the credit out of the code and the language files |
 | DT-10 | The text is required for the credit to be live; the link is optional | A link with no words is not a credit. A name with no link is |
@@ -376,7 +380,9 @@ stay green.
   list like any other unknown address.
 - On a document that stays open across a language change made in place, the warning already printed stays in the
   first language. A full load prints the new one.
-- The 150 bytes or so left in the product page's script budget are for the next slice that touches it to manage.
+- The script room left on home, the product page and term pages is small (F-3: 52, 123 and 234 bytes with the
+  runtime as recorded); the next slice that adds script to them manages it. The module itself counts in none of them.
+- Under another theme, or a theme that does not import the module, the warning does not print (FR-008).
 
 ## Assumptions
 

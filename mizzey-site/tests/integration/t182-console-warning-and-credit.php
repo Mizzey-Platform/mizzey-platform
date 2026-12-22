@@ -4,8 +4,9 @@
  *
  * Part A (slice 1, the warning): the home page, a product page, the cart and My Account carry exactly one data tag
  * of the `mizzey-site/console` script module, in each language with that language's strings, and name the module in
- * their import map without loading it (ui.js imports it after the load event); a wp-admin screen and wp-login.php
- * carry none; no page gained a script file or a generator mark.
+ * their import map without loading it (ui.js imports it after the load event), and that address serves the module
+ * as JavaScript; a wp-admin screen and wp-login.php carry no data tag and neither name nor load the module; no page
+ * gained a script file or a generator mark.
  *
  * Part B (slice 2, the credit): on a fresh site /humans.txt is 404 and the script holds an empty credit; an
  * Administrator saving the setting on with a made-up line makes /humans.txt answer 200 in plain text with noindex and
@@ -123,6 +124,7 @@ $t182_part_a = static function ( Scenario $s ): bool {
 		'en' => array( 'Stop!', 'This is a browser feature for developers.' ),
 		'ar' => array( 'توقّف!', 'هذه أداة في المتصفح مخصّصة للمطوّرين.' ),
 	);
+	$served = array();
 	foreach ( $pages as $name => $urls ) {
 		foreach ( array( 'en' => $urls[0], 'ar' => $urls[1] ) as $lang => $address ) {
 			$page    = t182_get( $address );
@@ -131,7 +133,17 @@ $t182_part_a = static function ( Scenario $s ): bool {
 			$check( 1 === count( $scripts ), "FR-001 {$name} ({$lang}) carries exactly one console script (" . count( $scripts ) . ')' );
 			$data = $scripts[0] ?? null;
 			$check( is_array( $data ) && $words[ $lang ][0] === $data[0] && str_starts_with( (string) $data[1], $words[ $lang ][1] ), "AC-2 {$name} ({$lang}) holds that language's headline and sentence (" . wp_json_encode( $data, JSON_UNESCAPED_UNICODE ) . ')' );
-			$check( 1 === preg_match( '/<script[^>]*type=["\']importmap["\'][^>]*>[^<]*"mizzey-site(?:\\\\)?\/console":"[^"]*console-warning\.js/', $page['body'] ), "FR-001 {$name} ({$lang}) names the module in its import map" );
+			$mapped = 1 === preg_match( '/<script[^>]*type=["\']importmap["\'][^>]*>[^<]*"mizzey-site(?:\\\\)?\/console":"([^"]*console-warning\.js[^"]*)"/', $page['body'], $map );
+			$check( $mapped, "FR-001 {$name} ({$lang}) names the module in its import map" );
+			if ( $mapped && ! isset( $served[ $map[1] ] ) ) {
+				// The address the browser imports, once per address: the module itself, as JavaScript.
+				$url               = str_replace( '\\/', '/', html_entity_decode( $map[1], ENT_QUOTES ) );
+				$file              = t182_get( $url );
+				$served[ $map[1] ] = true;
+				$check( 200 === $file['status'], "FR-001 the import map's address of the module answers 200 ({$file['status']}, {$url})" );
+				$check( 1 === preg_match( '#^(?:text|application)/javascript\b#i', $file['type'] ), "FR-001 it is served as JavaScript ({$file['type']})" );
+				$check( str_contains( $file['body'], 'wp-script-module-data-mizzey-site/console' ), 'FR-001 it is the console module, reading its own data tag' );
+			}
 			$check( 0 === preg_match( '/<(?:script|link)\b[^>]*console-warning\.js/', $page['body'] ), "AC-1 {$name} ({$lang}) loads no console script with the page" );
 			$check( 0 === preg_match( '/<meta[^>]+name=["\']generator["\']/i', $page['body'] ), "AC-5 {$name} ({$lang}) carries no generator mark at all" );
 		}
@@ -141,9 +153,11 @@ $t182_part_a = static function ( Scenario $s ): bool {
 	$admin = two_factor_http( 'GET', admin_url( 'index.php' ), array(), $cookies );
 	$check( 200 === $admin['status'], 'setup: the dashboard answered 200 to the Administrator (' . $admin['status'] . ')' );
 	$check( array() === t182_scripts( $admin['body'] ), 'AC-5 a wp-admin screen carries no console script' );
+	$check( ! str_contains( $admin['body'], 'console-warning.js' ) && ! str_contains( $admin['body'], 'mizzey-site/console' ) && ! str_contains( $admin['body'], 'mizzey-site\\/console' ), 'AC-5 a wp-admin screen neither names nor loads the console module' );
 	$login = two_factor_http( 'GET', wp_login_url() );
 	$check( 200 === $login['status'], 'setup: wp-login.php answered 200 (' . $login['status'] . ')' );
 	$check( array() === t182_scripts( $login['body'] ), 'AC-5 wp-login.php carries no console script' );
+	$check( ! str_contains( $login['body'], 'console-warning.js' ) && ! str_contains( $login['body'], 'mizzey-site/console' ) && ! str_contains( $login['body'], 'mizzey-site\\/console' ), 'AC-5 wp-login.php neither names nor loads the console module' );
 	return $ok;
 };
 

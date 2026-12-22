@@ -20,8 +20,8 @@ defined('ABSPATH') || exit;
  * budget (D-21). Its words, in the page's language only, are the module's data: WordPress prints them as a JSON data
  * tag for a module the page can load, escaped so no value can end the tag.
  *
- * Nothing is registered in wp-admin or on WordPress's sign-in screen: neither fires `wp_enqueue_scripts`, and both
- * callbacks refuse an admin request as well.
+ * Nothing is registered in wp-admin, and both callbacks refuse an admin request. WordPress's sign-in screen loads
+ * neither ui.js nor anything that names the module, so neither the module nor its data reaches it.
  *
  * See specs/085-console-warning-and-credit.
  */
@@ -33,11 +33,12 @@ final class ConsoleNotice
 
     public static function register(): void
     {
-        add_action('wp_enqueue_scripts', [self::class, 'module']);
+        // On init before the theme's priority 10, so the theme names it as a dependency of ui.js only when it is here.
+        add_action('init', [self::class, 'module'], 9);
         add_filter('script_module_data_' . self::MODULE, [self::class, 'data']);
     }
 
-    /** Registered, never enqueued: the theme names it as a dynamic import of ui.js. */
+    /** Registered on the front end, never enqueued: the theme names it as a dynamic import of ui.js. */
     public static function module(): void
     {
         if (is_admin() || ! function_exists('wp_register_script_module')) {

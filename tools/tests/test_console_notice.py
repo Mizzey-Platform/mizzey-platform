@@ -58,7 +58,8 @@ function wp_get_inline_script_tag($js, $attrs = []) { $a = ''; foreach ($attrs a
 function wp_print_inline_script_tag($js, $attrs = []) { echo wp_get_inline_script_tag($js, $attrs); }
 foreach ($args['require'] ?? ['Security/SiteCredit.php', 'Security/ConsoleNotice.php'] as $file) { require $argv[1] . '/' . $file; }
 \MizzeySite\Security\ConsoleNotice::register();
-foreach ($GLOBALS['hooks']['wp_enqueue_scripts'] ?? [] as $cbs) { foreach ($cbs as $cb) { $cb(); } }
+$init = $GLOBALS['hooks']['init'] ?? []; ksort($init);
+foreach ($init as $cbs) { foreach ($cbs as $cb) { $cb(); } }
 ob_start();
 // WP_Script_Modules::print_script_module_data(), for each module the page can load: the filter, then the tag.
 foreach (array_keys($GLOBALS['modules']) as $id) {
@@ -68,7 +69,7 @@ foreach (array_keys($GLOBALS['modules']) as $id) {
     }
 }
 $out = ob_get_clean();
-echo json_encode(['out' => $out, 'hooks' => array_keys($GLOBALS['hooks']), 'modules' => $GLOBALS['modules']]);
+echo json_encode(['out' => $out, 'hooks' => array_keys($GLOBALS['hooks']), 'init' => array_keys($GLOBALS['hooks']['init'] ?? []), 'modules' => $GLOBALS['modules']]);
 """
 
 # Runs the module in a fresh context, with its data tag as the page holds it. setTimeout runs at once so the calls are seen.
@@ -160,7 +161,10 @@ class TheWarningIsGivenInThePagesLanguage(unittest.TestCase):
         self.assertTrue(src.endswith("/mizzey-site/assets/console-warning.js"), src)
         self.assertEqual([], deps, "the module imports nothing")
         self.assertTrue(version, "versioned by the file's time")
-        self.assertEqual(sorted(["wp_enqueue_scripts", "script_module_data_" + MODULE]), sorted(result["hooks"]))
+        self.assertEqual(sorted(["init", "script_module_data_" + MODULE]), sorted(result["hooks"]))
+        # On init before the theme's own registrations (priority 10), so the theme can see it is there.
+        self.assertEqual(1, len(result["init"]))
+        self.assertLess(result["init"][0], 10)
         self.assertNotIn("wp_footer", result["hooks"], "nothing is printed inline any more")
         admin = run(locale="en", admin=True)
         self.assertEqual("", admin["out"])
@@ -168,7 +172,10 @@ class TheWarningIsGivenInThePagesLanguage(unittest.TestCase):
 
     def test_fr001_the_theme_imports_the_module_after_the_page_has_loaded(self) -> None:
         # Named in the import map as a dynamic dependency of the theme's every-page module, so never loaded with it.
-        self.assertIn("['id' => 'mizzey-site/console', 'import' => 'dynamic']", FUNCTIONS.read_text(encoding="utf-8"))
+        # Named only when the plugin has registered it: WordPress drops an enqueued module with an unregistered
+        # dependency, so naming it always would lose ui.js with the plugin off (see the core class test below).
+        theme = FUNCTIONS.read_text(encoding="utf-8")
+        self.assertRegex(theme, r"if \(null !== wp_script_modules\(\)->get_registered\('mizzey-site/console'\)\) \{\s*\$ui\[\] = \['id' => 'mizzey-site/console', 'import' => 'dynamic'\];")
         ui = UI.read_text(encoding="utf-8")
         # Imported in loadFeel, which ui.js runs only after the load event (setTimeout after 'load').
         feel = re.search(r"function loadFeel\(\) \{(.*?)\n\}", ui, flags=re.S)
@@ -275,6 +282,91 @@ class TheScriptNeverThrows(unittest.TestCase):
                 result = node(data, "ok")
                 self.assertIsNone(result["error"])
                 self.assertEqual([], result["calls"])
+
+
+# The theme's init callback that registers ui.js, run on WordPress's own script modules class, then the page's three
+# prints. The plugin's module is registered first (as on init priority 9) or not at all (plugin off or older).
+CORE = r"""
+$wp = $argv[1]; $with = '1' === $argv[3];
+define('ABSPATH', $wp . '/');
+function __($t, $d = null) { return $t; }
+function _doing_it_wrong($f, $m, $v) { echo "DOING_IT_WRONG: $m\n"; }
+function wp_get_list_item_separator() { return ', '; }
+function apply_filters($h, $v) { return $v; }
+function esc_url($u) { return $u; }
+function esc_attr($u) { return $u; }
+function add_query_arg($k, $v, $u) { return $u . '?' . $k . '=' . $v; }
+function get_bloginfo($k) { return '7.2'; }
+function wp_json_encode($d, $f = 0) { return json_encode($d, $f); }
+function wp_print_script_tag($a) { echo '<script ' . json_encode($a) . "></script>\n"; }
+function wp_print_inline_script_tag($js, $a = []) { echo '<script ' . json_encode($a) . '>' . $js . "</script>\n"; }
+function wp_array_slice_assoc($a, $k) { return array_intersect_key($a, array_flip($k)); }
+function wp_list_pluck($l, $f) { return array_map(fn($i) => $i[$f], $l); }
+function is_utf8_charset() { return true; }
+function get_theme_file_path($f) { return __FILE__ . '/missing/' . $f; }
+function get_theme_file_uri($f) { return 'https://example.com/' . $f; }
+function wp_script_modules() { static $m = null; return $m ??= new WP_Script_Modules(); }
+function wp_register_script_module($id, $src, $deps = [], $version = false) { wp_script_modules()->register($id, $src, $deps, $version); }
+require $wp . '/wp-includes/class-wp-script-modules.php';
+wp_script_modules()->register('@wordpress/interactivity', 'https://example.com/interactivity.js');
+if ($with) { wp_register_script_module('mizzey-site/console', 'https://example.com/console-warning.js', [], '1'); }
+$init = eval('return ' . file_get_contents($argv[2]) . ';');
+$init();
+wp_script_modules()->enqueue('mizzey-theme/ui');
+wp_script_modules()->print_import_map();
+wp_script_modules()->print_script_module_preloads();
+wp_script_modules()->print_enqueued_script_modules();
+"""
+
+
+def core_class() -> Path | None:
+    """WordPress's script modules class in the local install the worktree sits beside, if there is one."""
+    for parent in ROOT.parents:
+        path = parent / "app" / "wp" / "wp-includes" / "class-wp-script-modules.php"
+        if path.is_file():
+            return path.parents[1]
+    return None
+
+
+def theme_page(with_plugin: bool, tmp: Path) -> str:
+    php = shutil.which("php")
+    wp = core_class()
+    if php is None or wp is None:
+        raise unittest.SkipTest("php or the local WordPress install is not here")
+    theme = FUNCTIONS.read_text(encoding="utf-8")
+    callbacks = re.findall(r"add_action\(\s*'init',\s*(static function \(\): void \{.*?\n    \})\s*\);", theme, flags=re.S)
+    found = [c for c in callbacks if "'mizzey-theme/ui'" in c]
+    if len(found) != 1:
+        raise AssertionError("the theme's init callback that registers mizzey-theme/ui was not found")
+    tmp.write_text(found[0], encoding="utf-8")
+    done = subprocess.run([php, "-r", CORE, str(wp), str(tmp), "1" if with_plugin else "0"], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if done.returncode != 0:
+        raise AssertionError(done.stdout + done.stderr)
+    return done.stdout
+
+
+class TheThemeNeverLosesItsScript(unittest.TestCase):
+    def setUp(self) -> None:
+        import tempfile
+
+        handle = tempfile.NamedTemporaryFile(suffix=".php", delete=False)
+        handle.close()
+        self.tmp = Path(handle.name)
+        self.addCleanup(self.tmp.unlink)
+
+    def test_fr001_without_the_plugins_module_ui_js_is_still_printed(self) -> None:
+        page = theme_page(False, self.tmp)
+        self.assertNotIn("DOING_IT_WRONG", page)
+        self.assertIn('"id":"mizzey-theme\\/ui-js-module"', page, "ui.js is printed")
+        self.assertNotIn("mizzey-site/console", page)
+
+    def test_fr001_with_the_plugins_module_ui_js_is_printed_and_the_module_only_mapped(self) -> None:
+        page = theme_page(True, self.tmp)
+        self.assertNotIn("DOING_IT_WRONG", page)
+        self.assertIn('"id":"mizzey-theme\\/ui-js-module"', page, "ui.js is printed")
+        self.assertIn('"mizzey-site/console":"https://example.com/console-warning.js?ver=1"', page)
+        # Only in the import map: never preloaded and never loaded with the page.
+        self.assertEqual(1, page.count("console-warning.js"))
 
 
 if __name__ == "__main__":

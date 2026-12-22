@@ -137,8 +137,8 @@ BUDGETS = {
     # runtime as found locally (17,342 B), each rounded up to a whole KB with one more for the styles.
     "pay page": {"styles": 3 * KB, "scripts": 20 * KB, "images": 0},
     # specs/085: the console warning, a script module ui.js imports after the page's load event, in no page's load.
-    # Measured 22 December 2026 at 314 B (as shipped) plus the runtime as recorded (16,384 B) or as found locally
-    # (17,656 B), rounded up to a whole KB.
+    # Measured 22 December 2026 at 314 B gzip-compressed (as shipped) plus the runtime as recorded (16,070 B) or as
+    # found locally (17,342 B), rounded up to a whole KB.
     "console warning": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
