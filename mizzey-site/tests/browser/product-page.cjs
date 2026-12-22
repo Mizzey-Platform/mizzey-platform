@@ -390,7 +390,9 @@ async function heldAdd( page, selector, where, hold = 1200 ) {
 			const url = encodeURIComponent( plan.urls.simple );
 			check( share && share.copy && share.links.some( ( l ) => l.startsWith( 'https://wa.me/' ) ) && share.links.some( ( l ) => l.includes( 'facebook.com' ) && l.includes( url ) ) && share.links.some( ( l ) => l.includes( 'x.com' ) ) && share.links.some( ( l ) => l.startsWith( 'mailto:' ) ), `PDP-21 [en 1440] Share opens Copy link and the WhatsApp, Facebook, X and email addresses (${ JSON.stringify( share ) })` );
 			const words = share ? encodeURIComponent( share.text ) : '-';
-			check( share && share.text.replace( /[\u200e\u200f]/g, '' ) === 'Found this on Mizzey: ' + share.name && share.links.some( ( l ) => l.startsWith( 'https://wa.me/' ) && l.includes( words + '%0A' + url ) ) && share.links.some( ( l ) => l.includes( 'x.com' ) && l.includes( words ) ) && share.links.some( ( l ) => l.startsWith( 'mailto:' ) && l.includes( 'subject=' + words ) ), `PDP-21 [en 1440] WhatsApp, X, email and the copied text say where the product was found, before the link (${ JSON.stringify( share ) })` );
+			// The letter says the whole name; its subject the first 49 characters of one longer than 50.
+			const subject = share && ( share.name.length > 50 ? share.text.replace( share.name, share.name.slice( 0, 49 ) + '…' ) : share.text );
+			check( share && share.text.replace( /[\u200e\u200f]/g, '' ) === 'Found this on Mizzey: ' + share.name && share.links.some( ( l ) => l.startsWith( 'https://wa.me/' ) && l.includes( words + '%0A' + url ) ) && share.links.some( ( l ) => l.includes( 'x.com' ) && l.includes( words ) ) && share.links.some( ( l ) => l.startsWith( 'mailto:' ) && l.includes( 'body=' + words + '%0D%0A' ) && new URL( l ).searchParams.get( 'subject' ) === subject ), `PDP-21 [en 1440] WhatsApp, X, email and the copied text say where the product was found, before the link (${ JSON.stringify( share ) })` );
 			await shot( page, 'en-1440-share' );
 			await page.keyboard.press( 'Escape' );
 			await page.waitForTimeout( 300 );
