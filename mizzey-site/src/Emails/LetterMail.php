@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Emails;
 
 use MizzeySite\I18n\LanguagePreference;
+use MizzeySite\Security\PrivateDoor;
 use MizzeySite\Signups\Welcome;
 
 defined('ABSPATH') || exit;
@@ -132,7 +133,8 @@ final class LetterMail
     }
 
     /**
-     * WordPress's own reset email (wp-login.php): its link, key and expiry, in the drawn body.
+     * WordPress's own reset email: its key and expiry, in the drawn body. Only a member of staff is sent to wp-login.php
+     * (PrivateDoor); a customer's link is My Account's.
      *
      * @param array<string, mixed> $email
      * @return array<string, mixed>
@@ -141,7 +143,7 @@ final class LetterMail
     {
         $url = self::coreLink((string) ($email['message'] ?? ''));
 
-        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'reset', ['url' => $url, 'first_name' => self::firstName($user->ID)], $user->ID, false) : $email;
+        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'reset', ['url' => PrivateDoor::letterLink($url, $user, self::language($user->ID)), 'first_name' => self::firstName($user->ID)], $user->ID, false) : $email;
     }
 
     /**
@@ -154,7 +156,7 @@ final class LetterMail
     {
         $url = self::coreLink((string) ($email['message'] ?? ''));
 
-        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'set-password', ['url' => $url, 'first_name' => self::firstName($user->ID)], $user->ID, true) : $email;
+        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'set-password', ['url' => PrivateDoor::letterLink($url, $user, self::language($user->ID)), 'first_name' => self::firstName($user->ID)], $user->ID, true) : $email;
     }
 
     /**
@@ -187,7 +189,7 @@ final class LetterMail
     }
 
     /**
-     * Confirm a privacy request (export or erasure), with WordPress's own confirmation link.
+     * Confirm a privacy request (export or erasure), with WordPress's own key; a customer confirms on My Account.
      *
      * @param array<string, mixed> $data
      */
@@ -204,7 +206,13 @@ final class LetterMail
             default                => '',
         };
 
-        return $kind === '' ? $content : self::body($kind, ['url' => $url], self::requestLanguage($request));
+        if ($kind === '') {
+            return $content;
+        }
+        $language = self::requestLanguage($request);
+        $reader   = get_user_by('email', (string) $request->email);
+
+        return self::body($kind, ['url' => PrivateDoor::letterLink($url, $reader instanceof \WP_User ? $reader : null, $language)], $language);
     }
 
     /**

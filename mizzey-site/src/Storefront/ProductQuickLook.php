@@ -156,6 +156,9 @@ final class ProductQuickLook
             'buy'   => $style instanceof \_WP_Dependency ? esc_url_raw((string) AssetVersions::source((string) $style->src)) : '',
             'eye'   => self::eye(),
             'close' => self::icon('close', 24),
+            // The loading marks, the same in both looks.
+            'zz'    => function_exists('MizzeySite\Theme\Components\zz') ? \MizzeySite\Theme\Components\zz() : '',
+            'dots'  => function_exists('MizzeySite\Theme\Components\loader') ? \MizzeySite\Theme\Components\loader(['label' => '']) : '',
             'words' => [
                 'open'    => __('Quick look', 'mizzey-site'),
                 /* translators: %s: the product's name. The name of the control on a product's card, read aloud. */
@@ -168,7 +171,7 @@ final class ProductQuickLook
             ],
         ];
 
-        // The popup's own icon size, loading marks and words come first.
+        // The popup's own icon size and words come first.
         return $data + (self::look() === 'popup' ? self::popupData() + $panel : $panel);
     }
 
