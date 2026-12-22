@@ -301,6 +301,22 @@ test( 'a quiet refresh does not take over a pending change', async ( t ) => {
 	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
 } );
 
+test( 'a quiet refresh is dropped once the page changed its own address (an option cleared), and kept for a part of it', async ( t ) => {
+	for ( const [ now, shows ] of [ [ 'https://store.test/product/', 0 ], [ 'https://store.test/product/?attribute_flavour=Vanilla#reviews', 1 ] ] ) {
+		const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+		f.location.href = 'https://store.test/product/?attribute_flavour=Vanilla';
+		let answer;
+		const done = f.router.go( f.location.href, { quiet: true, push: false, given: new Promise( ( resolve ) => { answer = resolve; } ) } );
+		await pause( 5 );
+		f.location.href = now;
+		answer( { status: 200 } );
+		await done;
+		assert.equal( f.commits.length, shows, now );
+		assert.equal( f.html.dataset.navigationState, 'ready' );
+		assert.deepEqual( f.assigned, [] );
+	}
+} );
+
 test( 'a quiet refresh that fails reloads the page, but never one typed in', async ( t ) => {
 	for ( const typed of [ false, true ] ) {
 		const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );

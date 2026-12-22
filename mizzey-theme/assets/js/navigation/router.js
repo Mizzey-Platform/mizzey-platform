@@ -158,6 +158,8 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 			push ? location.assign( href ) : ( quiet && router.typed ) || location.reload();
 		}
 	};
+	// A quiet refresh is dropped once the page changed its own address meanwhile (an option chosen or cleared).
+	const asked = page( location );
 	loading = href;
 	html.dataset.navigationState = 'loading';
 	// Leaving for another page ends this change: Safari stops the fetch then, and a failed fetch loads its page in full.
@@ -214,7 +216,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 			! quiet && config.analytics && window[ config.analytics ]?.( { url: location.href, title: doc.title } );
 		};
 		try {
-			const fresh = await until( ( await swapping ).show( doc, url, scroll, silent, { feedback, current: () => mine === token && ! controller.signal.aborted, commit, refresh: quiet, signal: controller.signal } ), controller.signal );
+			const fresh = await until( ( await swapping ).show( doc, url, scroll, silent, { feedback, current: () => mine === token && ! controller.signal.aborted && ( ! quiet || asked === page( location ) ), commit, refresh: quiet, signal: controller.signal } ), controller.signal );
 			if ( mine !== token ) { end(); return; }
 			if ( ! fresh ) {
 				if ( ! quiet ) { throw new Error( 'swap timed out' ); }
