@@ -7,7 +7,7 @@
  *   the bottom end, hidden under an open overlay. What stands under it coming or going moves it in 200 ms. While a
  *   phone's keyboard is open it is not shown, and waits.
  * - It comes from below and leaves downward; one at a time, except the cart page's, which stack so each removal keeps
- *   its own Undo. Its life (5 s) counts only while nothing holds it: a pointer, the focus, a finger, the keyboard, an
+ *   its own Undo. Its life (5 s, or the notice's own) counts only while nothing holds it: a pointer, the focus, a finger, the keyboard, an
  *   overlay over it, and, when shown after a keyboard action, until it has had the focus once or been dismissed.
  * - A region with `data-home` (a selector) goes back there, not to where it first stood, when its page redraws.
  * - On a touch screen it can be flicked away, down or sideways (past 35% of its size or 0.5 px per ms); it springs back
@@ -30,8 +30,9 @@ const FEET = '.mizzey-minicart__foot:not([hidden]), .mizzey-overlay__footer, .mi
 
 const phone = () => ! window.matchMedia( DESKTOP ).matches;
 const reduced = () => window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
-const ms = ( name, fallback ) => {
-	const raw = getComputedStyle( document.documentElement ).getPropertyValue( name ).trim();
+// A notice's own value (its template's `data-life`, read before it stands anywhere), else the token.
+const ms = ( name, fallback, notice = null ) => {
+	const raw = ( notice?.style.getPropertyValue( name ) || getComputedStyle( document.documentElement ).getPropertyValue( name ) ).trim();
 	const value = raw.endsWith( 'ms' ) ? parseFloat( raw ) : parseFloat( raw ) * 1000;
 	return Number.isFinite( value ) ? value : fallback;
 };
@@ -40,7 +41,7 @@ const lives = new WeakMap();
 
 /** A toast's life, counting only while nothing holds it. */
 function lifeOf( notice ) {
-	const whole = ms( '--mizzey-motion-life-toast', 5000 );
+	const whole = ms( '--mizzey-motion-life-toast', 5000, notice );
 	let left = whole;
 	let since = 0;
 	let timer = 0;
@@ -299,6 +300,9 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 		n.remove();
 	} );
 	const notice = template.content.firstElementChild.cloneNode( true );
+	if ( template.dataset.life ) {
+		notice.style.setProperty( '--mizzey-motion-life-toast', template.dataset.life );
+	}
 	if ( text ) {
 		notice.querySelector( '.mizzey-notice__text' ).textContent = text;
 	}
@@ -320,8 +324,9 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 	stand( region );
 	region.appendChild( notice );
 	stand( region );
-	notice.addEventListener( 'mouseenter', () => life.hold( 'hover', true ) );
-	notice.addEventListener( 'mouseleave', () => life.hold( 'hover', false ) );
+	// A finger does not hover: after a tap the browser keeps the notice hovered, and it would never go.
+	notice.addEventListener( 'pointerenter', ( e ) => life.hold( 'hover', e.pointerType !== 'touch' ) );
+	notice.addEventListener( 'pointerleave', () => life.hold( 'hover', false ) );
 	notice.addEventListener( 'focusin', () => {
 		life.hold( 'focus', true );
 		life.hold( 'unseen', false );
