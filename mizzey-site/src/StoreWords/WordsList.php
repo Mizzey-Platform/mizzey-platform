@@ -103,6 +103,7 @@ final class WordsList
         'src/SecondRelease/ReleaseSwitch.php',
         'src/Security/ApplicationPasswords.php',
         'src/Security/BaselineReport.php',
+        'src/Security/LimitsScreen.php',
         'src/Security/Cli/',
         'src/Security/Monitoring.php',
         'src/Security/SiteCredit.php',

@@ -8554,6 +8554,9 @@ msgstr ""
 msgid "View full details"
 msgstr ""
 
+#: mizzey-site/src/Security/Limiter.php:82
+msgid "Too many requests. Please try again in a few minutes."
+
 #: mizzey-site/src/Security/ConsoleNotice.php
 msgid "Stop!"
 msgstr ""
