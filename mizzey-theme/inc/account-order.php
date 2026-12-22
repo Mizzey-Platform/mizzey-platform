@@ -121,11 +121,9 @@ function carrier_label(\WC_Order $order): string
         $latest = $carrier->status($order);
         $state = null === $latest ? '' : (CarrierStatus::map()[$latest['code']] ?? '');
         $target = CarrierStatus::STATES[$state] ?? null;
-        // An older carrier update that 041 refused must not masquerade as the latest applied state.
-        if (null === $target || (CarrierStatus::RANK[$state] ?? 0) < (int) $order->get_meta(CarrierStatus::REACHED)) {
-            return $unknown;
-        }
-        return CustomerStatus::view($target)['label'];
+        // The carrier's word is shown only where the order is: a late, refused or overruled update is not the latest state.
+        $there = 'delivered' === $state ? in_array($order->get_status(), StatusModel::DELIVERED, true) : $order->get_status() === $target;
+        return $there ? CustomerStatus::view((string) $target)['label'] : $unknown;
     }
     return $unknown;
 }

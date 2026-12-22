@@ -11,6 +11,9 @@
  *   the number goes back when it refuses. Then the lines, the subtotal and the free-delivery line are
  *   the server's, and the header's count is told the server's count ("mizzey-cart-changed", as the product card does).
  * - Back from the back-forward cache, nothing stays busy and an open mini cart reads the cart again.
+ * - Saved for later (specs/076): under an empty cart, the first two saves from mizzey/v1/saved (read only then, before
+ *   the cart shows), each with the cart page's own actions on the same routes. A removal's Undo stands in the drawer
+ *   for the server's five seconds; any change reads the cart again, which tells the header its count.
  * - Money is written as C1-Mini-Cart writes it ("EGP 5,200", "5,200 ج.م"): the Store API's amount in the store's
  *   currency symbol and separators, a space between symbol and number, and no decimals when they are zero.
  * - The free-delivery line reads what specs/018 puts on the cart (extensions.mizzey.free_shipping), in the board's two
@@ -61,6 +64,8 @@ function plural( forms, n ) {
 const { state } = store( 'mizzey/mini-cart', {
 	state: {
 		waiting: false,
+		// The saved link's look is in the saves' stylesheet; the link waits for it.
+		savesReady: false,
 		fill: 0,
 		deliveryShown: false,
 		deliveryReached: false,
@@ -113,6 +118,24 @@ const { state } = store( 'mizzey/mini-cart', {
 		},
 		get empty() {
 			return state.status === 'ready' && state.lines.length === 0 && ! state.error;
+		},
+		// The saves show under an empty cart only, once their list is read.
+		get savesOn() {
+			return state.empty && state.savedItems.length > 0;
+		},
+		// The link to the saved list shows whenever the cards do not: a cart with lines, or a list that could not be read.
+		get savedLink() {
+			return state.saved !== '' && state.savesReady && ! state.savesOn;
+		},
+		get savedLock() {
+			return state.savedBusy ? 'true' : null;
+		},
+		// A product no longer sold offers Remove only (C1-Save-For-Later, item states).
+		get cardWish() {
+			return state.signedIn && getContext().save.wishable;
+		},
+		get cardBusy() {
+			return getContext().save.id === state.savedBusy;
 		},
 		get locked() {
 			return state.busyKey !== '';
@@ -174,6 +197,11 @@ const { state } = store( 'mizzey/mini-cart', {
 				}
 			} );
 		},
+		savedCart: () => act( 'cart' ),
+		savedRemove: () => act( 'remove' ),
+		savedWishlist: () => act( 'wishlist' ),
+		savedUndo: () => undoing && write( ...undoing ),
+		savedHold: stay,
 	},
 } );
 
@@ -187,6 +215,7 @@ export function openMiniCart() {
 		return false;
 	}
 	if ( ! dialog.open ) {
+		viewed = 0;
 		form( dialog );
 		dialog.showModal();
 	}
@@ -314,6 +343,20 @@ function apply( cart, entering = false ) {
 	const shown = Number( t.total_items || 0 ) + ( state.incTax ? Number( t.total_items_tax || 0 ) : 0 ) - uncounted;
 	state.subtotal = money( shown, t );
 	state.count = plural( words.items, Number( cart.items_count ) || 0 );
+	// Saved for later (specs/076): the count only, which asks nothing about stock.
+	const saved = cart.extensions?.[ 'mizzey-saved' ];
+	if ( saved ) {
+		// An empty cart points below to the saved items and offers them all; a cart with lines keeps one entry.
+		const none = ! Number( cart.items_count );
+		total( saved.count, none );
+		state.emptyText = none && saved.count ? words.savedBelow : words.emptyText;
+		if ( ! saved.count || ! none ) {
+			state.savedItems = [];
+		}
+		if ( saved.count && ! state.savesReady ) {
+			savesLook().then( () => ( state.savesReady = 1 ) );
+		}
+	}
 
 	// Free delivery: what specs/018 says the cart still needs (CART-07), nothing when it says nothing.
 	const rule = mizzey.free_shipping || {};
@@ -367,18 +410,17 @@ function tell( cart ) {
 }
 
 async function ask( path, options = {} ) {
-	const headers = { 'Content-Type': 'application/json' };
+	// The mini cart's own reads (X-Mizzey-Mini): a lowered quantity or a changed price is said here once (U3, C9).
+	const headers = { 'Content-Type': 'application/json', 'X-Mizzey-Mini': '1' };
 	if ( nonce ) {
 		headers.Nonce = nonce;
 	}
-	// The mini cart's own reads: a lowered quantity or a changed price is said here once (U3, C9).
-	headers[ 'X-Mizzey-Mini' ] = '1';
 	const response = await fetch( state.rest + path, { credentials: 'same-origin', cache: 'no-store', ...options, headers } );
 	nonce = response.headers.get( 'Nonce' ) || nonce;
 	const body = await response.json().catch( () => null );
 	if ( ! response.ok || ! body ) {
 		// A refusal for a conflict carries the cart the server read (and spent its one-time words on).
-		throw Object.assign( new Error( ( body && body.message ) || state.words.error ), { cart: body && body.data && body.data.cart } );
+		throw Object.assign( new Error( body?.message || state.words.error ), { cart: body?.data?.cart } );
 	}
 	return body;
 }
@@ -415,7 +457,7 @@ function attentionLook() {
 	return attentionSheet;
 }
 
-const attentionOf = ( cart ) => ( cart && cart.extensions && cart.extensions.mizzey && cart.extensions.mizzey.attention ) || {};
+const attentionOf = ( cart ) => cart?.extensions?.mizzey?.attention || {};
 
 /*
  * What the server says once (U3, C9): a quantity it lowered and a changed price, both spent when it answers. An answer
@@ -439,14 +481,20 @@ const looked = ( cart ) => {
 };
 
 let loadingNow = null;
-function load() {
+/** Reads the cart; `quiet` (after a saved action) leaves what is on screen until the answer replaces it. */
+function load( quiet ) {
 	state.deliveryHeld = anything() && boxExpected();
 	state.deliveryWay = '';
-	state.status = 'loading';
+	if ( ! quiet ) {
+		state.status = 'loading';
+	}
 	state.error = '';
 	const mine = ( loadingNow = ask( 'cart' ).then( looked ) );
 	return mine
-		.then( ( cart ) => {
+		.then( async ( cart ) => {
+			// The saves are read before the cart shows, so the empty cart does not move when they arrive.
+			const saves = ! Number( cart.items_count ) && cart.extensions?.[ 'mizzey-saved' ]?.count ? listSaves() : null;
+			await saves;
 			if ( mine === loadingNow ) {
 				apply( cart, true );
 				// The header's count is told the server's count too: an add made elsewhere may not have reached it.
@@ -514,6 +562,145 @@ async function send( path, body, key, atOnce = false ) {
 	}
 }
 
+/** The first two saves, as the cart page's rows say them: the price now, the options, the server's word, no stock figure. */
+async function listSaves() {
+	const mine = ++reading;
+	try {
+		const look = savesLook();
+		const response = await fetch( state.site + 'saved', { cache: 'no-store', headers: { 'X-WP-Nonce': state.restNonce, 'X-Mizzey-Mini': viewed ? '1' : 'open' } } );
+		if ( ! response.ok ) {
+			throw new Error();
+		}
+		const body = await response.json();
+		// One view a drawer open, counted by the first read that succeeds.
+		viewed = 1;
+		// Nothing shows unstyled: the saves wait for their stylesheet.
+		await look;
+		savedNonce = body.nonce || savedNonce;
+		// An older read never replaces a newer one.
+		if ( mine !== reading ) {
+			return;
+		}
+		state.savedItems = ( body.items || [] ).slice( 0, 2 ).map( ( item ) => {
+			const options = item.options.map( ( o ) => own( decode( state.words.pair.replace( '%1$s', o.label ).replace( '%2$s', () => o.value ) ) ) );
+			if ( item.quantity > 1 ) {
+				options.push( state.words.qty.replace( '%d', item.quantity ) );
+			}
+			return {
+				id: item.id,
+				nameId: 'mizzey-minicart-save-' + item.id,
+				name: decode( item.name ),
+				url: item.url || '',
+				image: item.image || '',
+				srcset: item.srcset || '',
+				price: item.price || '',
+				options: options.join( ' · ' ),
+				note: item.price_note || item.label || '',
+				alert: ! item.price_note && item.availability === 'unconfirmed',
+				movable: ! [ 'no_longer_sold', 'not_available' ].includes( item.availability ),
+				wishable: item.availability !== 'no_longer_sold',
+			};
+		} );
+	} catch ( e ) {
+		// The empty cart still says the saves are below, and See all leads to them.
+		state.savedItems = [];
+	}
+}
+
+/** The saves' own stylesheet (in no page's load), added once; settles when it has loaded, or failed. */
+let savesSheet;
+// The first read of the saves after the drawer opens is the view the analytics count (specs/076 FR-009).
+let viewed = 0, reading = 0;
+function savesLook() {
+	if ( ! savesSheet ) {
+		savesSheet = new Promise( ( done ) => {
+			const link = document.createElement( 'link' );
+			link.rel = 'stylesheet';
+			link.href = state.savesStyle;
+			link.id = 'mizzey-mini-cart-saves-css';
+			link.onload = link.onerror = () => done();
+			document.head.appendChild( link );
+		} );
+	}
+	return savesSheet;
+}
+
+let savedNonce = '';
+let undoing, noteTimer;
+const receipt = () => '10000000-1000-4000-8000-100000000000'.replace( /[018]/g, ( n ) => ( n ^ crypto.getRandomValues( new Uint8Array( 1 ) )[ 0 ] & 15 >> n / 4 ).toString( 16 ) );
+
+/** How many are saved, wherever the drawer says it; "See all" only where there is more than one. */
+function total( count, none ) {
+	state.saved = count ? ( none && count > 1 ? state.words.savedAll : state.words.saved ).replace( '%d', count ) : '';
+	state.savedCount = count ? `(${ count })` : '';
+}
+
+/** What the drawer says after a saved action, for 5 seconds (C1-Save-For-Later 6). */
+function say( text, undo ) {
+	undoing = undo;
+	state.note = text;
+	state.undo = undo ? '1' : '';
+	stay();
+}
+
+/** The note holds while the pointer or the focus is on it, as the page's notices do; a tap leaves :hover behind, so only where the device hovers. */
+function stay() {
+	clearTimeout( noteTimer );
+	if ( ! document.querySelector( `.mizzey-minicart__note-box:is(${ matchMedia( '(hover: hover)' ).matches ? ':hover, ' : '' }:focus-within)` ) ) {
+		noteTimer = setTimeout( () => {
+			state.note = state.undo = undoing = '';
+		}, 5e3 );
+	}
+}
+
+const act = ( kind ) => write( getContext().save.id, kind );
+
+/**
+ * One saved action on the cart page's route, its checks and limits; then the cart is read again, quietly: only the card
+ * changed waits, and Undo answers from the moment it shows.
+ */
+async function write( id, kind, token ) {
+	if ( state.savedBusy ) {
+		return;
+	}
+	// The click cannot tell a key from a tap: a tap is answered by a script's click (early-taps.js), without a pointer count.
+	const keyed = document.querySelector( ':focus-visible' );
+	state.savedBusy = id;
+	let answer;
+	try {
+		const response = await fetch( state.site + 'saved/' + id + '/' + kind, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': state.restNonce, 'X-Mizzey-Nonce': savedNonce },
+			body: JSON.stringify( { token, request: receipt() } ),
+		} );
+		answer = await response.json();
+		if ( ! response.ok ) {
+			throw 0;
+		}
+		const read = load( 1 );
+		if ( kind === 'cart' || kind === 'undo' ) {
+			await read;
+		} else {
+			state.savedItems = state.savedItems.filter( ( save ) => save.id !== id );
+			total( state.savedCount.slice( 1, -1 ) - 1, true );
+		}
+		// Plain text, as the server sends its sentences; past the 50 an Undo says what a save says.
+		say( answer.note || answer.message, answer.token && [ id, 'undo', answer.token ] );
+	} catch {
+		// The server's sentence for a refusal; ours when nothing readable came back.
+		say( answer?.message || state.words.error );
+		feel( 'no' );
+	}
+	state.savedBusy = 0;
+	// Where the focused control has gone (once drawn), focus goes on: from the keyboard to Undo after a removal, else to
+	// the next save; else to the title. Never to the page behind.
+	await new Promise( ( done ) => setTimeout( done, 60 ) );
+	const there = ( selector ) => [ ...document.querySelectorAll( '#mizzey-mini-cart ' + selector ) ].find( ( el ) => el.offsetParent );
+	if ( ! there( ':focus' ) ) {
+		( keyed && ( there( '.mizzey-minicart__undo' ) || there( '.mizzey-minicart__card-cart' ) ) || document.getElementById( 'mizzey-mini-cart-title' ) ).focus( { focusVisible: keyed } );
+	}
+}
+
 /*
  * Back to this page from the back-forward cache (the browser's Back, iOS Safari included): a request that was with
  * the server when the shopper left will not answer into this page, so nothing may stay busy; and the cart may have
@@ -525,6 +712,7 @@ window.addEventListener( 'pageshow', ( event ) => {
 		return;
 	}
 	state.busyKey = '';
+	state.savedBusy = 0;
 	state.lines.forEach( ( line ) => ( line.shown = line.quantity ) );
 	loadingNow = null;
 	const dialog = document.getElementById( 'mizzey-mini-cart' );

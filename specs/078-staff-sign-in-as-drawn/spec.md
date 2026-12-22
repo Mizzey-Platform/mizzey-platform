@@ -62,7 +62,8 @@ Provisional until tested in both languages on staging and accepted by the client
    (`nour.hassan` gives NH). Show reveals the password and Hide masks it again. "Keep me signed in on this device"
    starts off. Below it are Sign in and "Trouble signing in?".
 3. **Given** wrong details, **Then** the notice replaces the introduction with "Those details do not match.
-   Check both and try again." I keep the email and retype the password. During a lockout the form rests and
+   Customers sign in from My Account." (My Account is a link; reworded by spec 070 FR-001.) I keep the email and
+   retype the password. During a lockout the form rests and
    the notice and reader give the same wait. Recovery remains available subject to its own limits.
 
 ### User Story 2 - Entering the code (Priority: High)
@@ -93,8 +94,8 @@ Provisional until tested in both languages on staging and accepted by the client
 ### Edge Cases
 
 - A shopper opening the staff address sees the same public form as anyone else. Wrong details always get the
-  same error. After valid shopper credentials, send the shopper to My Account in their language, with no staff
-  destination, staff welcome or new permissions. Honour any existing challenge before completing sign-in.
+  same error. A shopper's right email and password get that same error too, with no session: the notice links to My
+  Account, where shoppers sign in (spec 070 FR-001, so the door cannot be used to test stolen passwords).
 - A staff member using the shopper password form continues through the protected challenge of 008. Google,
   shopper sign-in links and the email verification code of 068 cannot stand in for either factor. Someone with
   both roles follows the staff rule. Never switch screens on the strength of a typed address.
@@ -204,10 +205,10 @@ Slices 2 and 3 need 1. The existing protected forms remain available throughout.
 
 ### Slice 3 note
 
-- The screen decides, never the account: forgotten password and link sent are dressed for anyone who opens them at the sign-in address, because they cannot tell staff from shoppers without revealing it. Set a new password is dressed only once WordPress has accepted the link and the account is staff; a shopper's link keeps WordPress's own screen, and the shopper's My Account reset is unchanged.
+- The screen decides, never the account: forgotten password and link sent are dressed for anyone who opens them at the sign-in address, because they cannot tell staff from shoppers without revealing it. Set a new password is dressed only once WordPress has accepted the link and the account is staff; a shopper's link opened there keeps WordPress's own screen. Since specs/070 (FR-001) wp-login's letter goes to staff only, so a shopper resets on My Account, which is unchanged.
 - One answer whatever the address: an address with no account goes to the same Check your email as a staff or shopper address, with no letter sent, through WordPress's own redirect (the posted redirect_to, else wp-login.php?checkemail=confirm), so the Location is byte for byte the one a known address gets. A refusal both would get (an empty field is the only one left) reads the same for both: WordPress's unknown-account codes are dropped when another refusal stands.
 - His ruling on the per-account limit (S1): a request over RecoveryLimiter's limit gets the same Check your email as any other, with no letter sent, so no limit tells an account exists. RecoveryLimiter's counting is unchanged.
-- His ruling on the password rule (B3): the store's password policy (PasswordRules: at least 10 characters, rated Good or better) applies on the wp-login set screen too, for every account that resets there, staff and shoppers (it now reads pass1 when password_1 is absent). There is no weak-password override: WordPress's "Confirm use of weak password" is removed from the dressed set screen, and Save stays disabled while the field is empty, not yet scored (zxcvbn still loading) or below Good; the meter scores again when zxcvbn arrives. The guidance line states that rule, read from PasswordRules.
+- His ruling on the password rule (B3): the store's password policy (PasswordRules: at least 10 characters, rated Good or better) applies on the wp-login set screen too, for any account that opens it (staff, since specs/070 FR-001 sends shoppers no letter from there; it now reads pass1 when password_1 is absent). There is no weak-password override: WordPress's "Confirm use of weak password" is removed from the dressed set screen, and Save stays disabled while the field is empty, not yet scored (zxcvbn still loading) or below Good; the meter scores again when zxcvbn arrives. The guidance line states that rule, read from PasswordRules.
 - WordPress's password script (user-profile.js) is not loaded on the set screen: it fills a generated password in plain text and hides Type it again, which the board does not draw. The strength meter is WordPress's own; the four drawn levels follow the sign-up meter's mapping, and the bar keeps the board's indigo.
 - Arabic address (U1): WPML cannot route /ar/<slug>/ to CoreX's custom sign-in address (it is a theme 404), and ?lang=ar is not read on wp-login. The door's language link stays on the sign-in slug with WordPress's own ?wp_lang=ar (WordPress keeps it in its wp_lang cookie, so a spent or invalid link and the reset cookie's redirect stay Arabic), and the door prints the <html> lang it speaks (dir="rtl" lang="ar"), because WPML's lang attribute reads wp_lang only on a wp-login.php address.
 - Limits: the letter is still sent before the answer (WordPress's own order), so a known address can answer more slowly than an unknown one; moving the send after the answer as SignInLink does is not done. A refusal that only fires for a real account from another plugin (none on the door today) would still differ.
@@ -238,5 +239,6 @@ Slices 2 and 3 need 1. The existing protected forms remain available throughout.
    lifetime, otherwise use the actual duration or omit the duration sentence.
 5. **Password guidance.** Keep the drawn strength line under New password. Show the actual strength and current
    guidance. The example of 12 characters with a number creates no new rule. Without a live result show the hint.
-6. **Wrong entrance.** Neither handoff is drawn. Use the existing My Account landing page for a verified shopper
-   and the same two-step panel for staff arriving from the shopper password form. Add no role picker.
+6. **Wrong entrance.** Neither handoff is drawn. A shopper is not handed over: the wrong details notice links to My
+   Account for every refused password (spec 070 FR-001). Use the same two-step panel for staff arriving from the
+   shopper password form. Add no role picker.

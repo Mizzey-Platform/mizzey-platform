@@ -3,13 +3,13 @@
  * wp-login prints it, with the staff door's head, notice, bar and keycard printed by MizzeySite\Security\StaffDoor
  * through the PHP command line, WordPress's own login styles, the theme's tokens and the staff door's CSS and script,
  * served on a made-up address. Sizes against the board at 1440, 1920 and 390 in English and 1440 and 390 in Arabic;
- * initials as the email is typed; one request per press answered in place (the email kept, the password cleared); a
- * shopper at the door taken to My Account and staff to the dashboard; no ring after a tap (WebKit with touch when it
+ * initials as the email is typed; one request per press answered in place (the email kept, the password cleared);
+ * staff taken to the dashboard; no ring after a tap (WebKit with touch when it
  * is installed), a ring from the keyboard; reduced motion; with script off, and with our styles absent, WordPress's
  * own form still posts. The page is served as the site serves it: CoreX's own sign-in sheet, script, body classes and
  * "Sign in to your workspace" line are in the input and the door sets them aside; the Arabic words come from the compiled
  * mizzey-site-ar.l10n.php; the form is WordPress 7.2's own markup. The lock wakes the form when its time is up, and the
- * wrong entrance notice has the drawn tile, icon and words. Every request off the page is refused.
+ * wrong details notice keeps its My Account link when it is swapped in. Every request off the page is refused.
  * Run: node mizzey-site/tests/browser/staff-door-unit.cjs
  */
 const assert = require( 'node:assert/strict' );
@@ -56,7 +56,7 @@ class WP_Error { public array $errors = []; public array $error_data = [];
 function _x($t, $c, $d = 'default') { $k = $c . "\\4" . $t; $r = __($k, $d); return $r === $k ? __($t, $d) : $r; }
 function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function esc_attr__($t, $d = 'default') { return esc_attr(__($t, $d)); }
 function wp_strip_all_tags($t) { return trim(strip_tags($t)); } function sanitize_text_field($t) { return trim(strip_tags($t)); } function wp_unslash($t) { return $t; } function sanitize_user($t) { return trim($t); }
-function admin_url($p = '') { return '${ ORIGIN }/wp-admin/' . $p; } function wc_get_page_permalink($p) { return '${ ORIGIN }/my-account/'; }
+function admin_url($p = '') { return '${ ORIGIN }/wp-admin/' . $p; } function determine_locale() { return $GLOBALS['mizzey_preview_locale']; } function wc_get_page_id($p) { return 11; } function get_permalink($p) { return '${ ORIGIN }/my-account/'; }
 function add_query_arg($k, $v, $u) { return $u . (str_contains($u, '?') ? '&' : '?') . $k . '=' . rawurlencode($v); }
 function remove_query_arg($k, $u) { foreach ((array) $k as $one) { $u = preg_replace('/([?&])' . $one . '=[^&]*&?/', '$1', $u); } return rtrim($u, '?&'); }
 function home_url($p = '') { return '${ ORIGIN }' . $p; } function get_bloginfo($k = '', $f = '') { return 'Mizzey'; }
@@ -80,17 +80,18 @@ foreach ($codes as $key => [$state, $code]) {
 	$text = $errors->get_error_message();
 	$wait = 'locked-soon' === $key ? 2 : 840;
 	if ('locked' === $state) { $text = StaffDoor::lockWords($wait); }
-	$notice = '' === $state ? '' : StaffDoor::notice($state, $text);
+	/* wp-login.php (7.2) wraps a single error in a paragraph of its own before login_errors. */
+	$notice = '' === $state ? '' : ('wrong' === $state ? StaffDoor::shown('<p>' . $text . '</p>') : StaffDoor::notice($state, $text));
 	ob_start(); StaffDoor::bar(); $bar = ob_get_clean();
 	$classes = StaffDoor::bodyClass(array_merge(['login-action-login', 'wp-core-ui', 'admin-color-modern'], is_rtl() ? ['rtl'] : [], ['locale-' . (is_rtl() ? 'ar' : 'en-us'), 'corex-login', 'corex-appearance-dark']));
 	$out[$key] = ['state' => $state, 'bar' => $bar, 'head' => StaffDoor::head($corex), 'notice' => $notice, 'message' => in_array($state, ['signed-out', 'expired'], true), 'classes' => implode(' ', $classes),
-		'aside' => StaffDoor::aside(in_array($state, ['wrong', 'locked'], true) ? $typed : '', 'locked' === $state ? $wait : null, wc_get_page_permalink('myaccount'), '')];
+		'aside' => StaffDoor::aside(in_array($state, ['wrong', 'locked'], true) ? $typed : '', 'locked' === $state ? $wait : null, '')];
 }
 $out['corexInput'] = $corex;
 $out['enqueued'] = ['style' => array_keys($GLOBALS['enqueued']['style']), 'script' => array_keys($GLOBALS['enqueued']['script'])];
 $out['words'] = ['email' => __('Work email', 'mizzey-site'), 'remember' => __('Keep me signed in on this device', 'mizzey-site'), 'submit' => __('Sign in', 'mizzey-site'),
 	'lost' => __('Trouble signing in?', 'mizzey-site'), 'nobody' => _x('Your name', 'staff keycard', 'mizzey-site'), 'member' => __('Staff member', 'mizzey-site'),
-	'wrong' => __('Those details do not match. Check both and try again.', 'mizzey-site'), 'eyebrow' => __('Staff entrance', 'mizzey-site'), 'lock' => StaffDoor::lockWords(840), 'entrance' => __('This entrance is for the Mizzey team. We are taking you to your account.', 'mizzey-site'),
+	'wrong' => wp_strip_all_tags(StaffDoor::wrongWords(get_permalink(11))), 'eyebrow' => __('Staff entrance', 'mizzey-site'), 'lock' => StaffDoor::lockWords(840),
 	'welcome' => __('Welcome in', 'mizzey-site'), 'busy' => __('Checking', 'mizzey-site')];
 echo json_encode($out, JSON_UNESCAPED_UNICODE); }`;
 const parts = {};
@@ -157,7 +158,7 @@ const server = http.createServer( ( request, reply ) => {
 				if ( 'wrong' === answer ) {
 					return send( 200, 'text/html', screen( current.lang, 'wrong' ) );
 				}
-				const to = { shopper: '/my-account/', profile: '/wp-admin/profile.php' }[ answer ] || '/wp-admin/';
+				const to = { profile: '/wp-admin/profile.php' }[ answer ] || '/wp-admin/';
 				return send( 302, 'text/plain', '', { location: ORIGIN + to } );
 			}, current.options.hold || 0 );
 		} );
@@ -169,9 +170,6 @@ const server = http.createServer( ( request, reply ) => {
 		return send( 200, 'text/html', `<!doctype html><title>${ url.pathname }</title>${ current.options.nameless ? '' : DASHBOARD }<p>${ url.pathname }</p>` );
 	}
 	if ( url.pathname === '/my-account/' ) {
-		if ( current.options.slowAccount && ++current.hits > 1 ) {
-			return setTimeout( () => send( 200, 'text/html', '<!doctype html><p>account</p>' ), 4000 );
-		}
 		return send( 200, 'text/html', `<!doctype html><title>${ url.pathname }</title><p>${ url.pathname }</p>` );
 	}
 	return send( 200, 'text/html', screen( current.lang, current.state, current.options ) );
@@ -181,7 +179,7 @@ async function open( browser, lang, state, options = {} ) {
 	const context = await browser.newContext( { viewport: { width: options.width || 1440, height: options.height || 900 }, reducedMotion: options.motion || 'reduce',
 		hasTouch: !! options.touch, isMobile: !! options.touch, javaScriptEnabled: false !== options.script } );
 	const posts = [];
-	current = { lang, state, options, posts, hits: 0, landed: [] };
+	current = { lang, state, options, posts, landed: [] };
 	await context.route( ( url ) => ! url.href.startsWith( ORIGIN ), ( route ) => route.abort() );
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/wp-login.php' );
@@ -791,7 +789,7 @@ async function signIn( engine, name, lang, width, options = {} ) {
 		assert.equal( posts.length, 1, 'one request' );
 		await context.close();
 	} );
-	for ( const [ answer, where ] of [ [ 'shopper', '/my-account/' ], [ 'staff', '/wp-admin/' ] ] ) {
+	for ( const [ answer, where ] of [ [ 'staff', '/wp-admin/' ] ] ) {
 		await check( `a ${ answer } signing in goes to ${ where } after one request`, async () => {
 			const { context, page, posts } = await open( browser, 'en', '', { answer } );
 			await page.fill( '#user_login', 'someone@example.com' );
@@ -994,38 +992,31 @@ async function signIn( engine, name, lang, width, options = {} ) {
 		} );
 	}
 
-	// AC-7: the wrong entrance notice as drawn for the other notices: a 32px tile in the pale indigo, a 20px icon, its words.
-	await check( 'the wrong entrance notice: a 32px #eef1fa tile, a 20px icon, the words, a status', async () => {
-		const { context, page } = await open( browser, 'en', '', { answer: 'shopper', slowAccount: true } );
-		/* The fetch is answered at once; the page's own move to My Account (the second request) is held by the server, so the notice can be read. */
-		await page.fill( '#user_login', 'someone@example.com' );
-		await page.fill( '#user_pass', 'secret' );
-		/* Read in the page the moment the notice is drawn: the move to My Account follows it. */
-		const reading = page.evaluate( () => new Promise( ( done ) => {
-			const read = () => {
-				const tile = document.querySelector( '.mizzey-staff-notice--entrance .mizzey-staff-notice__icon' );
-				if ( ! tile ) {
-					return false;
-				}
-				const text = document.querySelector( '.mizzey-staff-notice--entrance .mizzey-staff-notice__text' );
-				const icon = getComputedStyle( tile, '::before' );
-				done( { tile: [ tile.offsetWidth, tile.offsetHeight ], background: getComputedStyle( tile ).backgroundColor, icon: [ icon.width, icon.height ], role: document.querySelector( '.mizzey-staff-notice--entrance' ).getAttribute( 'role' ),
-					text: text.textContent, weight: getComputedStyle( text ).fontWeight, size: getComputedStyle( text ).fontSize, email: document.getElementById( 'user_login' ).value } );
-				return true;
-			};
-			new MutationObserver( ( list, observer ) => read() && observer.disconnect() ).observe( document.body, { childList: true, subtree: true } );
-		} ) );
-		await page.click( '#wp-submit' );
-		const look = await reading;
-		console.log( '# entrance notice text: weight ' + look.weight + ', size ' + look.size );
-		assert.deepEqual( look.tile, [ 32, 32 ], 'tile 32' );
-		assert.equal( look.background, 'rgb(238, 241, 250)', 'tile #eef1fa' );
-		assert.deepEqual( look.icon, [ '20px', '20px' ], 'icon 20' );
-		assert.equal( look.role, 'status' );
-		assert.equal( look.text, rendered( 'en' ).words.entrance, 'the drawn words' );
-		assert.equal( look.email, '', 'the form is emptied' );
-		await context.close();
-	} );
+	// AC-7, specs/070 FR-001: the one refusal links shoppers to My Account, swapped in or printed by the server.
+	for ( const [ lang, state ] of [ [ 'en', '' ], [ 'en', 'wrong' ], [ 'ar', 'wrong' ] ] ) {
+		await check( `[${ lang }] the wrong details notice ${ state ? 'the server prints' : 'swapped in place' } links to My Account, and the link opens it`, async () => {
+			const { context, page } = await open( browser, lang, state );
+			if ( ! state ) {
+				await page.fill( '#user_login', 'someone@example.com' );
+				await page.fill( '#user_pass', 'secret' );
+				await page.click( '#wp-submit' );
+			}
+			const link = page.locator( '.mizzey-staff-notice--wrong a' );
+			await link.waitFor();
+			const look = await link.evaluate( ( a ) => ( { words: a.parentElement.textContent, line: getComputedStyle( a ).textDecorationLine, size: getComputedStyle( a ).fontSize === getComputedStyle( a.parentElement ).fontSize } ) );
+			assert.deepEqual( look, { words: rendered( lang ).words.wrong, line: 'underline', size: true } );
+			// The notice as drawn: one paragraph holds the words, at 400 wide two label lines (the Arabic fits on one).
+			const drawn = await page.locator( '.mizzey-staff-notice--wrong' ).evaluate( ( box ) => {
+				box.style.inlineSize = '400px';
+				const text = box.querySelector( '.mizzey-staff-notice__text' );
+				const { fontSize, lineHeight, fontWeight } = getComputedStyle( text );
+				return { paragraphs: box.querySelectorAll( 'p' ).length, words: text.textContent, type: [ fontSize, Math.round( parseFloat( lineHeight ) ), fontWeight ], box: [ box.offsetWidth, box.offsetHeight ] };
+			} );
+			assert.deepEqual( drawn, { paragraphs: 1, words: rendered( lang ).words.wrong, type: [ '13px', 20, '500' ], box: [ 400, 'ar' === lang ? 56 : 64 ] } );
+			await Promise.all( [ page.waitForURL( '**/my-account/' ), link.click() ] );
+			await context.close();
+		} );
+	}
 
 	// Rings for the keyboard only; motion only when allowed.
 	await check( 'no ring after a click on the button or the switch; a ring from the keyboard', async () => {
