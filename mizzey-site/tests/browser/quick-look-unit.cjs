@@ -1720,10 +1720,12 @@ const equal = ( got, want, what ) => {
 			await on( page ).catch( () => {
 				throw new Error( 'no lens once the full picture came' );
 			} );
+			// The gallery is kept in hand: closing empties the window, so only the gallery itself tells a stopped lens from one left running.
+			await page.evaluate( () => ( window.lensStage = document.querySelector( 'dialog.mizzey-look .mizzey-gallery__stage' ) ) );
 			await page.keyboard.press( 'Escape' );
 			await shut( page );
 			// The close event comes a task after the window is gone.
-			await page.waitForFunction( () => ! document.querySelector( '.mizzey-lens' ), null, { timeout: 1000 } ).catch( () => {
+			await page.waitForFunction( () => ! window.lensStage.querySelector( '.mizzey-lens' ) && ! window.lensStage.querySelector( '.mizzey-gallery__slides' ).style.cursor, null, { timeout: 1000 } ).catch( () => {
 				throw new Error( 'a lens left behind' );
 			} );
 			await page.context().close();
