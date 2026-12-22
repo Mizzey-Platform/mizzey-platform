@@ -754,7 +754,7 @@ async function wishlist( ctx, root, on ) {
 	}
 }
 
-/** The gallery and the buying area as they open, on the product page and in Quick Look (over when its window closes). */
+/** The gallery and the buying area as they open, here and in Quick Look. */
 export function start( root, ctx = data( root ), signal ) {
 	if ( ! signal ) {
 		const stop = new AbortController();
@@ -769,7 +769,7 @@ export function start( root, ctx = data( root ), signal ) {
 	}
 }
 
-/** The magnifier over the photo (lens.js), fetched as a mouse first moves over it: a touch screen never asks for it. */
+/** The magnifier over the photo (lens.js), for a mouse only. */
 function magnifier( root, signal ) {
 	const stage = q( root, '.mizzey-gallery__stage' );
 	let at = null;
@@ -783,7 +783,6 @@ function magnifier( root, signal ) {
 			}
 		}
 	}, { signal, passive: true } );
-	// Gone before the file came: no glass where no mouse is.
 	stage?.addEventListener( 'pointerleave', () => ( at = null ), { signal, passive: true } );
 }
 
