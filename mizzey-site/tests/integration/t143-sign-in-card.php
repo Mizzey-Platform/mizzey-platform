@@ -301,7 +301,7 @@ run(
 		$check(
 			'Use at most 100 characters.' === t143_under( $too_long['body'], 'reg_mizzey_first_name' ) && '' === t143_under( $too_long['body'], 'reg_mizzey_last_name' ) && false !== strpos( $too_long['body'], 'value="' . $typed . '"' )
 				&& false === get_user_by( 'email', $email ) && null === PendingRegistration::held( $email ),
-			'a first name of 101 characters is refused under its field, kept as typed, nothing held (070 FR-011)'
+			'a first name of 101 characters is refused under its field, kept as typed, nothing held (070 FR-011; ' . $too_long['status'] . ' "' . t143_under( $too_long['body'], 'reg_mizzey_first_name' ) . '" "' . t143_notice( $too_long['body'] ) . '" kept ' . (int) str_contains( $too_long['body'], 'value="' . $typed . '"' ) . ')'
 		);
 		sign_in_forget( array( $email ) );
 		sign_in_forget( array( $email ) );

@@ -36,6 +36,7 @@ use MizzeySite\Security\LimitSettings;
 use MizzeySite\Security\RefusalLog;
 use MizzeySite\Security\RequestCounts;
 use MizzeySite\Security\RequestLimits;
+use MizzeySite\Security\SignupCheck;
 use MizzeySite\Storefront\Listing;
 use MizzeySite\Wishlist\WishlistRoutes;
 
@@ -350,7 +351,7 @@ run(
 		add_filter( 'wp_is_comment_flood', '__return_false', PHP_INT_MAX );
 		$s->on_finish( static function (): void { remove_filter( 'wp_is_comment_flood', '__return_false', PHP_INT_MAX ); } );
 		$review = static function ( int $on, string $text ) use ( &$comments ): array {
-			$answer = t188_rest( 'POST', '/wp/v2/comments', array( 'post' => $on, 'content' => $text, 'rating' => 5 ) );
+			$answer = t188_rest( 'POST', '/wp/v2/comments', array( 'post' => $on, 'content' => $text, 'rating' => 5, SignupCheck::FIELD_TOKEN => SignupCheck::issue( 'review', time() - 10 ), SignupCheck::FIELD_TRAP => '' ) );
 			if ( 201 === $answer['status'] ) {
 				$comments[] = (int) $answer['data']['id'];
 			}
