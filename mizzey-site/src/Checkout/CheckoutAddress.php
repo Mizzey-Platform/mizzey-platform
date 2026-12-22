@@ -19,6 +19,9 @@ use MizzeySite\Security\InputLengths;
  */
 final class CheckoutAddress
 {
+    /** Street names that begin with a date: 26 July, 6 October, 23 يوليو. */
+    private const MONTHS = 'january|february|march|april|may|june|july|august|september|october|november|december|يناير|فبراير|مارس|[أا]بريل|مايو|يونيو|يوليو|[أا]غسطس|سبتمبر|[أا]كتوبر|نوفمبر|ديسمبر';
+
     public const NONCE  = 'mizzey_checkout_address';
     public const LIMIT  = 20;
     private const WINDOW = 10 * MINUTE_IN_SECONDS;
@@ -383,7 +386,8 @@ final class CheckoutAddress
 
     /**
      * The street line of an address: "12 Al Nakheel Street, floor 3, apartment 8", "Villa 22, Street 9", with the
-     * office's own word for an office. A street typed with its building's number in front says the number once.
+     * office's own word for an office. A street typed with its building's number in front says the number once; a date
+     * in a street's name ("26 July Street") is not the building's number.
      *
      * @param array<string,mixed> $address
      */
@@ -392,7 +396,7 @@ final class CheckoutAddress
         $place = (string) ($address['place'] ?? '');
         $street = (string) ($address['address_1'] ?? '');
         $building = (string) ($address['building'] ?? '');
-        $said = '' !== trim($building) && 1 === preg_match('/^' . preg_quote(self::plain($building), '/') . '(?![\p{L}\p{N}])/u', self::plain($street));
+        $said = '' !== trim($building) && 1 === preg_match('/^' . preg_quote(self::plain($building), '/') . '(?![\p{L}\p{N}])(?! (?:of )?(?:' . self::MONTHS . ')(?!\p{L}))/u', self::plain($street));
         if (EgyptianAddress::VILLA === $place) {
             /* translators: %s: the villa or house number. */
             $parts = $said ? [sprintf(__('Villa %s', 'mizzey-site'), $street)] : ['' !== $building ? sprintf(__('Villa %s', 'mizzey-site'), $building) : '', $street];

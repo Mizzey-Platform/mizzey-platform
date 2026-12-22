@@ -142,6 +142,9 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 						}
 						if ( request.method() === 'POST' ) {
 							const body = request.postData() || '';
+							if ( server.lists === 'down' ) { return route.abort(); }
+							if ( server.lists === 'held' ) { await new Promise( ( done ) => { server.release = done; } ); }
+							if ( ! body.includes( 'name="mizzey_checkout_refresh"' ) ) { return route.fulfill( { contentType: 'application/json', body: JSON.stringify( { ok: false, errors: server.refuse } ) } ); }
 							const field = ( name ) => ( body.match( new RegExp( `name="${ name }"\\r\\n\\r\\n([^\\r]*)` ) ) || [] )[ 1 ] || '';
 							const names = PLACES[ url.pathname.startsWith( '/ar/' ) ? 'ar' : 'en' ];
 							server.asked.push( `lists ${ field( 'state' ) } ${ field( 'city' ) }`.trim() );
@@ -248,6 +251,50 @@ const SECRETS = { account_password: 'secret-one', card_number: '4111111111111111
 					has( got, { full_name: '', state: 'EGC', city: 'c1', district: PLACES[ to ].district.c1.d2 } );
 					assert.deepEqual( one.server.asked, [] );
 					quiet( got, one.errors );
+					await one.context.close();
+				} );
+				await check( `${ at }: another governorate than the one the server drew comes back with its city and district`, async () => {
+					const one = await start( 'address', { held: { state: 'EGC', city: 'c1' } } );
+					await pick( one.tab, 'state', PLACES[ from ].state.EGGZ );
+					await pick( one.tab, 'city', PLACES[ from ].city.EGGZ.c3 );
+					await pick( one.tab, 'district', PLACES[ from ].district.c3.d4 );
+					await cross( one );
+					const got = await read( one.tab );
+					has( got, { state: 'EGGZ', city: 'c3', city_shown: PLACES[ to ].city.EGGZ.c3, district: PLACES[ to ].district.c3.d4 } );
+					assert.deepEqual( one.server.asked, [ 'lists EGGZ', 'lists EGGZ c3' ] );
+					quiet( got, one.errors );
+					await one.context.close();
+				} );
+				await check( `${ at }: Continue's own sentence stays while a list that failed is asked for again`, async () => {
+					const one = await start( 'address', { refuse: { city: 'Choose a city.' } } );
+					const { tab, server } = one;
+					const said = () => tab.locator( '#mizzey-checkout-city-message' ).textContent();
+					server.lists = 'down';
+					await pick( tab, 'state', PLACES[ from ].state.EGC );
+					await tab.waitForFunction( ( words ) => document.querySelector( '#mizzey-checkout-city-message' ).textContent === words, MESSAGES.failed );
+					server.lists = '';
+					server.asked.length = 0;
+					await tab.locator( '[data-checkout-continue]' ).click();
+					await tab.waitForFunction( () => document.querySelectorAll( '[name="city"] option' ).length > 1 );
+					assert.equal( await said(), 'Choose a city.' );
+					assert.equal( await tab.locator( '[name="city"]' ).getAttribute( 'aria-invalid' ), 'true' );
+					await one.context.close();
+				} );
+				await check( `${ at }: a district typed while its list is on its way survives Choose from the list`, async () => {
+					const one = await start( 'address', { held: { state: 'EGC', city: 'c1' } } );
+					const { tab, server } = one;
+					server.lists = 'held';
+					const asked = tab.waitForRequest( ( request ) => request.method() === 'POST' );
+					await tab.evaluate( () => { const city = document.querySelector( '[name="city"]' ); city.value = 'c2'; city.dispatchEvent( new Event( 'change', { bubbles: true } ) ); } );
+					await tab.evaluate( () => { const box = document.querySelector( '[name="district_unlisted"]' ); box.checked = true; box.dispatchEvent( new Event( 'change', { bubbles: true } ) ); document.querySelector( '#mizzey-checkout-district' ).value = 'New Quarter'; } );
+					await tab.evaluate( () => { const box = document.querySelector( '[name="district_unlisted"]' ); box.checked = false; box.dispatchEvent( new Event( 'change', { bubbles: true } ) ); } );
+					await asked;
+					await tab.waitForTimeout( 100 );
+					server.release();
+					await tab.waitForFunction( ( label ) => document.querySelector( '#mizzey-checkout-district-list' ).textContent.includes( label ), PLACES[ from ].district.c2.d3 );
+					await tab.keyboard.press( 'Escape' );
+					await tab.waitForFunction( () => document.querySelector( '[name="district_unlisted"]' ).checked );
+					has( await read( tab ), { district: 'New Quarter', unlisted: true } );
 					await one.context.close();
 				} );
 				await check( `${ at }: a saved address picked for the order stays picked`, async () => {

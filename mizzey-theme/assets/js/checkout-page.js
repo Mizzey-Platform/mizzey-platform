@@ -89,6 +89,7 @@ if (form) {
         email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()),
     };
     const messages = JSON.parse(root.dataset.messages || '{}');
+    const under = (name) => document.getElementById(`mizzey-checkout-${name}-message`);
     const check = (name) => {
         const input = node(name);
         if (!input || input.disabled || input.closest('[hidden]')) { return true; }
@@ -120,7 +121,7 @@ if (form) {
         const list = document.getElementById('mizzey-checkout-district-list');
         // "Not listed" is the box under the field: ticked when chosen from the list, shown only then (the stylesheet).
         const unlisted = form.elements.district_unlisted;
-        const line = document.getElementById('mizzey-checkout-district-message');
+        const line = under('district');
         const status = form.querySelector('[data-checkout-district-status]');
         unlisted?.closest('.mizzey-checkout__unlisted')?.removeAttribute('hidden');
         const typing = (yes) => {
@@ -134,7 +135,7 @@ if (form) {
             if (items.length && line?.dataset.unlistedLabel) { items.push(['__unlisted', line.dataset.unlistedLabel]); }
             list.replaceChildren(...items.map(([value, label], at) => window.mizzeyPicker?.row(list, at, value, label, search[value]) ?? ''));
             // Typed while this list was on its way (a new city empties the field): it stays typed, under its own hint.
-            if (input.value && unlisted?.checked) { return; }
+            if (input.value && (back || unlisted?.checked)) { return; }
             // One chosen from the list before goes with it.
             input.value = '';
             typing(false);
@@ -196,9 +197,11 @@ if (form) {
         if (line) { step.querySelector('.mizzey-checkout__methods')?.after(line); }
         return true;
     };
+    const note = root.querySelector('[data-checkout-note]');
     const parts = (data, keep = false) => {
         const html = data?.mizzey_checkout;
         if (!html) { return; }
+        const at = document.activeElement;
         for (const name of ['summary', 'bar', 'disclosure']) {
             const host = root.querySelector(`[data-checkout-part="${name}"]`);
             if (host && typeof html[name] === 'string') { host.innerHTML = html[name]; }
@@ -214,6 +217,8 @@ if (form) {
         if (html.payment && pay?.hidden) { pay.outerHTML = html.payment; }
         root.querySelector('[data-checkout-disclosure]')?.setAttribute('aria-expanded', root.classList.contains('is-summary-open'));
         if (root.dataset.step) { ready(); }
+        // On the phone the note stands in the summary just drawn again: ready() puts it back, with a shopper typing in it.
+        if (note?.contains(at)) { at.focus(); }
     };
     // One Store API request: a post with data, otherwise a read. Its answer brings the nonce the next one sends.
     const ask = async (url, data) => {
@@ -251,7 +256,7 @@ if (form) {
 
     // "Choose a governorate first." and "Choose a city first." stay only while the field waits for its parent.
     const hint = (name, waiting) => {
-        const line = document.getElementById(`mizzey-checkout-${name}-message`);
+        const line = under(name);
         rest(line, waiting && (line?.dataset.parentHint ?? messages.cityHint));
     };
 
@@ -264,7 +269,8 @@ if (form) {
         const { city } = form.elements;
         const body = new FormData(form);
         body.set('mizzey_checkout_refresh', '1');
-        show(missing, '');
+        // Only its own sentence goes: Continue's stays until it is answered.
+        if (under(missing)?.textContent === messages.failed) { show(missing, ''); }
         missing = '';
         if (next === 'city') {
             body.set('city', '');
@@ -352,7 +358,7 @@ if (form) {
     const order = ['address', 'shipping', 'payment', 'review'];
     const state = (step) => {
         const at = order.indexOf(step);
-        const done = at > 0;
+        const done = !!at;
         root.dataset.step = step;
         for (const steps of root.querySelectorAll('[data-checkout-steps]')) { steps.hidden = steps.dataset.checkoutSteps !== step; }
         section.classList.toggle('is-done', done);
@@ -383,14 +389,9 @@ if (form) {
         const inside = on && phone.matches && !root.classList.contains('is-summary-open');
         review.classList.toggle('is-summary-in', inside);
         // Between the code and the sums sits the note, in the order it reads (ckp-2); off the phone it goes back above the terms.
-        const note = root.querySelector('[data-checkout-note]');
-        if (inside) {
-            if (host.previousElementSibling !== review.firstElementChild) { review.firstElementChild.after(host); }
-            if (note) { host.querySelector('.mizzey-cart__sums')?.before(note); }
-        } else {
-            if (host.parentNode === review) { root.querySelector('.mizzey-checkout__main').after(host); }
-            if (note) { root.querySelector('[data-checkout-terms]')?.before(note); }
-        }
+        const top = inside ? review.firstElementChild : root.querySelector('.mizzey-checkout__main');
+        if (host.previousElementSibling !== top) { top.after(host); }
+        if (note) { root.querySelector(inside ? '.mizzey-cart__sums' : '[data-checkout-terms]')?.before(note); }
     };
     const phone = matchMedia('(max-width: 1023.98px)');
     phone.addEventListener('change', ready);
@@ -690,7 +691,7 @@ if (form) {
         for (const button of root.querySelectorAll('[data-checkout-place]')) {
             if (on) {
                 button.dataset.idle = button.innerHTML;
-                if (marks) { button.innerHTML = marks.innerHTML; }
+                button.innerHTML = marks?.innerHTML ?? button.innerHTML;
                 waiting(button, true);
             } else if (button.dataset.idle) {
                 button.innerHTML = button.dataset.idle;
@@ -780,7 +781,7 @@ if (form) {
             }
             parts(body);
             if (frame.state === 'busy') {
-                problem({ state: 'server_error', title: frame.title ?? '', text: frame.text || messages.failed });
+                problem({ title: frame.title, text: frame.text || messages.failed });
                 return;
             }
             if (frame.state === 'terms') { unticked(frame.text); terms()?.focus(); return; }
@@ -789,8 +790,8 @@ if (form) {
                 say(root.querySelector(`[data-checkout-${frame.state}]`) ?? root, frame.text);
                 return;
             }
-            if (frame.state === 'limited') { problem({ state: 'limited', title: '', text: frame.text || messages.wait }); return; }
-            problem(frame.state ? frame : { state: 'server_error', title: '', text: body.message || messages.failed });
+            if (frame.state === 'limited') { problem({ text: frame.text || messages.wait }); return; }
+            problem(frame.state ? frame : { text: body.message || messages.failed });
         } catch {
             // A lost answer: the order, if it was made; otherwise the page stays and says the connection was lost.
             lost = true;

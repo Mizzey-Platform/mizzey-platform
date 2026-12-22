@@ -16,7 +16,7 @@ const MINUTE_IN_SECONDS = 60; const ABSPATH = '/';
 function __($t, $d = null) { return $GLOBALS['ar'] ? ($GLOBALS['words'][$t] ?? $t) : $t; }
 function _x($t, $c, $d = null) { return $GLOBALS['ar'] ? ($GLOBALS['words'][$c . "\4" . $t] ?? $t) : $t; }
 function is_rtl() { return $GLOBALS['ar']; }
-function sanitize_title($t) { return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($t)), '-'); }
+function sanitize_title($t) { return strtolower(rawurlencode(trim(preg_replace('/[^\p{L}\p{N}]+/u', '-', mb_strtolower($t)), '-'))); }
 function wp_strip_all_tags($s) { return trim(strip_tags((string) $s)); }
 function get_option($k, $def = false) { return 'mizzey_address_directory' === $k ? $GLOBALS['directory'] : $def; }
 function apply_filters($h, $v) { return $v; }
@@ -78,6 +78,11 @@ class OrderWords(unittest.TestCase):
         self.assertEqual("5 5th Street, floor 3, apartment 8", street("5", "5th Street"))
         self.assertEqual("9 Road 9, floor 3, apartment 8", street("9", "Road 9"))
         self.assertEqual("Villa 12 Road 9", street("12", "12 Road 9", "villa"))
+        # A street named after a date keeps its building.
+        self.assertEqual("26 26 July Street, floor 3, apartment 8", street("26", "26 July Street"))
+        self.assertEqual("6 6 of October Road, floor 3, apartment 8", street("6", "6 of October Road"))
+        self.assertEqual("٢٦ ٢٦ يوليو، الدور 3، شقة 8", street("٢٦", "٢٦ يوليو", language="ar"))
+        self.assertEqual("12 Mayfair Street, floor 3, apartment 8", street("12", "12 Mayfair Street"))
 
     def test_a_district_named_as_its_city_is_said_once(self):
         area = "return \\MizzeySite\\Checkout\\CheckoutAddress::area(['district' => '%s', 'city' => '15 May', 'state' => 'EG-GZ']);"
@@ -124,6 +129,8 @@ class OrderWords(unittest.TestCase):
         # An option deleted since prints its slug: the ordered name still has its words.
         self.assertEqual(["Mug", "24 oz"], item("Mug - 24 oz", "Mug", "24-oz"))
         self.assertEqual(["Mug", "Blue, 24 oz"], item("Mug - Blue, 24 oz", "Mug", "Blue", "24-oz"))
+        # An Arabic slug comes decoded from the order, and percent-encoded from sanitize_title().
+        self.assertEqual(["كوب", "أحمر غامق"], item("كوب - أحمر غامق", "كوب", "أحمر-غامق"))
         # Ordered in the other language, the product's name the same: the options are the page's.
         self.assertEqual(["Mug", "Blue"], item("Mug - أزرق", "Mug", "Blue"))
         self.assertEqual(["كوب - أزرق", "Blue"], item("كوب - أزرق", "Mug", "Blue"))

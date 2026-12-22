@@ -52,8 +52,9 @@ const type = (input, value) => {
 };
 const has = (select, value) => Boolean(value) && [...select.options].some((option) => option.value === value);
 const changed = (input) => input.dispatchEvent(new Event('change', { bubbles: true }));
-const listed = (list) => new Promise((resolve) => {
-    new MutationObserver((records, watch) => { watch.disconnect(); resolve(); }).observe(list, { childList: true });
+// A list is emptied when it is asked for and filled when it comes: only the filling answers.
+const listed = (list, ready = () => true) => new Promise((resolve) => {
+    new MutationObserver((records, watch) => { if (ready()) { watch.disconnect(); resolve(); } }).observe(list, { childList: true });
 });
 
 // The option the server drew, still picked: no choice was made here while this file was on its way.
@@ -71,7 +72,7 @@ const places = async (root, values) => {
     // A choice this page does not offer is not made: it would only raise its message.
     if (state.value !== values.state) {
         if (!has(state, values.state)) { return; }
-        const cities = listed(city);
+        const cities = listed(city, () => city.length > 1);
         state.value = values.state;
         changed(state);
         if (!values.city) { return; }

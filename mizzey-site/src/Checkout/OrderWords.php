@@ -96,7 +96,7 @@ final class OrderWords
         } elseif ('' !== $title && str_starts_with($name, $title . ' - ')) {
             $ordered = explode(', ', substr($name, strlen($title . ' - ')));
             if (count($ordered) === count($all)) {
-                $all = array_map(static fn (string $value, string $words): string => sanitize_title($words) === $value ? $words : $value, $all, $ordered);
+                $all = array_map(static fn (string $value, string $words): string => rawurldecode(sanitize_title($words)) === $value ? $words : $value, $all, $ordered);
             }
             $name = $title;
         } else {
