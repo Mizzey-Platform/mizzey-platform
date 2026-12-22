@@ -107,7 +107,7 @@ function inPlace( link, event ) {
 		( url.hash && page( url ) === shown ) ||
 		languageOf( url ) !== languageOf( location ) ||
 		/\.php$/.test( url.pathname ) ||
-		( ( list.paths || [] ).some( ( path ) => url.pathname.startsWith( path ) ) && ! ( list.except || [] ).some( ( path ) => url.pathname.startsWith( path ) ) ) ||
+		( ( list.paths || [] ).some( ( p ) => url.pathname.startsWith( p ) ) && ! ( list.except || [] ).some( ( p ) => url.pathname.startsWith( p ) ) ) ||
 		( list.params || [] ).some( ( name ) => url.searchParams.has( name ) ) ||
 		( file.includes( '.' ) && ( list.extensions || [] ).includes( file.split( '.' ).pop().toLowerCase() ) )
 	);
@@ -238,12 +238,10 @@ if ( api && mainOf( document ) ) {
 			event.preventDefault();
 			press( link );
 			// The page shown, or the one loading, is not asked for again.
-			if ( page( new URL( link.href ) ) === shown && ! new URL( link.href ).hash && loading !== link.href ) {
-				cancel();
-				scrollTo( 0, 0 );
-				press( null );
-			} else if ( loading !== link.href ) {
-				go( link.href );
+			if ( loading !== link.href ) {
+				const run = page( new URL( link.href ) ) === shown ? () => { cancel(); scrollTo( 0, 0 ); } : () => go( link.href );
+				// An open overlay takes its entry back first (overlay-motion; see the navigation README).
+				document.dispatchEvent( new CustomEvent( 'mizzey-leave', { cancelable: true, detail: { go: run } } ) ) && run();
 			}
 		}
 	} );
@@ -251,8 +249,10 @@ if ( api && mainOf( document ) ) {
 		saveScroll();
 		cancel();
 		key = event.state?.navigationKey || String( Date.now() );
-		// The page shown, or an entry of an earlier load of the page (the Interactivity runtime loads it in full).
-		if ( page( location ) === shown ) {
+		// The page shown (also its own entry after an option changed its address), or an entry of an earlier
+		// load of the page (the Interactivity runtime loads it in full).
+		if ( page( location ) === shown || key === shownKey ) {
+			shown = page( location );
 			shownKey = key;
 			lastScroll = positions.get( key ) ?? event.state?.navigationScroll ?? 0;
 			scrollTo( 0, lastScroll );

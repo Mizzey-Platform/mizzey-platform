@@ -7,7 +7,8 @@
  * - Idle: the links of config.prefetch.idle in view, one at a time when the browser is idle, up to
  *   config.prefetch.bytes of pages for each page shown; only on a fast connection.
  * - At most config.prefetch.concurrent requests at once (a press is not held back); none with Save-Data or on a 2g
- *   connection; never a link that loads in full, the page shown, or one already kept.
+ *   connection; never a link that loads in full, one under a path of config.prefetch.exclude (a private page that
+ *   changes in place), the page shown, or one already kept.
  * - Speculation rules (config.speculation): the links on the page that load in full, have no query, are not to the page
  *   shown and are not in config.speculation.exclude are prefetched by the browser itself, with config.speculation.eagerness.
  */
@@ -18,6 +19,7 @@ import { has, keep, ready, take } from 'in-place-navigation/cache';
 const rules = config.prefetch || {};
 const net = navigator.connection || {};
 const slow = () => net.saveData || /2g/.test( net.effectiveType || '' );
+const left = ( href ) => ( rules.exclude || [] ).some( ( path ) => new URL( href ).pathname.startsWith( path ) );
 let running = 0;
 let spent = 0;
 
@@ -26,7 +28,7 @@ Object.assign( router, { keep, take, ready } );
 /** Ask for a page ahead, unless it is kept already, shown, or loads in full. now: a press, not held back. */
 function prefetch( link, now ) {
 	const href = link.href.split( '#' )[ 0 ];
-	if ( slow() || ! router.inPlace( link ) || new URL( href ).pathname + new URL( href ).search === router.shown() || ( ! now && running >= ( rules.concurrent || 2 ) ) ) {
+	if ( slow() || ! router.inPlace( link ) || left( href ) || new URL( href ).pathname + new URL( href ).search === router.shown() || ( ! now && running >= ( rules.concurrent || 2 ) ) ) {
 		return null;
 	}
 	if ( has( href ) ) {

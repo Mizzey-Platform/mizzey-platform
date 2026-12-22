@@ -79,7 +79,7 @@ $html .= section('01', t('Buttons', 'الأزرار'),
         cell(t('hover', 'تمرير'), C\button(['label' => $add]), 'hover'),
         cell(t('pressed, scale 0.97', 'ضغط'), C\button(['label' => $add]), 'active'),
         cell(t('focus, 2 px ring', 'تركيز'), C\button(['label' => $add]), 'focus-visible'),
-        cell(t('busy, from 400 ms', 'انتظار'), C\button(['label' => $add, 'busy' => true, 'busy_label' => t('Adding', 'جارٍ الإضافة')])),
+        cell(t('busy, from 400 ms', 'انتظار'), C\button(['label' => $add, 'busy' => true, 'busy_label' => t('Adding', 'جاري الإضافة')])),
         cell(t('done, the tick draws', 'تم'), C\button(['label' => t('Added', 'أُضيف'), 'done' => true])),
         cell(t('disabled', 'معطل'), C\button(['label' => $add, 'disabled' => true]))
     )
@@ -88,7 +88,7 @@ $html .= section('01', t('Buttons', 'الأزرار'),
         cell(t('hover', 'تمرير'), C\button(['label' => $view, 'variant' => 'secondary']), 'hover'),
         cell(t('pressed, scale 0.97', 'ضغط'), C\button(['label' => $view, 'variant' => 'secondary']), 'active'),
         cell(t('focus, 2 px ring', 'تركيز'), C\button(['label' => $view, 'variant' => 'secondary']), 'focus-visible'),
-        cell(t('busy, from 400 ms', 'انتظار'), C\button(['label' => $view, 'variant' => 'secondary', 'busy' => true, 'busy_label' => t('Saving', 'جارٍ الحفظ')])),
+        cell(t('busy, from 400 ms', 'انتظار'), C\button(['label' => $view, 'variant' => 'secondary', 'busy' => true, 'busy_label' => t('Saving', 'جاري الحفظ')])),
         cell(t('done, the tick draws', 'تم'), C\button(['label' => t('Saved', 'حُفظ'), 'variant' => 'secondary', 'done' => true])),
         cell(t('disabled', 'معطل'), C\button(['label' => $view, 'variant' => 'secondary', 'disabled' => true]))
     )
@@ -104,7 +104,7 @@ $html .= section('01', t('Buttons', 'الأزرار'),
     . row(
         cell(t('Primary', 'أساسي'), C\button(['label' => t('Place order', 'تأكيد الطلب'), 'size' => 'large'])),
         cell(t('hover', 'تمرير'), C\button(['label' => t('Place order', 'تأكيد الطلب'), 'size' => 'large']), 'hover'),
-        cell(t('busy', 'انتظار'), C\button(['label' => t('Place order', 'تأكيد الطلب'), 'size' => 'large', 'busy' => true, 'busy_label' => t('Placing your order', 'جارٍ تأكيد طلبك')])),
+        cell(t('busy', 'انتظار'), C\button(['label' => t('Place order', 'تأكيد الطلب'), 'size' => 'large', 'busy' => true, 'busy_label' => t('Placing your order', 'جاري تأكيد طلبك')])),
         cell(t('Secondary', 'ثانوي'), C\button(['label' => t('Buy now', 'اشترِ الآن'), 'size' => 'large', 'variant' => 'secondary']))
     )
     . '<h3 class="pv-sub">' . esc_html(t('Compact: 44 high, padding 16, no glow', 'مضغوط: ارتفاع 44')) . '</h3>'
@@ -113,7 +113,7 @@ $html .= section('01', t('Buttons', 'الأزرار'),
         cell(t('hover', 'تمرير'), C\button(['label' => t('Accept all', 'قبول الكل'), 'size' => 'compact']), 'hover'),
         cell(t('pressed', 'ضغط'), C\button(['label' => t('Accept all', 'قبول الكل'), 'size' => 'compact']), 'active'),
         cell(t('focus', 'تركيز'), C\button(['label' => t('Accept all', 'قبول الكل'), 'size' => 'compact']), 'focus-visible'),
-        cell(t('busy', 'انتظار'), C\button(['label' => t('Accept all', 'قبول الكل'), 'size' => 'compact', 'busy' => true, 'busy_label' => t('Saving', 'جارٍ الحفظ')])),
+        cell(t('busy', 'انتظار'), C\button(['label' => t('Accept all', 'قبول الكل'), 'size' => 'compact', 'busy' => true, 'busy_label' => t('Saving', 'جاري الحفظ')])),
         cell(t('disabled', 'معطل'), C\button(['label' => t('Accept all', 'قبول الكل'), 'size' => 'compact', 'disabled' => true])),
         cell(t('Secondary', 'ثانوي'), C\button(['label' => t('Decline', 'رفض'), 'size' => 'compact', 'variant' => 'secondary']))
     )
@@ -216,7 +216,7 @@ $html .= section('09', t('Loader and skeletons', 'التحميل والهياك�
     row(
         cell(t('Loader, Indigo', 'المؤشر'), '<span class="pv-tile">' . C\loader() . '</span>'),
         cell(t('On Indigo: White', 'على النيلي'), '<span class="pv-tile mizzey-on-brand">' . C\loader() . '</span>'),
-        cell(t('Still version, with the word', 'ثابت'), '<span class="pv-tile"><span class="mizzey-loader-row">' . C\loader(['still' => true]) . esc_html(t('Loading', 'جارٍ التحميل')) . '</span></span>'),
+        cell(t('Still version, with the word', 'ثابت'), '<span class="pv-tile"><span class="mizzey-loader-row">' . C\loader(['still' => true]) . esc_html(t('Loading', 'جاري التحميل')) . '</span></span>'),
         cell(t('Card, phone', 'بطاقة'), '<span class="pv-skel-card">' . '<span class="mizzey-well pv-well">' . C\zz() . '</span>' . C\skeleton(100) . C\skeleton(70) . C\skeleton(40) . C\skeleton(56, 'space-4') . '</span>'),
         cell(t('Image well while the photo loads: the breathing ZZ', 'صورة قيد التحميل'), '<span class="pv-well-big">' . C\loading_well() . '</span>')
     )

@@ -141,6 +141,17 @@ require_once __DIR__ . '/src/Security/Security.php';
 require_once __DIR__ . '/src/Security/StaffActivityLog.php';
 require_once __DIR__ . '/src/Security/StaffActivityScreen.php';
 require_once __DIR__ . '/src/Security/Monitoring.php';
+require_once __DIR__ . '/src/Security/VisitorAddress.php';
+require_once __DIR__ . '/src/Security/Limit.php';
+require_once __DIR__ . '/src/Security/LimitVerdict.php';
+require_once __DIR__ . '/src/Security/LimitSettings.php';
+require_once __DIR__ . '/src/Security/RefusalLog.php';
+require_once __DIR__ . '/src/Security/Limiter.php';
+require_once __DIR__ . '/src/Security/TooManyRequests.php';
+require_once __DIR__ . '/src/Security/LimitsScreen.php';
+register_deactivation_hook(__FILE__, [MizzeySite\Security\RefusalLog::class, 'unschedule']);
+require_once __DIR__ . '/src/Security/SiteCredit.php';
+require_once __DIR__ . '/src/Security/ConsoleNotice.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteRefused.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteGuard.php';
 require_once __DIR__ . '/src/Catalogue/Import/ExportReader.php';
@@ -163,13 +174,16 @@ require_once __DIR__ . '/src/Orders/CustomerStatus.php';
 require_once __DIR__ . '/src/Orders/StatusRegistry.php';
 require_once __DIR__ . '/src/Orders/TransitionGuard.php';
 require_once __DIR__ . '/src/Orders/CancellationField.php';
+require_once __DIR__ . '/src/Orders/NextSteps.php';
 require_once __DIR__ . '/src/Orders/RefundIntegrity.php';
 require_once __DIR__ . '/src/Orders/RefundReference.php';
 require_once __DIR__ . '/src/Shipping/Carrier.php';
 require_once __DIR__ . '/src/Shipping/BostaCarrier.php';
 require_once __DIR__ . '/src/Shipping/CarrierStatus.php';
 require_once __DIR__ . '/src/Shipping/CodReconciliation.php';
+require_once __DIR__ . '/src/Shipping/BostaQueue.php';
 require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
+require_once __DIR__ . '/src/Admin/OrderListTidy.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
 require_once __DIR__ . '/src/Roles/MarketingRole.php';
@@ -254,6 +268,7 @@ require_once __DIR__ . '/src/Stock/StockWriteGuard.php';
 require_once __DIR__ . '/src/Stock/StockFigures.php';
 require_once __DIR__ . '/src/Cart/CartLimits.php';
 require_once __DIR__ . '/src/Cart/CartChanges.php';
+require_once __DIR__ . '/src/Cart/CartAttention.php';
 require_once __DIR__ . '/src/Cart/CartStock.php';
 require_once __DIR__ . '/src/Cart/AddToCartStock.php';
 require_once __DIR__ . '/src/Cart/CartLines.php';
@@ -481,6 +496,8 @@ MizzeySite\Catalogue\Import\CatalogueLoad::register();
 
 // Errors and failed scheduled actions logged and raised: NFR-10. See specs/039-observability.
 MizzeySite\Security\Monitoring::register();
+MizzeySite\Security\ConsoleNotice::register();
+MizzeySite\Security\SiteCredit::register();
 
 // The contracted order status model: the statuses, the allowed moves, the first entry into each status and the
 // cancellation reason. ORD-01 to ORD-14, ADM-86, ADM-87, specs/010-order-status-model.
@@ -505,6 +522,7 @@ MizzeySite\Stock\StockFigures::register();
 MizzeySite\Cart\CartLimits::register();
 MizzeySite\Cart\CartChanges::register();
 MizzeySite\Cart\CartStock::register();
+MizzeySite\Cart\CartAttention::register();
 MizzeySite\Cart\AddToCartStock::register();
 MizzeySite\Cart\CartLines::register();
 MizzeySite\Cart\BuyNow::register();
@@ -534,6 +552,8 @@ MizzeySite\Wishlist\WishlistPage::register();
 MizzeySite\Performance\PageCache::register();
 MizzeySite\Performance\PageCachePurge::register();
 MizzeySite\Orders\CancellationField::register();
+// One button for each next step under the order screen's status, through the same guard (specs/084, ADM-87).
+MizzeySite\Orders\NextSteps::register();
 
 // The promotion engine: WooCommerce coupons plus the settings they lack (automatic, start date, maximum discount,
 // minimum items, first order only). PROMO-01 to PROMO-23, specs/011-promotion-engine.
@@ -548,7 +568,10 @@ MizzeySite\Orders\RefundIntegrity::register();
 // Bosta through its plugin, inside Mizzey's carrier layer: SHIP-01 to SHIP-17. See specs/041-bosta.
 MizzeySite\Shipping\CarrierStatus::register();
 MizzeySite\Shipping\CodReconciliation::register();
+// Placing an order never waits on Bosta: its courier calls run from the queue. See specs/080-checkout-never-waits-bosta.
+MizzeySite\Shipping\BostaQueue::register();
 MizzeySite\Admin\PluginAdminStyles::register();
+MizzeySite\Admin\OrderListTidy::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();
 

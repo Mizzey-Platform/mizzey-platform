@@ -36,11 +36,14 @@ async function fixture( options = {} ) {
 	const api = { sessionId: 'session' };
 	const sandbox = {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
-		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, getElementById: () => null },
+		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
+		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
+		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
 		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
 		performance: { getEntriesByType: () => [] },
+		navigator: options.navigator || {}, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
 		fetch: options.fetch || ( () => new Promise( () => {} ) ),
 	};
 	sandbox.self = sandbox.window = sandbox;
@@ -129,6 +132,22 @@ test( 'returning to the shown entry cancels Back before its late answer can comm
 	assert.equal( f.html.dataset.navigationState, 'ready' );
 } );
 
+test( 'an overlay stepping back to the shown entry, whose address the page itself changed, asks for nothing', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	const asked = [];
+	f.router.take = ( href ) => { asked.push( href ); return Promise.resolve( { status: 200 } ); };
+	// A product's option chosen: the page writes it into its own entry's address, keeping the entry's state.
+	f.location.href = 'https://store.test/product/?attribute_flavour=Vanilla';
+	// A menu opened and closed: its entry is taken back, and the browser lands on the page's own entry.
+	f.event( 'popstate', { state: { navigationKey: 'product', wpInteractivityId: 'session' } } );
+	await pause( 20 );
+	assert.deepEqual( [ asked, f.commits.length ], [ [], 0 ], 'the page on screen is not loaded again' );
+	// And it is the page shown now: a link to that address is not asked for either.
+	f.event( 'click', { target: { closest: () => f.anchor( 'https://store.test/product/?attribute_flavour=Vanilla' ) }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked, f.commits.length ], [ [], 0 ] );
+} );
+
 test( 'tapping the shown page cancels a pending different page', async ( t ) => {
 	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
 	let answer;
@@ -140,6 +159,60 @@ test( 'tapping the shown page cancels a pending different page', async ( t ) => 
 	answer( { status: 200 } );
 	await pending;
 	assert.equal( f.commits.length, 0 );
+} );
+
+test( 'a link inside an open overlay lets the overlay take its history entry back before the page is pushed', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	const asked = [];
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = ( event ) => { asked.push( event ); return false; };
+	const link = Object.assign( f.anchor( 'https://store.test/category/' ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, asked[ 0 ]?.cancelable, f.commits.length ], [ 1, 'mizzey-leave', true, 0 ] );
+	await asked[ 0 ].detail.go();
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
+} );
+
+test( 'a link outside any dialog also asks first: an overlay holding an entry (a sheet with no dialog) takes it back before the page is pushed', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	const asked = [];
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = ( event ) => { asked.push( event ); return false; };
+	const link = f.anchor( 'https://store.test/category/' );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, f.commits.length ], [ 1, 'mizzey-leave', 0 ] );
+	await asked[ 0 ].detail.go();
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
+} );
+
+test( 'a link to the page shown, inside an open overlay, still lets the overlay close and take its entry back', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	const asked = [];
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = ( event ) => { asked.push( event ); return false; };
+	const link = Object.assign( f.anchor( f.location.href ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( [ asked.length, asked[ 0 ]?.type, f.commits.length ], [ 1, 'mizzey-leave', 0 ] );
+	asked[ 0 ].detail.go();
+	await pause( 20 );
+	assert.equal( f.commits.length, 0, 'the page shown is not asked for again' );
+} );
+
+test( 'a link inside an overlay with no history entry of its own changes the page at once', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	f.router.take = () => Promise.resolve( { status: 200 } );
+	f.sandbox.CustomEvent = class { constructor( type, init ) { Object.assign( this, { type }, init ); } };
+	f.sandbox.document.dispatchEvent = () => true;
+	const link = Object.assign( f.anchor( 'https://store.test/category/' ), { closest: ( q ) => ( q === 'dialog[open]' ? {} : null ) } );
+	f.event( 'click', { target: { closest: () => link }, preventDefault() {} } );
+	await pause( 20 );
+	assert.deepEqual( f.commits.map( ( c ) => c.url ), [ 'https://store.test/category/' ] );
 } );
 
 test( 'history drops action feedback and can take a filtered listing from memory', async ( t ) => {
@@ -285,6 +358,47 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 	stylesheet.onload();
 	await pending;
 	assert.ok( cancelled >= 1 );
+} );
+
+test( 'FR-011 a touch prefetches a storefront page, never the cart, checkout, an account page or sign-out', async ( t ) => {
+	const f = await fixture( { config: {
+		fullLoad: { paths: [ '/cart/', '/checkout/', '/my-account/' ], params: [ 'customer-logout', '_wpnonce' ], except: [ '/my-account/wishlist/' ] },
+		prefetch: { hover: 65, concurrent: 2, exclude: [ '/my-account/wishlist/' ] },
+	} } );
+	t.after( f.cleanup );
+	await f.module( 'in-place-navigation/prefetch' );
+	const asked = [];
+	f.router.load = ( href ) => ( asked.push( new URL( href ).pathname + new URL( href ).search ), Promise.resolve( { ok: true, text: '' } ) );
+	const touch = ( href ) => {
+		const link = Object.assign( f.anchor( 'https://store.test' + href ), { closest: ( selector ) => ( selector === 'a[href]' ? link : null ) } );
+		f.event( 'touchstart', { target: link, button: 0 } );
+	};
+	[ '/cart/', '/checkout/', '/my-account/', '/my-account/orders/', '/my-account/customer-logout/?_wpnonce=1', '/?customer-logout=1', '/my-account/wishlist/', '/category/skincare/', '/brand/acme/' ].forEach( touch );
+	await pause( 5 );
+	assert.deepEqual( asked, [ '/category/skincare/', '/brand/acme/' ], 'the wishlist, a private page, is never asked for ahead' );
+} );
+
+test( 'FR-011 prefetch.exclude keeps a page that changes in place from being asked ahead, by a touch or a press; empty, it is asked', async ( t ) => {
+	const run = async ( exclude ) => {
+		const f = await fixture( { config: {
+			fullLoad: { paths: [ '/my-account/' ], params: [], except: [ '/my-account/wishlist/' ] },
+			prefetch: { hover: 65, concurrent: 2, exclude },
+		} } );
+		t.after( f.cleanup );
+		await f.module( 'in-place-navigation/prefetch' );
+		const asked = [];
+		f.router.load = ( href ) => ( asked.push( new URL( href ).pathname ), Promise.resolve( { ok: true, text: '' } ) );
+		const link = ( href ) => {
+			const a = Object.assign( f.anchor( 'https://store.test' + href ), { closest: ( selector ) => ( selector === 'a[href]' ? a : null ) } );
+			return a;
+		};
+		f.event( 'touchstart', { target: link( '/my-account/wishlist/' ), button: 0 } );
+		f.event( 'pointerdown', { target: link( '/my-account/wishlist/?page=2' ), button: 0 } );
+		await pause( 5 );
+		return asked;
+	};
+	assert.deepEqual( await run( [ '/my-account/wishlist/' ] ), [] );
+	assert.deepEqual( await run( [] ), [ '/my-account/wishlist/', '/my-account/wishlist/' ] );
 } );
 
 /** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */

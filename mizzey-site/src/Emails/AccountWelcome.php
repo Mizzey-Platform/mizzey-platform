@@ -197,8 +197,8 @@ final class AccountWelcome
         $rows     = '';
         foreach (self::terms($f, $gift, true) as $term) {
             $rows .= '<tr><td width="20" style="width:20px;padding:4px 0;vertical-align:top;line-height:0;">'
-                . sprintf('<img class="mz-lt" src="%s" width="16" height="16" alt="" style="display:inline-block;width:16px;height:16px;margin-top:5px;border:0;">', esc_url(Layout::image('check')))
-                . sprintf('<img class="mz-dk" src="%s" width="16" height="16" alt="" style="display:none;width:16px;height:16px;margin-top:5px;border:0;mso-hide:all;">', esc_url(Layout::image('check-dark')))
+                . sprintf('<img class="mz-lt" src="%s" width="16" height="16" alt="" style="display:inline-block;width:16px;height:16px;margin-top:5px;border:0;max-width:16px;max-height:16px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:16px;">', esc_url(Layout::image('check')))
+                . sprintf('<img class="mz-dk" src="%s" width="16" height="16" alt="" style="display:none;width:16px;height:16px;margin-top:5px;border:0;mso-hide:all;max-width:16px;max-height:16px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:16px;">', esc_url(Layout::image('check-dark')))
                 . sprintf('</td><td class="mz-muted" style="padding:4px 0;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">%s</td></tr>', $font, Layout::MUTED, $align, $term);
         }
 

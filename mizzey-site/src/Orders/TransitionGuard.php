@@ -357,6 +357,14 @@ final class TransitionGuard
     }
 
     /**
+     * A message for the person's next admin page, for the order screen's other parts (the next-step buttons).
+     */
+    public static function tell(string $message): void
+    {
+        self::notice($message);
+    }
+
+    /**
      * Messages for the person's next admin page.
      */
     private static function notice(string $message): void

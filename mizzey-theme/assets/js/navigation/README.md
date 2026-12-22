@@ -93,8 +93,14 @@ the requested address in full.
 
 The listing uses this mode (spec 071 slice 3). Its phone drawer keeps staging choices and requesting its preview
 count until Show products applies them. The theme's `mizzey-leave` event accepts either its original URL string or
-`{ url, go }`; overlay-motion invokes `go` after removing the overlay history entry and closing it. This keeps an
-apply in place instead of the overlay performing a full load. Full server-region swaps keep the filter counts,
+`{ go }`; overlay-motion invokes `go` after removing the overlay history entry and closing it. This keeps an
+apply in place instead of the overlay performing a full load. The router sends every in-place link through the same
+event; overlay-motion cancels it only while an overlay holds a history entry, so Back and Forward skip that entry.
+Overlay-motion's popstate listener runs after the router's (a static module listens before a dynamic import), which
+this relies on. After an option changes the page's address, the page's own entry still counts as the page shown.
+Known limit: until an overlay steps back, the router's idea of the page shown keeps the address from before an
+option changed it, so a link to a part of the page at the new address loads that page in place instead of only
+scrolling (rare; the home scripts budget had no room for the fix). Full server-region swaps keep the filter counts,
 controls, results, chips, paging, head and persistent cart/account marks on the same render. The listing restores
 expanded filter groups and price fields, and the router restores scroll and control focus. It remembers each
 group's open or closed state across renders that omit the group; unseen groups keep their server default.
@@ -125,7 +131,7 @@ custom property, read as the page computes it.
 | `progress` | `{ class, fade, style, label, types, shapes, bone, parts }` | The loading look (see below): the class on the root while loading, the durations of its fade, the skeleton stylesheet, the word said while loading, the page types, their shapes, the classes every shape takes |
 | `analytics` | `null` | The name of a window function told of each page view |
 | `fullLoad` | see below | What always loads in full |
-| `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000 }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page |
+| `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000, exclude: [] }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page, the paths never prefetched (a private page that changes in place) |
 | `cache` | `{ entries: 10, ttl: 300000, fresh: 0, once: 10000, private: 'logged-in', clear: [] }` | Pages kept, how long, age before a refresh, how long a page that may not be kept can be used once, the body class of a private page, the events that empty it |
 | `speculation` | `{ eagerness: 'moderate', exclude: [] }` | Rules for the links that load in full; `null` for a signed-in visitor |
 | `modules` (not printed) | `[]` | Script modules a page reached in place may load, named in the import map from the start |

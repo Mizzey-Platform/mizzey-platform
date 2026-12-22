@@ -2697,3 +2697,17 @@ page is kept on the order, and on the account when the shopper is signed in. A c
 "Nothing to pay here. You pay in cash when your order arrives." An order on hold says "Your payment is being
 confirmed". A refunded order says "This order was refunded." Each of these offers View order. Only a cancelled order
 or one past its time says it can no longer be paid and offers to order again.
+
+## 2026-12-22 - D-46: orders admin, save for later, Arabic busy words, emails and staff page changes
+
+**Status: decided in the build and by the owner between 20 and 22 December 2026, under the owner's word to take the
+recommended option. Working defaults for the build; none of them is client-confirmed.** They add no register row,
+change no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| Orders admin (spec 084, #679) | Each order shows next-step buttons taken from the status transitions; the orders list is tidier; the old Paymob plugin is removed by a documented release step. Page numbers are placed last: at the end of the courier line where there is room, otherwise on their own line. Known limits, recorded and not fixed: a sideways scroll between 783 and 1247 px, a tall bar on a phone, and the core focus ring after a mouse press |
+| Save for later (spec 076) | A change request (MS-CHG-2026-028), built now alongside the Stage 3 work ahead of its paperwork (21 December). It stays a change request, and it reaches the client repository only with the stage-end release |
+| Busy words in Arabic | Spelled "جاري" (never with tanween) across the store |
+| Emails with pictures blocked (spec 077, #680) | Emails keep their drawn layout when pictures are blocked: fixed picture sizes and alt text, and no lazy loading in email |
+| Page changes for staff (spec 071, #674) | The in-place router runs for staff with the WordPress toolbar showing. This reverses the earlier exclusion of that case |

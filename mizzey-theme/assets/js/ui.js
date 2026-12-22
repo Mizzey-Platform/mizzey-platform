@@ -102,19 +102,28 @@ document.addEventListener( 'keydown', () => {
 }, true );
 
 /* The phone's feel (haptics.js, touch only) and the steppers' (stepper.js, on a page that has one), once the page has
-   loaded, with the toasts of a page that adds to the cart: none is in the page's script budget (D-21). */
+   loaded, with the toasts of a page that adds to the cart: none is in the page's script budget (D-21). The console
+   warning (the site plugin's mizzey-site/console, specs/085) comes at the same moment, on every page. */
 function loadFeel() {
+	import( 'mizzey-site/console' ).catch( () => {} );
 	if ( matchMedia( '(any-pointer: coarse)' ).matches || navigator.maxTouchPoints > 0 ) {
 		import( 'mizzey-theme/haptics' ).catch( () => {} );
 		// There before the first sheet opens: the browser's Back must close it.
 		loadMotion().catch( () => {} );
 	}
-	if ( document.querySelector( '.mizzey-buy__stepper, .wp-block-woocommerce-cart' ) ) {
-		import( 'mizzey-theme/stepper' ).catch( () => {} );
-		// A refusal is said at once, whatever the network.
-		import( 'mizzey-theme/toast' ).catch( () => {} );
+	if ( document.querySelector( STEPS ) ) {
+		steppers();
 	}
 }
+
+/* A refusal is said at once, whatever the network. */
+const STEPS = '.mizzey-buy__stepper, .wp-block-woocommerce-cart';
+function steppers() {
+	import( 'mizzey-theme/stepper' ).catch( () => {} );
+	import( 'mizzey-theme/toast' ).catch( () => {} );
+}
+/* A page with steppers reached in place (spec 071) has their scripts at once; a page loaded in full, after loading. */
+( window.inPlaceNavigation ||= [] ).push( ( n ) => n.register( 'steppers', { selector: STEPS, mount: ( root, at ) => at.first || steppers() } ) );
 
 const openers = new WeakMap();
 

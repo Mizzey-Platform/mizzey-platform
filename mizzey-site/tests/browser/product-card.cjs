@@ -557,9 +557,14 @@ async function quickAdd( page, where, list, id, { hold = 0 } = {} ) {
 		const answer = phone.waitForResponse( ( r ) => r.url().includes( '/cart/add-item' ), { timeout: TIMEOUT } );
 		await sheet.locator( '.mizzey-card-picker__add' ).click();
 		const varRes = await answer;
-		await phone.waitForTimeout( 700 );
+		// Waits for the state rather than a fixed time: the sheet's way out and the card's Added can land later than 700 ms.
+		await phone.waitForFunction( ( id ) => {
+			const card = document.querySelector( `.mizzey-products--grid .mizzey-card[data-product-id="${ id }"]` );
+			return !! card && card.classList.contains( 'is-added' ) && ! document.querySelector( 'dialog.mizzey-card-picker[open]' );
+		}, ID.var, { timeout: 5000 } ).catch( () => {} );
 		const varAfter = await measure( phone, 'grid', ID.var );
-		check( varRes.status() === 201 && varAfter.classes.includes( 'is-added' ) && ! ( await phone.locator( 'dialog.mizzey-card-picker[open]' ).count() ), `PLP-04 [en 390] the chosen flavour is added, the sheet closes and the card shows "Added" (HTTP ${ varRes.status() })` );
+		const sheetOpen = await phone.locator( 'dialog.mizzey-card-picker[open]' ).count();
+		check( varRes.status() === 201 && varAfter.classes.includes( 'is-added' ) && ! sheetOpen, `PLP-04 [en 390] the chosen flavour is added, the sheet closes and the card shows "Added" (HTTP ${ varRes.status() }, card "${ varAfter.classes }", sheet open ${ sheetOpen })` );
 		await noPriceClipped( phone, 'en 390, after the add' );
 		// ---- Two options at once: each choice rules out what is not in stock with it --------------------------------
 		const pairCard = `.mizzey-products--grid .mizzey-card[data-product-id="${ ID.pair }"]`;

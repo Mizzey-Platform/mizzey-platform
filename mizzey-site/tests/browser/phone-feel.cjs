@@ -599,7 +599,8 @@ async function cart( lang ) {
 	await press( page, more );
 	await page.waitForTimeout( 200 );
 	const cap = await page.evaluate( ( r ) => ( document.querySelector( r ).closest( '.mizzey-buy__form, .mizzey-card-picker, .mizzey-minicart__main' ).querySelector( '.mizzey-limit.is-shown' ) || {} ).textContent?.trim(), root );
-	check( cap === L.limit && limit.value === '12' && ( await number( page, qty ) ) === '12', `1 ${ where } cart: held to the stock it stops at 12, and + pressed there says so (${ limit.value }, ${ cap })` );
+	// The cart's own words (msgctxt cart, mini-cart.php).
+	check( cap === L.cartLimit && limit.value === '12' && ( await number( page, qty ) ) === '12', `1 ${ where } cart: held to the stock it stops at 12, and + pressed there says so (${ limit.value }, ${ cap })` );
 	const look = await page.evaluate( ( b ) => { const s = getComputedStyle( document.querySelector( b ) ); return [ s.backgroundColor, document.querySelector( b ).getAttribute( 'aria-disabled' ), document.querySelector( b ).disabled ]; }, more );
 	check( requests.length === 0 && look[ 1 ] === 'true' && look[ 2 ] === false && look[ 0 ] === 'rgb(238, 241, 250)', `1 ${ where } cart: at the limit + is off to look at, asks nothing, and can be pressed (${ J( look ) })` );
 	const line = () => page.evaluate( ( r ) => { const c = document.querySelector( r ).closest( '.mizzey-minicart__main' ).querySelector( '.mizzey-limit' ); return [ c.textContent.trim(), Math.round( c.getBoundingClientRect().height ) ]; }, root );
@@ -610,12 +611,15 @@ async function cart( lang ) {
 	await page.waitForTimeout( 600 );
 	release();
 	const gone = await line();
-	check( stays[ 0 ] === L.limit && stays[ 1 ] >= 18 && figure === '1' && gone[ 0 ] === '' && gone[ 1 ] === 0, `1 ${ where } cart: the line stays, with no number, and goes when the number goes down (${ J( [ stays, figure, gone ] ) })` );
+	check( stays[ 0 ] === L.cartLimit && stays[ 1 ] >= 18 && figure === '1' && gone[ 0 ] === '' && gone[ 1 ] === 0, `1 ${ where } cart: the line stays, with no number, and goes when the number goes down (${ J( [ stays, figure, gone ] ) })` );
 	check( page.errors.length === 0, `1 ${ where } cart: no script error (${ page.errors.join( '; ' ) })` );
 	await ctx.close();
 }
 
-/** WooCommerce's cart page: the same roll and hold over its own stepper, and one request after a hold. */
+/**
+ * The cart page (mizzey/cart, specs/072): a tap steps the drawn stepper and asks once, its loader standing in the number
+ * while it saves (so a tap does not roll there); a hold rolls and counts, and asks once, when it ends.
+ */
 async function cartPage( lang ) {
 	const L = plan[ lang ];
 	const where = `[${ engine } ${ lang } 390]`;
@@ -623,30 +627,46 @@ async function cartPage( lang ) {
 	const page = await open( ctx, L.product );
 	await addToCart( page, 2 );
 	const list = await open( ctx, L.cart, 'stepper.js' );
-	const root = '.wc-block-cart-items .wc-block-components-quantity-selector, .wc-block-components-quantity-selector';
-	await list.waitForSelector( `${ root }`, { timeout: TIMEOUT } );
-	await list.waitForTimeout( 1500 );
+	const root = '.mizzey-cart__line .mizzey-cart__stepper';
+	const plus = `${ root } .mizzey-cart__more`;
+	const qty = `${ root } .mizzey-cart__qty`;
+	await list.waitForSelector( plus, { timeout: TIMEOUT } );
+	await list.waitForTimeout( 800 );
 	const requests = [];
-	await list.route( /batch|update-item/, async ( route ) => {
-		requests.push( route.request().postData() );
+	await list.route( '**/cart/update-item*', async ( route ) => {
+		requests.push( JSON.parse( route.request().postData() || '{}' ).quantity );
 		await route.continue();
 	} );
-	const plus = '.wc-block-components-quantity-selector__button--plus';
-	await centre( list, '.wc-block-components-quantity-selector' );
+	// Saved: the number is back, and nothing on the line is busy.
+	const settled = () => list.waitForFunction( ( q ) => {
+		const n = document.querySelector( q );
+		return n && ! n.hidden && ! document.querySelector( '[aria-busy="true"]' );
+	}, qty, { timeout: TIMEOUT } );
+	await centre( list, root );
 	await list.tap( plus );
-	const seen = await frames( list, '.wc-block-components-quantity-selector', '', 350 );
-	const value = await list.evaluate( () => document.querySelector( '.wc-block-components-quantity-selector__input' ).value );
-	check( value === '3' && seen.some( ( f ) => f.places ), `1 ${ where } cart page: the number rolls (${ value }, ${ seen.filter( ( f ) => f.places ).length } frames)` );
-	await list.waitForTimeout( 3500 );
+	await list.waitForTimeout( 300 );
+	await settled();
+	await list.waitForTimeout( 300 );
+	const value = await number( list, qty );
+	check( value === '3' && requests.join() === '3', `1 ${ where } cart page: a tap steps to 3 and asks once (${ value }, ${ J( requests ) })` );
 	requests.length = 0;
-	const held = await list.evaluate( async ( b ) => {
+	const held = await list.evaluate( async ( [ b, q, r ] ) => {
+		let rolled = 0;
 		window.__finger.down( document.querySelector( b ) );
-		await new Promise( ( done ) => setTimeout( done, 1500 ) );
+		const t0 = performance.now();
+		while ( performance.now() - t0 < 1500 ) {
+			await new Promise( ( done ) => requestAnimationFrame( done ) );
+			rolled += document.querySelector( r ).querySelector( '.mizzey-digits' ) ? 1 : 0;
+		}
+		const at = document.querySelector( q ).textContent.trim();
 		window.__finger.up();
-		return document.querySelector( '.wc-block-components-quantity-selector__input' ).value;
-	}, plus );
-	await list.waitForTimeout( 4500 );
-	check( Number( held ) >= 6 && requests.length === 1 && requests[ 0 ].includes( held ), `1 ${ where } cart page: held, it counts, and asks once (${ held }, ${ requests.length })` );
+		return { at, rolled };
+	}, [ plus, qty, root ] );
+	await list.waitForTimeout( 300 );
+	await settled();
+	await list.waitForTimeout( 300 );
+	check( Number( held.at ) >= 6 && held.rolled > 0 && requests.length === 1 && requests[ 0 ] === Number( held.at ) && ( await number( list, qty ) ) === held.at, `1 ${ where } cart page: held, it rolls and counts, and asks once, for ${ held.at } (${ held.rolled } frames, ${ J( requests ) })` );
+	check( list.errors.length === 0, `1 ${ where } cart page: no script error (${ list.errors.join( '; ' ) })` );
 	await ctx.close();
 }
 
@@ -1095,7 +1115,9 @@ async function switches( lang ) {
 	check( /A:1/.test( links ), `4 ${ where } the tab bar's items carry them (${ links })` );
 	await Promise.all( [ list.waitForURL( ( u ) => u.href !== L.category, { timeout: TIMEOUT } ), list.tap( '.mizzey-tabbar__item[href*="account"], .mizzey-tabbar__home' ) ] );
 	check( list.url().replace( /\/$/, '' ).startsWith( target.replace( /\/$/, '' ) ), `4 ${ where } a link under one opens its page (${ list.url() })` );
+	// Back is in place: the list is shown when the router is done, not at a page load.
 	await list.goBack( { waitUntil: 'load' } );
+	await list.waitForFunction( ( q ) => 'ready' === document.documentElement.dataset.navigationState && document.querySelector( q ), add, { timeout: TIMEOUT } );
 	await list.waitForSelector( '.mizzey-touch-switch', { state: 'attached', timeout: TIMEOUT } );
 	await list.waitForTimeout( 800 );
 	const modified = await list.evaluate( async () => {
@@ -1109,6 +1131,9 @@ async function switches( lang ) {
 		if ( ! el ) {
 			return null;
 		}
+		// A mouse's press, as a real one: its pointerdown comes first (the tab bar stays across pages, so the switch
+		// still holds the finger's tap that opened the page before).
+		el.dispatchEvent( new PointerEvent( 'pointerdown', { bubbles: true, isPrimary: true, pointerType: 'mouse' } ) );
 		el.dispatchEvent( new MouseEvent( 'click', { bubbles: true, cancelable: true, ctrlKey: true } ) );
 		return seen;
 	} );
@@ -1317,6 +1342,8 @@ async function back( lang ) {
 	check( new URL( page.url() ).pathname === new URL( href ).pathname, `5 ${ where } a link in the menu opens its page` );
 	await page.goBack( { waitUntil: 'load', timeout: TIMEOUT } ).catch( () => {} );
 	await page.waitForTimeout( 1200 );
+	// Back is in place: a slower engine shows the loading line, which fades once the page is shown (progress.js).
+	await page.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && ! document.documentElement.classList.contains( 'mizzey-nav' ), null, { timeout: 5000 } ).catch( () => {} );
 	check( stay( L.category ) && await page.evaluate( () => ! document.querySelector( 'dialog[open]' ) && ! document.documentElement.classList.contains( 'mizzey-nav' ) ), `5 ${ where } Back from it is this page with the menu closed, in one step (${ page.url() })` );
 	await page.goForward( { waitUntil: 'load', timeout: TIMEOUT } ).catch( () => {} );
 	await page.waitForTimeout( 900 );

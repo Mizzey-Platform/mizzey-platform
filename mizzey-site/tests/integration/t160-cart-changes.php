@@ -52,7 +52,8 @@ run(
 		$coupons = array();
 		$coupon  = static function ( string $name, array $props ) use ( &$coupons, $tag ): string {
 			$item = new \WC_Coupon();
-			$item->set_props( array( 'code' => "$tag-$name", 'discount_type' => 'fixed_cart', 'amount' => 100 ) + $props );
+			// The code's own props win over the defaults (the automatic offer is a product discount on the gift).
+			$item->set_props( $props + array( 'code' => "$tag-$name", 'discount_type' => 'fixed_cart', 'amount' => 100 ) );
 			$coupons[] = $item->save();
 			return wc_strtoupper( "$tag-$name" );
 		};

@@ -796,7 +796,12 @@ async function engine( name, type ) {
 				const read = page.waitForResponse( ( r ) => r.request().method() === 'GET' && /\/wc\/store\/v1\/cart(\?|$)/.test( r.url() ), { timeout: TIMEOUT } ).catch( () => null );
 				await page.reload( { waitUntil: 'load', timeout: TIMEOUT } );
 				await read;
-				await page.waitForTimeout( 300 );
+				// Waits for the counts rather than a fixed 300 ms: the same check passed in one engine and failed in the
+				// other, swapping between runs, so the cards had not drawn the answer yet.
+				await page.waitForFunction( ( [ g, id ] ) => {
+					const b = document.querySelector( `.mizzey-products--${ g } .mizzey-card[data-product-id="${ id }"] .mizzey-card__bubble` );
+					return !! b && b.getClientRects().length > 0 && b.textContent.trim() !== '';
+				}, [ 'grid', ID.sale ], { timeout: 5000 } ).catch( () => {} );
 				const shown = await page.evaluate( ( [ g, ids ] ) => Object.fromEntries( Object.entries( ids ).map( ( [ k, id ] ) => {
 					const b = document.querySelector( `.mizzey-products--${ g } .mizzey-card[data-product-id="${ id }"] .mizzey-card__bubble` );
 					return [ k, b && b.getClientRects().length ? b.textContent.trim() : '' ];
