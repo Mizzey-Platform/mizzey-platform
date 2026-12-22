@@ -201,7 +201,8 @@
 }
 
 /* ---------------------------------------------------------------------------------------------------------------
-   Loading: the panel at once, the shapes of what comes, pulsing. */
+   Loading: the panel at once, the photo's well with the mark, the shapes of what comes, pulsing, then the dots and
+   their words, as the popup has them. */
 
 .mizzey-look__bone {
 	display: block;
@@ -209,8 +210,17 @@
 }
 
 .mizzey-look__bone--well {
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	block-size: var(--mizzey-overlay-quick-look-wait);
 	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-indigo-50);
+}
+
+.mizzey-look__bone--well .mizzey-zz {
+	inline-size: calc(var(--mizzey-control-disc) + var(--mizzey-space-1));
+	block-size: calc(var(--mizzey-control-disc) + var(--mizzey-space-1));
 }
 
 .mizzey-overlay--sheet .mizzey-look__bone--well {
@@ -238,8 +248,19 @@
 	border-radius: var(--mizzey-radius-pill);
 }
 
-.mizzey-look__bone--trust {
+/* It keeps the place of the lines under the button, so nothing moves when the product comes. */
+.mizzey-look__loading {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
 	block-size: calc(var(--mizzey-space-9) + var(--mizzey-space-5));
+	margin: 0;
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-label);
+}
+
+.mizzey-look__dots .mizzey-loader {
+	--mizzey-control-loader-dot: var(--mizzey-control-loader-dot-button);
 }
 
 .mizzey-look__bone--add {

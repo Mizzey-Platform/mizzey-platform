@@ -104,7 +104,7 @@ const STATE = { cartApi: ORIGIN + '/wp-json/wc/store/v1/cart/add-item', zoomModu
 	words: { in: 'In stock', inWhich: 'In stock in %s', lowWhich: 'Only a few left in %s', low: 'Only a few left', out: 'Out of stock', unknown: 'Availability is being confirmed', combo: '%1$s in %2$s', or: '%1$s or %2$s', soldOut: '%1$s is sold out. Choose another %2$s.', notMade: '%1$s is not made. Choose another %2$s.', chooseShort: 'Choose a %s', unknownShort: 'Availability being confirmed', choose: 'Choose a %s to add this to your cart.', chooseBtn: 'Choose options', add: 'Add to cart', sep: ', ', counter: '%1$d / %2$d', counterOf: ' · %s', showing: 'Showing %s', photoShown: 'Photo %d, shown', photo: 'Photo %d', more: 'Show full name', less: 'Show less', wish: 'Add to wishlist', wished: 'In your wishlist', copied: 'Link copied', copy: 'Copy link', failed: 'This could not be added. Please try again.', wishFailed: 'x' } };
 const DATA = {
 	url: ORIGIN + '/wp-json/mizzey/v1/quick-look/', css: ORIGIN + '/mizzey-site/src/Storefront/quick-look/look.css', buy: ORIGIN + '/mizzey-site/src/Storefront/product/buy/style.css',
-	eye: svg( 20 ), close: svg( 24 ), zz: '', dots: '',
+	eye: svg( 20 ), close: svg( 24 ), zz: '<svg class="mizzey-zz"></svg>', dots: '<span class="mizzey-loader"></span>',
 	words: { open: 'Quick look', openOf: 'Quick look: %s', close: 'Close quick look', loading: 'Loading the product', failed: 'This product could not be loaded.', again: 'Try again', details: 'View full details' },
 };
 // real: the product page's own script (view.js) in place of the stub, for the choices, the price and the cart.
@@ -360,6 +360,10 @@ const equal = ( got, want, what ) => {
 			equal( panel.duration, '0.32s', 'the panel comes in over' );
 			equal( panel.easing, 'cubic-bezier(0.22, 1, 0.36, 1)', 'its easing' );
 			equal( panel.status, true, 'the loading words are read out' );
+			equal( await page.evaluate( () => {
+				const words = document.querySelector( 'dialog.mizzey-look .mizzey-look__loading' );
+				return [ !! document.querySelector( 'dialog.mizzey-look .mizzey-look__bone--well .mizzey-zz' ), !! words?.querySelector( '.mizzey-look__dots .mizzey-loader' ), words?.innerText.trim(), document.querySelectorAll( 'dialog.mizzey-look .mizzey-look__wait [role="status"]' ).length ];
+			} ), [ true, true, 'Loading the product', 0 ], 'the mark in the photo\'s place, the dots beside words that are seen, announced once' );
 			await settle( page );
 			if ( b.waitTop ) {
 				await have( page, '.mizzey-look__bone--well', { w: b.wait.well.w, h: b.wait.well.h }, 'the photo bone' );

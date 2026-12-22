@@ -71,8 +71,9 @@ Provisional checks await implementation and verification. Passing them records t
 
 1. **Given** a product card, **When** the shopper opens Quick look, **Then** the list stays where it was under
    a light scrim covering the header too. The heading and Close quick look are there at once.
-2. **Given** a slow answer, **Then** "Loading the product" is announced. Blocks stand in for the picture, text,
-   controls and footer. They pulse three times at most, then rest until the answer comes.
+2. **Given** a slow answer, **Then** "Loading the product" is announced. The picture's place holds the ZZ mark,
+   blocks stand in for the text, controls and footer, and the moving dots sit beside the words, in the panel and in
+   the popup alike (22 December 2026). They pulse three times at most, then rest until the answer comes.
 3. **Given** a simple product, **Then** the picture and current position over picture count come first, followed
    by the name, View full details, price, Quantity and trust lines. On sale the old price is struck beside the
    current price and the percentage saving is in a pill. Add to cart and Save to wishlist stay at the foot.
