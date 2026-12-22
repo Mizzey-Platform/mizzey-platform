@@ -2723,3 +2723,22 @@ constitution (version 2.1.0). It adds no register row and changes no fee, stage 
 | How is it recorded? | Its pull request is `change-request`, cites no register row and never passes as contracted work. It cannot list itself |
 | What does the client owe? | Nothing. It is not delivered or charged until it is agreed in writing under MS-CHG-2026-028 |
 | First entry | Save for later (spec 076), released on 21 December 2026 (D-46) |
+
+## 2026-12-22 - D-49: launch security limits, the courier's codes, and the known limits of the Stage 3 build
+
+**Status: decided in the build on 22 December 2026, under the owner's word to take the recommended option. Working
+defaults, `client_confirmed: false`.** They add no register row and change no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| Launch security numbers (spec 070) | Every request limit has a recommended number that the store changes on WooCommerce, Limits. The numbers are sized for a new store and are reviewed after the first month of real orders |
+| Email limits for the whole store (spec 070, slice 3) | Sign-in links and email change codes, 300 an hour; sign-up codes, 200 an hour. Staff are told at 80 percent |
+| The order rule (spec 070 FR-007, #422) | Narrowed to cash on delivery: at most 3 open cash orders in the last 90 days for each phone number and each email. A card order is never counted and never refused by it |
+| The daily security summary (spec 070, slice 6) | Sent at 08:00 for the day before, to administrators until the owner names others. An empty day sends nothing |
+| A delivery the courier reports while a review is open (spec 041) | It waits for staff, and applies once when they mark the review done. A delivery after one failed attempt applies at once |
+| Paying by card, how long the page stays open (spec 070, slice 5) | 20 minutes, inside the time the order holds its stock |
+
+**Known limits, recorded and not fixed.** On a phone the cart can move sideways by 4 to 8 px for about 0.2 of a second.
+The empty Wishlist words show under the "Moved" cards until the page is opened again. A screen reader on a phone may
+not stay on the address notice. A card's add to cart that is still on its way when a Wishlist move lands can show the
+older cart number until the next change.
