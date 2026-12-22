@@ -348,7 +348,7 @@ function bar(array $d): string
     }
     $actions .= account_link($d);
     $actions .= tooltip(
-        element('a', ['class' => classes('mizzey-button', 'mizzey-button--icon', 'mizzey-header__wishlist'), 'href' => esc_url((string) $d['wishlist']['url']), 'aria-label' => __('Wishlist', 'mizzey-site')], icon('heart')),
+        element('a', ['class' => classes('mizzey-button', 'mizzey-button--icon', 'mizzey-header__wishlist'), 'href' => esc_url((string) $d['wishlist']['url']), 'aria-label' => __('Wishlist', 'mizzey-site'), 'aria-current' => on_wishlist($d) ? 'page' : null], icon('heart')),
         __('Wishlist', 'mizzey-site')
     );
     if ('compact' === $d['form'] || (function_exists('is_cart') && is_cart())) {
@@ -1030,6 +1030,13 @@ function drawer_foot(array $d, int $step): string
     return element('div', ['class' => 'mizzey-menu__foot', 'data-mizzey-step' => (string) $step], $tiles);
 }
 
+/** Whether this page is the Wishlist, a page of its own or the account's: the tab bar's and the header's hearts are filled. */
+function on_wishlist(array $d): bool
+{
+    return (function_exists('is_account_page') && is_account_page() && 'wishlist' === WC()->query->get_current_endpoint())
+        || ('' !== (string) $d['wishlist']['url'] && is_page() && (string) get_permalink() === (string) $d['wishlist']['url']);
+}
+
 /** The phone tab bar: Home, Categories, Wishlist, Account. */
 function tabbar(array $d): string
 {
@@ -1042,9 +1049,8 @@ function tabbar(array $d): string
         || (class_exists('MizzeySite\\Storefront\\Listing') && \MizzeySite\Storefront\Listing::isShop());
     // The wishlist and every account screen mark their own tab (the owner, 30 November 2026).
     // The account's Wishlist (specs/069 FR-014) is the Wishlist tab's place, not the Account tab's.
-    $inside = function_exists('is_account_page') && is_account_page() && 'wishlist' === WC()->query->get_current_endpoint();
-    $wished = $inside || ('' !== (string) $d['wishlist']['url'] && is_page() && (string) get_permalink() === (string) $d['wishlist']['url']);
-    $mine   = function_exists('is_account_page') && is_account_page() && ! $inside;
+    $wished = on_wishlist($d);
+    $mine   = function_exists('is_account_page') && is_account_page() && ! $wished;
     $tab   = static fn (string $class, string $icon, string $label, array $attrs, string $tag = 'a'): string => element(
         $tag,
         ['class' => 'mizzey-tabbar__item ' . $class] + $attrs,
@@ -1054,10 +1060,12 @@ function tabbar(array $d): string
         . element('span', ['class' => 'mizzey-tabbar__label'], esc_html($label))
     );
 
-    $items = $tab('mizzey-tabbar__home', icon($front ? 'homef' : 'home'), __('Home', 'mizzey-site'), ['href' => esc_url($d['home']), 'aria-current' => $front ? 'page' : null])
-        . $tab('mizzey-tabbar__categories', icon('grid', ['class' => 'mizzey-tabbar__rest']) . icon('gridf', ['class' => 'mizzey-tabbar__on']), __('Categories', 'mizzey-site'), ['type' => 'button', 'aria-expanded' => 'false', 'aria-controls' => PANEL, 'aria-current' => $browsing ? 'true' : null, 'data-wp-on--click' => 'actions.categoriesToggle'], 'button')
+    // Both pictures of a place are drawn, so the pressed one fills at once (going.js); a signed-in account's is always filled.
+    $pair = static fn (string $rest, string $on): string => icon($rest, ['class' => 'mizzey-tabbar__rest']) . icon($on, ['class' => 'mizzey-tabbar__on']);
+    $items = $tab('mizzey-tabbar__home', $pair('home', 'homef'), __('Home', 'mizzey-site'), ['href' => esc_url($d['home']), 'aria-current' => $front ? 'page' : null])
+        . $tab('mizzey-tabbar__categories', $pair('grid', 'gridf'), __('Categories', 'mizzey-site'), ['type' => 'button', 'aria-expanded' => 'false', 'aria-controls' => PANEL, 'aria-current' => $browsing ? 'true' : null, 'data-wp-on--click' => 'actions.categoriesToggle'], 'button')
         . $tab('mizzey-tabbar__wishlist', icon('heart'), __('Wishlist', 'mizzey-site'), ['href' => esc_url((string) $d['wishlist']['url']), 'aria-current' => $wished ? 'page' : null])
-        . $tab('mizzey-tabbar__account', icon($named || $mine ? 'userf' : 'user'), $named ? (string) $d['account']['name'] : __('Account', 'mizzey-site'), ['href' => esc_url((string) $d['account']['url']), 'aria-current' => $mine ? 'page' : null]);
+        . $tab('mizzey-tabbar__account', $named ? icon('userf') : $pair('user', 'userf'), $named ? (string) $d['account']['name'] : __('Account', 'mizzey-site'), ['href' => esc_url((string) $d['account']['url']), 'aria-current' => $mine ? 'page' : null]);
 
     return element('nav', ['class' => 'mizzey-tabbar', 'aria-label' => __('Shortcuts', 'mizzey-site'), 'data-wp-interactive' => STORE], $items);
 }

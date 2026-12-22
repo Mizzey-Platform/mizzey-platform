@@ -88,7 +88,8 @@ function measureHeader( width ) {
 		out[ 'row shows every link' ] = !! more && more.hidden && document.querySelectorAll( '.mizzey-header__links > .mizzey-header__item' ).length > 0;
 	} else {
 		const item = document.querySelector( '.mizzey-tabbar__item' );
-		const svg = item.querySelector( '.mizzey-tabbar__icon svg' );
+		// Both pictures of a place are printed; the one shown is measured.
+		const svg = [ ...item.querySelectorAll( '.mizzey-tabbar__icon svg' ) ].find( ( el ) => r( el ).width > 0 );
 		const label = item.querySelector( '.mizzey-tabbar__label' );
 		const dot = document.querySelector( '.mizzey-tabbar__item[aria-current="page"] .mizzey-tabbar__dot' );
 		const cs = getComputedStyle( label );

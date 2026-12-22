@@ -294,7 +294,7 @@ function invoice(\WC_Order $order): string
 {
     $body = '';
     if (InvoiceNumber::issuable($order) && InvoiceRoutes::allowed($order)) {
-        $body = button(['label' => __('Download invoice', 'mizzey-site'), 'variant' => 'secondary', 'url' => InvoiceRoutes::url($order), 'leading_icon' => 'download']);
+        $body = button(['label' => __('Download invoice', 'mizzey-site'), 'variant' => 'secondary', 'url' => InvoiceRoutes::url($order), 'leading_icon' => 'download', 'attrs' => ['type' => 'application/pdf']]);
     } elseif (! $order->has_status(['cancelled', 'delivery-failed'])) {
         $body = element('p', ['class' => 'mizzey-order__muted'], esc_html__('The invoice isn’t available yet.', 'mizzey-site'));
     }

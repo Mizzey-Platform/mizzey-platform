@@ -25,35 +25,56 @@
 	background-color: var(--mizzey-color-neutral-on-brand-hover);
 }
 
-/* A category link is its words alone: the ground is drawn round them, 8 past each end, and moves nothing. */
-.mizzey-header__links > .mizzey-header__item > .mizzey-header__link {
-	position: relative;
-	isolation: isolate;
-}
-
-.mizzey-header__links > .mizzey-header__item > .mizzey-header__link::before {
-	content: "";
-	position: absolute;
-	z-index: -1;
-	inset-block: var(--mizzey-space-1);
-	inset-inline: calc(var(--mizzey-space-2) * -1);
-	border-radius: var(--mizzey-radius-pill);
-	background-color: transparent;
-	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
-}
-
+/* A category link has no ground: the row's line goes to it (header-lazy.js), its words turn indigo and give a little. */
 .mizzey-header__links > .mizzey-header__item > .mizzey-header__link:is(:active, .is-pressed) {
 	color: var(--mizzey-color-role-primary);
 	opacity: 1;
 }
 
-.mizzey-header__links > .mizzey-header__item > .mizzey-header__link:is(:active, .is-pressed)::before {
-	background-color: var(--mizzey-color-indigo-50);
-	transition: none;
+/* The header's heart and cart answer a press with the motion of the product card's heart (C1-Motion-Playground,
+   wishlist heart on): the picture grows .8 to 1 on the bouncy spring, and one ring opens from the heart and fades. The
+   heart is filled from the press on, the cart while the mini cart is open. A product saved gives the heart the same
+   motion once (going.js), unfilled: a filled heart says that this page is the Wishlist. */
+.mizzey-header__wishlist::after {
+	content: "";
+	position: absolute;
+	inset: var(--mizzey-space-2);
+	border-radius: var(--mizzey-radius-pill);
+	box-shadow: 0 0 0 var(--mizzey-border-indicator) currentColor;
+	opacity: 0;
+	pointer-events: none;
 }
 
-.mizzey-header__links:has(> .mizzey-header__item > .mizzey-header__link:is(:active, .is-pressed)) {
-	overflow: visible;
+.mizzey-header__wishlist:is(:active, .is-pressed) .mizzey-icon,
+html:has(#mizzey-mini-cart[open]) .mizzey-header__cart .mizzey-icon {
+	fill: currentColor;
+}
+
+:is(.mizzey-header__wishlist, .mizzey-header__cart).is-pressed .mizzey-icon,
+.mizzey-header__wishlist.is-popping .mizzey-icon {
+	animation: mizzey-header-pop var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-spring-bouncy);
+}
+
+.mizzey-header__wishlist:is(.is-pressed, .is-popping)::after {
+	animation: mizzey-header-ring var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out);
+}
+
+@keyframes mizzey-header-pop {
+	from {
+		transform: scale(0.8);
+	}
+}
+
+@keyframes mizzey-header-ring {
+	from {
+		opacity: 0.6;
+		transform: scale(1);
+	}
+
+	to {
+		opacity: 0;
+		transform: scale(1.6);
+	}
 }
 
 /* The place pressed looks current and the page's own does not; aria-current moves with the page (going.js). */
@@ -115,6 +136,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.mizzey-header :is(.mizzey-header__wishlist, .mizzey-header__cart) .mizzey-icon,
+	.mizzey-header .mizzey-header__wishlist::after {
+		animation: none;
+	}
+
 	.mizzey-card:not(.mizzey-card--skeleton):has(a[href].is-pressed:not(.mizzey-card__add, .mizzey-card__heart)) {
 		scale: none;
 		background-color: var(--mizzey-color-indigo-50);

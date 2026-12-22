@@ -623,13 +623,14 @@ test( 'a page drawn for a signed-in visitor (its body class) is never kept, even
 async function bar( t, options = {} ) {
 	const f = await fixture( { config: { timeout: 500 }, ...options } ); t.after( f.cleanup );
 	const { start } = await f.module( 'mizzey-theme/going' );
+	options.before?.( f );
 	start( () => {} );
 	const links = [ 'product', 'orders', 'addresses' ].map( ( name ) => f.anchor( `https://store.test/${ name }/` ) );
 	links[ 0 ].getAttribute = ( name ) => 'aria-current' === name ? 'page' : null;
 	links[ 0 ].hasAttribute = ( name ) => 'aria-current' === name;
 	const group = { matches: () => false, querySelector: () => links[ 0 ], querySelectorAll: () => links };
 	// `data-navigation="off"` stands for any page that loads in full: the router leaves those links to the browser.
-	links.forEach( ( link ) => { link.closest = ( q ) => q.includes( 'mizzey-tabbar' ) ? group : 'a[href]' === q ? link : options.full && q.includes( 'data-navigation' ) ? {} : null; } );
+	links.forEach( ( link ) => { link.matches = () => !! link.file; link.closest = ( q ) => q.includes( 'mizzey-tabbar' ) ? group : 'a[href]' === q ? link : options.full && q.includes( 'data-navigation' ) ? {} : null; } );
 	const press = ( link, event = {} ) => {
 		const click = { target: link, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...event };
 		f.event( 'click', click );
@@ -699,10 +700,107 @@ test( 'a modified click, a new tab and the current place leave the look where it
 		await pause( 1 );
 		assert.deepEqual( look(), REST );
 	}
-	const { links, press, look } = await bar( t );
-	links[ 1 ].target = '_blank';
+	for ( const full of [ false, true ] ) {
+		const { links, press, look } = await bar( t, { full } );
+		links[ 1 ].target = '_blank';
+		press( links[ 1 ] );
+		await pause( 1 );
+		assert.deepEqual( look(), REST, 'a new tab' );
+	}
+	const { links, press, look } = await bar( t, { full: true } );
+	links[ 1 ].file = true;
 	press( links[ 1 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), REST, 'a file to download is never held' );
 	press( links[ 0 ] );
 	await pause( 1 );
-	assert.ok( ! look().join().includes( 'is-chosen' ) && ! look().join().includes( 'is-left' ) );
+	assert.deepEqual( look(), [ 'is-pressed', '', '' ], 'the current place loads again: pressed, and nothing moves' );
+} );
+
+test( 'a second press while the first page loads in full takes the press from the first link', async ( t ) => {
+	const { links, press, look } = await bar( t, { full: true } );
+	press( links[ 1 ] );
+	await pause( 1 );
+	press( links[ 2 ] );
+	assert.deepEqual( look(), [ 'is-left', '', 'is-chosen is-pressed' ] );
+} );
+
+test( 'a page that never comes lets go after 15 s, and its loading line goes', async ( t ) => {
+	const late = [];
+	const { f, links, press, look } = await bar( t, { full: true, before: ( { sandbox } ) => {
+		const real = sandbox.setTimeout;
+		sandbox.setTimeout = ( callback, ms ) => ms < 1000 ? real( callback, ms ) : late.push( { callback, ms } );
+	} } );
+	press( links[ 1 ] );
+	f.html.classList.add( 'mizzey-nav' );
+	assert.deepEqual( late.map( ( { ms } ) => ms ), [ 15000 ] );
+	assert.deepEqual( look(), MOVED );
+	late[ 0 ].callback();
+	assert.deepEqual( look(), REST );
+	assert.equal( f.html.classList.contains( 'mizzey-nav' ), false );
+} );
+
+test( 'a full load stopped with Escape: the look returns and the line goes, also one that was about to show', async ( t ) => {
+	const { f, links, press, look } = await bar( t, { full: true } );
+	press( links[ 1 ] );
+	f.html.classList.add( 'mizzey-nav' );
+	f.event( 'keydown', { key: 'a' } );
+	assert.deepEqual( look(), MOVED, 'any other key' );
+	f.event( 'keydown', { key: 'Escape' } );
+	assert.deepEqual( look(), REST );
+	assert.equal( f.html.classList.contains( 'mizzey-nav' ), false );
+	f.html.classList.add( 'mizzey-nav' ); // early-taps.js's own wait, still running
+	await pause( 380 );
+	assert.equal( f.html.classList.contains( 'mizzey-nav' ), false );
+} );
+
+test( 'a full load stopped by the browser\'s Stop: the look returns, but not for the error of the load this press ended', async ( t ) => {
+	let failed;
+	const { links, press, look } = await bar( t, { full: true, before: ( { sandbox } ) => {
+		sandbox.navigation = { addEventListener: ( name, callback ) => { assert.equal( name, 'navigateerror' ); failed = callback; } };
+	} } );
+	press( links[ 1 ] );
+	failed();
+	assert.deepEqual( look(), MOVED );
+	await pause( 120 );
+	failed();
+	assert.deepEqual( look(), REST );
+} );
+
+test( 'a change that starts long after a press another script answered is not that press\'s', async ( t ) => {
+	for ( const [ later, seen ] of [ [ 900, MOVED ], [ 1100, REST ] ] ) {
+		let now = 1000;
+		const { f, links, press, look } = await bar( t, { full: true, before: ( { sandbox } ) => { sandbox.performance = { now: () => now }; } } );
+		press( links[ 1 ], { defaultPrevented: true } );
+		assert.deepEqual( look(), REST );
+		now += later;
+		f.html.dataset.navigationState = 'loading';
+		await pause( 1 );
+		assert.deepEqual( look(), seen, `${ later } ms` );
+	}
+} );
+
+test( 'leaving within 300 ms of the press ends the wait for the loading line, so the page shown again has none (early-taps.js)', () => {
+	const load = ( file, ...events ) => {
+		const on = {}, classes = new Set(), timers = new Map();
+		let id = 0;
+		const listen = ( name, callback ) => ( on[ name ] ||= [] ).push( callback );
+		const sandbox = {
+			URL, location: new URL( 'https://store.test/' ), addEventListener: listen,
+			document: { documentElement: { classList: { add: ( n ) => classes.add( n ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ) }, hasAttribute: () => true }, addEventListener: listen },
+			setTimeout: ( callback, ms ) => { timers.set( ++id, { callback, ms: ms || 0 } ); return id; }, clearTimeout: ( n ) => timers.delete( n ),
+		};
+		vm.runInNewContext( fs.readFileSync( path.join( path.dirname( directory ), 'early-taps.js' ), 'utf8' ), sandbox );
+		const due = ( ms ) => [ ...timers ].filter( ( [ , timer ] ) => timer.ms <= ms ).forEach( ( [ n, { callback } ] ) => { timers.delete( n ); callback(); } );
+		const link = { href: 'https://store.test/orders/', type: file ? 'application/pdf' : '' };
+		on.click.forEach( ( callback ) => callback( { type: 'click', timeStamp: 1, target: { closest: ( q ) => 'a[href]' === q ? link : null } } ) );
+		due( 0 );
+		events.forEach( ( event ) => on[ event.type ].forEach( ( callback ) => callback( event ) ) );
+		due( 300 );
+		return [ ...classes ];
+	};
+	const run = load.bind( null, false );
+	assert.deepEqual( run(), [ 'mizzey-nav' ], 'a slow page shows the line' );
+	assert.deepEqual( load( true ), [], 'a file to download shows none' );
+	assert.deepEqual( run( { type: 'pagehide' }, { type: 'pageshow', persisted: true } ), [] );
 } );

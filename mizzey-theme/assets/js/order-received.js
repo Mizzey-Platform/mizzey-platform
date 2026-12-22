@@ -8,6 +8,14 @@ import { reveal, strength } from 'mizzey-theme/password-meter';
 
 const LIFE = 1100;
 let reset = 0;
+// Back to a page the browser kept while it was leaving: the words return and the form can be sent again.
+let restore = () => {};
+addEventListener( 'pageshow', ( event ) => {
+    if ( event.persisted ) {
+        restore();
+        restore = () => {};
+    }
+} );
 
 const root = () => document.querySelector( '[data-received]' );
 
@@ -47,7 +55,8 @@ function waiting( form, control ) {
     const resting = [ ...control.childNodes ];
     const loader = control.classList.contains( 'mizzey-button' ) && form.querySelector( '[data-received-busy]' );
     if ( loader ) {
-        control.style.minInlineSize = `${ control.getBoundingClientRect().width }px`;
+        // Its own width, not the smaller one it is drawn at while it is pressed.
+        control.style.minInlineSize = `${ control.offsetWidth }px`;
         control.replaceChildren( loader.content.cloneNode( true ) );
     }
     control.setAttribute( 'aria-busy', 'true' );
@@ -100,6 +109,10 @@ async function send( form, submitter ) {
         if ( ! next ) {
             // Answered, but by another page (an unpaid card order's return page after the gate): show it by its address,
             // never by posting the form a second time.
+            restore = () => {
+                form.removeAttribute( 'aria-busy' );
+                rested();
+            };
             window.location.assign( form.action );
             return;
         }

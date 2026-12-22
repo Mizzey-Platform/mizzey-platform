@@ -1822,7 +1822,7 @@ button.mizzey-header__account {
 }
 
 /* On the wishlist its heart is filled, as the other marked tabs are. */
-.mizzey-tabbar__wishlist[aria-current] .mizzey-icon {
+:is(.mizzey-tabbar__wishlist, .mizzey-header__wishlist)[aria-current] .mizzey-icon {
 	fill: currentColor;
 }
 

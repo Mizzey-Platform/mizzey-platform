@@ -318,6 +318,7 @@ body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-dir
 	.mizzey-received.is-first .mizzey-received__rise { animation: none; }
 	.mizzey-received.is-first .mizzey-received__dots { display: none; }
 	.mizzey-received__copy { transition: none; }
+	.mizzey-received__copy:is(:active, .is-pressed) { transform: none; }
 	.mizzey-received__copy.is-copied .mizzey-received__copy-tick path { animation: none; }
 }
 

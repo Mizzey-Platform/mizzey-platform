@@ -743,7 +743,7 @@ async function wishlist( ctx, root, on ) {
 		if ( ! response.ok ) {
 			throw new Error( String( response.status ) );
 		}
-		document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
+		document.dispatchEvent( new CustomEvent( 'mizzey-wishlist-changed', { detail: on } ) );
 		if ( ! on ) {
 			toast( 'removed', '', () => wishlist( ctx, root, true ) );
 		}

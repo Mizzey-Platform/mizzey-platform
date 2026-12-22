@@ -13,7 +13,7 @@
  */
 const html = document.documentElement;
 const PLACES = '.mizzey-account-nav__links, .mizzey-header__links, .mizzey-tabbar';
-/** A link that never leaves the page (a file to download) lets go after this long, in ms. */
+/** A link whose page never comes lets go after this long, in ms. */
 const GIVE_UP = 15000;
 
 let letGo = () => {};
@@ -23,6 +23,10 @@ let held = null;
 let moved = null;
 /** The last plain press, until the layer says that it is loading for it. */
 let asked = null;
+/** The pointer: whether it is up, and when it last went down (header.js keeps a quick tap's press for SHOWN ms). */
+let up = true;
+let downAt = 0;
+const SHOWN = 160;
 
 /**
  * The account's filled pill slides from the place it is on to the chosen one (account-hub.css). In a change in place
@@ -103,15 +107,27 @@ function stopped() {
 	setTimeout( line, 350 );
 }
 
-/** A press that leads to another page: not a new tab, a download or a place on this page. */
+/** A press that leads to another page: not a new tab, a file or a place on this page. A file the store
+ * may refuse with a page of its own says its `type`, never `download`, which would save that page as the file. */
 function leading( event ) {
 	const link = event.target.closest?.( 'a[href]' );
-	if ( ! link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ( link.target && '_self' !== link.target ) || link.hasAttribute( 'download' ) ) {
+	if ( ! link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ( link.target && '_self' !== link.target ) || link.matches( '[download],[type]' ) ) {
 		return null;
 	}
 	const to = new URL( link.href, location.href );
 	const here = to.pathname + to.search === location.pathname + location.search;
 	return to.origin === location.origin && ! ( to.hash && here ) ? link : null;
+}
+
+/** A product was saved, on this page or in a panel over it: the header's heart moves once (going.css). */
+function saved( event ) {
+	const heart = event.detail && [ ...document.querySelectorAll( '.mizzey-header__wishlist' ) ].find( ( el ) => el.getClientRects().length );
+	if ( heart ) {
+		heart.classList.remove( 'is-popping' );
+		void heart.offsetWidth; // starts again when one is still running
+		heart.classList.add( 'is-popping' );
+		heart.addEventListener( 'animationend', () => heart.classList.remove( 'is-popping' ), { once: true } );
+	}
 }
 
 export function start( release ) {
@@ -121,6 +137,8 @@ export function start( release ) {
 	sheet.href = new URL( `../css/going.css${ new URL( import.meta.url ).search }`, import.meta.url ).href;
 	document.head.append( sheet );
 
+	addEventListener( 'pointerdown', () => { up = false; downAt = performance.now(); }, true );
+	addEventListener( 'pointerup', () => { up = true; }, true );
 	addEventListener( 'click', ( event ) => {
 		const link = leading( event );
 		asked = link && { link, at: performance.now() };
@@ -138,10 +156,18 @@ export function start( release ) {
 		if ( loading && asked && performance.now() - asked.at < 1000 ) {
 			take( asked.link, false );
 			asked = null;
-		} else if ( ! loading && ! held?.full ) {
-			clear();
+		} else if ( ! loading ) {
+			if ( ! held?.full ) {
+				clear();
+			}
+			// A link tapped while another change was loading, one that opened a panel for instance: header.js keeps the
+			// press of any link until the loading is over, so it ends here.
+			if ( up && performance.now() - downAt >= SHOWN ) {
+				letGo();
+			}
 		}
 	} ).observe( html, { attributes: true, attributeFilter: [ 'data-navigation-state' ] } );
+	document.addEventListener( 'mizzey-wishlist-changed', saved );
 	addEventListener( 'pageshow', ( event ) => event.persisted && clear() );
 	addEventListener( 'keydown', ( event ) => 'Escape' === event.key && stopped() );
 	// The browser's own Stop. A second press ends the first load too, and is on its way itself by then.

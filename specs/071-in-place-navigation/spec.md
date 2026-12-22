@@ -185,14 +185,17 @@ Every press MUST feel answered at once, whether the next page is put in place or
 - **FR-018 Press**: Every link and button MUST show its press in the first frame after the pointer goes down. A quick
   tap's press stays 160 ms, then eases out. One shared mechanism; a component that draws its own press keeps it.
   Nothing stays pressed or ringed after a tap. Reduced motion changes the ground without movement.
-- **FR-019 Header**: The header's controls and category links MUST press on the ground they have under a pointer,
-  readable on White and on the indigo header.
+- **FR-019 Header**: The header's controls MUST press on the ground they have under a pointer, readable on White and
+  on the indigo header. A category link has no ground: the row's line goes to it at once, its words take the primary
+  colour and give a little. The Wishlist heart MUST fill at once with the motion of the product card's heart, stay
+  filled while the Wishlist is the current page, and empty when the press comes to nothing; a product saved gives it
+  that motion once, unfilled. The cart's picture gives the same small motion and is filled while the mini cart is open.
 - **FR-020 Places**: Pressing an account section, a header category or a tab bar item MUST move the current look to it
   at once. `aria-current` changes only with the page. Never for a modified press, a new tab or the current place.
 - **FR-021 Return**: The look MUST return when the change fails, is cancelled or the page is shown again from the
   browser's cache. Of two quick presses the last one wins.
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
-  after 300 ms. No invented progress and no skeleton.
+  after 300 ms. No invented progress and no skeleton. A link to a file (the invoice) leaves no page: neither.
 - **FR-023 Waiting**: A button or link that waits for an answer MUST show it within 100 ms.
 - **FR-024 Address card**: The account's address card has even space on its sides (24, and 32 from 1024), measured to
   the words. An address names an area once when the street line is the area itself: on the card, on the Overview and on

@@ -103,11 +103,14 @@ final class InvoiceReceipt
 
     /**
      * Whether the street line is the district alone, whatever its capitals, dashes and spaces, so an address names it
-     * once: on the invoice and on the account's address card, which gives the district's name in each language.
+     * once: on the invoice and on the account's address card, which gives the district's name in each language. An
+     * empty street line, or one of dashes alone, names nothing.
      */
     public static function repeats(string $street, string ...$names): bool
     {
-        return in_array(self::plain($street), array_map([self::class, 'plain'], $names), true);
+        $street = self::plain($street);
+
+        return '' !== $street && in_array($street, array_map([self::class, 'plain'], $names), true);
     }
 
     /** A place's name as compared, never as printed. */
