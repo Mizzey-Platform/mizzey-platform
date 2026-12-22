@@ -66,7 +66,8 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 		// Playwright starts Chromium with its back-forward cache off; it is turned back on here, as a phone has it.
 		// Playwright's WebKit keeps no back-forward cache: there the reset is checked through the same events.
 		const browser = engine === 'chromium'
-			? await playwright.pw.chromium.launch( { ...playwright.launch, ignoreDefaultArgs: [ '--disable-back-forward-cache' ] } )
+			// The whole Chromium, not its headless shell: from version 159 the shell does not snap a swiped row to a photo.
+			? await playwright.pw.chromium.launch( { ...( playwright.launch.executablePath ? {} : { channel: 'chromium' } ), ...playwright.launch, ignoreDefaultArgs: [ '--disable-back-forward-cache' ] } )
 			: await playwright.pw.webkit.launch( { headless: true } );
 		const where = `${ engine } 390`;
 		try {
@@ -300,7 +301,7 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 					};
 					const out = [ ...document.querySelectorAll( 'body *' ) ].filter( ( el ) => {
 						const r = el.getBoundingClientRect();
-						return r.width > 0 && ( r.right > innerWidth + 0.5 || r.left < -0.5 ) && ! el.closest( '[inert], dialog:not([open]), .screen-reader-text' ) && ! clipped( el );
+						return r.width > 0 && ( r.right > innerWidth + 0.5 || r.left < -0.5 ) && ! el.closest( '[inert], dialog:not([open]), .screen-reader-text, .mizzey-visually-hidden' ) && ! clipped( el );
 					} ).slice( 0, 4 ).map( ( el ) => `${ el.tagName.toLowerCase() }.${ el.className.toString().split( ' ' )[ 0 ] } ${ Math.round( el.getBoundingClientRect().left ) }..${ Math.round( el.getBoundingClientRect().right ) }` );
 					// Text running out of its own box does not widen the box: named here, to find the cause.
 					const spill = [ ...document.querySelectorAll( 'body *' ) ].filter( ( el ) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle( el ).overflowX === 'visible' && ! el.closest( '.mizzey-gallery__slides' ) ).slice( -3 ).map( ( el ) => `${ el.tagName.toLowerCase() }.${ el.className.toString().split( ' ' )[ 0 ] } ${ el.clientWidth }<${ el.scrollWidth }` );
