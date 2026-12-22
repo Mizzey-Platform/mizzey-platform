@@ -104,8 +104,24 @@ run(
 			$check( in_array( 'mizzey-wishlist-changed', (array) ( $config['cache']['clear'] ?? array() ), true ), "{$who}: a wishlist change empties the memory cache" );
 			$check( array() !== $except && array() === array_diff( $except, $exclude ), "{$who}: prefetch.exclude holds the account's Wishlist (fullLoad.except)" );
 			$check( '' === $wish_path || in_array( $wish_path, $exclude, true ), "{$who}: and the storefront Wishlist page, {$wish_path}" );
+			if ( $user ) {
+				// The Overview holds the name, the last order and the default address: it is never asked for ahead either.
+				$overview = (string) wp_parse_url( (string) wc_get_page_permalink( 'myaccount' ), PHP_URL_PATH );
+				$check( in_array( $overview, $exclude, true ), "FR-025 {$who}: prefetch.exclude holds the account's own address, {$overview}" );
+			}
 		}
 		wp_set_current_user( 0 );
+
+		// FR-025: a section asked for in place is kept by no cache, and is refused to another site's page.
+		$until = time() + HOUR_IN_SECONDS;
+		$token = \WP_Session_Tokens::get_instance( (int) $member )->create( $until );
+		$mine  = array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( (int) $member, $until, 'logged_in', $token ) ) ) );
+		$ask   = static fn ( array $headers ) => wp_remote_get( wc_get_account_endpoint_url( 'edit-account' ), array( 'cookies' => $mine, 'timeout' => 120, 'sslverify' => false, 'redirection' => 0, 'headers' => $headers + array( 'X-In-Place-Navigation' => 'navigate' ) ) );
+		$own   = $ask( array( 'Sec-Fetch-Site' => 'same-origin' ) );
+		$check( 200 === (int) wp_remote_retrieve_response_code( $own ) && str_contains( (string) wp_remote_retrieve_body( $own ), 'data-mizzey-profile' ), 'FR-025 the Profile section answers its own customer in place' );
+		$check( str_contains( implode( ',', (array) wp_remote_retrieve_header( $own, 'cache-control' ) ), 'no-store' ), 'FR-025 and is kept by no cache (no-store)' );
+		$other = $ask( array( 'Sec-Fetch-Site' => 'cross-site' ) );
+		$check( 403 === (int) wp_remote_retrieve_response_code( $other ) && ! str_contains( (string) wp_remote_retrieve_body( $other ), 'data-mizzey-profile' ), 'FR-025 and is refused to a page of another site' );
 
 		// The owner's findings of 7 December 2026: Offers, Brands and a collection in the header's menu, each marked on its
 		// own page. The header's menu (HeaderMenu::SLUG) is given these links for the run and restored after it.

@@ -222,7 +222,7 @@ namespace MizzeySite\Theme\Navigation {
 
             return array_merge($config, [
                 'persist'    => '.wp-site-blocks>header',
-                'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
+                'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-out,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
                 'links'      => 'a[href*="mizzey_language="]',
                 'hidden'     => 'mizzey-visually-hidden',
                 'analytics'  => 'mizzeyNavigationPageView',

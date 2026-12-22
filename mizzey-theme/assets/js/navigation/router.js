@@ -126,7 +126,7 @@ const load = ( ...args ) => import( 'in-place-navigation/swap' ).then( ( module 
  * feedback refocuses a control and announces its result, suppressing page-level motion and dimming.
  */
 async function go( href, { push = true, scroll = null, quiet = false, given = null, delay = 0, feedback = null } = {} ) {
-	if ( quiet && ( loading || document.querySelector( 'dialog[open]' ) ) ) { return; }
+	if ( quiet && loading ) { return; }
 	const link = Object.assign( document.createElement( 'a' ), { href } );
 	if ( ! inPlace( link ) ) {
 		location.assign( href );
@@ -154,7 +154,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 		end();
 		if ( mine === token ) {
 			emit( 'failed', { url: href, reason: String( error?.message || error ) } );
-			push ? location.assign( href ) : ( quiet && router.typed ) || location.reload();
+			push ? location.assign( href ) : ( quiet && ! error?.state && ( router.typed || document.querySelector( 'dialog[open]' ) ) ) || location.reload();
 		}
 	};
 	loading = href;

@@ -475,7 +475,8 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 	assert.equal( await kept( { before: [ field( true, 'sara@' ) ] } ), true, 'typed before the script loaded' );
 	assert.equal( await kept( { before: [ field( true ) ] } ), false, 'nothing typed' );
 	assert.equal( await kept( { active: field( false ), then: ( heard ) => heard.input( { target: field( false ) } ) } ), false, 'the header search' );
-	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow(); } } ), false, 'shown again by Back' );
+	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow( { persisted: false } ); } } ), false, 'shown again by Back' );
+	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow( { persisted: true } ); } } ), true, 'a page the browser kept whole, with what was typed' );
 } );
 
 /** The few element features the toolbar reconcile uses. */

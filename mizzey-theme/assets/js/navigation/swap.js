@@ -60,8 +60,10 @@ export function parse( got, href ) {
 	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
 	const toolbar = ( page ) => !! page.getElementById( 'wpadminbar' );
 	const signedIn = ( classes = '' ) => !! config.cache?.private && words( classes ).includes( config.cache.private );
-	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) || toolbar( doc ) !== toolbar( document ) || signedIn( doc.body?.className ) !== signedIn( serverBody ) ) {
-		throw new Error( 'not in place' );
+	// Drawn for another state of the sign-in: a private page never stays on screen for what was typed in it (router.js, fail).
+	const state = toolbar( doc ) !== toolbar( document ) || signedIn( doc.body?.className ) !== signedIn( serverBody );
+	if ( state || ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) ) {
+		throw Object.assign( new Error( 'not in place' ), { state } );
 	}
 	// A page the limit refused: a quiet refresh keeps the one on screen (show).
 	doc.refused = 429 === got.status;
@@ -305,11 +307,12 @@ function marks( doc ) {
 }
 
 // A quiet refresh never replaces a region whose form is in use: typed in since the page was shown (before this loaded
-// too), or a field has the focus. One typed in is not reloaded either when the refresh fails (router.js). The header's
+// too), or a field has the focus. One typed in is not reloaded either when the refresh fails, unless the sign-in ended (router.js). The header's
 // fields stay through a change, so they never hold it.
 router.typed = [ ...mainOf( document )?.querySelectorAll( 'input[type="text"], input[type="email"], input[type="tel"], textarea' ) || [] ].some( ( field ) => field.value !== field.defaultValue );
 addEventListener( 'input', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target ) ), true );
-addEventListener( 'pageshow', () => ( router.typed = false ) );
+// A page the browser kept whole comes back with its form as it was typed.
+addEventListener( 'pageshow', ( event ) => event.persisted || ( router.typed = false ) );
 
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the

@@ -254,7 +254,7 @@
             viewURL = target.href;
             show(next);
         } catch (error) {
-            failure();
+            if (!signal.aborted) { failure(); }
         } finally {
             pending = false;
             clearTimeout(line);
@@ -401,10 +401,13 @@
             }
         }
     }, { signal });
-    addEventListener('popstate', () => {
+    // A page the store's in-place navigation is bringing (Back to another section) belongs to it: it says so in its own
+    // listener, so this one looks after every listener of the event has run, as account.js does.
+    addEventListener('popstate', () => setTimeout(() => {
+        if (signal.aborted || document.documentElement.dataset.navigationState === 'loading') { return; }
         // overlay-motion owns its own history entries; those keep the same URL.
         if (location.href !== viewURL && !root.querySelector('dialog[open]') && !history.state?.mizzeyOverlay) { navigate(location.href, false); }
-    }, { signal });
+    }), { signal });
     place();
     notices();
     focus(root.querySelector('[aria-invalid="true"], .mizzey-addresses__notice'));

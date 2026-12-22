@@ -210,8 +210,9 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 - An address refused by the page limit (429) shows its drawn page, for a link and for Back; a quiet refresh (a reload,
   Back from the browser's caches) answered 429 keeps the page on screen. Neither loads again, so the page never asks in
   a loop. A prefetch answered 429 is not kept: the tap asks for the page itself.
-- A quiet refresh skips a pending navigation or an open dialog, including one opened while its styles load. It never
-  closes a dialog or reports a page view. Prefetch and quiet revalidation send `X-In-Place-Navigation: prefetch`;
+- A quiet refresh skips a pending navigation, and never replaces the page under an open dialog or a form in use. When
+  the answer is drawn for another state of the sign-in, the page is loaded in full whatever is open or typed: a private
+  page never stays on screen after its session. It never closes a dialog otherwise, nor reports a page view. Prefetch and quiet revalidation send `X-In-Place-Navigation: prefetch`;
   displayed requests send `navigate`. Speculative renders leave queued commerce actions in the session.
 - Emptied on `cache.clear` events (cart changes), on a page shown from the back-forward cache, and with every full
   load (sign in, sign out, an order placed).
