@@ -32,7 +32,7 @@ const TALL = 'min-block-size:3200px';
 // Drawn in the page's place: the panel, beside a column long enough to scroll it into its stuck place.
 const FIXTURES = {
 	cart: {
-		css: [ 'cart-page.css' ],
+		css: [ 'cart-page.css', 'cart-only.css' ],
 		html: `<div class="mizzey-cart"><div class="mizzey-cart__grid" style="${ TALL }"><section></section><aside class="mizzey-cart__summary" data-panel style="block-size:360px">Order summary</aside></div></div>`,
 	},
 	order: {

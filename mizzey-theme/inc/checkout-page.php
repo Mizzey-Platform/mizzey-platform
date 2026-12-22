@@ -112,6 +112,8 @@ function assets(): void
     $picker = ours();
     wp_register_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header'], is_file($cart) ? (string) filemtime($cart) : null);
     wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), $picker ? ['mizzey-address-picker', 'mizzey-cart-page'] : ['mizzey-cart-page'], is_file($file) ? (string) filemtime($file) : null);
+    // The compact footer (inc/compact-footer.php), at the end of all three pages.
+    wp_enqueue_style('mizzey-compact-footer', get_theme_file_uri('assets/css/compact-footer.css'), ['mizzey-checkout-page'], (string) filemtime(get_theme_file_path('assets/css/compact-footer.css')));
     // Order confirmed and Pay for your order need none of the steps' scripts: only the card return frames load them.
     if (is_wc_endpoint_url('order-pay') || ! $picker && (! class_exists(OrderReceived::class) || 'return' !== OrderReceived::frame(OrderReceived::order()))) {
         return;
@@ -237,8 +239,10 @@ function render(): string
         . element('div', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-live' => ''], '')
         // The terms popup, printed once outside the parts that change in place; its stylesheet is added when it is
         // first wanted (data-policies-style).
-        . policies()
-        . handoff());
+        . ($popup = policies())
+        . handoff()
+        // The compact footer on every step (FR-016), its two legal links in the popup when the page has it.
+        . \MizzeySite\Theme\CompactFooter\footer('' !== $popup));
 }
 
 /**
@@ -1066,7 +1070,8 @@ function returned(\WC_Order $order): string
                 . ('' !== $frame[2] ? element('p', ['class' => 'mizzey-return__status'], esc_html($frame[2])) : '')
                 . $said
                 . element('div', ['class' => 'mizzey-pay__actions'], $frame[3]))
-            . $verifying));
+            . $verifying)
+        . \MizzeySite\Theme\CompactFooter\footer());
 }
 
 /**

@@ -1,0 +1,58 @@
+/* The compact footer of the checkout, Order confirmed and Pay for your order (specs/074 FR-016), drawn on
+   C1-Order-Confirmed and C1-Pay-For-Order (19 December 2026) and printed by inc/compact-footer.php, at the page's foot:
+   Indigo with its top corners rounded 24. On a phone the logo (40) and the other language on one row, then Help and
+   contact beside Returns and delivery over Legal (8 apart), then the copyright row of 56 above a hairline. */
+.mizzey-after {
+	box-sizing: border-box;
+	margin-block-start: auto;
+	padding: var(--mizzey-space-5) var(--mizzey-layout-margin-phone) 0;
+	border-start-start-radius: var(--mizzey-radius-tile);
+	border-start-end-radius: var(--mizzey-radius-tile);
+	background-image: var(--mizzey-gradient-deep);
+	color: var(--mizzey-color-role-text-on-brand);
+	font: var(--mizzey-type-body);
+}
+.mizzey-after__brand { display: flex; align-items: center; justify-content: space-between; gap: var(--mizzey-space-4); }
+.mizzey-after .mizzey-footer__logo { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: inherit; text-decoration: none; }
+.mizzey-after .mizzey-footer__logo-image { display: block; inline-size: auto; block-size: var(--mizzey-space-7); contain-intrinsic-size: none; }
+.mizzey-after .mizzey-footer__logo-text { font: var(--mizzey-type-h3-compact); }
+.mizzey-after .mizzey-footer__language { display: inline-flex; align-items: center; block-size: var(--mizzey-control-target-min); color: inherit; text-decoration: none; }
+.mizzey-after .mizzey-footer__language:lang(ar) { font: var(--mizzey-type-arabic-body-strong); line-height: var(--mizzey-space-5); }
+.mizzey-after .mizzey-footer__language:lang(en) { font: var(--mizzey-type-latin-body-strong); line-height: calc(var(--mizzey-space-5) + var(--mizzey-space-1)); }
+.mizzey-after__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--mizzey-space-4); margin-block-start: var(--mizzey-space-4); }
+.mizzey-after__more { display: flex; flex-direction: column; gap: var(--mizzey-space-2); }
+.mizzey-after__column { min-inline-size: 0; }
+.mizzey-after__title { box-sizing: border-box; block-size: var(--mizzey-space-6); margin: 0; overflow: hidden; color: var(--mizzey-color-indigo-200); font: var(--mizzey-type-label); }
+.mizzey-after__links { display: flex; flex-direction: column; }
+.mizzey-after__link { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: inherit; font-weight: var(--mizzey-font-weight-regular); line-height: var(--mizzey-control-footer-line); text-decoration: none; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
+.mizzey-after__link:lang(ar) { line-height: var(--mizzey-control-footer-line-arabic); }
+button.mizzey-after__link { padding: 0; border: 0; background: none; font-family: inherit; font-size: inherit; text-align: start; cursor: pointer; }
+.mizzey-after__email { font-family: var(--mizzey-font-family-latin); }
+@media (hover: hover) {
+	.mizzey-after__link:hover, .mizzey-after .mizzey-footer__language:hover { text-decoration: underline; text-underline-offset: var(--mizzey-border-indicator); }
+}
+.mizzey-after :is(a, button):focus { outline: none; }
+.mizzey-after :is(a, button):focus-visible { outline: var(--mizzey-border-indicator) solid var(--mizzey-color-role-focus-inverse); outline-offset: calc(-1 * var(--mizzey-border-indicator)); }
+.mizzey-after__legal { box-sizing: border-box; display: flex; align-items: center; min-block-size: var(--mizzey-space-8); margin: var(--mizzey-space-4) 0 0; border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-neutral-on-brand-hairline); font: var(--mizzey-type-label); font-weight: var(--mizzey-font-weight-regular); }
+
+/* A short page: the footer stays at the foot of the window. */
+html:has(.mizzey-after) { block-size: 100%; }
+body:has(.mizzey-after) { display: flex; flex-direction: column; min-block-size: 100%; }
+body:has(.mizzey-after) .wp-site-blocks,
+body:has(.mizzey-after) .mizzey-checkout-page { display: flex; flex: 1; flex-direction: column; }
+
+@media (min-width: 1024px) {
+	/* 1440: 32 above, the 1272 grid of 12 (gutter 24): the logo over the language in 3, Help and contact in 5 (its links
+	   in two columns 24 apart), Returns and delivery in 2, Legal in 2; 224 in all. */
+	.mizzey-after { padding: var(--mizzey-space-6) var(--mizzey-layout-margin-desktop) 0; }
+	.mizzey-after__inner { max-inline-size: var(--mizzey-layout-content-width); margin-inline: auto; }
+	.mizzey-after__columns, .mizzey-after__inner { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--mizzey-layout-gutter-desktop); }
+	.mizzey-after__brand { grid-column: span 3; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: var(--mizzey-space-2); }
+	.mizzey-after .mizzey-footer__logo-image { block-size: calc(var(--mizzey-space-6) + var(--mizzey-space-4)); }
+	.mizzey-after__columns { grid-column: span 9; grid-template-columns: repeat(9, minmax(0, 1fr)); margin: 0; }
+	.mizzey-after__column--help { grid-column: span 5; }
+	.mizzey-after__column--help .mizzey-after__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--mizzey-layout-gutter-desktop); }
+	.mizzey-after__more { display: contents; }
+	.mizzey-after__more > .mizzey-after__column { grid-column: span 2; }
+	.mizzey-after__legal { grid-column: 1 / -1; }
+}

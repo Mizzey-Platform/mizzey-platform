@@ -50,7 +50,7 @@ Functional Specification MS-SPC-2026-032 v1.4, the checkout stories that trace t
 | ORD-02 | P1 | Payment Failed, with Try again while it can still be paid (FR-015) |
 | ORD-08 | P1 | Cancelled, said on the confirmation (FR-015) |
 | ORD-12 | P1 | Refunded, said on the confirmation (FR-015) |
-| SSC-08 | P1 | Footer content, links and columns: the compact after-purchase footer (FR-016) |
+| SSC-08 | P1 | Footer content, links and columns: the compact footer of the checkout, Order confirmed and Pay for your order (FR-016) |
 | NAV-02 | P1 | Language switcher, kept on the same order on Order confirmed and Pay for your order (FR-016) |
 | CART-09 | P1 | Cart persists for signed-in customers across devices: the joined-cart note (FR-017) |
 | BR-008 | P1 | Guest checkout, with a route back (016) |
@@ -280,10 +280,13 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   on the server (at least 10 characters, not easy to guess, the sign-up limit per connection), and the meter and
   the server both count the order's email, first name, last name, full name and phone among the words to avoid
   (JRN-08, IA-10, ORD-01, ORD-02, ORD-08, ORD-12, AUTH-01, AUTH-08, AUTH-11).
-- **FR-016**: Order confirmed and Pay for your order MUST carry the compact after-purchase footer as drawn (brand
-  and language, Help and contact, Returns and delivery, Legal, the legal line). The checkout keeps no footer. An
-  in-place form that cannot reach Mizzey says so under its button (C1-Notices) and keeps what was typed. The
-  language link on either page keeps the shopper on the same order (SSC-08, NAV-02).
+- **FR-016**: Order confirmed and Pay for your order MUST carry the compact footer as drawn (brand and language, Help
+  and contact, Returns and delivery, Legal, the legal line). The checkout MUST end with the same footer on every step
+  and state, at the foot of the window when the page is short and clear of the phone's fixed bar, with one Cookie
+  settings link (the owner's word of 22 December 2026, replacing the ruling of 14 December that the checkout keeps no
+  footer). Its Privacy policy and Terms and conditions open the checkout's terms popup, and its language link keeps
+  the shopper on the checkout. An in-place form that cannot reach Mizzey says so under its button (C1-Notices) and keeps what was typed. The
+  language link on the two order pages keeps the shopper on the same order (SSC-08, NAV-02).
 - **FR-017**: Back from Sign in with the account's saved cart joined to this one, the Address step MUST say once, in
   one quiet note, which items the saved cart added, by name and never with a stock figure (C1-Checkout, the cart
   joined, 19 December 2026). The names are said in the current language, only for items still in the cart, and the

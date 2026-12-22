@@ -7,6 +7,9 @@
 	color: var(--mizzey-color-role-text);
 }
 
+/* The steps' page fills the window, so its compact footer (compact-footer.css) ends a short page too. */
+.mizzey-checkout[data-checkout] { display: flex; flex: 1; flex-direction: column; }
+
 /* The page's wash is centred at the foot of the secure header, as drawn (52 on a phone, 72 from 1024). */
 body:has(.mizzey-checkout) {
 	background-image: radial-gradient(var(--mizzey-control-glow-top-inline) var(--mizzey-control-glow-top-block) at 50% var(--mizzey-control-header-phone), var(--mizzey-color-glow-top), transparent);
@@ -69,8 +72,9 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__page {
 	box-sizing: border-box;
 	max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-phone) * 2);
+	inline-size: 100%;
 	margin-inline: auto;
-	padding: 0 var(--mizzey-layout-margin-phone) var(--mizzey-space-4);
+	padding: 0 var(--mizzey-layout-margin-phone) var(--mizzey-space-8);
 }
 
 .mizzey-checkout__main { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
@@ -140,7 +144,7 @@ body:has(.mizzey-checkout) {
 		grid-template-columns: minmax(0, 1fr) var(--mizzey-control-cart-summary);
 		column-gap: var(--mizzey-layout-gutter-desktop);
 		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
-		padding: var(--mizzey-space-2) var(--mizzey-layout-margin-desktop) var(--mizzey-space-4);
+		padding: var(--mizzey-space-2) var(--mizzey-layout-margin-desktop) var(--mizzey-space-8);
 	}
 
 	.mizzey-checkout__main { grid-column: 1; }
@@ -416,26 +420,8 @@ body:has(.mizzey-checkout) {
 /* The Address step wrote the contact and the address: the block keeps shipping, payment, review and Place order. */
 .mizzey-checkout__rest :is(.wp-block-woocommerce-checkout-contact-information-block, .wp-block-woocommerce-checkout-shipping-address-block, .wp-block-woocommerce-checkout-billing-address-block, .wp-block-woocommerce-checkout-express-payment-block) { display: none; }
 
-/* Cookie settings stays on the checkout (the consent rules), as the site's small muted footer link, centred under the
-   content with the drawn 56 below it. */
-body:has(.mizzey-checkout) .mizzey-cookie-settings { margin: 0; padding-block-end: var(--mizzey-space-8); text-align: center; }
-
-body:has(.mizzey-checkout) .mizzey-cookie-settings a {
-	display: inline-flex;
-	align-items: center;
-	min-block-size: var(--mizzey-control-target-min);
-	padding-inline: var(--mizzey-space-2);
-	color: var(--mizzey-color-role-text-muted);
-	font: var(--mizzey-type-form-label);
-	font-weight: var(--mizzey-font-weight-regular);
-	text-decoration: none;
-}
-
-@media (hover: hover) { body:has(.mizzey-checkout) .mizzey-cookie-settings a:hover { text-decoration: underline; } }
-
 /* No ring after a tap; the keyboard's focus stays visible. */
-.mizzey-checkout :focus:not(:focus-visible),
-body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) { outline: none; }
+.mizzey-checkout :focus:not(:focus-visible) { outline: none; }
 
 @media (max-width: 599px) {
 	.mizzey-checkout__pair { grid-template-columns: 1fr; }
@@ -643,7 +629,8 @@ body:has(.mizzey-checkout) .mizzey-cookie-settings a:focus:not(:focus-visible) {
 .mizzey-checkout-bar__wait { flex-basis: 100%; margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-align: center; }
 
 @media (max-width: 1023.98px) {
-	.mizzey-checkout__page { padding-block-end: calc(var(--mizzey-control-button-large) * 3); }
+	/* Room for the fixed bar, in the footer's own colour under it. */
+	[data-checkout]:not(.is-handoff) .mizzey-after { padding-block-end: calc(var(--mizzey-control-button-large) * 3); }
 	/* Collapsed on the phone until the disclosure opens it; Place order lives in the bar. */
 	.mizzey-checkout__page { display: flex; flex-direction: column; }
 	.mizzey-checkout__disclosure-host { order: -2; }
