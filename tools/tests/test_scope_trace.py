@@ -431,15 +431,17 @@ class ChangeRequests(unittest.TestCase):
     SPEC = ("# Feature Specification: extra\n\n**Work type**: change request\n\n## Register trace [checked]\n\n"
             "A change request under MS-CHG-2026-028 with no Feature Register id.\n\n"
             "## Contractual acceptance criteria [checked]\n\n| # | Criterion | Traces | Status |\n|---|---|---|---|\n"
-            "| AC-1 | A line can be set aside | FR-001, FR-002 | provisional |\n\n## Requirements\n\ntext\n")
+            "| AC-1 | A line can be set aside | FR-001, FR-002 | provisional |\n\n## Requirements\n\n"
+            "- **FR-001**: Set aside.\n- **FR-002**: Bring back.\n")
     BODY = ("Classification: change-request\nChange request: MS-CHG-2026-028 (specs/900-extra)\n"
             "Client-facing behaviour change: the cart gains a list")
 
     def spec(self, md, released=RELEASED):
         return st.check_spec(self.PATH, md, IDS, {**OPEN, "change_requests": released})
 
-    def pr(self, text, changes=("mizzey-site/src/Cart/Extra.php", "specs/900-extra/spec.md"), released=RELEASED):
-        return st.check_pr(text, m(*changes), IDS, TRACED, released)
+    def pr(self, text, changes=("mizzey-site/src/Cart/Extra.php", "specs/900-extra/spec.md"), released=RELEASED,
+           specs=frozenset({"900-extra"})):
+        return st.check_pr(text, m(*changes), IDS, TRACED, released, specs)
 
     def assertError(self, errs, text):
         self.assertTrue(any(text in e for e in errs), f"expected {text!r} in {errs}")
@@ -465,10 +467,14 @@ class ChangeRequests(unittest.TestCase):
         self.assertError(self.spec(self.SPEC.replace("set aside", "set aside (ADM-27)")), "claims ADM-27")
         row = "\n\n| ID | Scope | Stage |\n|---|---|---|\n| ADM-27 | P1 | S1 |\n\n## Contractual"
         self.assertError(self.spec(self.SPEC.replace("\n\n## Contractual", row)), "traces no Feature Register row")
+        self.assertError(self.spec(self.SPEC.replace("no Feature Register id", "ADM-27")), "traces no Feature Register row")
+        self.assertError(self.spec(self.SPEC.replace("FR-001, FR-002", "FR-999")), "its own FR-nnn requirements only")
+        self.assertError(self.pr(body("requirement", ids="ADM-27", change="more")), "may not pass as contracted work")
         self.assertError(self.spec(self.SPEC.replace("MS-CHG-2026-028", "a paper")), "must name MS-CHG-2026-028")
 
     def test_it_says_what_changes_and_touches_its_own_spec_only(self):
-        self.assertError(self.pr(self.BODY.replace("the cart gains a list", "none")), "must describe")
+        self.assertError(self.pr(self.BODY.replace("the cart gains a list", "None.")), "must describe")
+        self.assertError(self.pr(self.BODY, specs=frozenset()), "needs its spec")
         self.assertError(self.pr(self.BODY.replace(" (specs/900-extra)", "")), "change-request needs")
         self.assertError(self.pr(self.BODY, ("specs/001-product-cost-capture/spec.md",)), "may not change specs/001")
         self.assertError(self.pr(self.BODY + "\nClassification: requirement"), "appears 2 times")
@@ -476,6 +482,7 @@ class ChangeRequests(unittest.TestCase):
     def test_the_owners_list_names_a_decision_for_each(self):
         for name, item in OPEN["change_requests"].items():
             self.assertRegex(name, r"^\d{3}-[a-z0-9-]+$")
+            self.assertIn(item["client_confirmed"], (True, False))
             self.assertRegex(item["reference"], r"^MS-CHG-\d{4}-\d{3}$")
             decisions = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
             self.assertRegex(decisions, rf"(?m)^## \d{{4}}-\d\d-\d\d - {re.escape(item['decision'])}:")

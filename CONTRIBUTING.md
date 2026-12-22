@@ -33,6 +33,14 @@ Client-facing behaviour change: none
 Sensitive changes: adds the trusted-checker step to CI
 ```
 
+```text
+Classification: change-request
+Change request: MS-CHG-2026-028 (specs/NNN-slug)
+Client-facing behaviour change: what changes for users
+```
+
+`change-request` is only for a Change Request the owner released (`change_requests` in `docs/scope/open-items.json`).
+
 Internal categories: `governance`, `ci`, `test-infrastructure`, `tooling`, `security-maintenance`, `documentation`.
 
 **Paths.** Every added, modified, renamed and deleted path is classified by `PATH_POLICY` in
@@ -42,7 +50,7 @@ Internal categories: `governance`, `ci`, `test-infrastructure`, `tooling`, `secu
 |---|---|---|
 | feature-spec | `specs/NNN-*/` | requirement, change-request |
 | site-code | `mizzey-site/`, `mizzey-theme/` (not their `tests/`) | requirement, change-request, security-maintenance |
-| site-tests | `mizzey-site/tests/`, `mizzey-theme/tests/` | requirement, test-infrastructure, security-maintenance |
+| site-tests | `mizzey-site/tests/`, `mizzey-theme/tests/` | requirement, change-request, test-infrastructure, security-maintenance |
 | delivery-tooling | `tools/build-dist.mjs`, `tools/corex-sync.mjs` | requirement, tooling, security-maintenance |
 | version-lock | `corex.lock`, `composer.*`, `package*.json` | requirement, security-maintenance |
 | stack-record | `stack.lock.json`, the tested-versions record. Its CoreX and WordPress entries must equal `corex.lock`, so the categories that may move the pin can record it | requirement, governance, ci, security-maintenance |

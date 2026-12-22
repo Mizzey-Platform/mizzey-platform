@@ -13,6 +13,7 @@
    "reference": "MS-CHG-2026-028",
    "title": "Save for later",
    "released_by_owner": "2026-12-21",
+   "client_confirmed": false,
    "decision": "D-46"
   }
  },
