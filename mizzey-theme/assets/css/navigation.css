@@ -7,8 +7,9 @@
    three times, then still, no shimmer); this file only places and sizes them, with the drawn tokens, every side
    logical. */
 
-/* The region's own children hide while the skeleton shows, even one that sets its display inline. */
-.mizzey-nav-busy[aria-busy="true"] > :not(.mizzey-nav-skeleton) {
+/* The region's own children hide while the skeleton shows, even one that sets its display inline. Between account pages
+   the member card and the links on the screen stay (--kept), with the greeting or the way back that holds their place. */
+.mizzey-nav-busy[aria-busy="true"] > :not(.mizzey-nav-skeleton, .mizzey-hub__head, .mizzey-account-nav, .mizzey-account-nav__links, .mizzey-order__back--phone) {
 	display: none !important;
 }
 
@@ -27,9 +28,65 @@
 	pointer-events: none;
 }
 
+/* The header while it shows is the next page's, as the change leaves it (swap.js, config.form): every page but the home
+   page and a product has the search row and no chips, and so has a product under a header printed without the search
+   control. With the control, a product's header has it in place of the search row, and no chips. A placeholder that goes
+   over the page that is in stands on the body (swap.js, lift), and the header is that page's then. */
+@media not (min-width: 1024px) {
+	body:has(main .mizzey-nav-skeleton:not([data-type="product"])) .mizzey-header:not(.mizzey-header--form-listing),
+	body:has(main .mizzey-nav-skeleton[data-type="product"]) .mizzey-header--form-home:not(:has(.mizzey-header__search-toggle)) {
+		> .mizzey-header__chips,
+		.mizzey-header__search-toggle {
+			display: none;
+		}
+
+		.mizzey-header__search {
+			display: flex;
+		}
+
+		> .mizzey-header__bar {
+			padding-block-end: var(--mizzey-space-3);
+			background-size: 100%;
+			box-shadow: 0 var(--mizzey-border-hairline) 0 0 var(--mizzey-color-role-border);
+		}
+	}
+
+	body:has(main .mizzey-nav-skeleton[data-type="product"]) .mizzey-header:not(.mizzey-header--form-compact):has(.mizzey-header__search-toggle) {
+		> .mizzey-header__chips {
+			display: none;
+		}
+
+		.mizzey-header__search-toggle {
+			display: inline-flex;
+		}
+
+		.mizzey-header__search {
+			display: none;
+		}
+
+		> .mizzey-header__bar {
+			padding-block-end: 0;
+			background-size: 100%;
+			box-shadow: 0 var(--mizzey-border-hairline) 0 0 var(--mizzey-color-role-border);
+		}
+	}
+}
+
 .mizzey-nav-skeleton i {
 	box-sizing: border-box;
 	min-inline-size: 0;
+}
+
+/* The skeleton stands where the page it goes to will: the region of the page being left gives up its own space above
+   and beside while it shows, and the skeleton brings the next page's. */
+.wp-site-blocks main.mizzey-nav-busy.mizzey-nav-busy[aria-busy="true"] {
+	margin-block-start: 0;
+	padding-inline: 0;
+}
+
+main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
+	inline-size: 100%;
+	max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-phone) * 2);
 }
 
 /* The page head and lines of text. */
@@ -119,7 +176,12 @@
 	flex-shrink: 0;
 }
 
-/* A product: the gallery (square, the block radius), the title in two lines, the price and the two buttons. */
+/* A product: under the line that leads back, the gallery (square, the block radius), the title in two lines, the price
+   and the two buttons. */
+.mizzey-nav-skeleton[data-type="product"] {
+	padding-block-start: var(--mizzey-control-target-min);
+}
+
 .mizzey-nav-skeleton__gallery {
 	--mizzey-skeleton-block: auto;
 	aspect-ratio: 1;
@@ -153,10 +215,658 @@
 	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 1.5);
 }
 
+/* The signed-in account (FR-025): each section's own shapes at the sizes account-hub.css, account-orders.css,
+   account-order.css, account-addresses.css and account-profile.css give the real ones. Between two sections that share
+   the head and the links only the panel under them changes (--panel): it has no space of its own round it. */
+.mizzey-nav-skeleton--panel {
+	max-inline-size: none;
+	padding: 0;
+}
+
+.mizzey-nav-skeleton__account-nav,
+.mizzey-nav-skeleton__hub-head {
+	display: grid;
+	gap: var(--mizzey-space-3);
+}
+
+:is(.mizzey-nav-skeleton__account-nav, .mizzey-nav-skeleton__hub-head) > .mizzey-nav-skeleton__member {
+	--mizzey-skeleton-inline: 100%;
+	--mizzey-skeleton-block: var(--mizzey-control-disc);
+	border-radius: var(--mizzey-radius-card);
+}
+
+.mizzey-nav-skeleton__pills {
+	display: flex;
+	min-block-size: var(--mizzey-control-target-min);
+	gap: var(--mizzey-space-1);
+	overflow: hidden;
+}
+
+/* Each link holds its real word, unseen, in the real link's type: as wide as it in every language. */
+.mizzey-nav-skeleton__pill {
+	--mizzey-skeleton-inline: auto;
+	--mizzey-skeleton-block: var(--mizzey-control-target-min);
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	box-sizing: border-box;
+	padding-inline: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-pill);
+	color: transparent;
+	font: var(--mizzey-type-account-link);
+	white-space: nowrap;
+}
+
+.mizzey-nav-skeleton__pill--current {
+	font-weight: var(--mizzey-font-weight-bold);
+}
+
+.mizzey-nav-skeleton__crumb {
+	display: none;
+}
+
+.mizzey-nav-skeleton__account-title {
+	--mizzey-skeleton-inline: min(60%, calc(var(--mizzey-space-9) * 3));
+	--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height));
+	overflow: hidden;
+	color: transparent;
+	font: var(--mizzey-type-account-inner-heading-phone);
+	letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing);
+}
+
+/* A title that is known holds its words unseen: a bar in the landed title's place, as large as it is. */
+.mizzey-nav-skeleton .mizzey-nav-skeleton__account-title:not(:empty) {
+	--mizzey-skeleton-inline: fit-content;
+	--mizzey-skeleton-block: auto;
+	max-inline-size: 100%;
+}
+
+/* Between two account pages, where the real card and links stand round it, it shows as the words it is, whole. */
+:is(.mizzey-nav-skeleton--panel, .mizzey-nav-skeleton--kept) .mizzey-nav-skeleton__account-title:not(:empty) {
+	--mizzey-skeleton-inline: auto;
+	overflow: visible;
+	border-radius: 0;
+	background: none;
+	color: var(--mizzey-color-role-text);
+	animation: none;
+}
+
+/* The Overview greets in larger type. */
+.mizzey-nav-skeleton__greeting > .mizzey-nav-skeleton__account-title {
+	--mizzey-skeleton-block: calc(var(--mizzey-type-account-heading-phone-font-size) * var(--mizzey-type-account-heading-phone-line-height));
+	font: var(--mizzey-type-account-heading-phone);
+	letter-spacing: var(--mizzey-type-account-heading-phone-letter-spacing);
+	overflow-wrap: anywhere;
+}
+
+/* A number in a section link, in the brackets the account's own row has (account-hub.css). */
+.mizzey-nav-skeleton__pill bdi::before {
+	content: "(";
+}
+
+.mizzey-nav-skeleton__pill bdi::after {
+	content: ")";
+}
+
+/* The pressed section's name is in the head already, held at the old title's height until this stands under it. */
+.mizzey-account:has(.mizzey-nav-skeleton--panel) > .mizzey-account__head h1 {
+	min-block-size: 0 !important;
+}
+
+/* A list whose cards the server counted is as long as the one that lands. */
+.mizzey-nav-skeleton:has(> .mizzey-nav-skeleton__orders--known, > .mizzey-nav-skeleton__addresses--known) {
+	block-size: auto;
+	min-block-size: 0;
+}
+
+/* An order, the Overview and Profile are drawn whole, so the page is as long as the one that lands; a list is not. */
+.mizzey-nav-skeleton:is([data-type="order"], [data-type="overview"], [data-type="profile"]) {
+	block-size: auto;
+	min-block-size: calc(var(--mizzey-overlay-sheet-max) / 90 * 100);
+}
+
+/* The greeting is its title and one line of words. */
+.mizzey-nav-skeleton__greeting {
+	display: grid;
+	align-content: space-between;
+	min-block-size: calc(var(--mizzey-type-account-heading-phone-font-size) * var(--mizzey-type-account-heading-phone-line-height) + 1lh);
+	font: var(--mizzey-type-latin-body);
+}
+
+/* The notices a new or staff account has above its cards. */
+.mizzey-nav-skeleton__notes {
+	display: grid;
+	gap: var(--mizzey-space-3);
+}
+
+.mizzey-nav-skeleton__note {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) - var(--mizzey-space-1));
+	border-radius: var(--mizzey-radius-card);
+}
+
+/* Below the wide layout its button stands under its words, which take two lines on a phone (one in Arabic). */
+@media (max-width: 1023px) {
+	.mizzey-nav-skeleton__note {
+		--mizzey-skeleton-block: calc(var(--mizzey-space-9) + var(--mizzey-space-7));
+	}
+}
+
+@media (max-width: 599px) {
+	.mizzey-nav-skeleton__note:not(:lang(ar)) {
+		--mizzey-skeleton-block: calc(var(--mizzey-space-9) + var(--mizzey-space-7) + var(--mizzey-space-4));
+	}
+}
+
+.mizzey-nav-skeleton__hub,
+.mizzey-nav-skeleton__address-list,
+.mizzey-nav-skeleton__addresses,
+.mizzey-nav-skeleton__order,
+.mizzey-nav-skeleton__profile {
+	display: grid;
+	align-content: start;
+	align-items: start;
+	gap: var(--mizzey-space-4);
+}
+
+.mizzey-nav-skeleton__orders {
+	display: grid;
+	gap: var(--mizzey-space-3);
+}
+
+/* The Overview's cards at the heights of a customer with an order, saved items and an address: the latest order, the
+   Wishlist, Orders, the address, Profile. */
+.mizzey-nav-skeleton__hub-tile {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-4) + var(--mizzey-space-1));
+}
+
+/* 20 shorter in Arabic (as the next cards' own heights below, it gives way to them). */
+.mizzey-nav-skeleton__hub-tile:where(:lang(ar)) {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 3);
+}
+
+.mizzey-nav-skeleton__hub-tile--wide {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 5 + var(--mizzey-space-4) + var(--mizzey-border-hairline));
+}
+
+.mizzey-nav-skeleton__hub-tile:where(:nth-child(2)) {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 2 - var(--mizzey-space-2));
+}
+
+.mizzey-nav-skeleton__hub-tile:where(:nth-child(3)) {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) + var(--mizzey-control-target-min));
+}
+
+.mizzey-nav-skeleton__hub-tile:where(:nth-child(4)) {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-3));
+}
+
+.mizzey-nav-skeleton__hub-tile--full {
+	--mizzey-skeleton-block: var(--mizzey-control-button-regular);
+}
+
+/* The section's cards: the real card's surface, corner and space, bones for its words. */
+.mizzey-nav-skeleton__order-card,
+.mizzey-nav-skeleton__order-panel,
+.mizzey-nav-skeleton__address-card,
+.mizzey-nav-skeleton__profile-card {
+	display: grid;
+	align-content: start;
+	gap: var(--mizzey-space-3);
+	padding: var(--mizzey-space-4);
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-1);
+}
+
+.mizzey-nav-skeleton__address-card,
+.mizzey-nav-skeleton__profile-card {
+	gap: var(--mizzey-space-4);
+	padding: var(--mizzey-space-5);
+}
+
+.mizzey-nav-skeleton__profile-card {
+	border-radius: var(--mizzey-radius-tile);
+}
+
+.mizzey-nav-skeleton__text {
+	--mizzey-skeleton-block: var(--mizzey-space-4);
+}
+
+.mizzey-nav-skeleton__text--short {
+	--mizzey-skeleton-inline: 40%;
+}
+
+.mizzey-nav-skeleton__pictures,
+.mizzey-nav-skeleton__row {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-2);
+}
+
+/* The date stands lower under the number than a line's gap, but in Arabic. */
+.mizzey-nav-skeleton__order-card > .mizzey-nav-skeleton__text--short:not(:lang(ar)) {
+	position: relative;
+	inset-block-start: calc(var(--mizzey-space-4) - var(--mizzey-border-control));
+}
+
+/* An order's pictures stand 16 under its words (20 in Arabic). */
+.mizzey-nav-skeleton__pictures {
+	margin-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-nav-skeleton__pictures:lang(ar) {
+	margin-block-start: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+}
+
+.mizzey-nav-skeleton__picture {
+	--mizzey-skeleton-inline: var(--mizzey-control-field);
+	--mizzey-skeleton-block: var(--mizzey-control-field);
+	flex-shrink: 0;
+	border-radius: var(--mizzey-radius-sm);
+}
+
+/* A field with its label and message lines: 108 from one control to the next (account-profile.css). */
+.mizzey-nav-skeleton__field {
+	--mizzey-skeleton-block: var(--mizzey-control-field);
+	margin-block-start: calc(var(--mizzey-space-5) + var(--mizzey-space-3));
+	border-radius: var(--mizzey-radius-field);
+}
+
+.mizzey-nav-skeleton__field:lang(ar) {
+	margin-block-start: var(--mizzey-space-7);
+}
+
+/* The two names: a block with its own space above and below its controls. */
+.mizzey-nav-skeleton__pair {
+	display: grid;
+	gap: var(--mizzey-space-4);
+	margin-block: var(--mizzey-space-3) calc(var(--mizzey-space-5) * -1);
+	padding-block-end: var(--mizzey-space-5);
+}
+
+.mizzey-nav-skeleton__pair:lang(ar) {
+	margin-block: calc(var(--mizzey-space-4) - var(--mizzey-border-control)) calc((var(--mizzey-space-5) + var(--mizzey-border-control)) * -1);
+	padding-block-end: calc(var(--mizzey-space-5) + var(--mizzey-border-control));
+}
+
+.mizzey-nav-skeleton__pair > .mizzey-nav-skeleton__field:first-child {
+	margin-block-start: var(--mizzey-space-5);
+}
+
+.mizzey-nav-skeleton__pair:lang(ar) > .mizzey-nav-skeleton__field:first-child {
+	margin-block-start: calc(var(--mizzey-space-5) + var(--mizzey-border-control));
+}
+
+/* A Profile card's title and the line under it. */
+.mizzey-nav-skeleton__card-title {
+	--mizzey-skeleton-inline: 40%;
+	--mizzey-skeleton-block: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
+	margin-block-end: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
+}
+
+.mizzey-nav-skeleton__profile-card > .mizzey-nav-skeleton__text:not(:last-child) {
+	margin-block-end: calc((var(--mizzey-space-2) + var(--mizzey-border-control)) * -1);
+}
+
+.mizzey-nav-skeleton__profile-card--news {
+	min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-border-control));
+}
+
+.mizzey-nav-skeleton__profile-card--short {
+	gap: var(--mizzey-space-2);
+	min-block-size: calc(var(--mizzey-space-9) * 2 + var(--mizzey-space-5));
+}
+
+.mizzey-nav-skeleton__profile-card--short > .mizzey-nav-skeleton__card-title {
+	margin-block-end: 0;
+}
+
+/* Arabic words stand taller. */
+.mizzey-nav-skeleton__profile-card:lang(ar) > .mizzey-nav-skeleton__card-title {
+	--mizzey-skeleton-block: var(--mizzey-space-6);
+	margin-block-end: calc(var(--mizzey-space-1) - var(--mizzey-space-4));
+}
+
+.mizzey-nav-skeleton__profile-card--news:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-4) - var(--mizzey-border-control));
+}
+
+.mizzey-nav-skeleton__profile-card--short:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) * 2 + var(--mizzey-space-6));
+}
+
+.mizzey-nav-skeleton__profile-card--short:lang(ar) > .mizzey-nav-skeleton__card-title {
+	margin-block-end: 0;
+}
+
+.mizzey-nav-skeleton__action {
+	--mizzey-skeleton-block: var(--mizzey-control-button-regular);
+	border-radius: var(--mizzey-radius-pill);
+}
+
+.mizzey-nav-skeleton__profile-card > .mizzey-nav-skeleton__action {
+	--mizzey-skeleton-inline: var(--mizzey-control-button-min);
+	margin-block-start: calc(var(--mizzey-space-5) + var(--mizzey-space-1));
+}
+
+.mizzey-nav-skeleton__profile-card:lang(ar) > .mizzey-nav-skeleton__action {
+	margin-block-start: calc(var(--mizzey-space-6) - var(--mizzey-border-control));
+}
+
+.mizzey-nav-skeleton__profile-card--signin.mizzey-nav-skeleton__profile-card--signin > .mizzey-nav-skeleton__action {
+	margin-block-start: var(--mizzey-space-1);
+}
+
+/* The real cards' least heights: an order, an address. */
+.mizzey-nav-skeleton__order-card {
+	min-block-size: calc(var(--mizzey-space-9) * 2 + var(--mizzey-control-button-regular));
+	box-sizing: border-box;
+}
+
+.mizzey-nav-skeleton__order-card:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) * 2 + var(--mizzey-control-button-regular) + var(--mizzey-space-2));
+}
+
+.mizzey-nav-skeleton__address-card {
+	min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-control-target-min));
+}
+
+.mizzey-nav-skeleton__address-card:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-control-target-min) + var(--mizzey-space-4));
+}
+
+/* One order: All orders above the member card on a phone, and the date's line under the title. */
+.mizzey-nav-skeleton__back {
+	--mizzey-skeleton-inline: calc(var(--mizzey-space-9) + var(--mizzey-space-5));
+	--mizzey-skeleton-block: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	margin-block: var(--mizzey-space-3) 0;
+}
+
+/* Its panels at the heights of an order on its way. */
+.mizzey-nav-skeleton__order-panel--status {
+	min-block-size: calc(var(--mizzey-space-9) * 6 + var(--mizzey-space-5) + var(--mizzey-space-1));
+}
+
+.mizzey-nav-skeleton__order-panel--tracking {
+	min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-control-target-min));
+}
+
+.mizzey-nav-skeleton__order-panel--totals {
+	min-block-size: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-4) + var(--mizzey-space-1));
+}
+
+.mizzey-nav-skeleton__order-panel--address {
+	min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-5));
+}
+
+.mizzey-nav-skeleton__order-panel--invoice {
+	min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-control-target-preferred));
+}
+
+.mizzey-nav-skeleton__order-panel--status:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) * 6 + var(--mizzey-space-6) + var(--mizzey-space-1));
+}
+
+.mizzey-nav-skeleton__order-panel--invoice:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-control-button-regular));
+}
+
+.mizzey-nav-skeleton__order-panel--tracking:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-control-target-min) + var(--mizzey-space-2));
+}
+
+.mizzey-nav-skeleton__order-panel--totals:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-5) + var(--mizzey-space-1));
+}
+
+.mizzey-nav-skeleton__order-panel--address:lang(ar) {
+	min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-3));
+}
+
+.mizzey-nav-skeleton__account-heading > .mizzey-nav-skeleton__text {
+	margin-block: var(--mizzey-space-2) var(--mizzey-space-1);
+}
+
+.mizzey-nav-skeleton__account-heading > .mizzey-nav-skeleton__text:lang(ar) {
+	margin-block: calc(var(--mizzey-space-2) + var(--mizzey-border-control)) calc(var(--mizzey-space-1) + var(--mizzey-border-control));
+}
+
+.mizzey-nav-skeleton__order-panel > .mizzey-nav-skeleton__text:first-child {
+	margin-block-start: var(--mizzey-space-1);
+}
+
+/* The Wishlist: its banner holds the title, then the cards as page.css sizes them there; one card when nothing is
+   saved, which the account menu's Wishlist line says (no number) unless the page being left has a filled heart. */
+.mizzey-nav-skeleton__wishlist {
+	display: grid;
+	gap: var(--mizzey-space-4);
+}
+
+.mizzey-nav-skeleton__banner {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) + var(--mizzey-space-6) + var(--mizzey-space-1));
+	border-radius: var(--mizzey-radius-tile);
+}
+
+/* Its title is a word in the panel (the page being left loses its own), and only a bone's place in a whole page. */
+.mizzey-nav-skeleton__banner,
+.mizzey-nav-skeleton__banner-title {
+	grid-area: 1 / 1;
+}
+
+.mizzey-nav-skeleton__banner-title {
+	display: none;
+	z-index: 1;
+	padding: var(--mizzey-space-4);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-wishlist-title-phone);
+	letter-spacing: var(--mizzey-type-wishlist-title-phone-letter-spacing);
+}
+
+.mizzey-nav-skeleton--panel .mizzey-nav-skeleton__banner-title {
+	display: block;
+}
+
+.mizzey-nav-skeleton__banner:lang(ar) {
+	--mizzey-skeleton-block: calc(var(--mizzey-space-9) + var(--mizzey-space-7));
+}
+
+.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__card {
+	min-block-size: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-7));
+	padding: var(--mizzey-space-3);
+}
+
+.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__well {
+	block-size: var(--mizzey-control-wishlist-card-well-phone);
+	aspect-ratio: auto;
+}
+
+/* The foot 56 high (60 on a wide screen), as wide as the card's words. */
+.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__foot {
+	box-sizing: border-box;
+	min-block-size: calc(var(--mizzey-control-target-min) + var(--mizzey-space-3));
+	align-items: end;
+	margin-block-start: auto;
+	padding-inline: 0;
+}
+
+/* Its one button, Move to cart. */
+.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__foot > .mizzey-nav-skeleton__price {
+	inline-size: 100%;
+	block-size: var(--mizzey-control-target-min);
+}
+
+.mizzey-nav-skeleton__blank {
+	display: none;
+	align-content: center;
+	justify-items: center;
+	gap: var(--mizzey-space-4);
+	min-block-size: calc(var(--mizzey-space-9) * 5 + var(--mizzey-space-7) + var(--mizzey-border-control));
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: var(--mizzey-control-wishlist-empty);
+	margin-block-start: var(--mizzey-space-2);
+	margin-inline: auto;
+	border-radius: var(--mizzey-radius-tile);
+	background-color: var(--mizzey-color-role-surface);
+}
+
+.mizzey-nav-skeleton__blank > .mizzey-nav-skeleton__text {
+	--mizzey-skeleton-inline: 40%;
+}
+
+body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-icon--heart ~ .mizzey-header__account-hint, main .is-wished, main [class*="heart"][aria-pressed="true"])) .mizzey-nav-skeleton__wishlist {
+	> .mizzey-nav-skeleton__banner,
+	> .mizzey-nav-skeleton__banner-title.mizzey-nav-skeleton__banner-title,
+	> .mizzey-nav-skeleton__grid {
+		display: none;
+	}
+
+	> .mizzey-nav-skeleton__blank {
+		display: grid;
+	}
+}
+
+.mizzey-nav-skeleton[data-type="wishlist"] .mizzey-nav-skeleton__account-title,
+.mizzey-nav-skeleton--panel > .mizzey-nav-skeleton__account-nav,
+.mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel .mizzey-nav-skeleton__crumb {
+	display: none;
+}
+
+/* To the Wishlist, the title of the section being left goes: the next one stands in the banner. */
+.mizzey-account:has(.mizzey-nav-skeleton--panel[data-type="wishlist"]) > .mizzey-account__head > h1 {
+	display: none;
+}
+
+/* A whole account page: as the real one starts, at the region's edge (the Overview 8 nearer the header on a phone),
+   with the space the account keeps above it (.mizzey-page); a listing and a product have none. */
+main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+	margin-block-start: var(--mizzey-space-5);
+	padding-block: 0 var(--mizzey-space-7);
+}
+
+main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
+	padding-block-end: var(--mizzey-space-6);
+}
+
+/* Inner sections: 12 from the title to the first card on a phone (account-hub.css). */
+@media (max-width: 1023px) {
+	/* The links run to 16 past the text on both sides, as the real row does. */
+	.mizzey-nav-skeleton__pills {
+		margin-inline: calc(var(--mizzey-space-4) * -1);
+		padding-inline: var(--mizzey-space-4);
+		scroll-padding-inline: var(--mizzey-space-4);
+	}
+
+	/* The space the row keeps after its last link when it is scrolled to its end. */
+	.mizzey-nav-skeleton__pills::after {
+		content: "";
+		flex: 0 0 calc(var(--mizzey-space-4) - var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton:not([data-type="profile"], [data-type="order"]) > .mizzey-nav-skeleton__account-heading {
+		margin-block-end: calc(var(--mizzey-space-3) - var(--mizzey-space-4));
+	}
+
+	/* Profile's title has a size of its own (account-profile.css). */
+	.mizzey-nav-skeleton[data-type="profile"] .mizzey-nav-skeleton__account-title:not(:lang(ar)) {
+		font: var(--mizzey-type-latin-account-heading-phone);
+		letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing);
+	}
+
+	/* The Wishlist has no head there: its banner is the first thing under the links. */
+	.mizzey-nav-skeleton[data-type="wishlist"] > .mizzey-nav-skeleton__account-heading,
+	.mizzey-account:has(.mizzey-nav-skeleton--panel[data-type="wishlist"]) > .mizzey-account__head {
+		display: none;
+	}
+
+	.mizzey-nav-skeleton[data-type="order"] > .mizzey-nav-skeleton__account-nav {
+		margin-block-end: calc(var(--mizzey-space-2) * -1);
+	}
+
+	/* The third field stands under a line of help (Profile). */
+	.mizzey-nav-skeleton__profile-card > .mizzey-nav-skeleton__field:nth-last-child(2) {
+		margin-block-start: calc(var(--mizzey-space-8) - var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton__profile-card:lang(ar) > .mizzey-nav-skeleton__field:nth-last-child(2) {
+		margin-block-start: calc(var(--mizzey-space-8) + var(--mizzey-space-1));
+	}
+
+	/* Its second field has no help above it. */
+	.mizzey-nav-skeleton__profile-card--signin:lang(ar) > .mizzey-nav-skeleton__field:nth-last-child(2) {
+		margin-block-start: var(--mizzey-space-7);
+	}
+
+	.mizzey-account:not(:has(.mizzey-profile)) .mizzey-nav-skeleton--panel[data-type="profile"] {
+		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-3));
+	}
+
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel:not([data-type="profile"]) {
+		margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-4));
+	}
+
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel[data-type="wishlist"] {
+		margin-block-start: 0;
+	}
+
+	.mizzey-nav-skeleton[data-type="overview"] {
+		gap: var(--mizzey-space-account-head);
+	}
+
+	main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
+		margin-block-start: var(--mizzey-space-4);
+	}
+}
+
+/* Between the phone and the wide page the lines of help take one line, not two (Profile). */
+@media (min-width: 600px) and (max-width: 1023px) {
+	.mizzey-nav-skeleton__profile-card--signin:not(:lang(ar)) > .mizzey-nav-skeleton__field:nth-last-child(2) {
+		margin-block-start: calc(var(--mizzey-space-6) + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__profile-card--news {
+		min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-5) + var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton__profile-card--news:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-2));
+	}
+
+	/* The count stands beside the title, on one line. */
+	.mizzey-nav-skeleton__banner:nth-child(n) {
+		--mizzey-skeleton-block: calc(var(--mizzey-space-9) + var(--mizzey-space-2));
+	}
+}
+
+/* From the Wishlist the panel shows the next title itself, where the head would have it. */
+.mizzey-account .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel:has(> .mizzey-nav-skeleton__account-heading) {
+	margin-block-start: 0;
+}
+
+@media (min-width: 600px) {
+	.mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+		padding-inline: var(--mizzey-layout-margin-tablet);
+	}
+}
+
 @media (min-width: 1024px) {
 	.mizzey-nav-skeleton {
-		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
 		padding: var(--mizzey-space-7) var(--mizzey-layout-margin-desktop);
+	}
+
+	main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
+		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
+	}
+
+	main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+		padding-inline: var(--mizzey-layout-margin-desktop);
+		padding-block-end: var(--mizzey-space-9);
+	}
+
+	/* The Overview starts 8 lower than the other sections (32 under the header). */
+	main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
+		margin-block-start: var(--mizzey-space-6);
+		padding-block-end: var(--mizzey-space-9);
 	}
 
 	.mizzey-nav-skeleton__body {
@@ -180,13 +890,402 @@
 	}
 
 	.mizzey-nav-skeleton__product {
+		grid-template-columns: minmax(0, 732fr) minmax(0, 516fr);
+		gap: var(--mizzey-layout-gutter-desktop);
+	}
+
+	.mizzey-nav-skeleton__gallery {
+		aspect-ratio: 732 / 560;
+	}
+
+	/* The brand stands over the name there. */
+	.mizzey-nav-skeleton__details {
+		padding-block-start: var(--mizzey-control-target-min);
+	}
+
+	.mizzey-nav-skeleton:is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+		gap: var(--mizzey-space-6);
+	}
+
+	.mizzey-nav-skeleton[data-type="overview"]:not(.mizzey-nav-skeleton--panel) {
+		padding-block-start: var(--mizzey-space-2);
+	}
+
+	.mizzey-nav-skeleton.mizzey-nav-skeleton--panel {
+		padding: 0;
+	}
+
+	.mizzey-nav-skeleton__account-nav {
+		grid-template-columns: var(--mizzey-control-account-nav-member-inline) minmax(0, 1fr);
+		align-items: center;
+		gap: var(--mizzey-space-5);
+		padding: var(--mizzey-space-4);
+		padding-inline-end: var(--mizzey-space-5);
+		border-radius: var(--mizzey-radius-tile);
+		background: var(--mizzey-gradient-panel);
+	}
+
+	.mizzey-nav-skeleton__hub-head {
+		grid-template-columns: var(--mizzey-control-account-member-inline) minmax(0, 1fr);
+		align-items: center;
+		gap: var(--mizzey-space-6);
+	}
+
+	.mizzey-nav-skeleton__hub-head > .mizzey-nav-skeleton__member {
+		--mizzey-skeleton-block: var(--mizzey-control-account-member-block);
+	}
+
+	/* The greeting, taller than its two lines there. */
+	.mizzey-nav-skeleton__greeting {
+		min-block-size: var(--mizzey-space-9);
+	}
+
+	.mizzey-nav-skeleton__crumb {
+		--mizzey-skeleton-inline: calc(var(--mizzey-space-9) * 3);
+		display: block;
+		margin-block: calc((var(--mizzey-control-target-min) - var(--mizzey-space-3)) / 2) calc((var(--mizzey-control-target-min) - var(--mizzey-space-3)) / 2 + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__account-title {
+		--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-font-size) * var(--mizzey-type-account-inner-heading-line-height));
+		font: var(--mizzey-type-account-inner-heading);
+		letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing);
+	}
+
+	.mizzey-nav-skeleton__greeting > .mizzey-nav-skeleton__account-title {
+		--mizzey-skeleton-block: calc(var(--mizzey-type-account-heading-font-size) * var(--mizzey-type-account-heading-line-height));
+		font: var(--mizzey-type-account-heading);
+		letter-spacing: var(--mizzey-type-account-heading-letter-spacing);
+	}
+
+	.mizzey-nav-skeleton__pills {
+		flex-wrap: wrap;
+	}
+
+	.mizzey-nav-skeleton__hub {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: stretch;
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__hub-tile {
+		--mizzey-skeleton-block: 100%;
+		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-6) + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__hub-tile:where(:lang(ar)) {
+		--mizzey-skeleton-block: 100%;
+		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-4));
+	}
+
+	.mizzey-nav-skeleton__hub-tile--wide {
+		min-block-size: calc(var(--mizzey-space-9) * 5 - var(--mizzey-space-4));
+		grid-column: span 2;
+	}
+
+	.mizzey-nav-skeleton__hub-tile--full {
+		--mizzey-skeleton-inline: calc(var(--mizzey-space-7) * 6);
+		--mizzey-skeleton-block: var(--mizzey-control-button-regular);
+		grid-column: 1 / -1;
+		min-block-size: 0;
+	}
+
+	.mizzey-nav-skeleton__orders,
+	.mizzey-nav-skeleton__address-list {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--mizzey-space-7);
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__addresses {
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__addresses > .mizzey-nav-skeleton__action {
+		--mizzey-skeleton-inline: calc(var(--mizzey-control-button-min) + var(--mizzey-space-9) + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__address-card,
+	.mizzey-nav-skeleton__profile-card {
+		padding: var(--mizzey-space-6);
+	}
+
+	.mizzey-nav-skeleton__addresses > .mizzey-nav-skeleton__action:lang(ar) {
+		--mizzey-skeleton-inline: calc(var(--mizzey-control-button-min) + var(--mizzey-space-6) + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__address-card {
+		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-3));
+	}
+
+	.mizzey-nav-skeleton__address-card:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 3);
+	}
+
+	.mizzey-nav-skeleton__profile {
+		grid-template-columns: minmax(0, 1fr) var(--mizzey-control-profile-side);
+		gap: var(--mizzey-space-5);
+	}
+
+	/* The first card 24 under the title there. */
+	.mizzey-nav-skeleton[data-type="profile"] > .mizzey-nav-skeleton__account-heading {
+		margin-block-end: calc(var(--mizzey-space-5) - var(--mizzey-space-6));
+	}
+
+	/* The panel alone: the head above it still keeps the space of the page being left. */
+	.mizzey-account:not(:has(.mizzey-profile)) .mizzey-nav-skeleton--panel[data-type="profile"] {
+		margin-block-start: calc(var(--mizzey-space-5) - var(--mizzey-space-6));
+	}
+
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel:not([data-type="profile"]) {
+		margin-block-start: calc(var(--mizzey-space-6) - var(--mizzey-space-5));
+	}
+
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel[data-type="wishlist"] {
+		margin-block-start: 0;
+	}
+
+	/* First and last name share a row there, and Password stands beside the first card. */
+	.mizzey-nav-skeleton__pair {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.mizzey-nav-skeleton__pair > .mizzey-nav-skeleton__field:last-child {
+		margin-block-start: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__pair:lang(ar) > .mizzey-nav-skeleton__field:last-child {
+		margin-block-start: calc(var(--mizzey-space-5) + var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton__profile-card {
+		grid-column: 1;
+	}
+
+	.mizzey-nav-skeleton__profile-card--news {
+		min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-2) + var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton__profile-card--news:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-2));
+	}
+
+	.mizzey-nav-skeleton__profile-card--short {
+		grid-area: 1 / 2;
+		min-block-size: 0;
+	}
+
+	.mizzey-nav-skeleton__profile-card--short:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-control-button-regular));
+	}
+
+	/* The Wishlist: 8 from the breadcrumb to its banner, 24 to the cards. */
+	.mizzey-account:has(.mizzey-nav-skeleton--panel[data-type="wishlist"]) > .mizzey-account__head,
+	.mizzey-nav-skeleton[data-type="wishlist"] > .mizzey-nav-skeleton__account-heading {
+		margin-block-end: calc(var(--mizzey-space-2) - var(--mizzey-space-6));
+	}
+
+	.mizzey-nav-skeleton[data-type="wishlist"] .mizzey-nav-skeleton__crumb {
+		margin-block-end: calc((var(--mizzey-control-target-min) - var(--mizzey-space-3)) / 2);
+	}
+
+	.mizzey-account:has(.mizzey-nav-skeleton--panel:not([data-type="wishlist"])) > .mizzey-account__head:not(:has(h1)) {
+		margin-block-end: calc(var(--mizzey-space-1) - var(--mizzey-space-6));
+	}
+
+	.mizzey-nav-skeleton__wishlist {
+		gap: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__banner:nth-child(n) {
+		--mizzey-skeleton-block: calc(var(--mizzey-space-9) + var(--mizzey-space-8) + var(--mizzey-space-2));
+	}
+
+	.mizzey-nav-skeleton__banner-title {
+		padding: calc(var(--mizzey-space-6) + var(--mizzey-border-control)) var(--mizzey-space-7);
+		font: var(--mizzey-type-account-inner-heading);
+		letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing);
+	}
+
+	.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: var(--mizzey-space-4);
+	}
+
+	.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__card {
+		min-block-size: calc(var(--mizzey-space-9) * 6 + var(--mizzey-space-2));
+		padding: var(--mizzey-space-4);
+		border-radius: var(--mizzey-radius-tile);
+	}
+
+	.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__well {
+		block-size: var(--mizzey-control-wishlist-card-well);
+	}
+
+	.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__foot {
+		min-block-size: calc(var(--mizzey-control-target-min) + var(--mizzey-space-4));
+	}
+
+	.mizzey-nav-skeleton__blank {
+		margin-block-start: var(--mizzey-space-4);
+	}
+
+	/* One order: the breadcrumb 16 under the links, then All orders and the title; 24 from the date to the first panel. */
+	.mizzey-nav-skeleton[data-type="order"] {
+		gap: var(--mizzey-space-4);
+	}
+
+	.mizzey-nav-skeleton__back {
+		display: none;
+	}
+
+	.mizzey-nav-skeleton[data-type="order"] .mizzey-nav-skeleton__crumb {
+		margin-block-end: calc((var(--mizzey-control-target-min) - var(--mizzey-space-3)) / 2 + var(--mizzey-control-target-min) + var(--mizzey-space-account-head));
+	}
+
+	/* One order: the status and the panels after it in the wide column, the totals beside them. */
+	.mizzey-nav-skeleton__order {
+		grid-template-columns: minmax(0, 1fr) var(--mizzey-control-account-order-summary);
+		gap: var(--mizzey-space-5);
+		margin-block-start: var(--mizzey-space-2);
+	}
+
+	.mizzey-nav-skeleton__order-panel {
+		grid-column: 1;
+		padding: var(--mizzey-space-5);
+	}
+
+	.mizzey-nav-skeleton__order-panel--totals {
+		grid-area: 1 / 2 / span 4;
+		min-block-size: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-7));
+	}
+
+	.mizzey-nav-skeleton__order-panel--status {
+		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-5));
+	}
+
+	.mizzey-nav-skeleton__order-panel--tracking {
+		min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-space-7));
+	}
+
+	.mizzey-nav-skeleton__order-panel--address {
+		min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-6));
+	}
+
+	.mizzey-nav-skeleton__order-panel--invoice {
+		min-block-size: calc(var(--mizzey-space-9) * 2 - var(--mizzey-space-2));
+	}
+
+	.mizzey-nav-skeleton__order-panel--totals:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-7) + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__order-panel--status:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 3 + var(--mizzey-space-6));
+	}
+
+	.mizzey-nav-skeleton__order-panel--tracking:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-space-7) + var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton__order-panel--address:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-5) + var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton__order-panel--invoice:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 2 - var(--mizzey-space-1));
 	}
 }
 
 @media (min-width: 1280px) {
 	.mizzey-nav-skeleton__grid {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1440px) {
+	.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__grid {
+		gap: var(--mizzey-space-5);
+	}
+}
+
+/* Between the Overview, a section and one order (FR-025): the real card and links stay where the page left has them, so
+   the placeholder has none, stands under them, and keeps the space that puts its parts where the next page has them. */
+.mizzey-nav-skeleton.mizzey-nav-skeleton--kept.mizzey-nav-skeleton--kept {
+	order: 3;
+	max-inline-size: none;
+	min-block-size: 0;
+	padding: 0;
+}
+
+.mizzey-nav-skeleton--kept > :is(.mizzey-nav-skeleton__account-nav, .mizzey-nav-skeleton__pills),
+.mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__hub-head > .mizzey-nav-skeleton__member {
+	display: none;
+}
+
+.mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__hub-head {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* It goes over the page that landed, whose links stand where the greeting was. */
+body > .mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__hub-head {
+	visibility: hidden;
+}
+
+@media (max-width: 1023px) {
+	/* An order's own page has its links a little higher than a section's. */
+	.mizzey-account > .mizzey-nav-skeleton--kept {
+		margin-block-start: var(--mizzey-space-2);
+	}
+
+	/* The Overview keeps a little less space over the footer than the other pages do. */
+	.mizzey-nav-skeleton--kept[data-type="overview"] {
+		margin-block: calc(var(--mizzey-space-1) * -1) calc(var(--mizzey-space-2) * -1);
+	}
+
+	/* The title comes with the page: the links it left stand lower than the next ones, and it would push the rest down. */
+	.mizzey-nav-skeleton--kept:not([data-type="order"]) > .mizzey-nav-skeleton__account-heading {
+		display: none;
+	}
+
+	.mizzey-account > .mizzey-nav-skeleton--kept[data-type="order"] {
+		margin-block-start: calc(var(--mizzey-space-2) * -1);
+	}
+
+	/* The way back stands over the card on an order: here it is only its space. */
+	.mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__back {
+		visibility: hidden;
+	}
+
+	.mizzey-hub > .mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__back {
+		display: none;
+	}
+
+	/* The Overview's links stand lower than a section's: as near under them as a section's own. */
+	.mizzey-hub > .mizzey-nav-skeleton--kept {
+		margin-block: calc(var(--mizzey-space-3) - var(--mizzey-space-account-head)) var(--mizzey-space-2);
+	}
+}
+
+@media (min-width: 1024px) {
+	.mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__hub-head {
+		align-items: start;
+		min-block-size: calc(var(--mizzey-control-account-member-block) - var(--mizzey-control-target-min) - var(--mizzey-space-4));
+	}
+
+	.mizzey-account > .mizzey-nav-skeleton--kept {
+		margin-block-start: var(--mizzey-space-4);
+	}
+
+	.mizzey-hub > .mizzey-nav-skeleton--kept[data-type="order"][data-type] {
+		margin-block-start: var(--mizzey-space-2);
+	}
+
+	.mizzey-nav-skeleton--kept:is([data-type="overview"], [data-type="order"]),
+	.mizzey-hub > .mizzey-nav-skeleton--kept {
+		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-6));
+	}
+
+	.mizzey-hub > .mizzey-nav-skeleton--kept > :is(.mizzey-nav-skeleton__crumb, .mizzey-nav-skeleton__account-heading) {
+		display: none;
 	}
 }

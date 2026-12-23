@@ -1,13 +1,21 @@
-/** ACCT-04: server-rendered answers in place; the same forms work without script. */
-(() => {
-    'use strict';
+/**
+ * ACCT-04: server-rendered answers in place; the same forms work without script. Started and stopped by the page layer
+ * (navigation/README.md, "Page scripts"), on a full load and each time the page is reached in place (specs/071 FR-025).
+ */
+(window.inPlaceNavigation = window.inPlaceNavigation || []).push((navigation) => navigation.register('account-addresses', { selector: '.mizzey-addresses', mount: () => {
     let root = document.querySelector('.mizzey-addresses');
-    if (!root) { return; }
+    // A page fetched in place is parsed with scripting off, so its <noscript> holds real controls (see parse).
+    root.querySelectorAll('noscript').forEach((fallback) => fallback.remove());
+    // Every listener goes, and no late answer is shown, once the page leaves.
+    const visit = new AbortController();
+    const { signal } = visit;
     let pending = false;
     let pointer = matchMedia('(hover: none)').matches; // A touch screen's first focus is no keyboard's.
     let locationRequest = null;
     let locationReady = Promise.resolve();
-    let viewURL = location.href;
+    // A part of the page the address points at (#main, the skip link) is the same view.
+    const here = () => location.href.split('#')[0];
+    let viewURL = here();
     const local = (href) => {
         const target = new URL(href, location.href);
         if (target.origin !== location.origin) { throw new Error('Cross-origin address request'); }
@@ -50,7 +58,7 @@
     let restore = () => {};
     // Back to a page the browser kept while it was leaving for the checkout: the words return and the form can be sent again.
     let shown = () => {};
-    addEventListener('pageshow', (event) => { if (event.persisted) { restore(); restore = () => {}; shown(); shown = () => {}; } });
+    addEventListener('pageshow', (event) => { if (event.persisted) { restore(); restore = () => {}; shown(); shown = () => {}; } }, { signal });
     const notices = () => {
         // Fetched markup is not mounted by the Interactivity API. The CSS life animation owns its clock and pauses.
         const life = root.querySelector('.mizzey-notice__life');
@@ -117,7 +125,7 @@
                 mode: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: request.signal });
             const result = await answer.json();
             const next = parse(result.html);
-            if (!answer.ok && next?.querySelector('.mizzey-addresses__error')) {
+            if (next?.querySelector('.mizzey-addresses__error')) {
                 form.elements[changed].value = { state: form.dataset.addressState, city: form.dataset.addressCity }[changed] ?? '';
                 form.elements[changed].dispatchEvent(new Event('mizzey-picker-sync'));
                 failure(form, next.querySelector('.mizzey-addresses__error').textContent);
@@ -243,14 +251,17 @@
         link?.setAttribute('aria-busy', 'true');
         try {
             const target = local(href);
-            const answer = await fetch(target, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store' });
+            const answer = await fetch(target, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', signal });
             const next = parse(await answer.text());
-            if (!answer.ok || !next) { throw new Error('Address view unavailable'); }
+            if (signal.aborted) { return; }
+            // Another page answered (the sign-in, once the session has ended): it loads in full, and nothing private stays.
+            if (answer.ok && !next) { location.assign(target); return; }
+            if (!next) { throw new Error('Address view unavailable'); }
             if (push) { history.pushState({ ...history.state, mizzeyAddresses: true }, '', target); }
-            viewURL = target.href;
+            viewURL = here();
             show(next);
         } catch (error) {
-            failure();
+            if (!signal.aborted) { failure(); }
         } finally {
             pending = false;
             clearTimeout(line);
@@ -264,13 +275,30 @@
             }
         }
     };
-    document.addEventListener('pointerdown', () => { pointer = true; root.dataset.pointer = ''; }, true);
+    document.addEventListener('pointerdown', () => { pointer = true; root.dataset.pointer = ''; }, { capture: true, signal });
     document.addEventListener('keydown', (event) => {
         // A touch screen's own keyboard, its Go and Enter too, is not keyboard use: only Tab leaves a field by the keys.
         if (matchMedia('(hover: none)').matches && event.key !== 'Tab' && event.target.matches?.('input, select, textarea')) { return; }
         pointer = false;
         delete root.dataset.pointer;
-    }, true);
+    }, { capture: true, signal });
+    // A refused field put right loses its error at once, as the sign-in card's do (account.js); a new one waits for Save.
+    const passes = (field) => field.checkValidity() && (!field.required || field.value.trim())
+        && (field.name !== 'phone' || /^1[0125]\d{8}$/.test(field.value.replace(/\D/g, '').replace(/^(00)?20|^0/, '')));
+    const corrected = ({ target }) => {
+        if (!root.contains(target) || !target.name || target.getAttribute('aria-invalid') !== 'true' || !passes(target)) { return; }
+        const field = target.closest('.mizzey-field');
+        const line = field.querySelector('.mizzey-field__message');
+        field.classList.remove('is-error', 'mizzey-field--status');
+        field.querySelector('.mizzey-field__status')?.remove();
+        target.removeAttribute('aria-invalid');
+        if (!line) { return; }
+        line.className = 'mizzey-field__helper';
+        line.removeAttribute('role');
+        line.textContent = line.dataset.helper || '';
+    };
+    document.addEventListener('input', corrected, { signal });
+    document.addEventListener('change', corrected, { signal });
     document.addEventListener('input', (event) => {
         if (root.contains(event.target) && event.target.matches('input[name="city"]')) {
             const district = event.target.form.elements.district;
@@ -280,7 +308,7 @@
                 if (hint) { hint.textContent = district.disabled ? hint.dataset.parentHint : ''; }
             }
         }
-    });
+    }, { signal });
     document.addEventListener('change', (event) => {
         if (root.contains(event.target) && event.target.name === 'place') { place(); }
         if (root.contains(event.target) && event.target.matches('select') && ['state', 'city'].includes(event.target.name)) {
@@ -289,7 +317,7 @@
         if (root.contains(event.target) && event.target.matches('select[name="district"]') && event.target.value === '__unlisted') {
             locationReady = refreshLocations(event.target.form, 'district');
         }
-    });
+    }, { signal });
     document.addEventListener('click', (event) => {
         const control = event.target.closest('.mizzey-notice__close');
         if (!control || !root.contains(control)) { return; }
@@ -300,7 +328,16 @@
         const heldFocus = notice.contains(document.activeElement);
         notice.remove();
         if (heldFocus) { focus(root.querySelector('[data-address-nav]')); }
-    }, true);
+    }, { capture: true, signal });
+    // The section's own link while a form is open: the form is this script's view of the same page, so the page layer
+    // takes the list for the page shown and would only scroll. A link in a menu loads the list in full, which closes it.
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href]');
+        if (!link || root.contains(link) || link.href !== local(root.dataset.bookUrl).href || link.href === here()
+            || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
+        event.preventDefault();
+        if (link.closest('.mizzey-account-nav')) { navigate(link.href); } else { location.assign(link.href); }
+    }, { capture: true, signal });
     document.addEventListener('click', async (event) => {
         const control = event.target.closest('a, button');
         if (!control || !root.contains(control) || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return; }
@@ -348,7 +385,7 @@
             event.preventDefault();
             navigate(control.href, true, control);
         }
-    });
+    }, { signal });
     document.addEventListener('submit', async (event) => {
         const form = event.target;
         if (!form.matches('[data-address-form]') || !root.contains(form)) { return; }
@@ -366,6 +403,7 @@
             const answer = await fetch(local(form.action), { method: 'POST', body: payload, credentials: 'same-origin',
                 mode: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
             const result = await answer.json();
+            if (signal.aborted) { return; }
             // An address opened from the checkout goes back to its Address step once saved.
             // It stays busy while the next page loads, so a second press sends nothing.
             if (result.ok && typeof result.return === 'string') {
@@ -391,9 +429,10 @@
                 const deleting = payload.get('mizzey_address_action') === 'delete';
                 const leaving = deleting ? root.querySelector(`[data-address-id="${payload.get('address_id')}"]`) : form;
                 await fold(leaving, deleting ? 5 : 7);
+                if (signal.aborted) { return; }
                 const target = local(result.url);
-                history[target.href === location.href ? 'replaceState' : 'pushState']({ ...history.state, mizzeyAddresses: true }, '', target);
-                viewURL = location.href;
+                history[target.href === here() ? 'replaceState' : 'pushState']({ ...history.state, mizzeyAddresses: true }, '', target);
+                viewURL = here();
             }
             show(next, result.title);
             document.title = result.document_title || document.title;
@@ -407,12 +446,22 @@
                 pending = false;
             }
         }
-    });
-    addEventListener('popstate', () => {
+    }, { signal });
+    // A page the store's in-place navigation is bringing (Back to another section) belongs to it: it says so in its own
+    // listener, so this one looks after every listener of the event has run, as account.js does.
+    addEventListener('popstate', () => setTimeout(() => {
+        if (signal.aborted || document.documentElement.dataset.navigationState === 'loading') { return; }
         // overlay-motion owns its own history entries; those keep the same URL.
-        if (location.href !== viewURL && !root.querySelector('dialog[open]') && !history.state?.mizzeyOverlay) { navigate(location.href, false); }
-    });
+        if (here() !== viewURL && !root.querySelector('dialog[open]') && !history.state?.mizzeyOverlay) {
+            // The entry has the key of the page shown, so the page layer took it for a window's and stopped nothing.
+            if (navigation.halt?.()) { location.reload(); } else { navigate(location.href, false); }
+        }
+    }), { signal });
     place();
     notices();
     focus(root.querySelector('[aria-invalid="true"], .mizzey-addresses__notice'));
-})();
+    return () => {
+        visit.abort();
+        locationRequest?.abort();
+    };
+} }));

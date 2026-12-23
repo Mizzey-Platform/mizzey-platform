@@ -72,10 +72,13 @@ function assets(): void
 }
 
 /** The Wishlist page's Move to cart and heart, answered in place (specs/015-wishlist, the C1-Wishlist board). */
-function wishlist_script(): void
+function wishlist_script(bool $load = true): void
 {
     $js = get_theme_file_path('assets/js/wishlist-page.js');
-    wp_enqueue_script_module('mizzey-theme/wishlist-page', get_theme_file_uri('assets/js/wishlist-page.js'), [['id' => '@wordpress/interactivity', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']], is_file($js) ? (string) filemtime($js) : false);
+    wp_register_script_module('mizzey-theme/wishlist-page', get_theme_file_uri('assets/js/wishlist-page.js'), [['id' => '@wordpress/interactivity', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']], is_file($js) ? (string) filemtime($js) : false);
+    if ($load) {
+        wp_enqueue_script_module('mizzey-theme/wishlist-page');
+    }
 }
 
 function render(): string

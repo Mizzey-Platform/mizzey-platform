@@ -22,6 +22,8 @@ export const router = {};
 export const navigation = {
 	register,
 	go: ( url, options ) => ( router.go ? router.go( new URL( url, location.href ).href, options ) : location.assign( url ) ),
+	/** A page script's own Back stops a page on its way in full; true where it may not, and the page then loads (README.md). */
+	halt: () => router.halt?.(),
 	config,
 };
 

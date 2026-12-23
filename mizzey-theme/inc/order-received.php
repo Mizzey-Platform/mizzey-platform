@@ -154,8 +154,8 @@ function gate(\WC_Order $order): string
         . element('input', ['type' => 'hidden', 'name' => '_wpnonce', 'value' => wp_create_nonce('wc_verify_email')])
         . field(['id' => 'mizzey-received-email', 'name' => 'email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'required' => true, 'value' => (string) ($said['email'] ?? ''), 'error' => (string) ($said['email_error'] ?? '')])
         . button(['label' => __('Show order', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'disabled' => $quiet])
-        . element('template', ['data-received-busy' => ''], loader(['label' => __('Checking', 'mizzey-site')]))
         . offline()
+        . element('template', ['data-received-busy' => ''], loader(['label' => __('Checking', 'mizzey-site')]))
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url($sign_in)], esc_html__('Sign in instead', 'mizzey-site')));
 }
 
@@ -550,8 +550,8 @@ function account(\WC_Order $order): string
         . element('div', ['class' => 'mizzey-received__offer-actions'],
             button(['label' => __('Create account', 'mizzey-site'), 'type' => 'submit', 'variant' => 'primary'])
             . element('button', ['type' => 'submit', 'class' => classes('mizzey-received__link', 'mizzey-received__decline'), 'name' => OrderReceived::OFFER, 'value' => 'decline', 'formnovalidate' => true], esc_html__('No thanks', 'mizzey-site')))
-        . element('template', ['data-received-busy' => ''], loader(['label' => __('Working', 'mizzey-site')]))
-        . offline());
+        . offline()
+        . element('template', ['data-received-busy' => ''], loader(['label' => __('Working', 'mizzey-site')])));
 
     return element('section', ['class' => 'mizzey-received__offer' . ($open ? ' is-open' : ''), 'data-received-offer' => 'offer'],
         element('div', ['class' => 'mizzey-received__offer-head', 'hidden' => $open],

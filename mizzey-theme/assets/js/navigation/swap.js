@@ -4,7 +4,8 @@
  *
  * - parse: an answer changes the page in place only when it is a page of this site (a success, or a drawn 404, 410,
  *   429 or 500), HTML, not redirected to an address that loads in full, with a content region, no script module this page
- *   cannot load, in the language shown, with the WordPress toolbar if and only if this page has it (the sign-in state);
+ *   cannot load, in the language shown, with the WordPress toolbar if and only if this page has it, and drawn for the same sign-in state as this page
+ *   (config.cache.private: a session that ended or began since);
  *   otherwise it throws and the router loads the address in full.
  * - Changed with the region: the title, the head (config.head), new stylesheets (waited for), the body's classes,
  *   the page's script data, the parts it keeps at the end of the body, the classic scripts and script modules it has
@@ -16,17 +17,38 @@
  *   view transition cannot be used; none under reduced motion.
  */
 
+import { privateApis } from '@wordpress/interactivity';
 import { config, read, router } from 'in-place-navigation';
 import { mountAll, unmountAll } from 'in-place-navigation/lifecycle';
 import { emit } from 'in-place-navigation/events';
 
-const api = router.api;
+let api;
+try {
+	api = privateApis( 'I acknowledge that using private APIs means my theme or plugin will inevitably break in the next version of WordPress.' );
+	[ 'render', 'getRegionRootFragment', 'toVdom', 'batch', 'populateServerData', 'parseServerData' ].forEach( ( name ) => {
+		if ( 'function' !== typeof api[ name ] ) { throw new Error( `The Interactivity runtime has no ${ name }.` ); }
+	} );
+} catch ( error ) {
+	// The runtime's calls are missing, or one this module uses is: found here, before any page is touched. From here no
+	// link is taken, and the one that asked loads in full.
+	router.off = true;
+	throw error;
+}
 const look = config.transition || {};
 const ISLAND = '[data-wp-interactive]';
 // WebKit renders a same-document view transition that swaps the region badly (seen 7 December 2026): it is told
 // apart by a value only it supports, and drawn on the region instead.
 const WEBKIT = CSS.supports( 'background', '-webkit-named-image(i)' );
 const mainOf = ( doc ) => doc.querySelector( config.region || 'main' );
+// What stands around the region at the top of the page: a product's region is in a wrapper of WooCommerce's, every other
+// one stands there itself. It is the first element up from the region with a persistent part beside it: any of them, since
+// the staff toolbar stands further out than the header. A page without them has the region alone.
+const frameOf = ( doc ) => {
+	const main = mainOf( doc );
+	let frame = main;
+	while ( config.persist && frame.parentElement && ! frame.parentElement.querySelector( config.persist ) ) { frame = frame.parentElement; }
+	return config.persist && frame.parentElement ? frame : main;
+};
 const words = ( text ) => text.split( /\s+/ ).filter( Boolean );
 const ms = ( value ) => parseFloat( read( value ) ) || 0;
 // The body classes the server gave the page on screen.
@@ -49,6 +71,9 @@ export async function load( href, signal, prefetch = false ) {
 	return { status: response.status, ok: response.ok, url: response.url || href, redirected: response.redirected, type: head( 'content-type' ), control: head( 'cache-control' ), text: await response.text() };
 }
 
+/** An action's own wait before it asks (router.js, go: delay). */
+export const rest = ( delay ) => new Promise( ( done ) => setTimeout( done, delay ) );
+
 /** A fetched answer ({ status, ok, url, redirected, type, text }) as the page to show, { doc, url }, or an error. */
 export function parse( got, href ) {
 	const url = new URL( got.url );
@@ -58,8 +83,13 @@ export function parse( got, href ) {
 	}
 	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
 	const toolbar = ( page ) => !! page.getElementById( 'wpadminbar' );
-	if ( ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) || toolbar( doc ) !== toolbar( document ) ) {
-		throw new Error( 'not in place' );
+	const signedIn = ( classes = '' ) => !! config.cache?.private && words( classes ).includes( config.cache.private );
+	const who = ( page ) => config.cache?.who && page.querySelector( config.cache.who )?.textContent;
+	// Drawn for another sign-in, or for another customer's: a private page never stays on screen for what was typed in it
+	// (router.js, fail). A drawn 500 has no header and no body class, so it says nothing of the sign-in.
+	const state = 500 !== got.status && ( toolbar( doc ) !== toolbar( document ) || signedIn( doc.body?.className ) !== signedIn( serverBody ) || who( doc ) !== who( document ) );
+	if ( state || ! mainOf( doc ) || importsOf( doc ).some( ( name ) => ! known.has( name ) ) || languageOf( url ) !== languageOf( location ) ) {
+		throw Object.assign( new Error( 'not in place' ), { state } );
 	}
 	// A page the limit refused: a quiet refresh keeps the one on screen (show).
 	doc.refused = 429 === got.status;
@@ -82,6 +112,10 @@ function region() {
 const skin = config.progress || {};
 const bone = skin.class + '-skeleton';
 let saying = 0;
+// Where the skeleton shows: the region, or the panel in it (config.progress.panel).
+let covered = null;
+/** The part of a page that changes between the pages of a panel, under a head and links they share. */
+const panelOf = ( doc ) => ( skin.panel ? mainOf( doc )?.querySelector( skin.panel.selector ) : null );
 
 /** The page type of an address: the link's hint, the first type whose paths or params match, or "page". */
 function typeOf( href, link ) {
@@ -95,46 +129,115 @@ function typeOf( href, link ) {
  * Build a shape list into an element: each item is "name", "name modifier" or "name*count" (an <i> with the classes
  * `<class>-skeleton__name` and `<class>-skeleton__name--modifier`), or [ item, ...items inside it ]. A shape with
  * nothing inside also takes config.progress.bone (the design system's skeleton), or its own config.progress.parts.
+ * "name|Text" holds those words (all after the first |), so that the shape is as wide as they are.
  */
 function build( items, into ) {
 	items.forEach( ( item ) => {
-		const [ spec, ...inside ] = [].concat( item );
+		const [ whole, ...inside ] = [].concat( item );
+		const [ spec, text = '' ] = whole.split( /\|(.*)/s );
 		const [ what, times = 1 ] = spec.split( '*' );
 		const [ part, ...mods ] = what.split( ' ' );
 		for ( let i = 0; i < times; i++ ) {
 			const el = into.appendChild( document.createElement( 'i' ) );
 			el.className = [ part, ...mods.map( ( mod ) => part + '--' + mod ) ].map( ( c ) => bone + '__' + c ).concat( ( skin.parts || {} )[ part ] ?? ( inside.length ? [] : skin.bone || [] ) ).join( ' ' );
+			el.textContent = text;
 			build( inside, el );
 		}
 	} );
 }
 
+/** The row of the pages' shared links on screen (config.progress.panel.row): the placeholder's, or the page's. */
+const rowOf = ( root ) => skin.panel?.row && [ ...root.querySelectorAll( skin.panel.row ) ].find( ( row ) => row.getClientRects().length );
+
+/** A row of links that scrolls sideways starts where the one before it stood, moved only so far that its current link shows whole. */
+function settle( row, at = 0 ) {
+	if ( ! row ) { return; }
+	row.scrollLeft = at;
+	const its = row.querySelector( '[aria-current], [class*="--current"]' )?.getBoundingClientRect();
+	const box = row.getBoundingClientRect();
+	const pad = parseFloat( getComputedStyle( row ).scrollPaddingInlineStart ) || 0;
+	if ( its ) {
+		const left = its.left - box.left - pad;
+		row.scrollLeft += left < 0 ? left : Math.max( its.right - box.right + pad, 0 );
+	}
+}
+
+/** What a row of links shows: what is in each, and its width. */
+const shownIn = ( row ) => [ ...( row.querySelector( 'a' ) ? row.querySelectorAll( 'a' ) : row.children ) ].filter( ( one ) => one.getClientRects().length )
+	.map( ( one ) => ( { words: one.textContent, parts: one.cloneNode( true ).childNodes, width: one.getBoundingClientRect().width, current: one.matches( '[aria-current], [class*="--current"]' ) } ) );
+
+/** The placeholder's row has the links that the page left has, one that came later too, each as wide as it is there. */
+function sameLinks( row, links ) {
+	const current = row?.querySelector( '[class*="--current"]' );
+	const other = current && [ ...row.children ].find( ( one ) => one !== current );
+	if ( ! other || ! links.some( ( one ) => one.words === current.textContent ) ) { return; }
+	row.replaceChildren( ...links.map( ( one ) => {
+		const its = one.words === current.textContent;
+		const pill = ( its ? current : other ).cloneNode();
+		pill.append( ...one.parts );
+		// The current link's letters are heavier: a link that starts or stops being it takes the width of its words.
+		its === one.current && ( pill.style.inlineSize = `${ one.width }px` );
+		return pill;
+	} ) );
+}
+
 /**
- * The loading look's skeleton (progress.js draws the line and keeps the time): the region (config.region) shows a
- * skeleton of the page an address goes to in place of its children (hidden, <class>-busy), aria-busy="true", and
- * config.progress.label said once in the polite live region: config.progress.shapes[type] built in a
- * <div class="<class>-skeleton" data-type="<type>">. The type is the link's data-navigation-skeleton, else the first of
+ * The loading look's skeleton (progress.js draws the line, says the label and keeps the time): the region
+ * (config.region) shows a skeleton of the page an address goes to in place of its children (hidden, <class>-busy), and
+ * aria-busy="true": config.progress.shapes[type] built in a <div class="<class>-skeleton" data-type="<type>">. The type is the link's data-navigation-skeleton, else the first of
  * config.progress.types whose paths are in the address (or whose params it has), else "page". No address: it goes.
+ *
+ * config.progress.panel (optional: { selector, types, frame, untitled, row }) names pages that share a head and links:
+ * from a page with the panel (selector, in the region) to one of its types, only the panel shows the skeleton. From any
+ * other page the region shows it, with frame[type] (a shape: the shared head and links) before the shape. So does the
+ * panel when it matches untitled (a selector: the page being left keeps its title in the panel, so the head has none to
+ * show). row (a selector) is the row of links, the page's and the placeholder's: it stays scrolled where it was, and
+ * the placeholder's has the links the page's has. title (a selector) is the shape's title: it takes the words of the
+ * link's data-title, or of the link to the same address in the row. around (a selector) holds the row and the parts that
+ * stay with it: to a page whose placeholder has a row, and with no panel to change alone, it shows the skeleton
+ * (<class>-skeleton--kept) beside them, and they stay on the screen. fades (a selector) is all in it that does not stay.
  */
 export function skeleton( href = '', link = null ) {
-	const main = mainOf( document );
 	const status = document.getElementById( 'navigation-status' );
-	clearTimeout( saying );
-	main?.querySelector( ':scope > .' + bone )?.remove();
-	main?.classList.toggle( skin.class + '-busy', !! href );
-	if ( ! main || ! href ) {
-		main?.removeAttribute( 'aria-busy' );
+	const row = rowOf( document );
+	const at = row?.scrollLeft;
+	const links = row ? shownIn( row ) : [];
+	const words = link?.dataset.title || [ ...row?.querySelectorAll( 'a[data-title]' ) || [] ].find( ( one ) => one.href === href )?.dataset.title;
+	covered?.querySelector( ':scope > .' + bone )?.remove();
+	covered?.classList.remove( skin.class + '-busy' );
+	covered?.removeAttribute( 'aria-busy' );
+	covered = null;
+	const type = href && typeOf( href, link );
+	const shared = !! href && ( skin.panel?.types || [] ).includes( type );
+	const panel = shared ? panelOf( document ) : null;
+	if ( ! mainOf( document ) || ! href ) {
+		clearTimeout( saying );
 		status?.textContent === skin.label && ( status.textContent = '' );
 		return;
 	}
-	const type = typeOf( href, link );
-	const bones = Object.assign( document.createElement( 'div' ), { className: bone } );
+	const bones = document.createElement( 'div' );
+	shared && ( ! panel || ( skin.panel.untitled && panel.matches( skin.panel.untitled ) ) ) && build( skin.panel.frame?.[ type ] || [], bones );
 	build( ( skin.shapes || {} )[ type ] || ( skin.shapes || {} ).page || [], bones );
+	const kept = ! panel && row && bones.querySelector( skin.panel.row ) && row.closest( skin.panel.around );
+	const main = covered = panel || kept || mainOf( document );
+	main.classList.add( skin.class + '-busy' );
+	bones.className = bone + ( panel ? ` ${ bone }--panel` : kept ? ` ${ bone }--kept` : '' );
 	bones.dataset.type = type;
 	bones.setAttribute( 'aria-hidden', 'true' );
 	main.setAttribute( 'aria-busy', 'true' );
+	const title = words && skin.panel?.title && bones.querySelector( skin.panel.title );
+	title && ( title.textContent = words );
 	main.prepend( bones );
+	sameLinks( rowOf( bones ), links );
+	settle( rowOf( bones ), at );
+	// Its words may be the first in their letters: the row again once those are here.
+	document.fonts?.ready.then( () => settle( rowOf( bones ), at ) );
 	scrollTo( 0, 0 );
+}
+
+/** config.progress.label, said once in the polite live region. */
+export function say() {
+	clearTimeout( saying );
 	saying = setTimeout( () => skin.label && ( region().textContent = skin.label ), 50 );
 }
 
@@ -263,9 +366,11 @@ export function reconcile( mine, theirs ) {
 
 /**
  * The persistent parts as the new page draws them: the current item of each menu, taken from the new page's markup
- * (by class and address, wherever a script moved it), and config.sync (pairs, reconcile). Only what differs is written.
+ * (by class and address, wherever a script moved it), config.form (what the header is by page) and config.sync (pairs,
+ * reconcile). Only what differs is written. Returns the parts the header has now and had not.
  */
 function marks( doc ) {
+	const added = [];
 	const within = ( root, selector ) => [ ...root.querySelectorAll( `:is(${ config.persist }) :is(${ selector })` ) ];
 	const id = ( el ) => el.className.replace( /\s*is-[\w-]+/g, '' ) + el.getAttribute( 'href' );
 	const current = new Map( within( doc, '[aria-current]' ).map( ( el ) => [ id( el ), el.getAttribute( 'aria-current' ) ] ) );
@@ -281,19 +386,46 @@ function marks( doc ) {
 		outside( doc ).forEach( ( el ) => theirs.has( kind( el ) ) || theirs.set( kind( el ), el.getAttribute( 'href' ) ) );
 		outside( document ).forEach( ( el ) => theirs.get( kind( el ) ) && el.getAttribute( 'href' ) !== theirs.get( kind( el ) ) && el.setAttribute( 'href', theirs.get( kind( el ) ) ) );
 	}
+	if ( config.form ) {
+		// The header's form by page: its class and the part only one form has. A form whose control this header was not
+		// printed with (nothing would answer it) is not taken: the form without that control is.
+		const { root, prefix, part, needs, without, beside } = config.form;
+		const [ [ live ], [ their ] ] = [ within( document, root ), within( doc, root ) ];
+		const named = ( el ) => [ ...el.classList ].find( ( name ) => name.startsWith( prefix ) );
+		const form = live && their && ( their.querySelector( needs ) && ! live.querySelector( needs ) ? prefix + without : named( their ) );
+		if ( form && named( live ) !== form ) {
+			live.classList.replace( named( live ), form );
+			live.querySelector( part )?.remove();
+			const fresh = their.querySelector( part );
+			fresh && live.insertBefore( document.importNode( fresh, true ), live.children[ [ ...their.children ].indexOf( fresh ) ] || null );
+		}
+		// The parts beside it that only some headers are printed with (the tab bar): one this page has not is added, one
+		// the new page has not is hidden.
+		const [ mine, next ] = [ document, doc ].map( ( from ) => ( beside ? within( from, beside ) : [] ) );
+		const like = ( all, el ) => all.find( ( one ) => one.classList[ 0 ] === el.classList[ 0 ] );
+		mine.forEach( ( el ) => ( el.hidden = like( next, el )?.hidden ?? true ) );
+		live && next.forEach( ( el ) => {
+			if ( like( mine, el ) ) { return; }
+			const copy = document.importNode( el, true );
+			live.parentElement.insertBefore( copy, live.parentElement.children[ [ ...el.parentElement.children ].indexOf( el ) ] || null );
+			added.push( copy );
+		} );
+	}
 	if ( config.sync ) {
 		pairs( within( document, config.sync ), within( doc, config.sync ) ).forEach( ( [ el, their ] ) => {
 			their && ( el.id ? reconcile( el, their ) : their.outerHTML !== el.outerHTML.replace( /\s*is-[\w-]+/g, '' ) && el.replaceWith( their ) );
 		} );
 	}
+	return added;
 }
 
 // A quiet refresh never replaces a region whose form is in use: typed in since the page was shown (before this loaded
-// too), or a field has the focus. One typed in is not reloaded either when the refresh fails (router.js). The header's
+// too), or a field has the focus. One typed in is not reloaded either when the refresh fails, unless the sign-in ended (router.js). The header's
 // fields stay through a change, so they never hold it.
 router.typed = [ ...mainOf( document )?.querySelectorAll( 'input[type="text"], input[type="email"], input[type="tel"], textarea' ) || [] ].some( ( field ) => field.value !== field.defaultValue );
 addEventListener( 'input', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target ) ), true );
-addEventListener( 'pageshow', () => ( router.typed = false ) );
+// A page the browser kept whole comes back with its form as it was typed.
+addEventListener( 'pageshow', ( event ) => event.persisted || ( router.typed = false ) );
 // Nor one whose form has had a button pressed while it was asked for: an option chosen and not yet in the address.
 let chosen = false;
 addEventListener( 'click', ( event ) => ( chosen ||= !! mainOf( document )?.contains( event.target.closest?.( 'form button' ) ) ), true );
@@ -301,9 +433,10 @@ addEventListener( 'pageshow', () => ( chosen = false ) );
 
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
- * stylesheets change with it, inside the transition, so nothing changes before the old page is captured.
+ * stylesheets change with it, inside the transition, so nothing changes before the old page is captured. arrive runs
+ * just before the region changes, and what it returns as the new one stands in the page, before the browser draws it.
  */
-async function swap( doc, url, scroll, current, commit, quiet ) {
+async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const old = mainOf( document );
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
@@ -324,11 +457,20 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 		}
 	} );
 	const parts = surroundings( doc, next );
-	const fresh = document.adoptNode( next );
+	const [ was, frame ] = [ frameOf( document ), frameOf( doc ) ];
+	const fresh = next;
 	fresh.id ||= old.id;
-	old.replaceWith( fresh );
+	const at = rowOf( document )?.scrollLeft;
+	const drawn = arrive?.();
+	was.replaceWith( document.adoptNode( frame ) );
+	landed = performance.now();
+	settle( rowOf( document ), at );
+	drawn?.();
+	// What the next placeholder may count (a list's cards) is as new as this page.
+	const told = doc.getElementById( 'wp-script-module-data-in-place-navigation' )?.textContent;
+	told && ( skin.shapes = JSON.parse( told ).progress?.shapes || skin.shapes );
 	router.typed = chosen = false;
-	marks( doc );
+	parts.push( ...marks( doc ) );
 	document.title = doc.title;
 	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );
 	part && null === scroll ? part.scrollIntoView() : scrollTo( 0, scroll || 0 );
@@ -344,51 +486,148 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	return fresh;
 }
 
-/** Focus the new page's main heading, or its region, and say its title. */
+/**
+ * Focus the new page's main heading, or its region, and say its title. A page script that put the focus in the page as
+ * it was mounted (a field the address names, a message) keeps it there.
+ */
 function land( fresh ) {
 	const heading = fresh.querySelector( 'h1' );
 	const target = heading?.getClientRects().length ? heading : fresh;
 	target.hasAttribute( 'tabindex' ) || target.setAttribute( 'tabindex', '-1' );
-	target.focus( { preventScroll: true } );
+	fresh.contains( document.activeElement ) || target.focus( { preventScroll: true } );
 	const status = region();
 	status.textContent = '';
 	setTimeout( () => ( status.textContent = document.title ), 100 );
 }
 
+// The second press of a double tap (or double click) on a link that changes the page in place: it was meant for the link,
+// and a fast page has another control under the finger by then. It presses nothing, whoever sends its click: the browser,
+// or a script that presses for the finger, on its lift or a moment after it. On the old page only the same link is the
+// same press: of two links the last wins. A key is a press of its own.
+let landed = 0;
+let again = 0;
+addEventListener( 'pointerdown', ( { timeStamp, clientX, clientY, target } ) => {
+	const { tap } = router;
+	again = tap && timeStamp - tap.timeStamp < 300 && Math.hypot( clientX - tap.clientX, clientY - tap.clientY ) < 24 && ( landed >= tap.timeStamp || tap.target.closest( 'a[href]' )?.contains( target ) ) ? timeStamp : 0;
+}, true );
+[ 'pointercancel', 'keydown' ].forEach( ( type ) => addEventListener( type, () => { again = 0; }, true ) );
+addEventListener( 'click', ( event ) => {
+	if ( again && event.timeStamp - again < 1000 ) {
+		event.preventDefault();
+		event.stopImmediatePropagation();
+	}
+}, true );
+
+/**
+ * A finger on the page while the browser still draws its landing: the drawing covers the page, so the tap would reach
+ * nothing. Once the old page has faded the finger ends the drawing, and the click that follows goes, once, to the link
+ * under it; never to a button, whose action could not be taken back. A mouse and the keyboard change nothing.
+ */
+function tappable( moving ) {
+	const over = new AbortController();
+	const listen = ( type, run ) => addEventListener( type, run, { capture: true, signal: over.signal } );
+	let touched = false;
+	listen( 'pointerdown', ( { pointerType } ) => {
+		// The touch before gave no click (a drag): this one is a new tap, and the browser's own.
+		if ( touched ) { return over.abort(); }
+		// While the old page still shows, the finger is on that one.
+		const fading = document.getAnimations().some( ( { effect, playState } ) => '::view-transition-old(root)' === effect?.pseudoElement && 'running' === playState );
+		if ( pointerType === 'mouse' || again || fading ) { return; }
+		touched = true;
+		moving.skipTransition();
+		setTimeout( () => over.abort(), 1000 );
+	} );
+	listen( 'pointercancel', () => over.abort() );
+	listen( 'click', ( event ) => {
+		if ( ! touched ) { return; }
+		over.abort();
+		const link = document.elementFromPoint( event.clientX, event.clientY )?.closest( 'a[href]' );
+		// The drawing may be gone by the time the finger lifts: the browser's own click is then on the page itself.
+		if ( link?.contains( event.target ) ) { return; }
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		// As the finger's own click (its point and count): a click without them reads as the keyboard's.
+		link?.dispatchEvent( new PointerEvent( 'click', event ) );
+	} );
+	const end = () => touched || over.abort();
+	moving.finished.then( end, end );
+}
+
+/**
+ * The placeholder goes where it stands, over the page that takes its place, so that no frame shows neither: measured
+ * while it is laid out, then drawn on the body. What its old place hid in it stays hidden there: the stylesheet tells
+ * that by the parts around it. It answers the function that starts it.
+ */
+function lift( bones ) {
+	const { top, left, width, height } = bones.getBoundingClientRect();
+	const { padding } = getComputedStyle( bones );
+	const at = rowOf( bones )?.scrollLeft;
+	const hidden = [ ...bones.querySelectorAll( '*' ) ].filter( ( el ) => 'none' === getComputedStyle( el ).display );
+	const place = { position: 'absolute', inset: `${ top + scrollY }px auto auto ${ left + scrollX }px`, boxSizing: 'border-box', width: `${ width }px`, height: `${ height }px`, minHeight: 0, maxWidth: 'none', margin: 0, padding, overflow: 'hidden', pointerEvents: 'none' };
+	return () => {
+		Object.assign( bones.style, place );
+		hidden.forEach( ( el ) => ( el.style.display = 'none' ) );
+		document.body.append( bones );
+		const row = rowOf( bones );
+		row && ( row.scrollLeft = at );
+		const gone = () => bones.remove();
+		bones.animate( { opacity: [ 1, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } ).finished.then( gone, gone );
+	};
+}
+
 /** Run the change in a view transition, or with config.transition drawn on the region, or at once. */
-async function transition( update, signal ) {
+async function transition( update, signal, both, doc ) {
 	if ( matchMedia( '(prefers-reduced-motion: reduce)' ).matches || document.visibilityState !== 'visible' ) {
 		return update();
 	}
 	if ( ! WEBKIT && document.startViewTransition ) {
 		// A transition the browser gives up on (a DOM update over its time limit on a slow device) still shows the page:
 		// its promises are answered, so nothing is reported as an error.
-		const moving = document.startViewTransition( update );
-		[ moving.ready, moving.finished ].forEach( ( promise ) => promise.catch( () => {} ) );
+		const moving = document.startViewTransition( () => update() );
+		moving.finished.catch( () => {} );
+		// From here the new page is drawn; before, a tap would be meant for the old one.
+		moving.ready.then( () => tappable( moving ), () => {} );
 		return moving.updateCallbackDone;
 	}
-	const leaving = mainOf( document ).animate( { opacity: [ getComputedStyle( mainOf( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
-	const stop = () => leaving.cancel();
+	// Between two pages of a panel only the panel moves: the head and links they share stay still. Between two others
+	// that have the row, all but the row and what stays with it.
+	const near = [ document, doc ].every( ( one ) => skin.panel && mainOf( one )?.querySelector( skin.panel.around ) );
+	const move = ( ...how ) => ( both ? [ panelOf( document ) ] : near ? [ ...mainOf( document ).querySelectorAll( skin.panel.fades ) ] : [ mainOf( document ) ] ).map( ( el ) => el.animate( ...how ) );
+	// The new page's stylesheets first: nothing is on screen from the end of the fade to the new page.
+	await styles( doc );
+	if ( signal?.aborted ) { return; }
+	covered || emit( 'fading', { url: location.href } );
+	const leaving = covered ? [] : move( { opacity: 0 }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
+	const stop = () => leaving.forEach( ( one ) => one.cancel() );
 	signal?.addEventListener( 'abort', stop, { once: true } );
+	// Drawn in from the first frame the new page has: its scripts still take their time, and a page seen at rest would hop.
+	// Where a placeholder stood nothing rises either: the page takes its place, under it while it goes.
+	const arrive = () => {
+		const bones = covered?.querySelector( ':scope > .' + bone );
+		const fade = bones && lift( bones );
+		return () => {
+			move(
+				{ opacity: [ 0, 1 ], ...( bones ? {} : { transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] } ) },
+				{ duration: ms( look.enter ), delay: bones ? ms( look.enterDelay ) : 0, easing: read( look.enterEasing ), fill: 'backwards' }
+			);
+			fade?.();
+		};
+	};
 	try {
-		await leaving.finished.catch( () => null );
-		if ( ! await update() ) { return; }
+		await Promise.all( leaving.map( ( one ) => one.finished ) ).catch( () => null );
+		await update( arrive );
 	} finally {
 		signal?.removeEventListener( 'abort', stop );
 		stop();
 	}
-	mainOf( document ).animate(
-		{ opacity: [ 0, 1 ], transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] },
-		{ duration: ms( look.enter ), delay: ms( look.enterDelay ), easing: read( look.enterEasing ), fill: 'backwards' }
-	);
 }
 
 /** Put a fetched page on screen, with its motion and, unless quiet (a refresh where it is), the focus moved. */
 export async function show( doc, url, scroll, quiet, { feedback = null, current = () => true, commit = () => {}, refresh = false, signal } = {} ) {
 	if ( refresh && doc.refused ) { return null; }
 	let fresh = null;
-	const update = async () => ( fresh = await swap( doc, url, scroll, current, commit, refresh ) );
-	await ( quiet ? update() : transition( update, signal ) );
+	const update = async ( arrive ) => ( fresh = await swap( doc, url, scroll, current, commit, refresh, arrive ) );
+	await ( quiet ? update() : transition( update, signal, panelOf( document ) && panelOf( doc ), doc ) );
 	if ( ! fresh || ! current() ) { return fresh; }
 	if ( feedback ) {
 		const target = fresh.querySelector( feedback.focus );

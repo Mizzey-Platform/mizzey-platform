@@ -9,6 +9,9 @@
 
 import { config, router } from 'in-place-navigation';
 
+/** Fetch a page as a browser loads it: { status, ok, url, redirected, type, control, text } (swap.js, load). */
+router.load = ( ...args ) => import( 'in-place-navigation/swap' ).then( ( module ) => module.load( ...args ) );
+
 const rules = config.cache || {};
 const pages = new Map();
 const keyOf = ( href ) => href.split( '#' )[ 0 ];
