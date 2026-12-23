@@ -166,12 +166,8 @@ body {
    after 80 ms. The strip, the header and the tab bar hold still: they are their own groups, shown at once. A browser
    without view transitions changes page as before. WebKit (Safari, and every browser on an iPhone) is left out: going
    back across a transition closes its page (seen 30 November 2026, every time), which skipping it on that navigation
-   does not prevent. */
-@supports not (background: -webkit-named-image(i)) {
-	@view-transition {
-		navigation: auto;
-	}
-}
+   does not prevent. The opt-in itself is printed first in the head (inc/performance.php): from this file it came too
+   late for some pages, and Chromium then ended the transition with an error in the console. */
 
 .mizzey-announcement {
 	view-transition-name: mizzey-strip;

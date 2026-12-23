@@ -243,7 +243,9 @@ Every press MUST feel answered at once, whether the next page is put in place or
   the words come with the placeholder, where the page lands them, and nothing moves at the press. The Overview's greeting
   and an order's number are known from the page left and the link pressed. Where the words are not known, a bar stands.
 - **FR-025, leaving My Account in full**: a link from My Account that loads its page in full (the cart, the checkout, sign
-  out) MUST leave the console clean, so the page transition of the store is skipped there.
+  out) MUST keep the store's page transition and leave the console clean, for a shopper and for staff with the toolbar.
+  The store's pages opt in to the transition first in the head, before any other style. From base.css the opt-in could
+  come after the browser's first reading of the page's styles, and Chromium then ended the transition with an error.
 - **FR-025 and FR-026, the landing on a phone**: The row of section links MUST wait at the scroll the real row lands
   with, and not move after the landing. Between the placeholder and the page no frame may show neither, in WebKit as
   in Chromium, no placeholder may start once the page left is fading, and the header has the landed page's form from its

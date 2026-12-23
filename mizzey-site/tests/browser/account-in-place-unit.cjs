@@ -783,22 +783,33 @@ async function late( { pw, launch }, sites ) {
 	console.log( 'ok - a page whose scripts are slow keeps its place on screen, its heading focused' );
 }
 
-/** A link that leaves the account in full, to a page with the store's page transition and to one without, says nothing (the owner: no console errors). */
+/**
+ * A link that leaves the account in full keeps the store's page transition and says nothing in the console, for a shopper
+ * and for staff with the toolbar (FR-025). The cart is served as the store prints it: the theme's opt-in first in the
+ * head, a style printed inline, then base.css, which arrives late.
+ */
 async function leaving( { pw, launch }, sites ) {
 	const site = sites.en;
 	const browser = await pw.chromium.launch( launch );
-	const early = `<script>${ read( 'js/early-taps.js' ) }</script>`;
-	for ( const to of [ '/cart/', '/bare/' ] ) for ( const first of [ 'orders', 'edit-address' ] ) for ( const wait of [ 0, 450 ] ) {
+	const printed = fs.readFileSync( path.join( THEME, 'inc/performance.php' ), 'utf8' ).match( /const PAGE_TRANSITION = '([^']+)'/ );
+	const early = `${ printed ? `<style>${ printed[ 1 ] }</style>` : '' }<script>${ read( 'js/early-taps.js' ) }</script>`;
+	const to = '/cart/';
+	for ( const who of [ 'shopper', 'staff' ] ) for ( const first of [ 'orders', 'edit-address' ] ) for ( const wait of [ 0, 450 ] ) {
 		const context = await browser.newContext( { viewport: { width: 1280, height: 900 } } );
 		const said = [];
 		context.on( 'console', ( line ) => 'error' === line.type() && said.push( line.text() ) );
 		context.on( 'weberror', ( one ) => said.push( one.error().message ) );
 		await serve( context, async ( pathname, route ) => {
 			const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
-			const leaves = [ '/cart/', '/bare/' ].includes( pathname );
+			const leaves = to === pathname;
 			leaves && await new Promise( ( done ) => setTimeout( done, wait ) );
-			return name ? html_( route, document_( site, 'en', name ).replace( '<head>', '<head>' + early ) ) : html_( route, leaves ? `<!doctype html><title>left</title><head>${ early }${ '/cart/' === pathname ? '<link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/base.css">' : '' }</head><body><main><h1>Cart</h1></main></body>` : '' );
+			return name ? html_( route, document_( 'staff' === who ? { ...site, config: site.staff, bar: true } : site, 'en', name ).replace( '<head>', '<head>' + early ) ) : html_( route, leaves ? `<!doctype html><title>left</title><head>${ early }<style>img{contain-intrinsic-size:auto}</style><link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/base.css"></head><body>${ 'staff' === who ? '<div id="wpadminbar">toolbar</div>' : '' }<main><h1>Cart</h1></main></body>` : '' );
 		} );
+		await context.route( '**/base.css', async ( route ) => {
+			await new Promise( ( done ) => setTimeout( done, 150 ) );
+			return route.fallback();
+		} );
+		await context.addInitScript( () => addEventListener( 'pagereveal', ( event ) => { window.__moved = !! event.viewTransition; } ) );
 		const tab = await context.newPage();
 		await tab.goto( ORIGIN + site.pages[ first ].path );
 		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
@@ -812,11 +823,12 @@ async function leaving( { pw, launch }, sites ) {
 		await tab.click( '#go' );
 		await tab.waitForFunction( () => 'left' === document.title );
 		await tab.waitForTimeout( 700 );
-		assert.deepEqual( said, [], `${ first } to ${ to } after ${ wait } ms: the console stays clean` );
+		assert.deepEqual( said, [], `${ who }, ${ first } to ${ to } after ${ wait } ms: the console stays clean` );
+		assert.equal( await tab.evaluate( () => window.__moved ), true, `${ who }, ${ first } to ${ to } after ${ wait } ms: the page transition is kept` );
 		await context.close();
 	}
 	await browser.close();
-	console.log( 'ok - a link that leaves the account in full leaves the console clean' );
+	console.log( 'ok - a link that leaves the account in full keeps the page transition and a clean console, for a shopper and for staff' );
 }
 
 /** The head names the page on its way, and only that one: after Back during a change, and after a change given up (FR-025). */

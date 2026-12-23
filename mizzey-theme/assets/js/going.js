@@ -228,14 +228,6 @@ export function start( end ) {
 	} ).observe( html, { attributes: true, attributeFilter: [ 'data-navigation-state' ] } );
 	document.addEventListener( 'mizzey-wishlist-changed', saved );
 	addEventListener( 'pageshow', ( event ) => event.persisted && clear() );
-	// My Account left in full: no page transition. Chromium writes an error in the next page's console when that page has
-	// none (base.css), and only ending it here, with its promises answered, prevents that (specs/071 FR-025).
-	addEventListener( 'pageswap', ( { viewTransition } ) => {
-		if ( viewTransition && document.querySelector( '.mizzey-account' ) ) {
-			[ 'ready', 'finished', 'updateCallbackDone' ].forEach( ( key ) => viewTransition[ key ]?.catch( () => {} ) );
-			viewTransition.skipTransition();
-		}
-	} );
 	addEventListener( 'keydown', ( event ) => 'Escape' === event.key && stopped() );
 	// The browser's own Stop. A second press ends the first load too, and is on its way itself by then.
 	window.navigation?.addEventListener( 'navigateerror', () => held && performance.now() - held.at > 100 && stopped() );
