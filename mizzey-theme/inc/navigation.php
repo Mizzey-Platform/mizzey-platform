@@ -385,7 +385,7 @@ namespace MizzeySite\Theme\Navigation {
         $names = \MizzeySite\Theme\AccountHub\sections();
         $links = account_links(\MizzeySite\Theme\AccountHub\section_links(''));
         $where = ['overview' => 'dashboard', 'orders' => 'orders', 'order' => 'orders', 'addresses' => 'edit-address', 'wishlist' => 'wishlist', 'profile' => 'edit-account'];
-        $pills = static fn(string $type): array => ['pills', ...array_map(static fn(string $name): string => ($name === $names[$where[$type]] ? 'pill current|' : 'pill|') . $name, $links)];
+        $pills = static fn(string $type): array => ['pills', ...array_map(static fn(string $name): string => ($name === $names[$where[$type]] ? 'pill current' : 'pill') . '|' . $name, $links)];
         $nav   = static fn(string $type): array => ['account-nav', 'member', $pills($type)];
         $frame = static fn(string $type): array => [$nav($type), ['account-heading', 'crumb', 'account-title|' . \MizzeySite\Theme\AccountHub\page_title($where[$type])]];
         // How many cards a list has, where the server knows: on a page of the account. Then the placeholder is as long

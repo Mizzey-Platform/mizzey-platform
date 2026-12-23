@@ -83,6 +83,9 @@ IGNORE_PATTERNS = (
     re.compile(r"^[^A-Za-z]*$"),                         # no letters at all
     re.compile(r"^%[sd]"),                               # bare format specifiers
     re.compile(r"^[A-Za-z0-9_-]+$"),                     # any single identifier-shaped token
+    re.compile(r"^(?:[\s,>()]|[.:][a-z][a-z0-9_-]*)+$"),  # selector lists: every word begins with "." or ":"
+    re.compile(r"^~.*\\.*~[a-z]*$"),                     # a regular expression between tildes, with an escape in it
+    re.compile(r"^@supports [^{]*\{@[a-z-]+\{[^{}]*\}\}$"),  # a stylesheet rule
 )
 
 
@@ -413,6 +416,17 @@ class StorefrontStrings(unittest.TestCase):
     def test_sql_assembled_outside_a_wpdb_call_is_still_judged(self):
         found = self._scan_snippet("<?php\n$sql = 'SELECT id FROM posts WHERE x = 1';\n")
         self.assertEqual(len(found), 1, f"expected one finding, got {found}")
+
+    def test_selectors_patterns_and_stylesheet_rules_are_not_interface(self):
+        for text in (".mizzey-hub, .mizzey-account:has(.mizzey-account-nav__links)", ".mizzey-account > :not(.mizzey-hub)",
+                     r"~<li([^>]*)>\s*<a [^>]*>(.*?)</a>~s", "@supports not (background:x(i)){@view-transition{navigation:auto}}"):
+            with self.subTest(text=text):
+                self.assertFalse(looks_user_facing(text))
+
+    def test_words_beside_a_selector_a_tilde_or_an_at_sign_still_count(self):
+        for text in (".mizzey-hub is empty.", "Closed (see .notes), sorry.", ": please try again", "~ about 3 days ~", "@supports is not a word.", "@supports us {today}"):
+            with self.subTest(text=text):
+                self.assertTrue(looks_user_facing(text))
 
     def test_a_sentence_inside_markup_still_counts(self):
         """The markup exemption must not become a hole: words in a wrapper are still words."""

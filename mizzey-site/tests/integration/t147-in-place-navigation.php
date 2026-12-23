@@ -118,6 +118,7 @@ run(
 		$mine  = array( new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( (int) $member, $until, 'logged_in', $token ) ) ) );
 		$ask   = static fn ( array $headers ) => wp_remote_get( wc_get_account_endpoint_url( 'edit-account' ), array( 'cookies' => $mine, 'timeout' => 120, 'sslverify' => false, 'redirection' => 0, 'headers' => $headers + array( 'X-In-Place-Navigation' => 'navigate' ) ) );
 		$own   = $ask( array( 'Sec-Fetch-Site' => 'same-origin' ) );
+		storefront_refuse_shell( wc_get_account_endpoint_url( 'edit-account' ), (int) wp_remote_retrieve_response_code( $own ), (string) wp_remote_retrieve_body( $own ) );
 		$check( 200 === (int) wp_remote_retrieve_response_code( $own ) && str_contains( (string) wp_remote_retrieve_body( $own ), 'data-mizzey-profile' ), 'FR-025 the Profile section answers its own customer in place' );
 		$check( 1 === substr_count( (string) wp_remote_retrieve_body( $own ), '<main' ), 'and the page has one main landmark' );
 		$check( str_contains( implode( ',', (array) wp_remote_retrieve_header( $own, 'cache-control' ) ), 'no-store' ), 'FR-025 and is kept by no cache (no-store)' );
