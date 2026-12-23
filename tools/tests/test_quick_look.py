@@ -488,16 +488,22 @@ class TheLookIsTheStoresChoice(unittest.TestCase):
         self.assertGreater(len(words), 3)
         self.assertEqual([], sorted(w for w in words if not translations.get(w)))
 
-    def test_r21_the_lens_and_the_way_out_are_one_file_both_looks_import(self) -> None:
+    def test_r21_the_way_out_is_one_file_both_looks_import_and_the_lens_is_the_product_pages(self) -> None:
+        buy = FOLDER.parent / "product" / "buy"
+        view = (buy / "view.js").read_text(encoding="utf-8")
+        self.assertIn("import( state.lensModule )", view)
+        self.assertIn("(hover: hover) and (pointer: fine)", view)
+        self.assertIn("'mizzey-lens'", (buy / "lens.js").read_text(encoding="utf-8"))
         shared = (FOLDER / "shared.js").read_text(encoding="utf-8")
-        self.assertIn("mizzey-look__lens", shared)
+        self.assertNotIn("lens", shared)
         self.assertIn("import { settled } from 'mizzey-theme/overlay-motion';", shared)
         for name in ("look", "popup"):
             js = (FOLDER / f"{name}.js").read_text(encoding="utf-8")
             css = (FOLDER / f"{name}.css").read_text(encoding="utf-8")
             self.assertIn("from 'mizzey-site/quick-look-shared';", js, name)
             self.assertNotIn("history.state", js, name)
-            self.assertIn(".mizzey-look__lens", css, name)
+            self.assertNotIn("mizzey-lens", js + css, name)
+            self.assertNotIn("__lens", js + css, name)
             self.assertIn("(hover: hover) and (pointer: fine)", css, name)
 
     def test_r21_every_token_either_look_uses_is_in_the_themes_tokens(self) -> None:

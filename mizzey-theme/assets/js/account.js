@@ -864,6 +864,8 @@ const letter = ( kept ) => {
 		node.removeAttribute( 'name' );
 	} );
 	[ ...form.attributes ].filter( ( attribute ) => /^(id|name|action|method|data-)/.test( attribute.name ) ).forEach( ( attribute ) => form.removeAttribute( attribute.name ) );
+	// Copied while the press that sent it is still shown (header.js keeps it 160 ms): the copy starts at rest.
+	form.querySelector( '.is-pressed' )?.classList.remove( 'is-pressed' );
 	form.classList.add( 'mizzey-letter__form' );
 	form.inert = true;
 	form.setAttribute( 'aria-hidden', 'true' );

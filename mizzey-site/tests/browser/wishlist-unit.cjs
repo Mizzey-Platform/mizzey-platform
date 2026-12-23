@@ -119,6 +119,13 @@ const PAGE = `<!doctype html><html lang="en"><body>
 			assert.deepEqual( seen, [ 'old', 'fresh' ] );
 			await page.close();
 		} );
+		await check( 'specs/070 FR-011: a move that began the visitor\'s session brings the nonce, so the next change is not refused', async () => {
+			const { page } = await open( 200, { items: [ { id: 12 } ] }, PAGE.replace( 'data-nonce=', 'data-wishlist-nonce="old" data-nonce=' ), {}, { 'X-Mizzey-Nonce': 'begun' } );
+			await page.locator( '[data-mizzey-wishlist-move="11"]' ).click();
+			await page.waitForSelector( '.mizzey-wishlist__moved' );
+			assert.equal( await page.evaluate( () => document.querySelector( '[data-mizzey-wishlist]' ).dataset.wishlistNonce ), 'begun' );
+			await page.close();
+		} );
 		await check( 'WISH-04: a refused move (the limit, 429) says the server\'s reason above the card\'s button and changes nothing else', async () => {
 			const { page } = await open( 429, { code: 'mizzey_cart_limit', message: 'Too many changes. Please wait a moment.' } );
 			await page.locator( '[data-mizzey-wishlist-move="12"]' ).click();

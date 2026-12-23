@@ -27,7 +27,7 @@ const RUNTIME = ( () => {
 	}
 	return null;
 } )();
-const CSS = [ 'tokens', 'base', 'components', 'cart-page', 'mini-cart', 'checkout-page', 'order-received', 'account-hub', 'account-order' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) )
+const CSS = [ 'tokens', 'base', 'components', 'cart-page', 'cart-only', 'mini-cart', 'checkout-page', 'order-received', 'account-hub', 'account-order' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) )
 	.concat( [ [ 'blocks', 'product-card', 'style.css' ], [ 'product', 'buy', 'style.css' ], [ 'product', 'details', 'style.css' ] ].map( ( parts ) => fs.readFileSync( path.join( SITE, ...parts ), 'utf8' ) ) )
 	.join( '\n' );
 const GOOD = 'data:image/svg+xml,' + encodeURIComponent( '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#263b73"/></svg>' );

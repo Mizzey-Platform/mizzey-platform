@@ -262,6 +262,8 @@ async function withScript(browser, plan) {
 	row.cardLive = (await page.locator('[data-mizzey-auth-card-name]').first().innerText()).trim();
 	await page.click('form[data-mizzey-profile-step] button[value="save"]');
 	await page.waitForSelector('#mizzey_profile_phone[aria-invalid="true"]', { timeout: 15000 }).catch(() => null);
+	// The field's border takes 200 ms to turn, so its colour is read once it has.
+	await page.waitForFunction(() => 0 === document.getElementById('mizzey_profile_phone').getAnimations().length, null, { timeout: 3000 }).catch(() => null);
 	row.refused = await page.evaluate(() => {
 		const phone = document.getElementById('mizzey_profile_phone');
 		const field = phone.closest('.mizzey-field');
@@ -507,6 +509,7 @@ async function signedInMoment(browser, plan, email, options) {
 		});
 	});
 	const navigated = page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
+	const pressed = Date.now();
 	await page.click('form[data-mizzey-auth-form="sign-in"] [type="submit"]');
 	await navigated;
 	if (!answer) {
@@ -517,8 +520,9 @@ async function signedInMoment(browser, plan, email, options) {
 	row.kind = answer.body.kind;
 	row.member = answer.body.member || null;
 	const start = answer.at;
-	const opened = navigations.find((n) => n.at >= start && 'GET' === n.method);
-	row.opensAfter = opened ? opened.at - start : -1;
+	// Under reduced motion the page opens as the answer is read, so this script may hear of the page a moment before the answer.
+	const opened = navigations.find((n) => n.at >= pressed && 'GET' === n.method);
+	row.opensAfter = opened ? Math.max(0, opened.at - start) : -1;
 	const first = frames.filter((f) => f.at >= start && f.name && '' !== f.name.text && f.name.text === (answer.body.member || {}).name)[0];
 	row.nameAt = first ? first.at - start : -1;
 	row.f0 = at(frames, start, 0, 'card');
@@ -562,6 +566,10 @@ async function letterMoment(browser, options) {
 	const answered = page.waitForResponse((response) => 'POST' === response.request().method() && !!response.request().headers()['x-mizzey-in-place'], { timeout: 20000 });
 	await page.click(options.submit);
 	const answer = await answered.then(() => Date.now(), () => 0);
+	// The letter waits for the loader's 500 ms hold when the answer was slow, so its 1,900 ms count from its own start.
+	if (!options.still) {
+		await page.waitForSelector('.mizzey-letter', { state: 'attached', timeout: 5000 }).catch(() => null);
+	}
 	await wait(2400);
 	const start = (frames.find((f) => f.at >= answer && f.letter) || {}).at || answer;
 	row.letters = frames.filter((f) => f.letter).length;

@@ -117,7 +117,7 @@ run(
 		$check( (bool) preg_match( '~<a [^>]*href="[^"]*/track-your-order/"[^>]*data-received-track~', $body ), 'US6.1 a guest\'s Track your order goes to the tracking page' );
 		$check( storefront_shows( $body, 'We will email you when your order ships.' ) && 0 === preg_match( '/in stock|left in stock|\bstock\b/i', wp_strip_all_tags( $body ) ), 'the shipping line in email wording; never a stock number' );
 		$check( str_contains( $body, 'mizzey-received is-first' ), 'FR-010 the success motion plays on the first visit' );
-		$check( (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $body ) && storefront_shows( $body, 'Help and contact' ) && storefront_shows( $body, 'Returns and delivery' ) && storefront_shows( $body, 'Legal' ) && storefront_shows( $body, 'Chat on WhatsApp' ) && str_contains( $body, '© ' ) && ! str_contains( $body, 'mizzey-received__policy' ), 'FR-016 the compact after-purchase footer: its three columns and the copyright, the old policy row gone' );
+		$check( (bool) preg_match( '~<footer [^>]*aria-label="Site footer"~', $body ) && storefront_shows( $body, 'Help and contact' ) && storefront_shows( $body, 'Returns and delivery' ) && storefront_shows( $body, 'Legal' ) && storefront_shows( $body, 'Chat on WhatsApp' ) && str_contains( $body, '© ' ) && ! str_contains( $body, 'mizzey-received__policy' ), 'FR-016 the compact footer: its three columns and the copyright, the old policy row gone' );
 		$check( (bool) preg_match( '~Standard delivery<br>Delivered in 2 to 4 days~', $body ), 'FR-009 the chosen delivery\'s estimate under the method, as the Shipping step shows it' );
 		$free = ProductBuy::freeDeliveryFrom();
 		$check( null === $free ? ! storefront_shows( $body, 'Free delivery on orders over' ) : storefront_shows( $body, 'Free delivery on orders over' ), 'the free delivery line under Delivery only when the store has the rule (' . ( null === $free ? 'none' : 'set' ) . ')' );
@@ -149,6 +149,7 @@ run(
 		$frame = \MizzeySite\Checkout\CheckoutPayment::outcome( $waiting );
 		[ , $page ] = $fetch( $waiting->get_checkout_order_received_url(), $jar );
 		$check( 'unknown' === $frame && str_contains( $page, 'data-return="unknown"' ) && $disc( $page, 'clock' ) && (bool) preg_match( '~mizzey-button--secondary[^"]*"[^>]*data-return-check~', $page ), 'C2 the unknown frame: the clock on the 80 disc, Check again a secondary button (ckd-40) (' . $frame . ')' );
+		$check( (bool) preg_match( '~<footer [^>]*role="contentinfo"[^>]*aria-label="Site footer"~', $page ), 'FR-016 the card return page: the compact footer' );
 		// Fix round C4: the frame Check again brings back can take the focus on its title (tabindex -1).
 		$check( (bool) preg_match( '~data-return-frame[^>]*>.*?<h1 class="mizzey-pay__frame-title" tabindex="-1">~s', $page ), 'C4 the unknown frame title takes the focus after Check again (tabindex -1)' );
 		// Fix round C4 (ckp-11, ckp-63, ckd-35): Confirming your payment is a frame with no card, the white 80 disc holding
@@ -200,7 +201,7 @@ run(
 			$cash_jar = array();
 			[ , $body ] = $fetch( $cash->get_checkout_order_received_url(), $cash_jar );
 			$check( str_contains( $body, 'data-received="pending"' ) && storefront_shows( $body, 'We’ve received your order' ) && storefront_shows( $body, 'We’re confirming your order. We’ll email you as soon as it’s confirmed.' ) && storefront_shows( $body, 'Cash on delivery' ) && storefront_shows( $body, 'No delivery estimate until the order is confirmed' )
-				&& ( 'on-hold' !== $status || storefront_shows( $body, 'Status: On hold' ) ) && str_contains( $body, 'aria-label="After your order"' )
+				&& ( 'on-hold' !== $status || storefront_shows( $body, 'Status: On hold' ) ) && str_contains( $body, 'aria-label="Site footer"' )
 				&& ! storefront_shows( $body, 'Thank you, your order is confirmed' ) && ! str_contains( $body, 'mizzey-received__disc is-done' ) && ! storefront_shows( $body, 'Pending payment' ) && ! storefront_shows( $body, 'Card · being confirmed' ) && ! str_contains( $body, 'purchase-' . $cash->get_id() ), "N-6 a {$status} cash order: received and being confirmed, no tick and no purchase" );
 		}
 
@@ -240,11 +241,11 @@ run(
 			$check( str_contains( $body, 'data-received="ended"' ) && storefront_shows( $body, $title ) && storefront_shows( $body, $line ) && storefront_shows( $body, '#' . $ended->get_order_number() ) && storefront_shows( $body, 'Continue shopping' )
 				&& ! str_contains( $body, 'mizzey-received__disc is-done' ) && ! str_contains( $body, 'is-first' ) && ! storefront_shows( $body, 'Thank you, your order is confirmed' ) && ! storefront_shows( $body, 'Status: Confirmed' ) && ! storefront_shows( $body, 'Paid by card' ) && ! storefront_shows( $body, 'Status: Paid' ) && ! str_contains( $body, 'purchase-' . $ended->get_id() ), "B3 a {$status} order: the plain frame, no tick, no paid sentence, no purchase" );
 		}
-		// FR-016 Pay for your order carries the same compact footer; the checkout itself keeps none.
+		// FR-016 Pay for your order carries the same compact footer, as the checkout does (below).
 		$payable = $make( CheckoutPayment::COD, 'pending' );
 		$pay_jar = array();
 		[ , $pay ] = $fetch( $payable->get_checkout_payment_url(), $pay_jar );
-		$check( (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $pay ) && str_contains( $pay, 'order-received.css' ), 'FR-016 Pay for your order: the compact footer and its stylesheet' );
+		$check( (bool) preg_match( '~<footer [^>]*aria-label="Site footer"~', $pay ) && str_contains( $pay, 'compact-footer.css' ), 'FR-016 Pay for your order: the compact footer and its stylesheet' );
 		// C1-Pay-For-Order 1: the order as ordered, its online methods only, the unticked terms box and Pay now.
 		$check( str_contains( $pay, 'data-pay="payable"' ) && storefront_shows( $pay, 'Pay for order' ) && str_contains( $pay, '#' . $payable->get_order_number() ) && storefront_shows( $pay, 'Your order is saved and waits for its payment. Choose how to pay.' )
 			&& storefront_shows( $pay, 'Prices and quantities cannot be changed here.' ) && storefront_shows( $pay, 'Your order' ) && ! storefront_shows( $pay, 'Cash on delivery' ) && ! str_contains( $pay, 'value="' . CheckoutPayment::COD . '"' )
@@ -279,7 +280,7 @@ run(
 		) as $status => [ $frame, $title, $line, $action ] ) {
 			$done = 'cash' === $status ? $make( CheckoutPayment::COD, 'processing' ) : $make( PayTabsProvider::ID, $status );
 			[ , $body ] = $fetch( $done->get_checkout_payment_url(), $pay_jar );
-			$check( str_contains( $body, 'data-pay="' . $frame . '"' ) && storefront_shows( $body, $title ) && ( '' === $line || storefront_shows( $body, $line ) ) && storefront_shows( $body, $action ) && ( 'ended' === $frame || ! storefront_shows( $body, 'Go to your cart' ) ) && ! str_contains( $body, 'woocommerce-pay-nonce' ) && (bool) preg_match( '~<footer [^>]*aria-label="After your order"~', $body ), "C1-Pay-For-Order a {$status} order: {$title}, one action, no pay form" );
+			$check( str_contains( $body, 'data-pay="' . $frame . '"' ) && storefront_shows( $body, $title ) && ( '' === $line || storefront_shows( $body, $line ) ) && storefront_shows( $body, $action ) && ( 'ended' === $frame || ! storefront_shows( $body, 'Go to your cart' ) ) && ! str_contains( $body, 'woocommerce-pay-nonce' ) && (bool) preg_match( '~<footer [^>]*aria-label="Site footer"~', $body ), "C1-Pay-For-Order a {$status} order: {$title}, one action, no pay form" );
 		}
 		// Not this visitor's: an account's order opened signed out gets WooCommerce's own answer, nothing of the order.
 		$someone = wc_create_new_customer( "{$tag}-payer-" . wp_rand() . '@example.invalid', '', 'T167-pass-' . wp_rand() );
@@ -398,8 +399,17 @@ run(
 		$classic = new \WC_Order();
 		CheckoutPayment::classicConsent( $classic );
 		$check( is_array( $classic->get_meta( CheckoutPayment::CONSENT ) ) && '' !== (string) ( $classic->get_meta( CheckoutPayment::CONSENT )['at'] ?? '' ), 'review 7 the classic form\'s order carries the consent before it is saved' );
+		// The steps are drawn for a cart with a line; an empty one goes back to the cart.
+		$fetch( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), $pay_jar );
 		[ , $steps ] = $fetch( wc_get_checkout_url(), $pay_jar );
-		$check( ! str_contains( $steps, 'aria-label="After your order"' ), 'FR-016 the checkout keeps no footer' );
+		$check( 1 === preg_match_all( '~<footer [^>]*class="mizzey-after"[^>]*aria-label="Site footer"~', $steps ) && str_contains( $steps, 'compact-footer.css' ), 'FR-016 the checkout ends with the same compact footer, once, and its stylesheet' );
+		$check( 1 === substr_count( $steps, 'data-mizzey-consent-open="1"' ) && ! str_contains( $steps, '<p class="mizzey-cookie-settings">' ), 'FR-016 the checkout has one Cookie settings link, in that footer' );
+		$check( 1 === preg_match( '~<footer .*?data-mizzey-policies="privacy".*?data-mizzey-policies="terms".*?</footer>~s', $steps ), 'FR-016 the checkout footer\'s Privacy and Terms open the terms popup' );
+		foreach ( array( 'en' => 'ar', 'ar' => 'en' ) as $from => $to ) {
+			$address = static fn ( string $lang ): string => (string) apply_filters( 'wpml_permalink', get_permalink( (int) apply_filters( 'wpml_object_id', wc_get_page_id( 'checkout' ), 'page', true, $lang ) ), $lang );
+			[ , $there ] = $fetch( $address( $from ), $pay_jar );
+			$check( (bool) preg_match( '~<footer .*?class="mizzey-footer__language[^>]*href="([^"]+)"~s', $there, $way ) && untrailingslashit( strtok( html_entity_decode( $way[1] ), '?' ) ) === untrailingslashit( $address( $to ) ), "FR-016 the {$from} checkout footer's language link stays on the checkout (" . ( $way[1] ?? 'none' ) . ')' );
+		}
 		$draft = $make( CheckoutPayment::COD, 'checkout-draft' );
 		$binned = $make( CheckoutPayment::COD, 'processing' );
 		$binned_url = $binned->get_checkout_order_received_url();

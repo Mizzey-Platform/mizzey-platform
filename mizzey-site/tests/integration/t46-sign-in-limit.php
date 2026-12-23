@@ -57,13 +57,14 @@ run(
 		$wp_login = static fn ( string $l, string $p, array $h = array() ): array => sign_in_wp_login( $l, $p, $h );
 
 		// ---- AC-1 on wp-login.php ----------------------------------------------------------------------------
-		list( $a, $a_pass ) = two_factor_user( $s, 'customer' );
+		// Staff accounts: wp-login refuses a customer whatever the limit says (specs/078), which would prove nothing.
+		list( $a, $a_pass ) = two_factor_user( $s, 'author' );
 		$refused = $lock( $wp_login, $a->user_login, $a_pass );
 		// wp-login is the staff door since spec 078: its lock says the drawn "Too many attempts" with the time left
 		// (StaffDoor::refusal). The shopper's own form below keeps the sentence above.
 		$door_locked = (bool) preg_match( '/Too many attempts\. Try again (later|in less than a minute|in \d+ minutes?)\./', $refused['body'] );
 		$check( ! sign_in_has_session( $refused ) && $door_locked && false === strpos( $refused['body'], $locked_en ), 'AC-1 [wp-login] after five failures the right password is refused with the door\'s lock words' );
-		list( $b, $b_pass ) = two_factor_user( $s, 'customer' );
+		list( $b, $b_pass ) = two_factor_user( $s, 'author' );
 		$identities[] = $b->user_login;
 		$check( sign_in_has_session( sign_in_wp_login( $b->user_login, $b_pass ) ), 'AC-1 [wp-login] another identity from the same address signs in' );
 
@@ -76,11 +77,11 @@ run(
 		}
 
 		// ---- AC-1: what counts as one identity -----------------------------------------------------------------
-		list( $e, $e_pass ) = two_factor_user( $s, 'customer' );
+		list( $e, $e_pass ) = two_factor_user( $s, 'author' );
 		$lock( $wp_login, $e->user_login, $e_pass );
 		$identities[] = $e->user_email;
 		$check( sign_in_has_session( sign_in_wp_login( $e->user_email, $e_pass ) ), 'AC-1 the email is a separate identity from the username' );
-		list( $f, $f_pass ) = two_factor_user( $s, 'customer' );
+		list( $f, $f_pass ) = two_factor_user( $s, 'author' );
 		$identities[] = $f->user_login;
 		foreach ( array( strtoupper( $f->user_login ), '  ' . $f->user_login . ' ', ucfirst( $f->user_login ), $f->user_login, strtoupper( $f->user_login ) ) as $variant ) {
 			sign_in_wp_login( $variant, $f_pass . '-wrong' );
@@ -88,12 +89,12 @@ run(
 		$check( ! sign_in_has_session( sign_in_wp_login( $f->user_login, $f_pass ) ), 'AC-1 case and surrounding spaces count as one identity' );
 
 		// ---- AC-1: addresses -----------------------------------------------------------------------------------
-		list( $g, $g_pass ) = two_factor_user( $s, 'customer' );
+		list( $g, $g_pass ) = two_factor_user( $s, 'author' );
 		$lock( $wp_login, $g->user_login, $g_pass );
 		$spoofed = sign_in_wp_login( $g->user_login, $g_pass, array( 'X-Forwarded-For' => '203.0.113.9' ) );
 		$check( ! sign_in_has_session( $spoofed ), 'AC-1 a forwarding header from an untrusted connection does not change the address' );
 		sign_in_corex_set( array( 'trusted_proxy_mode' => true, 'trusted_proxy_ranges' => array( '127.0.0.1/32', '::1/128' ) ) );
-		list( $h, $h_pass ) = two_factor_user( $s, 'customer' );
+		list( $h, $h_pass ) = two_factor_user( $s, 'author' );
 		$from_one = array( 'X-Forwarded-For' => '198.51.100.1' );
 		$refused  = $lock( $wp_login, $h->user_login, $h_pass, $from_one );
 		$other    = sign_in_wp_login( $h->user_login, $h_pass, array( 'X-Forwarded-For' => '198.51.100.2' ) );
@@ -102,7 +103,7 @@ run(
 
 		// ---- AC-1: a lockout ends on its own, protection still on ------------------------------------------
 		sign_in_corex_set( array( 'lockout_seconds' => 4 ) );
-		list( $i, $i_pass ) = two_factor_user( $s, 'customer' );
+		list( $i, $i_pass ) = two_factor_user( $s, 'author' );
 		$refused = $lock( $wp_login, $i->user_login, $i_pass );
 		sleep( 5 );
 		$after = sign_in_wp_login( $i->user_login, $i_pass );
