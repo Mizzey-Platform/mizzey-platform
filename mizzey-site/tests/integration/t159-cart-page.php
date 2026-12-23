@@ -483,11 +483,12 @@ run(
 		$check( $hooked && null === WC()->session->get( \MizzeySite\Cart\CartAttention::DROPPED ), 'D4 an emptied cart has no dropped item left to tell' );
 		wc_clear_notices();
 		$record  = (int) ( $cart->get_cart()[ $lines[0] ]['variation_id'] ?: $cart->get_cart()[ $lines[0] ]['product_id'] );
-		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $record => 'Toothpaste' ) ) );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::LOWERED, array( $record => array( 'name' => 'Toothpaste', 'line' => true ) ) );
 		$lowered = \MizzeySite\Theme\CartPage\notices( array(), $cart );
-		$check( str_contains( $lowered, 'We lowered the quantity of Toothpaste to what is available.' ) && str_contains( $lowered, 'mizzey-notice__close' ), 'F3 a quantity lowered when the carts joined, alone, keeps its own sentence' );
+		$named   = \MizzeySite\Theme\CartPage\isolated( \MizzeySite\Cart\CartAttention::named( $record, '' ) );
+		$check( str_contains( t159_text( $lowered ), t159_text( "We lowered the quantity of {$named} to what is available." ) ) && null === WC()->session->get( \MizzeySite\Cart\CartMerge::LOWERED ) && str_contains( $lowered, 'mizzey-notice__close' ), 'F3 a quantity lowered when the carts joined, alone, keeps its own sentence, names the item as it is now and is told once' );
 		// The row finds its line by the record, not by the name (the line's own name differs here on purpose).
-		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $record => 'Toothpaste' ) ) );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::LOWERED, array( $record => array( 'name' => 'Toothpaste', 'line' => true ) ) );
 		t159_dropped( array( 'gone' => "{$tag} Lamp" ) );
 		$both = \MizzeySite\Theme\CartPage\notices( array(), $cart );
 		$own  = wp_strip_all_tags( $cart->get_cart()[ $lines[0] ]['data']->get_title() );
@@ -625,6 +626,7 @@ run(
 			T159Levels::$levels = $set;
 			wc_clear_notices();
 			WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, null );
+			WC()->session->set( \MizzeySite\Cart\CartMerge::LOWERED, null );
 			update_user_meta( $member, '_woocommerce_persistent_cart_' . get_current_blog_id(), array( 'cart' => $saved ) );
 			WC()->session->set( 'cart', $guest );
 			wp_set_current_user( $member );
@@ -635,9 +637,14 @@ run(
 		};
 		if ( ! is_wp_error( $member ) ) {
 			$merge( $line( $few, 1 ), $line( $few, 1 ), array( $few->get_id() => 1 ) );
-			$low_said = array_values( array_filter( (array) wc_get_notices( 'notice' ), static fn ( $one ): bool => isset( $one['data'][ \MizzeySite\Cart\CartMerge::LOWERED ] ) ) );
-			$check( 1 === count( $low_said ) && array( $few->get_id() => "{$tag} Few" ) === $low_said[0]['data'][ \MizzeySite\Cart\CartMerge::LOWERED ]
-				&& str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), "We lowered the quantity of {$tag} Few to what is available." ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C4 F3 the merge writes the lowered line by record, and the cart page says it' );
+			$low_said = WC()->session->get( \MizzeySite\Cart\CartMerge::LOWERED );
+			// The cart in hand was loaded before this merge: the page after a sign-in loads the merged one.
+			$in_hand = WC()->cart->get_cart();
+			WC()->cart->set_cart_contents( WC()->session->get( 'cart' ) );
+			$low_page = t159_text( \MizzeySite\Theme\CartPage\notices( array(), null ) );
+			WC()->cart->set_cart_contents( $in_hand );
+			$check( array( $few->get_id() => array( 'name' => "{$tag} Few", 'line' => true ) ) === $low_said && array() === wc_get_notices( 'notice' )
+				&& str_contains( $low_page, t159_text( 'We lowered the quantity of ' . \MizzeySite\Theme\CartPage\isolated( "{$tag} Few" ) . ' to what is available.' ) ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C4 F3 the merge writes the lowered line by record, and the cart page says it' );
 			$merge( $line( $few, 1 ), $line( $other, 1 ), array() );
 			$check( abs( time() - (int) WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) ) < 60 && str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), 'Your saved cart and the items you just added are together here.' ), 'C4 F2 the merge marks the carts together, and the cart page says it once' );
 			$merge( $line( $few, 1 ), $line( $other, 1 ), array() );
@@ -653,8 +660,7 @@ run(
 			$gone_line = $line( $gone, 1 );
 			wp_delete_post( $gone->get_id(), true );
 			$merge( $gone_line, $line( $other, 1 ), array() );
-			$gone_said = array_filter( (array) wc_get_notices( 'notice' ), static fn ( $one ): bool => isset( $one['data'][ \MizzeySite\Cart\CartMerge::LOWERED ] ) );
-			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && array() === $gone_said && ! isset( WC()->cart->get_cart()[ array_key_first( $gone_line ) ] ), 'C5 a saved line whose item is deleted is left out, not lowered, and the carts are not together' );
+			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::LOWERED ) && ! isset( WC()->cart->get_cart()[ array_key_first( $gone_line ) ] ), 'C5 a saved line whose item is deleted is left out, not lowered, and the carts are not together' );
 			wp_set_current_user( $was_user );
 			require_once ABSPATH . 'wp-admin/includes/user.php';
 			wp_delete_user( $member );
@@ -736,7 +742,7 @@ run(
 			$ar_key  = (string) array_key_first( $cart->get_cart() );
 			$ar_name = wp_strip_all_tags( $cart->get_cart()[ $ar_key ]['data']->get_title() );
 			wc_clear_notices();
-			wc_add_notice( 'lowered', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $rain->get_id() => "{$tag} English kept" ) ) );
+			WC()->session->set( \MizzeySite\Cart\CartMerge::LOWERED, array( $rain->get_id() => array( 'name' => "{$tag} English kept", 'line' => true ) ) );
 			t159_dropped( array( 'gone' => "{$tag} Lamp" ) );
 			$c6 = t159_in( 'ar', static fn () => \MizzeySite\Theme\CartPage\notices( array(), $cart ) );
 		} finally {

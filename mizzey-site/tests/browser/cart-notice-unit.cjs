@@ -40,8 +40,8 @@ namespace MizzeySite\\Theme\\CartPage {
 $isolated = str_replace('%s', isolated('%s'), __('%s removed.', 'mizzey-site'));
 function undone($name) { return \\MizzeySite\\Theme\\Components\\notice(['type' => 'success', 'close' => false, 'text' => sprintf(__('%s removed.', 'mizzey-site'), isolated($name)), 'action' => ['url' => '/cart/?undo_item=a1', 'label' => __('Undo', 'mizzey-site')]]); }
 echo json_encode([
-    'changed' => above(first([], null, [], [], '', false, [], [$name])),
-    'three' => above(first([], null, [], [], '', false, [], [$name]) . first([], null, ['Short'], [], '', false, [], [$name]) . undone($name)),
+    'changed' => above(first([], null, [], [], false, [], [$name])),
+    'four' => above(first([], null, [], [], false, [], [$name]) . first([], null, ['Short'], [], false, [], [$name]) . first([], null, [], [[1, $name]]) . undone($name)),
     'undo' => above(undone($name)),
     'messages' => messages(['site' => '/api/', 'store' => '/api/', 'failed' => 'Failed', 'removed' => $isolated, 'cleared' => __('Your cart is empty.', 'mizzey-site'), 'changed' => 'Cart updated.', 'restNonce' => 'n', 'cartNonce' => 'n']),
 ]);
@@ -167,14 +167,14 @@ ${ '' /* ui.js's own dismiss, wherever the page still asks for it: it reaches th
 	for ( const lang of [ 'en', 'ar' ] ) {
 		for ( const width of [ 390, 1440 ] ) {
 			await check( `C1-Notices ${ lang } ${ width }: a name of 265 characters takes two lines, all of it kept, the words after it seen`, async () => {
-				const page = await open( width, { notices: drawn[ lang ].three }, { lang } );
+				const page = await open( width, { notices: drawn[ lang ].four }, { lang } );
 				const names = await page.$$eval( '.mizzey-notice__name', ( all ) => all.map( ( el ) => {
 					const notice = el.closest( '.mizzey-notice' ).getBoundingClientRect();
 					const said = window.said( el.closest( 'li, .mizzey-notice__text' ), el );
 					return { lines: Math.round( el.getBoundingClientRect().height / parseFloat( getComputedStyle( el ).lineHeight ) ), chars: [ ...el.textContent.replace( /[\u2066-\u2069]|[.:]$/g, '' ) ].length, rest: said, inside: el.getBoundingClientRect().right <= notice.right + 1 && el.getBoundingClientRect().left >= notice.left - 1 };
 				} ) );
 				if ( process.env.SHOTS ) await page.screenshot( { path: path.join( process.env.SHOTS, `notice-${ lang }-${ width }.png` ), clip: { x: 0, y: 0, width: Math.min( width, 1000 ), height: 560 } } );
-				assert.deepEqual( names, Array( 3 ).fill( { lines: 2, chars: 265, rest: true, inside: true } ) );
+				assert.deepEqual( names, Array( 4 ).fill( { lines: 2, chars: 265, rest: true, inside: true } ) );
 				assert.equal( await page.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), true );
 				await page.done();
 			} );

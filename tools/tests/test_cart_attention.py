@@ -44,8 +44,9 @@ function wp_doing_ajax() { return $GLOBALS['ajax'] ?? false; }
 class WP_REST_Request { public function __construct(private string $route) {} public function get_route() { return $this->route; } }
 class WC_Product { public function __construct(private int $id) {}
     public function get_id() { return $this->id; } public function get_name() { return [1 => 'Mug', 2 => 'Lamp', 101 => 'كوب', 102 => 'مصباح'][$this->id]; }
+    public function is_sold_individually() { return false; }
     public function is_purchasable() { return 2 !== $this->id % 100; } }
-class WC_Cart { public array $cart_contents = []; public function is_empty() { return [] === $this->cart_contents; } }
+class WC_Cart { public array $cart_contents = []; public function get_cart() { return $this->cart_contents; } public function is_empty() { return [] === $this->cart_contents; } }
 final class Session { public array $all = []; public function get($k, $d = null) { return $this->all[$k] ?? $d; } public function set($k, $v) { $this->all[$k] = $v; } }
 final class Woo { public $session; public $cart; }
 $GLOBALS['woo'] = new Woo(); $GLOBALS['woo']->session = new Session(); $GLOBALS['woo']->cart = new WC_Cart(); $GLOBALS['language'] = 'en';
@@ -72,6 +73,28 @@ def drops(work: str):
     if done.returncode or not done.stdout.startswith(("[", "{")):
         raise AssertionError(done.stderr or done.stdout)
     return json.loads(done.stdout)
+
+
+# A sign-in that joins two carts of the lines given (record and quantity), with what stock the source confirms.
+LOWERS = r"""
+eval('namespace MizzeySite\\Stock; final class StockIdentity { public static function resolve($r) { return null; } }
+    final class StockGateway { public static function make() { return new self(); }
+        public function level($r) { $n = $GLOBALS["stock"][$r] ?? null; return new class($n) { public function __construct(public $quantity) {} public function isKnown() { return null !== $this->quantity; } }; } }');
+eval('namespace MizzeySite\\Cart; final class CartLines { public static function combine($lines) { return $lines; } }');
+function get_current_user_id() { return 7; } function get_current_blog_id() { return 1; }
+function get_user_meta() { return ['cart' => $GLOBALS['saved']]; } function update_user_meta() {} function delete_user_meta() {}
+require $argv[1] . '/Cart/CartMerge.php';
+use MizzeySite\Cart\CartMerge as M;
+M::register();
+function lines($all) { $out = []; foreach ($all as $id => $n) { $out["k$id"] = ['product_id' => $id, 'variation_id' => 0, 'quantity' => $n]; } return $out; }
+function join_carts($saved, $guest, $stock) {
+    $GLOBALS['saved'] = lines($saved); $GLOBALS['stock'] = $stock; WC()->session->set('cart', lines($guest));
+    M::migrated('g', 7); M::merge(); WC()->cart->cart_contents = WC()->session->get('cart'); }
+"""
+
+
+def lowers(work: str):
+    return drops(LOWERS + work)
 
 
 def run(calls: list[list]) -> list:
@@ -185,6 +208,36 @@ class CartAttentionTest(unittest.TestCase):
         # The shopper's own removal of the last line empties it too; of one among others does not.
         self.assertEqual(nothing, drops("changed('a', 1); $GLOBALS['hooks']['woocommerce_cart_item_removed'](); echo json_encode(A::dropped());"))
         self.assertEqual({"changed": ["Mug"], "gone": []}, drops("changed('a', 1); WC()->cart->cart_contents['c'] = []; $GLOBALS['hooks']['woocommerce_cart_item_removed'](); echo json_encode(A::dropped());"))
+
+    def test_f3_a_lowered_quantity_is_kept_apart_from_woocommerces_notices_and_told_once(self):
+        self.assertEqual([[], [[1, "Mug"]], []], lowers("join_carts([1 => 1], [1 => 1], [1 => 1]); echo json_encode([wc_get_notices(), M::lowered(), M::lowered()]);"))
+
+    def test_f3_a_request_no_shopper_sees_never_spends_a_lowered_quantity(self):
+        for unseen in ("$_SERVER['HTTP_X_IN_PLACE_NAVIGATION'] = 'prefetch'", "$_SERVER['HTTP_SEC_PURPOSE'] = 'prefetch;prerender'",
+                       "$_SERVER['HTTP_SEC_FETCH_DEST'] = 'empty'", "$GLOBALS['ajax'] = true", "define('REST_REQUEST', true)"):
+            with self.subTest(unseen):
+                got = lowers(f"join_carts([1 => 1], [1 => 1], [1 => 1]); {unseen}; echo json_encode([M::lowered(), WC()->session->get(M::LOWERED)]);")
+                self.assertEqual([], got[0])
+                self.assertTrue(got[1])
+
+    def test_f2_a_page_fetched_ahead_does_not_say_the_carts_are_together(self):
+        ahead = "$_SERVER['HTTP_SEC_PURPOSE'] = 'prefetch;prerender'"
+        self.assertEqual([False, True], lowers(f"defined('DAY_IN_SECONDS') || define('DAY_IN_SECONDS', 86400); WC()->session->set(M::TOGETHER, time()); {ahead}; $first = M::together(); unset($_SERVER['HTTP_SEC_PURPOSE']); echo json_encode([$first, M::together()]);"))
+
+    def test_f3_a_lowered_item_is_named_in_the_pages_language(self):
+        self.assertEqual([[1, "كوب"]], lowers("join_carts([1 => 1], [1 => 1], [1 => 1]); $GLOBALS['language'] = 'ar'; echo json_encode(M::lowered());"))
+
+    def test_f3_a_lowered_line_that_left_the_cart_or_an_emptied_cart_has_nothing_to_say(self):
+        two = "join_carts([1 => 1, 2 => 1], [1 => 1], [1 => 1]);"
+        # However it left: removed, saved for later, dropped by WooCommerce.
+        self.assertEqual([], lowers(two + "unset(WC()->cart->cart_contents['k1']); echo json_encode(M::lowered());"))
+        self.assertEqual([[1, "Mug"]], lowers(two + "unset(WC()->cart->cart_contents['k2']); $GLOBALS['hooks']['woocommerce_cart_item_removed'](); echo json_encode(M::lowered());"))
+        self.assertEqual([], lowers(two + "$GLOBALS['hooks']['woocommerce_cart_emptied'](); echo json_encode(M::lowered());"))
+
+    def test_f3_an_item_lowered_to_none_is_still_said_until_the_shopper_empties_the_cart(self):
+        none = "join_carts([1 => 1, 2 => 1], [1 => 1], [1 => 0]);"
+        self.assertEqual([[1, "Mug"]], lowers(none + "echo json_encode(M::lowered());"))
+        self.assertEqual([], lowers(none + "WC()->cart->cart_contents = []; $GLOBALS['hooks']['woocommerce_cart_item_removed'](); echo json_encode(M::lowered());"))
 
 
 if __name__ == "__main__":

@@ -42,10 +42,10 @@ final class CartAttention {
     public static function take($at) { return []; }
     public static function dropped() { return ($GLOBALS['dropped'] ?? []) + ['changed' => [], 'gone' => []]; }
     public static function listed($state) { return true; }
-    public static function form($listed, $gone, $lowered) { $rows = $listed + $gone + $lowered; return $rows > 1 ? 'grouped' : ($gone > 0 ? 'gone' : ''); }
+    public static function form($listed, $gone, $lowered) { $rows = $listed + $gone + $lowered; return $rows > 1 ? 'grouped' : ($gone > 0 ? 'gone' : ($lowered > 0 ? 'lowered' : '')); }
 }
 final class CartMerge {
-    const LOWERED = 'lowered';
+    public static function lowered(): array { return $GLOBALS['lowered'] ?? []; }
     public static bool $joined = false;
     public static function together(): bool { return self::$joined; }
     public static function said(): void { self::$joined = false; }
@@ -78,6 +78,7 @@ foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
     $GLOBALS['rtl'] = $case['rtl'] ?? false;
     $GLOBALS['removed'] = $case['removed'] ?? [];
     $GLOBALS['dropped'] = $case['dropped'] ?? [];
+    $GLOBALS['lowered'] = $case['lowered'] ?? [];
     \MizzeySite\Cart\CartMerge::$joined = $case['joined'] ?? false;
     $out[] = array_map(static fn (string $one): array => json_decode(preg_replace('/^mizzey-cart__notice /', '', $one), true),
         array_values(array_filter(explode("\n", \MizzeySite\Theme\CartPage\notices()))));
@@ -125,7 +126,8 @@ UNDO = 'Mug removed. <a href="https://shop.test/cart/?undo_item=1" class="restor
 CHECKOUT = r"""
 namespace MizzeySite\Cart { final class CartAttention {
     public static function dropped(): array { return ['changed' => ['Kettle <b>', 'Lamp'], 'gone' => ['-']]; }
-} }
+}
+final class CartMerge { public static function lowered(): array { return [[1, 'Mug <b>'], [2, 'Vase']]; } } }
 namespace MizzeySite\Theme\Components {
     function element($tag, $attrs, $inner) { return '<' . $tag . ' class="' . ($attrs['class'] ?? '') . '">' . $inner . '</' . $tag . '>'; }
     function sentence($text) { return \esc_html($text); }
@@ -140,6 +142,27 @@ function __($text) { return $text; }
 function esc_html($text) { return htmlspecialchars($text, ENT_QUOTES); }
 require $argv[2] . '/checkout-page.php';
 echo json_encode(\MizzeySite\Theme\Checkout\left_out());
+}
+"""
+
+JOINED = r"""
+namespace MizzeySite\Cart { final class CartAttention { public static function ahead(): bool { return $GLOBALS['ahead']; } }
+final class CartMerge { const JOINED = 'joined'; const TOGETHER = 'together'; } }
+namespace MizzeySite\Theme\Components { function element($tag, $attrs, $inner) { return $inner; } function sentence($text) { return $text; } }
+namespace MizzeySite\Theme\Icons { function icon() { return ''; } }
+namespace {
+define('ABSPATH', __DIR__);
+class WC_Product { function get_title() { return 'Mug'; } function get_name() { return 'Mug'; } }
+class Kept { public array $all = ['joined' => [1]]; function get($k, $d = null) { return $this->all[$k] ?? $d; } function set($k, $v) { $this->all[$k] = $v; } }
+class Cart { function get_cart() { return ['k' => ['product_id' => 1, 'data' => new WC_Product()]]; } }
+function WC() { static $wc; return $wc ??= (object) ['session' => new Kept(), 'cart' => new Cart()]; }
+function add_action() {} function add_filter() {} function __($t) { return $t; } function _n($one, $many, $n) { return $n > 1 ? $many : $one; }
+function apply_filters($hook, $value) { return $value; } function get_post_type() { return 'product'; } function wc_get_product() { return new WC_Product(); }
+function wp_strip_all_tags($t) { return strip_tags($t); } function wp_sprintf_l($f, $all) { return implode(', ', $all); } function esc_html($t) { return $t; }
+require $argv[2] . '/checkout-page.php';
+$said = [];
+foreach ([true, false, false] as $GLOBALS['ahead']) { $said[] = \MizzeySite\Theme\Checkout\joined(); }
+echo json_encode($said);
 }
 """
 
@@ -210,9 +233,23 @@ class CartAddedNotice(unittest.TestCase):
         for words in ("Mug", "Lamp", ": changed since you added it, removed", "Vase", ": no longer sold, removed", "Full"):
             self.assertIn(words, both)
 
+    def test_a_quantity_lowered_when_the_carts_joined_is_said_by_name_in_its_own_place(self) -> None:
+        alone, both = php(DRAWN, [{"said": {}, "lowered": [[1, "Mug"]]}, {"said": {}, "lowered": [[1, "Mug"], [2, "Lamp"]]}])
+        self.assertIn("We lowered the quantity of \u2066Mug\u2069 to what is available.", alone)
+        for words in ("Mug", "Lamp", ": quantity lowered when your carts joined"):
+            self.assertIn(words, both)
+
+    def test_the_joined_carts_note_waits_for_a_page_the_shopper_sees(self) -> None:
+        ahead, seen, again = php(JOINED)
+        self.assertEqual(["", ""], [ahead, again])
+        self.assertIn("Mug", seen)
+
     def test_the_checkout_says_each_dropped_item_when_the_shopper_goes_there_first(self) -> None:
         html = php(CHECKOUT)
-        self.assertEqual(html.count("<p "), 3)
+        self.assertEqual(html.count("<p "), 5)
+        # F3 too, once for each: the quantities lowered when the carts joined, which the joined note does not name.
+        self.assertIn("We lowered the quantity of [Mug &lt;b&gt;] to what is available.", html)
+        self.assertIn("We lowered the quantity of [Vase] to what is available.", html)
         self.assertIn("[Kettle &lt;b&gt;] changed since you added it and was removed from your cart.", html)
         self.assertIn("[Lamp] changed since you added it and was removed from your cart.", html)
         self.assertIn("An item is no longer sold and was removed from your cart.", html)

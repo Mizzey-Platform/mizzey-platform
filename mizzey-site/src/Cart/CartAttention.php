@@ -199,25 +199,38 @@ final class CartAttention
     }
 
     /**
-     * The names of the items dropped and still to be said, in the page's language, now said. Only a page the shopper
-     * sees spends them: not one fetched ahead, a REST or AJAX answer, or any other request a script made, but for the
-     * cart page's own (X-Mizzey-Cart), whose answer it paints.
+     * No shopper sees this answer, so nothing kept to be said once is spent on it: a page fetched ahead, a REST or AJAX
+     * answer, or any other request a script made, but for the cart page's own (X-Mizzey-Cart), whose answer it paints.
+     */
+    public static function unseen(): bool
+    {
+        $script = (defined('REST_REQUEST') && REST_REQUEST) || wp_doing_ajax()
+            || ('empty' === ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') && ! isset($_SERVER['HTTP_X_IN_PLACE_NAVIGATION']));
+
+        return self::ahead() || ($script && '1' !== ($_SERVER['HTTP_X_MIZZEY_CART'] ?? ''));
+    }
+
+    /** A record's name in the page's language, or the name kept for it when it is no longer there. */
+    public static function named(int $record, string $kept): string
+    {
+        $product = $record > 0 ? wc_get_product((int) apply_filters('wpml_object_id', $record, get_post_type($record) ?: 'product', true)) : null;
+
+        return $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : $kept;
+    }
+
+    /**
+     * The names of the items dropped and still to be said, in the page's language, now said, when the shopper sees it.
      *
      * @return array{changed:list<string>,gone:list<string>}
      */
     public static function dropped(): array
     {
-        $names  = [self::CHANGED => [], self::GONE => []];
-        $script = (defined('REST_REQUEST') && REST_REQUEST) || wp_doing_ajax()
-            || ('empty' === ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') && ! isset($_SERVER['HTTP_X_IN_PLACE_NAVIGATION']));
-        $unseen = self::ahead() || ($script && '1' !== ($_SERVER['HTTP_X_MIZZEY_CART'] ?? ''));
-        if ($unseen || ! function_exists('WC') || ! WC()->session) {
+        $names = [self::CHANGED => [], self::GONE => []];
+        if (self::unseen() || ! function_exists('WC') || ! WC()->session) {
             return $names;
         }
         foreach ((array) WC()->session->get(self::DROPPED) as $one) {
-            $record  = (int) ($one['record'] ?? 0);
-            $product = $record > 0 ? wc_get_product((int) apply_filters('wpml_object_id', $record, get_post_type($record) ?: 'product', true)) : null;
-            $names[self::CHANGED === ($one['why'] ?? '') ? self::CHANGED : self::GONE][] = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : (string) ($one['name'] ?? '-');
+            $names[self::CHANGED === ($one['why'] ?? '') ? self::CHANGED : self::GONE][] = self::named((int) ($one['record'] ?? 0), (string) ($one['name'] ?? '-'));
         }
         self::forget();
 

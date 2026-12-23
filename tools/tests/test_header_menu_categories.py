@@ -144,6 +144,18 @@ class HeaderMenuCategories(unittest.TestCase):
     def test_the_menu_stays_whole_when_what_can_be_seen_is_not_known(self) -> None:
         self.assertEqual(["c1", "c3", "c2", "c4", "Sale", "Cart", "Tag"], run(MENU + "$GLOBALS['wpdb']->fails = true; echo json_encode(bar('en'));"))
 
+    def test_the_footers_own_list_follows_the_same_rule(self) -> None:
+        # Its columns are staff's menus too: the saved menu keeps the link, and only links to a category are asked about.
+        self.assertEqual([["c1", "c3", "c4", "Sale", "Cart", "Tag"], ["c11", "c13", "c14", "Sale", "Cart", "Tag"], ["c1", "c3", "c2", "c4", "Sale", "Cart", "Tag"]], run(MENU + FOOTER + """
+            $links = [foot('en'), foot('ar')];
+            page(); $GLOBALS['cats']['en'][2][1] = 1; fire('set_object_terms', 5, [2], [2], 'product_cat', false, []);
+            echo json_encode([...$links, foot('en')]);"""))
+
+
+FOOTER = r"""
+require $argv[1] . '/mizzey-theme/inc/footer.php';
+function foot($language) { $GLOBALS['language'] = $language; return array_column(\MizzeySite\Theme\Footer\menu_links(new WP_Post()), 'label'); }
+"""
 
 # Staff's menu, one per language: 1, the empty 2 with 3's child 4 in its submenu, 3, then links of other kinds.
 MENU = r"""

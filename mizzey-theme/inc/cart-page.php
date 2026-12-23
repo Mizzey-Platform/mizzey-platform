@@ -226,7 +226,7 @@ function fragment($response, $handler, \WP_REST_Request $request)
         // The lines keep what they need (D1 to D6) and the grouped notice is drawn again from them (D7); WooCommerce's
         // own notices stay for the page, which clears them.
         $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
-        $first     = first($attention, $cart, [], [], '', false, class_exists(CartAttention::class) ? CartAttention::take('page') : []);
+        $first     = first($attention, $cart, [], [], false, class_exists(CartAttention::class) ? CartAttention::take('page') : []);
         $html      = contents($cart, above($first), $attention, $saves);
         if (class_exists(CartAttention::class)) {
             CartAttention::seen($cart, $attention);
@@ -331,20 +331,10 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
     $error   = '';
     $undo    = '';
     $added   = false;
-    $lowered = [];
-    $alone   = '';
     foreach (['error' => 'error', 'success' => 'success', 'notice' => 'info'] as $kind => $type) {
         foreach ((array) wc_get_notices($kind) as $said) {
             $data = is_array($said) ? (array) ($said['data'] ?? []) : [];
             if (class_exists(CartStock::class) && isset($data[CartStock::FINDING])) {
-                continue;
-            }
-            if (class_exists(CartMerge::class) && isset($data[CartMerge::LOWERED])) {
-                // By record id, so the row finds its line (two items can share a name).
-                foreach ((array) $data[CartMerge::LOWERED] as $record => $name) {
-                    $lowered[] = [(int) $record, (string) $name];
-                }
-                $alone   = (string) ($said['notice'] ?? '');
                 continue;
             }
             $raw  = (string) (is_array($said) ? ($said['notice'] ?? '') : $said);
@@ -385,7 +375,9 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
 
     $cut     = class_exists(CartAttention::class) ? CartAttention::take('page') : [];
     $dropped = class_exists(CartAttention::class) ? CartAttention::dropped() : ['changed' => [], 'gone' => []];
-    $first   = first($attention, $cart, $dropped['gone'], $lowered, $alone, $joined && '' === $html && ! $added, $cut, $dropped['changed']);
+    // By record id, so the row finds its line (two items can share a name).
+    $lowered = class_exists(CartMerge::class) ? CartMerge::lowered() : [];
+    $first   = first($attention, $cart, $dropped['gone'], $lowered, $joined && '' === $html && ! $added, $cut, $dropped['changed']);
     if ($added && '' === $first . $html) {
         return notice(['type' => 'cart', 'text' => __('Added to your cart', 'mizzey-site')]);
     }
@@ -403,25 +395,26 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
  * @param array<string,string> $cut Line key and name, lowered by a Store API read.
  * @param list<string> $changed Names, removed because the product changed.
  */
-function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lowered = [], string $alone = '', bool $joined = false, array $cut = [], array $changed = []): string
+function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lowered = [], bool $joined = false, array $cut = [], array $changed = []): string
 {
     if (! class_exists(CartAttention::class)) {
         return '';
     }
     $listed = array_filter($attention, static fn (array $one): bool => CartAttention::listed($one['state']));
     $form   = CartAttention::form(count($listed), count($gone) + count($changed), count($lowered) + count($cut));
+    $name   = $lowered[0][1] ?? '';
     if ('lowered' === $form && [] !== $cut) {
         // Named as the line is now, in the page's language, as the grouped row names it.
         $product = $cart instanceof \WC_Cart ? ($cart->get_cart()[(string) array_key_first($cut)]['data'] ?? null) : null;
         $name    = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_title()) : (string) reset($cut);
-        $alone   = sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), isolated($name));
     }
     $first  = match ($form) {
         'grouped' => attention($listed, $gone, $lowered, $cart, $cut, $changed),
         'gone'    => notice(['type' => 'info', 'text' => [] === $changed ? __('An item is no longer sold and was removed from your cart.', 'mizzey-site')
             /* translators: %s: a product's name. */
             : sprintf(__('%s changed since you added it and was removed from your cart.', 'mizzey-site'), isolated($changed[0]))]),
-        'lowered' => notice(['type' => 'info', 'text' => trim(html_entity_decode(wp_strip_all_tags($alone), ENT_QUOTES, 'UTF-8'))]),
+        /* translators: %s: a product's name. */
+        'lowered' => notice(['type' => 'info', 'text' => sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), isolated($name))]),
         // F2: the saved cart and the guest's items together, said only when nothing else is (the icon is the cart).
         default   => $joined ? together() : '',
     };

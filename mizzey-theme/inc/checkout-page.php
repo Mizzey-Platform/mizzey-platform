@@ -16,6 +16,7 @@ use MizzeySite\Accounts\CustomerKey;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Cart\CartAttention;
+use MizzeySite\Cart\CartMerge;
 use MizzeySite\Cart\CartStock;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
@@ -412,16 +413,17 @@ function first_error(string $html): string
 function joined(bool $open = true): string
 {
     // Kept until the Address step is the step shown, so a return to another step (?step=shipping) never spends it unseen.
-    if (! $open || ! function_exists('WC') || ! WC()->session || ! WC()->cart) {
+    // A page fetched ahead may never be seen: the note waits for one that is.
+    if (! $open || CartAttention::ahead() || ! function_exists('WC') || ! WC()->session || ! WC()->cart) {
         return '';
     }
-    $ids = array_values(array_filter(array_map('intval', (array) WC()->session->get(\MizzeySite\Cart\CartMerge::JOINED, []))));
+    $ids = array_values(array_filter(array_map('intval', (array) WC()->session->get(CartMerge::JOINED, []))));
     if ([] === $ids) {
         return '';
     }
-    WC()->session->set(\MizzeySite\Cart\CartMerge::JOINED, null);
+    WC()->session->set(CartMerge::JOINED, null);
     // Said here, the joined carts are not said again on the cart page (072 F2).
-    WC()->session->set(\MizzeySite\Cart\CartMerge::TOGETHER, null);
+    WC()->session->set(CartMerge::TOGETHER, null);
     // Each record in the page's language, so a line added in English is named in Arabic on the Arabic checkout.
     $here = static fn (int $id): int => (int) apply_filters('wpml_object_id', $id, get_post_type($id) ?: 'product', true);
     $lines = [];
@@ -449,8 +451,9 @@ function joined(bool $open = true): string
 }
 
 /**
- * An item WooCommerce dropped, said here when the shopper came to the checkout before the cart (072 D4): the cart
- * page's sentence in the checkout's own quiet note, above the steps, once for each item.
+ * An item WooCommerce dropped (072 D4), or a quantity lowered when the carts joined (F3), said here when the shopper came
+ * to the checkout before the cart: the cart page's sentence in the checkout's own quiet note, above the steps, once for
+ * each item. joined() names only what the saved cart added, so neither says the other's.
  */
 function left_out(): string
 {
@@ -461,8 +464,9 @@ function left_out(): string
     /* translators: %s: a product's name. */
     $said = array_map(static fn (string $name): string => sprintf(__('%s changed since you added it and was removed from your cart.', 'mizzey-site'), isolated($name)), $dropped['changed']);
     $gone = [] === $dropped['gone'] ? [] : array_fill(0, count($dropped['gone']), __('An item is no longer sold and was removed from your cart.', 'mizzey-site'));
+    $cut  = array_map(static fn (array $one): string => sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), isolated($one[1])), class_exists(CartMerge::class) ? CartMerge::lowered() : []);
 
-    return implode('', array_map(said_quietly(...), [...$said, ...$gone]));
+    return implode('', array_map(said_quietly(...), [...$said, ...$gone, ...$cut]));
 }
 
 /** The checkout's quiet note: the 16 info mark and one sentence. */
