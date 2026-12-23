@@ -42,6 +42,9 @@ final class CheckoutPayment
     /** Whether the payment page's request timed out during this request. */
     public static bool $timedOut = false;
 
+    /** Whether place(), the no-script post, is asking the Store API now. */
+    private static bool $inside = false;
+
     public static function register(): void
     {
         add_action('template_redirect', [self::class, 'placedHandle'], 4);
@@ -234,13 +237,24 @@ final class CheckoutPayment
         if (null === $refused && $order instanceof \WC_Order && ($existing || 'POST' === $request->get_method())) {
             $refused = self::orderLimits((string) $order->get_billing_phone(), (string) $order->get_billing_email(), get_current_user_id(), $method, $order->get_id(), $existing);
         }
+        // Last, so a step that no longer holds is said first: the order is the one Review showed (FR-004), or nothing is
+        // placed. A new order only: an order that already exists has no Review, and its own total.
+        if (null === $refused && ! $existing && 'POST' === $request->get_method() && WC()->cart instanceof \WC_Cart && ! ReviewMark::agrees(WC()->cart, (array) $request->get_param('payment_data'))) {
+            $refused = ['code' => 'mizzey_checkout_changed', 'message' => self::changed(), 'status' => 409];
+        }
         if (null !== $refused) {
             throw new RouteException($refused['code'], esc_html($refused['message']), $refused['status'], isset($refused['retry_after']) ? ['retry_after' => $refused['retry_after']] : []);
         }
     }
 
+    private static function changed(): string
+    {
+        return __('An item, a price, a discount or the delivery changed while you were here. Nothing has been charged. Check your items and the total, then place your order again.', 'mizzey-site');
+    }
+
     /**
-     * The same checks for WooCommerce's classic checkout (wc-ajax=checkout), so no placement on this site skips them.
+     * The same checks for WooCommerce's classic checkout (wc-ajax=checkout), so no placement on this site skips them,
+     * but for the mark of the Review step (ReviewMark): that form has no Review.
      *
      * @param array<string,mixed> $data
      * @param mixed $errors
@@ -379,11 +393,20 @@ final class CheckoutPayment
             'billing_address' => (array) ($cart['billing_address'] ?? []),
             'shipping_address' => (array) ($cart['shipping_address'] ?? []),
             'payment_method' => (string) WC()->session->get(self::CHOSEN, ''),
-            'payment_data' => [['key' => self::TERMS, 'value' => 'yes' === ($input['terms'] ?? '') ? 'yes' : 'no']],
+            'payment_data' => [
+                ['key' => self::TERMS, 'value' => 'yes' === ($input['terms'] ?? '') ? 'yes' : 'no'],
+                ['key' => ReviewMark::KEY, 'value' => is_string($input[ReviewMark::KEY] ?? null) ? $input[ReviewMark::KEY] : ''],
+            ],
             // The Review step's order note; CheckoutShipping keeps it and puts it on the order once.
             'customer_note' => isset($input['note']) && is_scalar($input['note']) ? (string) $input['note'] : '',
         ]));
-        $response = rest_do_request($request);
+        // The page is drawn whole after this answer, so nothing is drawn for it here.
+        self::$inside = true;
+        try {
+            $response = rest_do_request($request);
+        } finally {
+            self::$inside = false;
+        }
         $body = (array) $response->get_data();
         $frame = (array) ($body['mizzey_checkout'] ?? []);
         if ($response->get_status() < 300 && '' !== (string) ($frame['url'] ?? '')) {
@@ -424,7 +447,7 @@ final class CheckoutPayment
         if (is_wp_error($response)) {
             $data = (array) $response->get_error_data();
             $frame = self::failure((string) $response->get_error_code(), (string) $response->get_error_message(), $response->get_error_codes(), $data);
-            $out = new \WP_REST_Response(['code' => $response->get_error_code(), 'message' => $frame['text'], 'mizzey_checkout' => $frame + self::parts($frame['lines'])], (int) ($data['status'] ?? 400));
+            $out = new \WP_REST_Response(['code' => $response->get_error_code(), 'message' => $frame['text'], 'mizzey_checkout' => $frame + self::parts($frame)], (int) ($data['status'] ?? 400));
             if ('limited' === $frame['state'] && ! empty($data['headers']['Retry-After'])) {
                 $out->header('Retry-After', (string) $data['headers']['Retry-After']);
             }
@@ -442,7 +465,7 @@ final class CheckoutPayment
             $codes = array_merge([$code], array_map(static fn ($extra): string => (string) (((array) $extra)['code'] ?? ''), (array) ($body['additional_errors'] ?? [])));
             $frame = self::failure($code, (string) ($body['message'] ?? ''), array_values(array_filter($codes)), (array) ($body['data'] ?? []));
             $body['message'] = $frame['text'];
-            $body['mizzey_checkout'] = $frame + self::parts($frame['lines']);
+            $body['mizzey_checkout'] = $frame + self::parts($frame);
             $response->set_data($body);
             if ('limited' === $frame['state'] && ! empty($body['data']['retry_after'])) {
                 $response->header('Retry-After', (string) (int) $body['data']['retry_after']);
@@ -492,6 +515,9 @@ final class CheckoutPayment
         if ('mizzey_checkout_limited' === $code) {
             return self::frame('limited', '', $message);
         }
+        if ('mizzey_checkout_changed' === $code) {
+            return self::frame('changed', __('Your order changed.', 'mizzey-site'), self::changed());
+        }
         // Cloudflare's bot check refused a guest's order (spec 070): its own sentence, never "something went wrong".
         if ('mizzey_turnstile' === $code) {
             return self::frame('challenge', '', __('We couldn’t confirm this order came from you. Please try again.', 'mizzey-site'));
@@ -516,6 +542,11 @@ final class CheckoutPayment
                     : __('We can’t confirm the quantity you chose for one item. Nothing has been charged. Change it in your cart, then place your order again.', 'mizzey-site'),
                 $lines
             );
+        }
+        // A code that no longer holds, which WooCommerce took off while placing the order (OrderController, the cart's
+        // errors and the code's own): the total the shopper reviewed is gone, and nothing failed on our side.
+        if ([] !== array_intersect($codes, ['woocommerce_rest_cart_coupon_errors', 'woocommerce_rest_cart_coupon_error', 'woocommerce_coupons_error'])) {
+            return self::frame('changed', __('Your order changed.', 'mizzey-site'), self::changed());
         }
         // The Store API wraps the gateway's own refusal (woocommerce_rest_payment_error) in its checkout error when it
         // rethrows it, so both mean the payment page could not be opened.
@@ -577,17 +608,36 @@ final class CheckoutPayment
         return $lines;
     }
 
-    /** @param array<string,string> $lines @return array{state:string,title:string,text:string,lines:array<string,string>} */
+    /**
+     * Only a failure is an alert; an order held back is a status. `way` is the way on the frame offers: the cart, for an
+     * item to change there, or another payment method.
+     *
+     * @param array<string,string> $lines
+     * @return array{state:string,title:string,text:string,lines:array<string,string>,role:string,way:string}
+     */
     private static function frame(string $state, string $title, string $text, array $lines = []): array
     {
-        return ['state' => $state, 'title' => $title, 'text' => $text, 'lines' => $lines];
+        $unpaid = in_array($state, ['provider_unavailable', 'timeout'], true);
+        $stock  = in_array($state, ['item_unavailable', 'quantity_unavailable', 'cannot_validate'], true);
+
+        return ['state' => $state, 'title' => $title, 'text' => $text, 'lines' => $lines,
+            'role' => $unpaid || 'server_error' === $state ? 'alert' : 'status', 'way' => $unpaid ? 'method' : ($stock ? 'cart' : '')];
     }
 
-    /** The summary and bar drawn again, when the theme draws them, the short lines marked. @param array<string,string> $lines @return array<string,string> */
-    private static function parts(array $lines): array
+    /**
+     * The summary and bar drawn again, when the theme draws them, the short lines marked. Drawing says once what the cart
+     * dropped, so not for an answer no one reads: the no-script post's, or busy, which may leave for the order made.
+     *
+     * @param array{state:string,lines:array<string,string>} $frame
+     * @return array<string,string>
+     */
+    private static function parts(array $frame): array
     {
+        if (self::$inside || 'busy' === $frame['state']) {
+            return [];
+        }
         $cart = function_exists('WC') ? WC()->cart : null;
-        $parts = (array) apply_filters('mizzey_checkout_parts', [], $cart, $lines);
+        $parts = (array) apply_filters('mizzey_checkout_parts', [], $cart, $frame['lines'], $frame['state']);
 
         return array_map('strval', $parts);
     }

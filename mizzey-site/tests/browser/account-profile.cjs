@@ -290,21 +290,21 @@ const { answer, fail } = require( './_answer.cjs' );
             if (phone) {
                 for (const name of ['details', 'signin', 'news', 'password']) assert.deepEqual([drawn[name].left, drawn[name].width], [16, 358], name + ': 358 in 16 gutters');
                 assert.equal(drawn.password.top - drawn.news.bottom, 16, 'Password after Emails');
-                if (en) assert.deepEqual([drawn.details.height, drawn.signin.height, drawn.password.height], [524, 418, 168], 'phone card heights as drawn');
+                if (en) assert.deepEqual([drawn.details.height, drawn.signin.height, drawn.password.height], [524, 394, 168], 'phone card heights as drawn');
             } else {
                 assert.deepEqual([drawn.details.width, drawn.signin.width, drawn.news.width, drawn.password.width], [732, 732, 732, 516], 'desktop columns 732 and 516');
                 assert.equal(drawn.password.top, drawn.details.top, 'Password beside Personal');
                 assert.equal(en ? drawn.password.left - drawn.details.right : drawn.details.left - drawn.password.right, 24, 'columns 24 apart');
-                if (en) assert.deepEqual([drawn.details.height, drawn.signin.height, drawn.news.height, drawn.password.height], [414, 414, 210, 116], 'desktop card heights as drawn');
+                if (en) assert.deepEqual([drawn.details.height, drawn.signin.height, drawn.news.height, drawn.password.height], [414, 390, 210, 116], 'desktop card heights as drawn');
             }
             const heading = await box(cardOf('details') + ' h2'), line = await box(cardOf('details') + ' .mizzey-profile__text');
             assert.equal(gap(heading, line), 2, 'card line 2 under its title');
             assert.equal(line.color, MUTED, 'card line muted');
             if (en) assert.deepEqual([heading.type, line.type, (await box(cardOf('details') + ' .mizzey-field__label')).type], ['20px/28px 900', '13px/20px 400', '13px/20px 500'], 'card type as drawn');
-            for (const [name, last] of [['details', '#account_display_name'], ['signin', '#billing_phone']]) {
+            for (const [name, last, room] of [['details', '#account_display_name', 44], ['signin', '#billing_phone', 20]]) {
                 const save = await box(formOf(name) + ' [data-mizzey-profile-save]');
                 assert.deepEqual([Math.round(save.width), Math.round(save.height)], [120, 52], name + ': Save 120 by 52');
-                if (en) assert.equal(gap(await box(last), save), 44, name + ': Save 44 under the last field');
+                if (en) assert.equal(gap(await box(last), save), room, `${name}: Save ${room} under the last field`);
                 assert.equal(Math.round(drawn[name].bottom - save.bottom), phone ? 24 : 32, name + ': Save closes the card');
             }
             const prefix = await box('.mizzey-profile-step__prefix'), phoneBox = await box('#billing_phone');

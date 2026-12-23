@@ -261,7 +261,7 @@ run(
 
 		$email = $fresh( 'co-ok' );
 		$cart  = t47_cart( $product->get_id() );
-		$r     = sign_in_json( 'POST', $checkout, t47_checkout_body( $email, true, array( 'token' => t47_token( 'checkout', 10 ), 'trap' => '' ) ), $cart['headers'], $cart['cookies'] );
+		$r     = sign_in_json( 'POST', $checkout, sign_in_reviewed( t47_checkout_body( $email, true, array( 'token' => t47_token( 'checkout', 10 ), 'trap' => '' ) ), $cart['headers'], $cart['cookies'] ), $cart['headers'], $cart['cookies'] );
 		$check( 200 === $r['status'] && sign_in_account_exists( $email ), "AC-2 [checkout] with a valid check the order is placed and the account created (status {$r['status']})" );
 
 		$email = $fresh( 'co-trap' );
@@ -271,7 +271,7 @@ run(
 
 		$email = $fresh( 'co-guest' );
 		$cart  = t47_cart( $product->get_id() );
-		$r     = sign_in_json( 'POST', $checkout, t47_checkout_body( $email, null, null ), $cart['headers'], $cart['cookies'] );
+		$r     = sign_in_json( 'POST', $checkout, sign_in_reviewed( t47_checkout_body( $email, null, null ), $cart['headers'], $cart['cookies'] ), $cart['headers'], $cart['cookies'] );
 		$check( 200 === $r['status'] && ! sign_in_account_exists( $email ) && array() !== sign_in_orders_for( $email ), "AC-2 [checkout] a guest order without an account needs no check (status {$r['status']})" );
 
 		// A refused request never reaches the checkout handler, so no order it would create or update (a new one, or a
@@ -313,7 +313,7 @@ run(
 		$r      = sign_in_json( 'POST', $checkout, t47_checkout_body( $email, true, null ), $cart['headers'], $cart['cookies'] );
 		wp_cache_flush();
 		$check( $placed && 400 === $r['status'] && $before === $stamp( wc_get_order( $draft->get_id() ) ), "AC-2 [checkout] a refused request leaves the session's retry order unchanged (draft {$draft->get_id()})" );
-		$r = sign_in_json( 'POST', $checkout, t47_checkout_body( $email, true, array( 'token' => t47_token( 'checkout', 10 ), 'trap' => '' ) ), $cart['headers'], $cart['cookies'] );
+		$r = sign_in_json( 'POST', $checkout, sign_in_reviewed( t47_checkout_body( $email, true, array( 'token' => t47_token( 'checkout', 10 ), 'trap' => '' ) ), $cart['headers'], $cart['cookies'] ), $cart['headers'], $cart['cookies'] );
 		$check( 200 === $r['status'] && (int) ( $r['data']['order_id'] ?? 0 ) === $draft->get_id(), 'AC-2 [checkout] and with a valid check that same order is placed (the fixture is the retry order)' );
 
 		// Registration required: create_account omitted still creates an account, so the check applies.
@@ -328,7 +328,7 @@ run(
 		$cart  = t47_cart( $product->get_id() );
 		$body  = t47_checkout_body( $email, null, array( 'token' => t47_token( 'checkout', 10 ), 'trap' => '' ) );
 		$body['customer_password'] = 'Pw1-' . wp_generate_password( 18, false );
-		$r = sign_in_json( 'POST', $checkout, $body, $cart['headers'], $cart['cookies'] );
+		$r = sign_in_json( 'POST', $checkout, sign_in_reviewed( $body, $cart['headers'], $cart['cookies'] ), $cart['headers'], $cart['cookies'] );
 		$check( 200 === $r['status'] && sign_in_account_exists( $email ), "AC-2 [checkout, required] with a valid check the account is created (status {$r['status']})" );
 		update_option( 'woocommerce_enable_guest_checkout', 'yes' );
 
@@ -336,7 +336,7 @@ run(
 		list( $customer, $customer_pass ) = two_factor_user( $s, 'customer' );
 		$signed = sign_in_account( 'en', $customer->user_login, $customer_pass );
 		$cart   = t47_cart( $product->get_id(), $signed['cookies'] );
-		$r      = sign_in_json( 'POST', $checkout, t47_checkout_body( $customer->user_email, null, null ), $cart['headers'], $cart['cookies'] );
+		$r      = sign_in_json( 'POST', $checkout, sign_in_reviewed( t47_checkout_body( $customer->user_email, null, null ), $cart['headers'], $cart['cookies'] ), $cart['headers'], $cart['cookies'] );
 		foreach ( sign_in_orders_for( $customer->user_email ) as $order_id ) {
 			$s->track_order( $order_id );
 		}

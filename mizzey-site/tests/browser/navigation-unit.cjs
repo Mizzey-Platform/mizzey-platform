@@ -652,10 +652,10 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 } );
 
 /** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
-async function swapModule( { document = {}, parsed = null, listen = () => {}, config = {}, at = 'https://store.test/a/' } = {} ) {
+async function swapModule( { document = {}, parsed = null, listen = () => {}, config = {}, at = 'https://store.test/a/', fetch = null } = {} ) {
 	const page = { body: { className: '', children: [] }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
-		document: page, location: new URL( at ), URL, performance, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
+		document: page, location: new URL( at ), URL, performance, setTimeout, fetch, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
 		matchMedia: () => ( { matches: true } ),
 		DOMParser: class { parseFromString() { return parsed; } },
 	} );
@@ -704,6 +704,46 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 	assert.equal( await kept( { active: field( false ), then: ( heard ) => heard.input( { target: field( false ) } ) } ), false, 'the header search' );
 	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow( { persisted: false } ); } } ), false, 'shown again by Back' );
 	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow( { persisted: true } ); } } ), true, 'a page the browser kept whole, with what was typed' );
+} );
+
+test( 'a quiet refresh waits for a card whose "+" is still being answered, then asks again, and gives way to a newer change', async () => {
+	const seen = async ( { answered = true, current = () => true, second = {} } ) => {
+		let busy = true;
+		let again = 0;
+		let adopted = '';
+		const region = { querySelectorAll: () => [], contains: () => false, matches: () => false, querySelector: ( selector ) => ( busy && /is-busy.*is-added/.test( selector ) ? {} : null ) };
+		// A page as fetched. Its head is read first when it is put on screen (styles): which one was, tells which is shown.
+		const made = ( name ) => ( { scripts: [], body: { className: '', children: [] }, getElementById: () => null, querySelector: ( selector ) => ( selector === 'main' ? { name } : null ), querySelectorAll: () => { adopted ||= name; return []; } } );
+		const fetch = async () => {
+			again++;
+			assert.equal( busy, false, 'asked again only once the card is done' );
+			adopted = '';
+			if ( second.lost ) { throw new TypeError( 'network' ); }
+			return { status: second.status || 200, ok: ! second.status, url: 'https://store.test/a/', redirected: false, headers: { get: () => 'text/html' }, text: async () => '' };
+		};
+		const status = {};
+		const module = await swapModule( { fetch, parsed: second.other ? { ...made( 'second' ), getElementById: ( id ) => ( 'wpadminbar' === id ? {} : null ) } : made( 'second' ), config: { hold: '.is-busy,.is-added' }, document: { body: { className: '', append() {} }, activeElement: null, getElementById: ( id ) => ( 'navigation-status' === id ? status : null ), adoptNode: ( node ) => node, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		let end = 'waiting';
+		// Past the check the swap commits first: stopped there, it has been let through.
+		module.show( made( 'first' ), new URL( 'https://store.test/a/' ), 0, true, { refresh: true, current, commit() { throw new Error( 'let through' ); } } )
+			.then( ( fresh ) => { end = null === fresh ? 'kept' : 'shown'; }, ( error ) => { end = error.state ? 'full load' : error.message; } );
+		await pause( 250 );
+		assert.equal( end, 'waiting', 'nothing is replaced while the card waits' );
+		busy = ! answered;
+		for ( let i = 0; i < 30 && 'waiting' === end; i++ ) { await pause( 50 ); }
+		const left = end;
+		// Never a wait that outlives the test, whatever failed.
+		busy = false;
+		return [ left, again, adopted ];
+	};
+	assert.deepEqual( await seen( {} ), [ 'let through', 1, 'second' ], 'the refresh lands once the card is done, with the page asked for after it' );
+	let newer = false;
+	setTimeout( () => { newer = true; }, 400 );
+	assert.deepEqual( ( await seen( { answered: false, current: () => ! newer } ) ).slice( 0, 2 ), [ 'kept', 0 ], 'a newer change ends the wait' );
+	for ( const second of [ { lost: true }, { status: 429 }, { status: 500 } ] ) {
+		assert.deepEqual( ( await seen( { second } ) ).slice( 0, 2 ), [ 'kept', 1 ], 'the page on screen stays when the second does not come: ' + JSON.stringify( second ) );
+	}
+	assert.equal( ( await seen( { second: { other: true } } ) )[ 0 ], 'full load', 'signed in or out meanwhile: the page loads in full' );
 } );
 
 /** The few element features the toolbar reconcile uses. */

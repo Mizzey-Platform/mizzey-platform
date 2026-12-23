@@ -200,14 +200,19 @@ final class CartAttention
 
     /**
      * No shopper sees this answer, so nothing kept to be said once is spent on it: a page fetched ahead, a REST or AJAX
-     * answer, or any other request a script made, but for the cart page's own (X-Mizzey-Cart), whose answer it paints.
+     * answer, or any other request a script made, but for the cart page's own (X-Mizzey-Cart), whose answer it paints,
+     * and Place order, the checkout's own post to /checkout (X-Mizzey-Checkout), whose refusal says it (left_out(),
+     * specs/074). The checkout's other posts, a code or a delivery, draw no such sentence.
      */
     public static function unseen(): bool
     {
         $script = (defined('REST_REQUEST') && REST_REQUEST) || wp_doing_ajax()
             || ('empty' === ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') && ! isset($_SERVER['HTTP_X_IN_PLACE_NAVIGATION']));
 
-        return self::ahead() || ($script && '1' !== ($_SERVER['HTTP_X_MIZZEY_CART'] ?? ''));
+        $painted = '1' === ($_SERVER['HTTP_X_MIZZEY_CART'] ?? '')
+            || ('1' === ($_SERVER['HTTP_X_MIZZEY_CHECKOUT'] ?? '') && null !== self::$asked && 'POST' === self::$asked->get_method() && 1 === preg_match('~^/wc/store(?:/v\d+)?/checkout/?$~', self::$asked->get_route()));
+
+        return self::ahead() || ($script && ! $painted);
     }
 
     /** A record's name in the page's language, or the name kept for it when it is no longer there. */

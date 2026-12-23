@@ -111,14 +111,23 @@ function snapshot( html ) {
 		controls: [ ...root.querySelectorAll( '.mizzey-filters__panel input[name]' ) ].map( ( el ) => [ el.name, el.value, el.checked, el.disabled ] ),
 	};
 }
+let differs = '';
 async function matchesServer( page ) {
 	const response = await page.request.get( page.url() );
+	differs = 'the server answered ' + response.status();
 	if ( response.status() !== 200 ) { return false; }
 	const html = await response.text();
 	const actual = await page.evaluate( snapshot );
 	const expected = await page.evaluate( snapshot, html );
+	differs = Object.keys( expected ).filter( ( key ) => JSON.stringify( actual[ key ] ) !== JSON.stringify( expected[ key ] ) )
+		.map( ( key ) => `${ key }: ${ JSON.stringify( actual[ key ] )?.slice( 0, 300 ) } and not ${ JSON.stringify( expected[ key ] )?.slice( 0, 300 ) }` ).join( '; ' );
 	return JSON.stringify( actual ) === JSON.stringify( expected );
 }
+/** Where a step back or forward landed, and what is not as the server draws it: said when it fails. */
+const landed = async ( page, want ) => {
+	const right = await matchesServer( page );
+	return { ok: page.url() === want && right, why: page.url() === want && right ? '' : ` (at ${ page.url() }, wanted ${ want }; ${ differs || 'the same as the server' })` };
+};
 async function open( browser, phone = false ) {
 	const context = await browser.newContext( { viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, hasTouch: true, isMobile: phone, reducedMotion: 'reduce' } );
 	await context.addInitScript( instrument );
@@ -162,9 +171,11 @@ async function open( browser, phone = false ) {
 		} );
 		check( focused.value === plan.values[ 2 ] && focused.ring === 'none' && focused.boxRing === 'none', 'focus stays on the last tapped control, without a pointer ring (' + focused.what + ')' );
 		await change( p, () => p.goBack() );
-		check( p.url() === initial && await matchesServer( p ), 'Back restores the earlier URL, results and controls' );
+		const back = await landed( p, initial );
+		check( back.ok, 'Back restores the earlier URL, results and controls' + back.why );
 		await change( p, () => p.goForward() );
-		check( p.url() === applied && await matchesServer( p ), 'Forward restores all three filters in place' );
+		const forward = await landed( p, applied );
+		check( forward.ok, 'Forward restores all three filters in place' + forward.why );
 
 		// Hold an actual HTML response beyond the newer answer, even though its AbortSignal is cancelled.
 		await p.evaluate( () => { window.__holdNext = true; } );

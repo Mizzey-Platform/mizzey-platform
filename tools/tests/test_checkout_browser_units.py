@@ -2,7 +2,8 @@
 
 Runs `mizzey-site/tests/browser/checkout-busy-unit.cjs` (the step buttons, Apply and Place order while they wait),
 `mizzey-site/tests/browser/checkout-refused-cash-unit.cjs` (cash on delivery refused on the Payment step),
-`mizzey-site/tests/browser/checkout-note-unit.cjs` (the order note when the summary is drawn again) and
+`mizzey-site/tests/browser/checkout-note-unit.cjs` (the order note when the summary is drawn again),
+`mizzey-site/tests/browser/checkout-changed-unit.cjs` (an order that changed since it was reviewed) and
 `mizzey-site/tests/browser/order-pay-unit.cjs` (the pay page and its return frames). Each serves the theme's own
 CSS and script on a made-up address, so no WordPress database is needed, but they need node, the PHP command line
 and Playwright on the developer's machine, so they run only when MIZZEY_BROWSER_TESTS=1 is set:
@@ -40,6 +41,9 @@ class CheckoutBrowserUnits(unittest.TestCase):
 
     def test_order_note(self) -> None:
         self.run_unit("checkout-note-unit.cjs")
+
+    def test_changed_order(self) -> None:
+        self.run_unit("checkout-changed-unit.cjs")
 
     def test_pay_page(self) -> None:
         self.run_unit("order-pay-unit.cjs")

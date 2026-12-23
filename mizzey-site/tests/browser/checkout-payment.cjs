@@ -45,6 +45,13 @@ async function agree( page, tap, phone, still, keys ) {
 	const dialog = page.locator( '#mizzey-policies' );
 	const box = page.locator( '[data-checkout-terms] input[type="checkbox"]' );
 	const shown = ( open ) => page.waitForFunction( ( want ) => document.getElementById( 'mizzey-policies' )?.open === want, open );
+	// The dialog's close event, a task after it closes, gives the focus back; the native close has already put it there, so
+	// the wait is for the event itself, or a press that follows at once would lose its focus to it. Called before closing.
+	const watchClose = () => page.evaluate( () => { window.mizzeyPoliciesClosed = new Promise( ( done ) => document.getElementById( 'mizzey-policies' ).addEventListener( 'close', () => setTimeout( done ), { once: true } ) ); } );
+	const closed = async () => {
+		await shown( false );
+		await page.evaluate( () => window.mizzeyPoliciesClosed );
+	};
 	if ( still ) await page.emulateMedia( { reducedMotion: 'reduce' } );
 	assert.equal( await dialog.count(), 1, 'The page carries the popup' );
 	assert.equal( await page.locator( 'link[href*="/assets/css/policies.css"]' ).count(), 0, 'The popup\'s stylesheet waits for the first press' );
@@ -53,9 +60,9 @@ async function agree( page, tap, phone, still, keys ) {
 	await shown( true );
 	assert.equal( await page.locator( 'link[href*="/assets/css/policies.css"]' ).count(), 1, 'The first press brings the stylesheet' );
 	assert.equal( await box.isChecked(), false, 'A link opens the popup and ticks nothing' );
+	await watchClose();
 	if ( phone ) await tap( dialog.locator( '.mizzey-overlay__header button' ) ); else await page.keyboard.press( 'Escape' );
-	await shown( false );
-	// The dialog's close event, a task after it closes, gives the focus back.
+	await closed();
 	await page.waitForFunction( () => document.activeElement?.matches( '[data-checkout-review] a[data-mizzey-policies]' ), null, { timeout: 2000 } ).catch( () => assert.fail( 'Closed, the focus is back on the link' ) );
 	assert.equal( await box.isChecked(), false, 'Closed without agreeing, the box stays unticked' );
 	if ( phone ) await noRing( page );
@@ -81,17 +88,14 @@ async function agree( page, tap, phone, still, keys ) {
 	}
 	await yes.waitFor( { state: 'visible' } );
 	assert.ok( await yes.isEnabled(), 'Both read, I agree can be pressed' );
-	// The dialog's close event, a task after it closes, gives the focus to the box; the native close has already put it
-	// back there, so the wait is for the event itself, or a press that follows at once would lose its focus to it.
-	await page.evaluate( () => { window.mizzeyPoliciesClosed = new Promise( ( done ) => document.getElementById( 'mizzey-policies' ).addEventListener( 'close', () => setTimeout( done ), { once: true } ) ); } );
+	await watchClose();
 	if ( keys ) {
 		await yes.focus();
 		await page.keyboard.press( 'Enter' );
 	} else {
 		await tap( yes );
 	}
-	await shown( false );
-	await page.evaluate( () => window.mizzeyPoliciesClosed );
+	await closed();
 	assert.equal( await box.isChecked(), true, 'I agree ticks the box' );
 	await page.waitForFunction( () => document.activeElement?.matches( '[data-checkout-terms] input[type="checkbox"]' ), null, { timeout: 2000 } ).catch( () => assert.fail( 'I agree gives the focus to the box' ) );
 	if ( phone ) await noRing( page );
@@ -127,7 +131,7 @@ async function address( page, lang, width, tap, number = '' ) {
 const refused = {
 	code: 'woocommerce_rest_product_out_of_stock',
 	message: 'One item is no longer available.',
-	mizzey_checkout: { state: 'item_unavailable', title: 'Your order hasn’t been placed.', text: 'One item is no longer available.', lines: {} },
+	mizzey_checkout: { state: 'item_unavailable', title: 'Your order hasn’t been placed.', text: 'One item is no longer available.', lines: {}, role: 'status', way: 'cart' },
 };
 
 async function exercise( browser, lang, width ) {

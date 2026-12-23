@@ -612,7 +612,7 @@ run(
 		$short_body['shipping_address']['phone'] = '12345';
 		$short = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), $short_body, $auth, $cart['cookies'] );
 		$check( 400 === $short['status'], '[HTTP] CHK-11 a checkout with an Egyptian address and a phone that is not a mobile number is refused (' . $short['status'] . ' ' . wp_strip_all_tags( (string) ( $short['data']['message'] ?? '' ) ) . ')' );
-		$placed   = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), t60_body( "{$tag}-p@example.invalid", 'Garden City' ), $auth, $cart['cookies'] );
+		$placed   = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), sign_in_reviewed( t60_body( "{$tag}-p@example.invalid", 'Garden City' ), $auth, $cart['cookies'] ), $auth, $cart['cookies'] );
 		$order_id = (int) ( $placed['data']['order_id'] ?? 0 );
 		if ( $order_id > 0 ) {
 			$s->track_order( $order_id );
@@ -635,11 +635,12 @@ run(
 			}
 		}
 		$twice_email = "{$tag}-twice@example.invalid";
+		$twice_body  = sign_in_reviewed( t60_body( $twice_email, 'Garden City' ), $auth4, $cart4['cookies'] );
 		$one_press   = array(
 			'url'     => rest_url( 'wc/store/v1/checkout' ),
 			'type'    => 'POST',
 			'headers' => $auth4 + array( 'Content-Type' => 'application/json' ),
-			'data'    => (string) wp_json_encode( t60_body( $twice_email, 'Garden City' ) ),
+			'data'    => (string) wp_json_encode( $twice_body ),
 			'cookies' => $jar,
 		);
 		// The Requests library alone skips WordPress's http_api_curl hook; it is run here as WordPress runs it, so a host
@@ -653,7 +654,7 @@ run(
 		$hooks->register( 'curl.before_multi_add', $bridge );
 		$hooks->register( 'curl.before_send', $bridge );
 		$presses = \WpOrg\Requests\Requests::request_multiple( array( $one_press, $one_press ), array( 'timeout' => 60, 'hooks' => $hooks ) );
-		$again   = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), t60_body( $twice_email, 'Garden City' ), $auth4, $cart4['cookies'] );
+		$again   = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), $twice_body, $auth4, $cart4['cookies'] );
 		wp_cache_flush();
 		$twice_orders = wc_get_orders( array( 'billing_email' => $twice_email, 'status' => array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ), 'limit' => 10, 'return' => 'ids' ) );
 		foreach ( $twice_orders as $twice_id ) {
