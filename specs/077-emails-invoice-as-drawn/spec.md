@@ -155,7 +155,8 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   long unbroken word in an address breaks inside its box.
 - In the plain text, the quantity and the price of an item each take a line of their own, in both languages.
 - Pictures with dark lines carry their own light ground (white, or the box's Indigo 50), so they read when Gmail darkens
-  the email and ignores our dark rules. The footer logo's file has 8 px of white round the artwork; the logo itself is
+  the email and ignores our dark rules. The ground is a soft chip (corners of 6 px, 8 px for the footer logo, as the dark
+  frame draws them): on the light email it cannot be seen. The footer logo's file has 8 px of white round the artwork; the logo itself is
   drawn at the same size and place.
 - An unpaid order gets no number. Cancelled, failed and undelivered orders offer no invoice and keep any number
   already issued. A refunded order retains its invoice and shows refunds and net paid.
