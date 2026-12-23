@@ -1504,7 +1504,7 @@ msgstr "حفظ الاختيارات"
 msgid "Show you offers that fit you on other sites."
 msgstr "تعرض لك عروضًا تناسبك على مواقع أخرى."
 
-#: mizzey-theme/inc/footer.php
+#: mizzey-theme/inc/footer.php mizzey-theme/inc/compact-footer.php
 msgid "Site footer"
 msgstr "تذييل الموقع"
 
@@ -7792,29 +7792,25 @@ msgstr "طلبك مؤكد على أي حال. يمكنك إنشاء حساب ف�
 msgid "No thanks"
 msgstr "ليس الآن"
 
-#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/compact-footer.php
 msgid "Help and contact"
 msgstr "المساعدة والتواصل"
 
-#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/compact-footer.php
 msgid "Help & FAQ"
 msgstr "المساعدة والأسئلة الشائعة"
 
-#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/compact-footer.php
 msgid "Returns and delivery"
 msgstr "الإرجاع والتوصيل"
 
-#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/compact-footer.php
 msgid "Returns and refunds"
 msgstr "الإرجاع والاسترداد"
 
-#: mizzey-theme/inc/order-received.php
+#: mizzey-theme/inc/compact-footer.php
 msgid "Legal"
 msgstr "قانوني"
-
-#: mizzey-theme/inc/order-received.php
-msgid "After your order"
-msgstr "بعد طلبك"
 
 #: mizzey-theme/inc/checkout-page.php
 #, php-format

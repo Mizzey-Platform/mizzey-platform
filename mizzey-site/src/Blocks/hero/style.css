@@ -218,7 +218,7 @@
 	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
-.mizzey-hero__pause:active {
+.mizzey-hero__pause:is(:active, .is-pressed) {
 	transform: scale(var(--mizzey-motion-scale-press-icon));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -530,7 +530,7 @@
 	}
 
 	.mizzey-hero__pause,
-	.mizzey-hero__pause:active {
+	.mizzey-hero__pause:is(:active, .is-pressed) {
 		transform: none;
 		transition: none;
 	}

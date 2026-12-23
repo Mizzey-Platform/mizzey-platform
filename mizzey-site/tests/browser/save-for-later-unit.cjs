@@ -78,6 +78,8 @@ ${ STEPPER }
 /* ---- The moves (C1-Account-Motion-Additions 5.1, 5.2) and where focus goes after them (16b) ------------------------- */
 
 FILES[ '/header-lazy.js' ] = [ 'text/javascript', read( 'js', 'header-lazy.js' ) ];
+FILES[ '/going.js' ] = [ 'text/javascript', read( 'js', 'going.js' ) ];
+FILES[ '/css/going.css' ] = [ 'text/css', read( 'css', 'going.css' ) ];
 FILES[ '/toast.js' ] = [ 'text/javascript', read( 'js', 'toast.js' ) ];
 
 /** A cart line as line() prints it, with its picture, name, stepper and links (Save for later posts value "save"). */
@@ -108,7 +110,7 @@ async function openMoves( browser, w, keys, count, options = {} ) {
 	};
 	const html = `<!doctype html><html lang="${ w.lang }" dir="${ w.dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${ CSS }</style>
 <style>${ options.real ? read( 'css', 'components.css' ) : '.mizzey-cart-toasts{position:fixed;inset-block-end:24px;inset-inline-end:24px;display:flex;flex-direction:column}' }</style>
-<script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/toast.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js","mizzey-theme/saved-flight":"/saved-flight.js","mizzey-theme/saved-room":"/saved-room.js","@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/header-lazy":"/header-lazy.js"}}</script></head><body style="margin:0">${ options.ways || '' }
+<script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/toast.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js","mizzey-theme/saved-flight":"/saved-flight.js","mizzey-theme/saved-room":"/saved-room.js","@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/header-lazy":"/header-lazy.js","mizzey-theme/going":"/going.js"}}</script></head><body style="margin:0">${ options.ways || '' }
 <div class="mizzey-cart-page"><main class="mizzey-cart${ keys.length ? '' : ' mizzey-cart--empty' }" style="max-inline-size:840px;padding:16px;margin-inline:auto">${ inside( w, keys, count ).replace( '<div class="mizzey-cart__grid">', '$&' + above( options.above ) ) }${ w.rail || '' }</main></div>${ options.foot || '' }
 ${ options.real ? toasts( w, { site: '/wp-json/mizzey/v1/', store: '/wp-json/wc/store/v1/cart', failed: FAILED, note: options.arrived || '' } ) : `<div class="mizzey-cart-toasts" aria-live="polite" data-home=".mizzey-cart__toasts-spot"></div>
 <div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart","failed":"${ FAILED }","removed":"%s removed","cleared":"All items removed"}' role="status"></div>` }
@@ -375,7 +377,7 @@ const ways = ( w, count ) => {
 	return `<style>.mizzey-header__account-list:not(:popover-open){display:none}</style><div id="pills">${ pills }</div><button type="button" popovertarget="mizzey-header-account-menu" id="menu-button">Account</button>${ menu }
 <script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': { savedCount: count || '' } } } ) }</script>
 <script type="module">import '@wordpress/interactivity'; import { tuck } from 'mizzey-theme/header-lazy'; const root = document.createElement( 'div' );
-root.dataset.wpContext = '{"rest":"/wp-json/mizzey/v1/header","nonce":"n"}'; tuck( root ); document.documentElement.dataset.lazy = '';</script>`;
+root.dataset.wpContext = '{"rest":"/wp-json/mizzey/v1/header","nonce":"n"}'; tuck( root, () => {} ); document.documentElement.dataset.lazy = '';</script>`;
 };
 /** What each way back says now: "hidden", or its number and its hidden words. */
 const wayWords = ( tab ) => tab.evaluate( () => [ ...document.querySelectorAll( '[data-saved-way]' ) ].map( ( li ) => ( li.hidden ? 'hidden' : li.querySelector( 'bdi' ).textContent + ( li.querySelector( '.mizzey-visually-hidden' )?.textContent || '' ) ) ) );
@@ -424,13 +426,13 @@ async function openMini( browser, w, width, options = {} ) {
 			if ( act && act[ 2 ] === 'undo' ) return json( { status: 200, message: 'Back in your saved items', note: options.undoNote || '' } );
 			return json( { message: 'no' }, 404 );
 		}
-		const file = { '/mini-cart.js': [ 'text/javascript', read( 'js', 'mini-cart.js' ) ], '/mini-cart-saves.js': [ 'text/javascript', read( 'js', 'mini-cart-saves.js' ) ], '/mini-cart-gap.js': [ 'text/javascript', read( 'js', 'mini-cart-gap.js' ) ], '/header-lazy.js': FILES[ '/header-lazy.js' ], '/stepper.js': [ 'text/javascript', '' ], '/wp-interactivity.js': [ 'text/javascript', fs.readFileSync( INTERACTIVITY ) ],
+		const file = { '/mini-cart.js': [ 'text/javascript', read( 'js', 'mini-cart.js' ) ], '/mini-cart-saves.js': [ 'text/javascript', read( 'js', 'mini-cart-saves.js' ) ], '/mini-cart-gap.js': [ 'text/javascript', read( 'js', 'mini-cart-gap.js' ) ], '/header-lazy.js': FILES[ '/header-lazy.js' ], '/going.js': FILES[ '/going.js' ], '/css/going.css': FILES[ '/css/going.css' ], '/stepper.js': [ 'text/javascript', '' ], '/wp-interactivity.js': [ 'text/javascript', fs.readFileSync( INTERACTIVITY ) ],
 			'/assets/css/mini-cart-saves.css': [ 'text/css', read( 'css', 'mini-cart-saves.css' ) ],
 			'/assets/images/coming-soon-112.webp': [ 'image/webp', read( 'images', 'coming-soon-112.webp' ) ], '/coming-soon.webp': [ 'image/webp', read( 'images', 'coming-soon-112.webp' ) ] }[ url.pathname ];
 		if ( file ) return route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } );
 		const css = [ 'tokens.css', 'components.css', 'mini-cart.css' ].map( ( name ) => read( 'css', name ).toString() ).join( '\n' );
 		return route.fulfill( { contentType: 'text/html', body: `<!doctype html><html lang="${ w.lang }" dir="${ w.dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ css }</style>${ options.context?.hasTouch ? `<script>${ read( 'js', 'early-taps.js' ) }</script>` : '' }
-<script type="importmap">{"imports":{"@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/stepper":"/stepper.js","mizzey-theme/mini-cart-saves":"/mini-cart-saves.js","mizzey-theme/mini-cart-gap":"/mini-cart-gap.js","mizzey-theme/header-lazy":"/header-lazy.js"}}</script>
+<script type="importmap">{"imports":{"@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/stepper":"/stepper.js","mizzey-theme/mini-cart-saves":"/mini-cart-saves.js","mizzey-theme/mini-cart-gap":"/mini-cart-gap.js","mizzey-theme/header-lazy":"/header-lazy.js","mizzey-theme/going":"/going.js"}}</script>
 <script type="application/json" id="wp-script-module-data-@wordpress/interactivity">${ JSON.stringify( { state: { 'mizzey/mini-cart': { ...state, savedCount: options.waysCount ?? state.savedCount } } } ) }</script></head><body style="margin:0">${ options.ways || '' }${ html }
 <script type="module">import '/wp-interactivity.js'; import { openMiniCart } from '/mini-cart.js'; window.told = []; document.addEventListener( 'mizzey-cart-changed', ( e ) => window.told.push( e.detail.count ) ); window.openMini = openMiniCart; document.documentElement.setAttribute( 'data-mizzey-ready', '' );</script></body></html>` } );
 	} );
@@ -889,6 +891,8 @@ async function touchNotes( browser, name, check ) {
 			const b = await save.boundingBox();
 			await tab.mouse.move( b.x + 4, b.y + b.height / 2 );
 			await tab.mouse.down();
+			// The class as header.js sets it on the press (press-unit.cjs has the real one).
+			await save.evaluate( ( el ) => el.classList.add( 'is-pressed' ) );
 			await tab.waitForTimeout( 200 );
 			const pressed = await save.evaluate( ( el ) => {
 				const s = getComputedStyle( el );
@@ -2171,7 +2175,7 @@ async function touchNotes( browser, name, check ) {
 		} );
 	}
 	await check( 'FR-010: a press before the header\'s script has come still opens the list and closes the menu', async () => {
-		const early = ways( EN, 1 ).replace( 'tuck( root );', 'await new Promise( ( go ) => ( window.go = go ) ); tuck( root );' );
+		const early = ways( EN, 1 ).replace( 'tuck( root, () => {} );', 'await new Promise( ( go ) => ( window.go = go ) ); tuck( root, () => {} );' );
 		const { tab, made } = await openMoves( chromium, EN, [ 'a' ], 1, { noMoves: true, ways: early, context: { viewport: { width: 390, height: 844 } } } );
 		await tab.waitForFunction( () => window.go );
 		await tab.locator( '#menu-button' ).click();

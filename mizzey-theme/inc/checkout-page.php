@@ -112,6 +112,8 @@ function assets(): void
     $picker = ours();
     wp_register_style('mizzey-cart-page', get_theme_file_uri('assets/css/cart-page.css'), ['mizzey-header'], is_file($cart) ? (string) filemtime($cart) : null);
     wp_enqueue_style('mizzey-checkout-page', get_theme_file_uri('assets/css/checkout-page.css'), $picker ? ['mizzey-address-picker', 'mizzey-cart-page'] : ['mizzey-cart-page'], is_file($file) ? (string) filemtime($file) : null);
+    // The compact footer (inc/compact-footer.php), at the end of all three pages.
+    wp_enqueue_style('mizzey-compact-footer', get_theme_file_uri('assets/css/compact-footer.css'), ['mizzey-checkout-page'], (string) filemtime(get_theme_file_path('assets/css/compact-footer.css')));
     // Order confirmed and Pay for your order need none of the steps' scripts: only the card return frames load them.
     if (is_wc_endpoint_url('order-pay') || ! $picker && (! class_exists(OrderReceived::class) || 'return' !== OrderReceived::frame(OrderReceived::order()))) {
         return;
@@ -238,7 +240,9 @@ function render(): string
         // The terms popup, printed once outside the parts that change in place; its stylesheet is added when it is
         // first wanted (data-policies-style).
         . policies()
-        . handoff());
+        . handoff()
+        // The compact footer on every step (FR-016), its two legal links in the popup.
+        . \MizzeySite\Theme\CompactFooter\footer(true));
 }
 
 /**
@@ -1053,10 +1057,11 @@ function returned(\WC_Order $order): string
                 element('dt', [], esc_html__('Total', 'mizzey-site'))
                 . element('dd', [], money((float) $order->get_total())))));
 
-    return element('div', ['class' => 'mizzey-checkout mizzey-return', 'data-return' => $outcome],
+    return element('div', ['class' => 'mizzey-checkout mizzey-return'],
         head()
         . element('template', ['data-checkout-offline' => ''], \MizzeySite\Theme\Components\offline_line())
-        . element('div', ['class' => 'mizzey-return__page'],
+        // Check again draws this part again in place; the header and the footer keep their own bindings.
+        . element('div', ['class' => 'mizzey-return__page', 'data-return' => $outcome],
             // The pay page's frame and 80 disc (ckd-4, ckd-38, ckd-40): a cross for failed, the circled i for cancelled, a clock
             // for a result not yet confirmed; the disc shakes once.
             element('div', ['class' => 'mizzey-pay__frame is-' . $outcome, 'data-return-frame' => ''],
@@ -1066,7 +1071,8 @@ function returned(\WC_Order $order): string
                 . ('' !== $frame[2] ? element('p', ['class' => 'mizzey-return__status'], esc_html($frame[2])) : '')
                 . $said
                 . element('div', ['class' => 'mizzey-pay__actions'], $frame[3]))
-            . $verifying));
+            . $verifying)
+        . \MizzeySite\Theme\CompactFooter\footer());
 }
 
 /**

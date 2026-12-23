@@ -371,7 +371,7 @@ function address_summary(array $address): string
     $states = WC()->countries->get_states('EG');
     $line = EgyptianAddress::line($address['place'], $address['building'], $address['floor'], $address['apartment']);
     $street = array_filter([$address['address_1'], $line], static fn (string $part): bool => '' !== $part);
-    $area = array_filter([$places['district'][$address['district']] ?? $address['district'],
+    $area = array_filter([\MizzeySite\Account\AddressForm::district($address),
         $places['city'][$address['city']] ?? $address['city'], $states[$address['state']] ?? $address['state']]);
     return element('p', ['class' => 'mizzey-hub__address'], element('strong', [], esc_html(trim($address['first_name'] . ' ' . $address['last_name'])))
         . '<br>' . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $street)) . '<br>'

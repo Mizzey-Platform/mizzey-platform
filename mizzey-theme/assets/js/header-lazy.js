@@ -10,7 +10,9 @@
  *   26 November 2026): one bar slides to the item under the pointer or in focus and settles back on the page's own
  *   item when they leave, on the soft spring (header.css); it fades where the page has no item of its own; reduced
  *   motion moves it without sliding. Until then the page's own item keeps its static bar.
+ * - Once the page has loaded, the way to another page (going.js, specs/071 FR-020).
  */
+import { start } from 'mizzey-theme/going';
 
 import { store } from '@wordpress/interactivity';
 
@@ -28,7 +30,7 @@ function rowIndicator( row ) {
 		const a = target && target.closest ? target.closest( '.mizzey-header__link' ) : null;
 		return a && list.contains( a ) && ! a.classList.contains( 'mizzey-header__more-button' ) ? a : null;
 	};
-	const own = () => list.querySelector( ':scope > .mizzey-header__item > .mizzey-header__link[aria-current]' );
+	const own = () => list.querySelector( ':scope > .mizzey-header__item > .mizzey-header__link:is(.is-chosen, [aria-current]:not(.is-left))' );
 	const to = ( a, instant = false ) => {
 		if ( ! a || ! visible( a ) ) {
 			bar.classList.remove( 'is-shown' );
@@ -72,6 +74,8 @@ function rowIndicator( row ) {
 	settle();
 	// A page changed in place (spec 071): the header stays, and the bar moves to the new current item once it is marked.
 	document.addEventListener( 'navigation:swapped', settle );
+	// A place was pressed, or its press came to nothing (going.js): the bar goes with the look.
+	document.addEventListener( 'mizzey-place', () => to( own() ) );
 	// A pointer or a focus already on an item when this started.
 	const now = link( list.querySelector( '.mizzey-header__link:hover' ) ) || link( list.contains( document.activeElement ) ? document.activeElement : null );
 	if ( now ) {
@@ -269,8 +273,12 @@ function fitPanels( part ) {
 	fit();
 }
 
-export function tuck( root ) {
+export function tuck( root, release ) {
 	account( root );
+	if ( ! started.has( start ) ) {
+		started.set( start, true );
+		start( release );
+	}
 	const part = root.closest( '.wp-block-template-part' );
 	if ( ! part || started.has( part ) ) {
 		return;

@@ -51,12 +51,8 @@ function home() {
 	if ( region && spot && ! region.closest( 'dialog' ) ) spot.append( region );
 }
 
-/** The header as a fresh load draws it: compact with the tab bar gone while the cart has lines (C1-Cart-Phone 8). */
+/** The tab bar as a fresh load draws it: gone while the cart has lines (C1-Cart-Phone 8). */
 function header( empty ) {
-	const bar = document.querySelector( '.mizzey-header' );
-	if ( ! /mizzey-header--form-(compact|listing)/.test( bar?.className ) ) return;
-	bar.classList.toggle( 'mizzey-header--form-compact', ! empty );
-	bar.classList.toggle( 'mizzey-header--form-listing', empty );
 	const tabbar = document.querySelector( '.mizzey-tabbar' );
 	if ( tabbar ) tabbar.hidden = ! empty;
 }

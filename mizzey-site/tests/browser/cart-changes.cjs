@@ -30,6 +30,24 @@ async function seed( context, { rest, first, next } ) {
 	}
 }
 
+/**
+ * Presses, and returns the answer. WebKit for Windows can drop a POST on a kept connection as the server closes it
+ * ("rewinding of the data stream failed", its curl, never Safari's): that one is pressed again, as a shopper would.
+ * Any other failure, or a press that sends nothing, fails here.
+ */
+async function sent( page, action, press ) {
+	const ours = ( request ) => request.url().includes( action );
+	for ( let left = 2; ; left-- ) {
+		const answered = Promise.race( [ page.waitForResponse( ours ),
+			page.waitForEvent( 'requestfailed', ( request ) => ours( request ) && /rewinding/.test( request.failure()?.errorText ) ) ] );
+		await press();
+		const answer = await answered;
+		if ( answer.ok ) return answer;
+		assert.ok( left, action + ' was dropped three times' );
+		await page.waitForTimeout( 500 );
+	}
+}
+
 async function fallbacks( browser ) {
 	const context = await browser.newContext( { javaScriptEnabled: false } );
 	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
@@ -197,7 +215,7 @@ async function exercise( browser, lang, width ) {
 		assert.equal( ( await lines.last().locator( '.mizzey-cart__name' ).textContent() ).trim(), extra );
 		assert.equal( await page.locator( 'dialog[open]' ).count(), 0 );
 		await ring();
-		await tap( lines.last().locator( '.mizzey-cart__move' ) );
+		assert.ok( ( await sent( page, 'from-cart', () => tap( lines.last().locator( '.mizzey-cart__move' ) ) ) ).ok(), 'The move is answered' );
 		await count( 2 );
 		await until( actions + '[href*="/wishlist/"]' );
 		assert.doesNotMatch( await page.locator( actions ).last().getAttribute( 'href' ), /my-account/ );
@@ -347,7 +365,7 @@ async function codes( browser, lang, width, n ) {
 		const names = Object.keys( refusals );
 		for ( const name of [ names[ ( 2 * n ) % 5 ], names[ ( 2 * n + 1 ) % 5 ] ] ) {
 			await field.fill( plan.codes[ name ] );
-			await tap( apply );
+			await sent( page, 'apply-coupon', () => tap( apply ) );
 			// The queue is done when Apply is back.
 			await page.waitForFunction( () => ! document.querySelector( '.mizzey-cart__code-apply[aria-busy]' ) && document.querySelector( '.mizzey-cart__code-field.is-error' ) );
 			const said = await page.locator( '.mizzey-cart__code-field .mizzey-field__message-text' ).innerText();
@@ -357,12 +375,11 @@ async function codes( browser, lang, width, n ) {
 			assert.equal( await total(), before, 'C3 the total has not changed' );
 		}
 		await field.fill( plan.codes.ok );
-		if ( phone ) {
-			await tap( apply );
-		} else {
+		await sent( page, 'apply-coupon', async () => {
+			if ( phone ) return tap( apply );
 			await field.focus();
 			await page.keyboard.press( 'Enter' );
-		}
+		} );
 		const chip = page.locator( '.mizzey-cart__code-chip' );
 		await chip.waitFor();
 		assert.notEqual( await total(), before, 'C2 the total changed' );
