@@ -1,4 +1,4 @@
-"""An answer kept by language comes from a query that names its language (specs/054, 055 FR-004, 036, 026).
+"""An answer kept by language comes from a query that names its language (specs/054, 057, 036, 026).
 
 WPML takes a query's language from `post_id` or `attachment_id` in the address before the page's own, so a query that
 does not name it can be answered in the other language, and that answer is then kept for every visitor.
@@ -30,6 +30,16 @@ class KeptByLanguage(unittest.TestCase):
                 query = re.search(r"(?:new \\WP_Query\(\[|->query\(|get_posts\(|wc_get_products\().*?\);", body.group(0), re.S)
                 self.assertIsNotNone(query, "no query found")
                 self.assertRegex(query.group(0), re.escape(lang) + r"\b")
+
+    def test_the_counts_woocommerce_keeps_are_asked_for_by_language(self) -> None:
+        """WooCommerce keeps its filter counts for a day under the query it was given, and adds no language to it: on
+        /shop/ both languages ask the same, and the second would be shown the first one's counts, so no filters. Its
+        cache is off under WP_DEBUG, so a local site never shows it."""
+        listing = (SRC / "Storefront/Listing.php").read_text(encoding="utf-8")
+        named = re.search(r"\$vars\['lang'\] = \$language;", listing)
+        self.assertIsNotNone(named, "the listing's query names no language")
+        for call in re.finditer(r"self::(?:without|termGroup|priceGroup)\(\$(?:vars|data)", listing[listing.index("public static function view("):]):
+            self.assertLess(named.start(), listing.index("public static function view(") + call.start())
 
     def test_a_new_one_is_added_here(self) -> None:
         """A file that keeps an answer by WPML's language and asks WordPress for posts is in the list above."""

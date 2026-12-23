@@ -460,6 +460,12 @@ final class Listing
         // filter by it again after without() took the filter away, so every group would offer only that value. Only
         // the request's own `taxonomy` and `term` are kept.
         $vars   = array_diff_key(array_filter((array) $wp_query->query_vars), array_diff_key(array_flip(['taxonomy', 'term', 'term_id']), (array) $wp_query->query));
+        // WooCommerce keeps its counts a day under these alone: without the language, /shop/ would show one language the
+        // other's counts, which are no counts for its own terms.
+        $language = (string) apply_filters('wpml_current_language', null);
+        if ('' !== $language) {
+            $vars['lang'] = $language;
+        }
         $plain  = self::without($vars, self::filterParams(), array_merge(['product_cat', 'product_brand', HomeSections::BADGE_TAXONOMY], array_values(self::attributes())), true);
         $data   = self::filterData();
 
