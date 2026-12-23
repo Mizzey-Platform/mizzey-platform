@@ -46,6 +46,8 @@ async function pick(field, value) {
     if (value === '') { await field.evaluate((el) => { el.value = ''; el.dispatchEvent(new Event('change', { bubbles: true })); }); return; }
     await box.click();
     await field.locator(`xpath=following-sibling::dialog[contains(@class, "mizzey-picker__popup")]//li[@data-value="${value}"]`).click();
+    // On a phone the list is a sheet: until it has left, the form behind it takes no focus, so nothing can be typed.
+    await field.page().waitForFunction(() => !document.querySelector('.mizzey-picker__popup[open]'));
 }
 
 async function dependent(page, key, fallback) {

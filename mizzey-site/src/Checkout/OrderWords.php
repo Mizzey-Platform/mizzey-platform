@@ -72,7 +72,8 @@ final class OrderWords
     /**
      * An ordered line's name without its options, and its options, said once. An option deleted since prints its slug:
      * the words the ordered name has for it are said instead, while the product keeps its name. With the product gone or
-     * renamed too, the slug stays after the name as ordered.
+     * renamed too, the slug stays after the name as ordered. The name is returned as stored, a "<" in it included: the
+     * page that prints it escapes it.
      *
      * @return array{0:string,1:string}
      */
@@ -82,11 +83,11 @@ final class OrderWords
             static fn ($field): string => trim(wp_strip_all_tags((string) $field->display_value)),
             $fields
         ), static fn (string $value): bool => '' !== $value));
-        $name = trim(wp_strip_all_tags((string) $item->get_name()));
+        $name = trim((string) $item->get_name());
         $all = $values($item->get_formatted_meta_data('_', true));
         $product = $item->get_product();
         // The product's own name while the order still carries it; a product renamed or gone since keeps the name ordered.
-        $title = $product instanceof \WC_Product_Variation ? trim(wp_strip_all_tags((string) $product->get_title())) : '';
+        $title = $product instanceof \WC_Product_Variation ? trim((string) $product->get_title()) : '';
         $end = ' - ' . implode(', ', $all);
         if ($name === $title) {
             $name = $title;

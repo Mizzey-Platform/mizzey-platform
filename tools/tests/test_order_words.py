@@ -158,6 +158,23 @@ class OrderWords(unittest.TestCase):
         self.assertIn('<span class="mizzey-order__item-name">Travel Mug</span><span class="mizzey-order__note">Blue, Large</span>', html)
         self.assertEqual(1, html.count("Blue"))
 
+    def test_a_name_that_looks_like_a_tag_is_kept_and_printed_as_text(self):
+        """t152 "hostile item and address render as text": the name is what was ordered, and the page escapes it."""
+        hostile = "<img src=x onerror=alert(152)>"
+        item = lambda name, product="": say(f"return OrderWords::item(new WC_Order_Item_Product(['get_name' => '{name}'{product}]));")
+        self.assertEqual([hostile, ""], item(hostile))
+        self.assertEqual(["Cable <2 m", ""], item("Cable <2 m"))
+        variation = ", 'get_product' => new WC_Product_Variation(['get_title' => 'Cable <2 m']), 'all' => meta('Blue')"
+        self.assertEqual(["Cable <2 m", "Blue"], item("Cable <2 m - Blue", variation))
+        html = say(self.LINE + r"""
+            eval('namespace MizzeySite\Theme\Components; function element($t, $a = [], ...$c) { return "<$t class=\"" . ($a["class"] ?? "") . "\">" . implode("", $c) . "</$t>"; }');
+            eval('namespace MizzeySite\Theme\AccountHub; function thumbnail($p) { return ""; }');
+            require dirname($GLOBALS['root']) . '/mizzey-theme/inc/account-order.php';
+            $line = new WC_Order_Item_Product(['get_name' => '<img src=x onerror=alert(152)>', 'get_quantity' => 1, 'all' => meta('<img src=x onerror=alert(152)>Blue')]);
+            return \MizzeySite\Theme\AccountOrder\order_item($line, new WC_Order(['get_currency' => 'EGP']));""")
+        self.assertNotIn(hostile, html)
+        self.assertIn('<span class="mizzey-order__item-name">&lt;img src=x onerror=alert(152)&gt;</span>', html)
+
     def test_the_order_emails_say_the_options_once(self):
         for language, options in (("en", "Blue, Large"), ("ar", "Blue، Large")):
             item = say(self.LINE + r"""
