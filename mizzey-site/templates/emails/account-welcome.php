@@ -12,11 +12,12 @@
 declare(strict_types=1);
 
 use MizzeySite\Emails\AccountWelcome;
+use MizzeySite\Emails\SafeSend;
 
 defined('ABSPATH') || exit;
 
 if (isset($email) && $email instanceof \WC_Email && $email->object instanceof \WP_User) {
     $mizzey_set_password = ! empty($password_generated) && ! empty($set_password_url) ? (string) $set_password_url : '';
     // Escaped as it is built: Layout, OrderConfirmed and AccountWelcome escape every value they print.
-    echo AccountWelcome::render($email->object, $mizzey_set_password, ! empty($plain_text)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    echo SafeSend::draw(static fn (): string => AccountWelcome::render($email->object, $mizzey_set_password, ! empty($plain_text)), $email); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }

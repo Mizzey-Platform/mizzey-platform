@@ -40,7 +40,7 @@ ACCOUNT = RUN.replace("function get_theme_file_uri($f) { return 'https://store.t
     "if ($facts['email'] === 'code') {\n"
     "    $C = \\MizzeySite\\Emails\\CodeEmail::class;\n"
     "    $heading = $facts['language'] === 'ar' ? mz_t('Your Mizzey code') : 'Your Mizzey code';\n"
-    "    echo json_encode(['html' => $C::html($facts['language'], $heading, 'Confirm your email for Mizzey', $facts['code'], $facts['seconds'], $facts['purpose']),"
+    "    echo json_encode(['html' => $C::html($facts['language'], $heading, 'Your Mizzey verification code', $facts['code'], $facts['seconds'], $facts['purpose']),"
     " 'plain' => $C::plain($facts['language'], $heading, $facts['code'], $facts['seconds'], $facts['purpose'])]);\n"
     "} else {\n"
     "    echo json_encode(['html' => \\MizzeySite\\Emails\\AccountWelcome::html($facts), 'plain' => \\MizzeySite\\Emails\\AccountWelcome::plain($facts)]);\n"
@@ -254,6 +254,26 @@ class ConfirmYourEmail(unittest.TestCase):
         self.assertIn("user-select:all", box.group(1))
         self.assertIn("-webkit-user-select:all", box.group(1))
 
+    def test_a6_7_one_sentence_says_what_the_code_is_right_above_its_unbroken_digits(self) -> None:
+        for language, purpose, sentence in (("en", "registration", "Your verification code is:"), ("en", "email_change", "Your verification code is:"),
+                                            ("ar", "registration", "رمز التحقق هو:"), ("ar", "email_change", "رمز التحقق هو:")):
+            with self.subTest(language=language, purpose=purpose):
+                html, plain = code(language, purpose)
+                self.assertIn(sentence + "\n\n493817\n\n", plain, "the code stands on its own line, straight after the sentence")
+                self.assertRegex(re.sub(r"\s+", " ", text(html)), re.escape(sentence) + r" ?493817\b")
+                self.assertRegex(html, r"<span class=\"mz-code\"[^>]*>493817</span>", "one run of six digits, no element inside")
+                self.assertEqual(1, html.count(sentence))
+
+    def test_a6_7_the_code_is_in_no_subject_header_or_preview(self) -> None:
+        from tools.tests.test_account_letters import preview
+        source = (SITE / "src/Emails/CodeEmail.php").read_text(encoding="utf-8")
+        subject = re.search(r"function get_default_subject\(\)[^{]*\{.*?\n    \}", source, re.S).group(0)
+        self.assertNotIn("code}", subject)
+        self.assertNotIn("$this->code", subject)
+        self.assertNotIn("function get_headers", source, "the headers stay WooCommerce's own")
+        for language in ("en", "ar"):
+            self.assertNotRegex(preview(code(language)[0]), r"\d")
+
     def test_k1_the_code_is_escaped(self) -> None:
         html, _ = code(value="<b>1</b>")
         self.assertNotIn("<b>1", html)
@@ -267,10 +287,10 @@ class PreviewLine(unittest.TestCase):
         from tools.tests.test_account_letters import preview
         self.assertEqual("Your account is ready.", preview(welcome()[0]))
         self.assertEqual("حسابك جاهز.", preview(welcome("ar")[0]))
-        self.assertEqual("Your code to confirm this email address.", preview(code()[0]))
-        self.assertEqual("رمز تأكيد هذا البريد الإلكتروني.", preview(code("ar")[0]))
-        self.assertEqual("Your code to start using this address.", preview(code(purpose="email_change")[0]))
-        self.assertEqual("رمز بدء استخدام هذا العنوان.", preview(code("ar", purpose="email_change")[0]))
+        self.assertEqual("Use this code to confirm your email address.", preview(code()[0]))
+        self.assertEqual("استخدم هذا الرمز لتأكيد بريدك الإلكتروني.", preview(code("ar")[0]))
+        self.assertEqual("Use this code to start using this address.", preview(code(purpose="email_change")[0]))
+        self.assertEqual("استخدم هذا الرمز لبدء استخدام هذا العنوان.", preview(code("ar", purpose="email_change")[0]))
 
 
 if __name__ == "__main__":

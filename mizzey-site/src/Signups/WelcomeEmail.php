@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Signups;
 
 use MizzeySite\Emails\AccountLetters;
+use MizzeySite\Emails\SafeSend;
 
 defined('ABSPATH') || exit;
 
@@ -130,12 +131,12 @@ final class WelcomeEmail extends \WC_Email
 
     public function get_content_html(): string
     {
-        return AccountLetters::html($this->facts());
+        return SafeSend::draw(fn (): string => AccountLetters::html($this->facts()), $this);
     }
 
     public function get_content_plain(): string
     {
-        return AccountLetters::plain($this->facts());
+        return SafeSend::draw(fn (): string => AccountLetters::plain($this->facts()), $this);
     }
 
     /** HTML goes with its plain text part. */

@@ -14,10 +14,12 @@ use MizzeySite\Storefront\ProductPage;
 defined('ABSPATH') || exit;
 
 /**
- * The layout every Mizzey email shares (board C1-Email, direction E1): the Indigo band with the White logo, the white
- * card rising over it, the "Need help?" row, the three promises and the footer lines. An email gives it its body
+ * The layout every Mizzey email shares (board C1-Email, direction E1): the Indigo strip with the White logo, the body,
+ * the "Need help?" row, the three promises and the footer lines. Strip, body and footer are three rows of one 552 px
+ * table (board Email-Header), so they keep one edge in a program that drops the style block, margins, positioning or
+ * background pictures: no email uses any of those, or overflow, to hold its shape. An email gives it its body
  * (Layout::status, heading, text and box build the drawn parts) and gets back the whole document, written for mail
- * programs: tables, inline styles only, 600 px at most, one column, and a small style block for narrow screens and dark
+ * programs: tables, inline styles only, 552 px at most, one column, and a small style block for narrow screens and dark
  * mode that the programs without it simply ignore.
  *
  * Colours are the theme's tokens (mizzey-theme/theme.json), written as their values because a mail program reads no
@@ -31,8 +33,11 @@ final class Layout
     public const INDIGO     = '#263B73'; // color-brand-royal-indigo
     public const INDIGO_700 = '#1A2850'; // color-indigo-700
     public const INDIGO_500 = '#3A55A0'; // color-indigo-500
+    public const INDIGO_100 = '#DCE0E9'; // color-indigo-100, the line down the card's sides and under it
     public const INDIGO_200 = '#BAC0D2'; // color-indigo-200, Indigo text lifted in dark mode
     public const QUIET      = '#EEF1FA'; // color-indigo-50, color-role-surface-quiet
+    /** The most characters a product's name takes in the drawn emails. */
+    private const NAME = 66;
     public const INK        = '#1E1E1E'; // color-brand-ink
     public const MUTED      = '#5B6480'; // color-neutral-muted
     public const WHITE      = '#FFFFFF'; // color-brand-white
@@ -52,34 +57,38 @@ final class Layout
      */
     public static function html(string $language, string $title, string $body, string $reason = '', bool $trust = true, string $preview = ''): string
     {
+        $font = self::font($language);
+        $card = sprintf('<tr><td class="mz-strip" align="center" bgcolor="%1$s" style="padding:24px;border-radius:24px 24px 0 0;background-color:%1$s;background-image:linear-gradient(135deg,%2$s 0%%,%1$s 55%%,%3$s 100%%);text-align:center;">', self::INDIGO, self::INDIGO_700, self::INDIGO_500)
+            . sprintf('<img src="%s" width="112" height="38" alt="%s" style="display:block;margin:0 auto;width:112px;max-width:112px;height:38px;border:0;white-space:nowrap;font-family:%s;font-size:20px;line-height:38px;font-weight:bold;color:%s;text-align:center;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), $font, self::WHITE)
+            . '</td></tr>'
+            . sprintf('<tr><td class="mz-in mz-line" style="padding:24px 23px 32px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;text-align:center;font-family:%3$s;">', self::WHITE, self::INDIGO_100, $font)
+            . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . ($trust ? self::rule(24, 0, 16) . self::promises($language) : '')
+            . '</td></tr>'
+            . sprintf('<tr><td class="mz-foot mz-line" style="padding:24px 23px 32px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;border-bottom:1px solid %2$s;border-top:1px solid %3$s;border-radius:0 0 24px 24px;text-align:center;">', self::WHITE, self::INDIGO_100, self::HAIRLINE)
+            . self::footer($language, $reason)
+            . '</td></tr>';
+
+        return self::frame($language, $title, $card, $preview);
+    }
+
+    /** The page around a card's rows: head, styles, hidden preview line, page and card tables. The staff notices use it too. */
+    public static function frame(string $language, string $title, string $card, string $preview = ''): string
+    {
         $rtl  = self::rtl($language);
         $lang = $rtl ? 'ar' : 'en';
         $dir  = $rtl ? 'rtl' : 'ltr';
-        $font = self::font($language);
 
         return sprintf('<!DOCTYPE html><html lang="%s" dir="%s">', $lang, $dir)
             . '<head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">'
             . sprintf('<title>%s</title><style>%s%s</style></head>', esc_html($title), self::fontFaces(), self::style())
-            . sprintf('<body class="mz-bg" style="margin:0;padding:0;background:%s;">', self::QUIET)
+            . sprintf('<body class="mz-bg" style="margin:0;padding:0;background:%s;">', self::WHITE)
             . self::preheader($preview)
-            . sprintf('<table role="presentation" class="mz-bg" width="100%%" cellpadding="0" cellspacing="0" border="0" dir="%s" style="border-collapse:collapse;background:%s;">', $dir, self::QUIET)
-            . '<tr><td class="mz-page" align="center" style="padding:24px 0;word-break:normal;overflow-wrap:break-word;">'
-            . '<table role="presentation" class="mz-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">'
-            . sprintf('<tr><td class="mz-band" align="center" valign="top" height="200" style="height:200px;border-radius:24px 24px 0 0;background-color:%1$s;background-image:linear-gradient(135deg,%2$s 0%%,%1$s 55%%,%3$s 100%%);text-align:center;">', self::INDIGO, self::INDIGO_700, self::INDIGO_500)
-            . sprintf('<img src="%s" width="96" height="33" alt="%s" style="display:inline-block;width:96px;height:33px;margin-top:32px;border:0;color:#FFFFFF;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;line-height:33px;max-width:96px;max-height:33px;overflow:hidden;white-space:nowrap;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
-            . '</td></tr>'
-            . '<tr><td class="mz-side" align="center" style="padding:0 24px;">'
-            . sprintf('<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="position:relative;width:100%%;max-width:552px;margin:-72px auto 0;border-collapse:separate;border-radius:24px;overflow:hidden;background:%s;">', self::WHITE)
-            . sprintf('<tr><td class="mz-in" style="padding:32px 40px 0;text-align:center;font-family:%s;">', $font)
-            . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . ($trust ? self::rule(24, 0, 16) . self::promises($language) : '')
-            . '</td></tr>'
-            . sprintf('<tr><td height="32" style="height:32px;font-size:0;line-height:0;">%s</td></tr>', self::SPACE)
-            . sprintf('<tr><td class="mz-foot" style="padding:32px 40px;border-top:1px solid %s;border-radius:0 0 24px 24px;background:%s;text-align:center;">', self::HAIRLINE, self::WHITE)
-            . self::footer($language, $reason)
-            . '</td></tr></table>'
-            . '</td></tr></table>'
+            . sprintf('<table role="presentation" class="mz-bg" width="100%%" cellpadding="0" cellspacing="0" border="0" dir="%s" style="border-collapse:collapse;background:%s;">', $dir, self::WHITE)
+            . '<tr><td class="mz-page" align="center" style="padding:12px;word-break:normal;overflow-wrap:break-word;">'
+            . '<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:552px;border-collapse:separate;border-spacing:0;">'
+            . $card . '</table>'
             . '</td></tr></table></body></html>';
     }
 
@@ -93,7 +102,7 @@ final class Layout
             return '';
         }
 
-        return '<div class="mz-pre" style="display:none;max-height:0;max-width:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;opacity:0;color:transparent;">'
+        return '<div class="mz-pre" style="display:none;max-height:0;max-width:0;mso-hide:all;font-size:1px;line-height:1px;opacity:0;color:transparent;">'
             . esc_html($preview) . str_repeat('&#847;&zwnj;&nbsp;', 40) . '</div>';
     }
 
@@ -131,19 +140,22 @@ final class Layout
         return implode("\n", $lines) . "\n";
     }
 
-    /** The round Indigo status mark at the top of the card, with its icon. */
+    /**
+     * The round Indigo status mark at the top of the card, with its icon. The disc is the span's own fill and the white
+     * glyph has no fixed height: with pictures blocked it takes no room, and the plain disc is left without a box.
+     */
     public static function status(string $icon, string $background = self::INDIGO, string $label = ''): string
     {
-        return sprintf('<p style="margin:0;font-size:0;line-height:0;text-align:center;"><span role="img" aria-label="%s" style="display:inline-block;width:56px;height:56px;line-height:0;border-radius:999px;background:%s;text-align:center;max-width:56px;max-height:56px;overflow:hidden;">', '' !== $label ? esc_attr($label) : esc_attr__('Status', 'mizzey-site'), $background)
-            . sprintf('<img src="%s" width="56" height="56" alt="" style="display:block;width:56px;height:56px;border:0;max-width:56px;max-height:56px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:56px;"></span></p>', esc_url(self::image($icon)));
+        return sprintf('<p style="margin:0;font-size:0;line-height:0;text-align:center;"><span role="img" aria-label="%s" style="display:inline-block;width:56px;height:56px;line-height:0;border-radius:999px;background:%s;text-align:center;max-width:56px;max-height:56px;">', '' !== $label ? esc_attr($label) : esc_attr__('Status', 'mizzey-site'), $background)
+            . sprintf('<img src="%s" width="56" alt="" style="display:block;width:56px;max-width:56px;height:auto;border:0;font-size:0;color:%s;"></span></p>', esc_url(self::image($icon)), self::INDIGO);
     }
 
     /** The card's heading; more than one sentence goes on lines of its own, as the board breaks them. */
     public static function heading(string $language, string $text, string ...$more): string
     {
         $tag = self::rtl($language)
-            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:0;color:%s;text-align:center;text-wrap:balance;overflow-wrap:anywhere;">%s</h1>'
-            : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:30px;line-height:38px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;text-wrap:balance;overflow-wrap:anywhere;">%s</h1>';
+            ? '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;font-size:25px;line-height:32px;font-weight:900;letter-spacing:0;color:%s;text-align:center;text-wrap:balance;overflow-wrap:anywhere;">%s</h1>'
+            : '<h1 class="mz-h1 mz-ink" style="margin:16px 0 0;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:25px;line-height:32px;font-weight:900;letter-spacing:-.02em;color:%s;text-align:center;text-wrap:balance;overflow-wrap:anywhere;">%s</h1>';
 
         return sprintf($tag, self::INK, implode('<br>', array_map('esc_html', [$text, ...$more])));
     }
@@ -222,6 +234,35 @@ final class Layout
         return _x(', ', 'list joiner in emails', 'mizzey-site');
     }
 
+    /**
+     * A product's name as board Email-Order-Long shows it: at most 66 characters, two lines of the 600 email's name
+     * column, cut at a word and ended with an ellipsis; a word longer than half of that is cut where it must be. For
+     * the drawn email only: the text part keeps the name whole. A name may be stored with "&amp;" in it, which must not
+     * be cut in the middle; whoever prints the name escapes it.
+     */
+    public static function shortName(string $name): string
+    {
+        $name = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode($name, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        if (mb_strlen($name, 'UTF-8') <= self::NAME) {
+            return $name;
+        }
+        $cut = mb_substr($name, 0, self::NAME - 1, 'UTF-8');
+        if (' ' !== mb_substr($name, self::NAME - 1, 1, 'UTF-8')) {
+            $whole = (string) preg_replace('/\s\S*$/u', '', $cut);
+            $cut   = mb_strlen($whole, 'UTF-8') > self::NAME / 2 ? $whole : $cut;
+        }
+
+        return (string) preg_replace('/[\s,،;:(&–-]+$/u', '', $cut) . '…';
+    }
+
+    /**
+     * One label and its value, in a table of their own: a long value or label on one row never narrows the others.
+     */
+    public static function row(string $cells): string
+    {
+        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:0;"><tr>' . $cells . '</tr></table>';
+    }
+
     /** The store's postal address from WooCommerce, General, on one line; empty when no street or city is set. */
     public static function address(string $language = ''): string
     {
@@ -274,8 +315,8 @@ final class Layout
         $out .= '<p style="margin:0;text-align:center;">';
         foreach ($links as [$label, $url, $icon]) {
             $out .= sprintf('<a class="mz-pill" href="%s" style="display:inline-block;margin:4px;padding:12px 16px;border-radius:999px;background:%s;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:none;white-space:nowrap;">', esc_url($url), self::QUIET, self::font($language), self::INDIGO)
-                . sprintf('<img class="mz-lt" src="%s" width="18" height="18" alt="" style="display:inline-block;width:18px;height:18px;border:0;vertical-align:middle;max-width:18px;max-height:18px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:18px;">', esc_url(self::image($icon)))
-                . sprintf('<img class="mz-dk" src="%s" width="18" height="18" alt="" style="display:none;width:18px;height:18px;border:0;vertical-align:middle;mso-hide:all;max-width:18px;max-height:18px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:18px;"> %s</a>', esc_url(self::image($icon . '-dark')), esc_html($label));
+                . sprintf('<img class="mz-lt" src="%s" width="18" height="18" alt="" style="display:inline-block;width:18px;height:18px;border:0;vertical-align:middle;max-width:18px;max-height:18px;white-space:nowrap;font-size:10px;line-height:18px;">', esc_url(self::image($icon)))
+                . sprintf('<img class="mz-dk" src="%s" width="18" height="18" alt="" style="display:none;width:18px;height:18px;border:0;vertical-align:middle;mso-hide:all;max-width:18px;max-height:18px;white-space:nowrap;font-size:10px;line-height:18px;"> %s</a>', esc_url(self::image($icon . '-dark')), esc_html($label));
         }
 
         return $out . '</p>';
@@ -302,10 +343,10 @@ final class Layout
         foreach (self::promiseItems($language) as [$words, $icon, $width, $height]) {
             $out .= sprintf('<td class="mz-muted" width="33%%" style="padding:0 4px;text-align:center;vertical-align:top;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::MUTED);
             if (str_starts_with($icon, 'promise-van')) {
-                $out .= sprintf('<img class="mz-chip" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;max-width:%2$dpx;max-height:%3$dpx;overflow:hidden;white-space:nowrap;font-size:10px;line-height:%3$dpx;">', esc_url(self::image($icon)), $width, $height);
+                $out .= sprintf('<img class="mz-chip" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;max-width:%2$dpx;max-height:%3$dpx;white-space:nowrap;font-size:10px;line-height:%3$dpx;">', esc_url(self::image($icon)), $width, $height);
             } else {
-                $out .= sprintf('<img class="mz-lt" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;max-width:%2$dpx;max-height:%3$dpx;overflow:hidden;white-space:nowrap;font-size:10px;line-height:%3$dpx;">', esc_url(self::image($icon)), $width, $height)
-                    . sprintf('<img class="mz-dk" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:none;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;mso-hide:all;max-width:%2$dpx;max-height:%3$dpx;overflow:hidden;white-space:nowrap;font-size:10px;line-height:%3$dpx;">', esc_url(self::image($icon . '-dark')), $width, $height);
+                $out .= sprintf('<img class="mz-lt" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:inline-block;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;max-width:%2$dpx;max-height:%3$dpx;white-space:nowrap;font-size:10px;line-height:%3$dpx;">', esc_url(self::image($icon)), $width, $height)
+                    . sprintf('<img class="mz-dk" src="%1$s" width="%2$d" height="%3$d" alt="" style="display:none;width:%2$dpx;height:%3$dpx;border:0;vertical-align:middle;mso-hide:all;max-width:%2$dpx;max-height:%3$dpx;white-space:nowrap;font-size:10px;line-height:%3$dpx;">', esc_url(self::image($icon . '-dark')), $width, $height);
             }
             $out .= '<br><span style="display:inline-block;margin-top:4px;">' . esc_html($words) . '</span></td>';
         }
@@ -317,10 +358,11 @@ final class Layout
     {
         $address = self::address($language);
 
-        // In dark mode the White logo, straight on the dark footer, as the band shows it.
-        return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:48px;border:0;max-width:140px;max-height:48px;overflow:hidden;white-space:nowrap;color:#263B73;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:48px;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'))
-            . sprintf('<img class="mz-dk" src="%s" width="140" height="47" alt="%s" style="display:none;width:140px;height:47px;border:0;margin:0 auto;mso-hide:all;max-width:140px;max-height:47px;overflow:hidden;white-space:nowrap;color:#FFFFFF;font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;line-height:47px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'))
-            . sprintf('<p class="mz-lift" style="margin:16px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
+        // In dark mode the White logo, straight on the dark footer, as the strip shows it. Both are aligned by their middle,
+        // so a blocked logo, whose alt text has another baseline, leaves the lines under it where they are.
+        return sprintf('<img class="mz-lt" src="%s" width="156" height="64" alt="%s" style="display:inline-block;width:156px;height:64px;border:0;vertical-align:middle;max-width:156px;max-height:64px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:64px;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'), self::INK, self::font($language))
+            . sprintf('<img class="mz-dk" src="%s" width="140" height="47" alt="%s" style="display:none;width:140px;height:47px;border:0;vertical-align:middle;margin:8px 8px 9px;mso-hide:all;max-width:140px;max-height:47px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:47px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), self::WHITE, self::font($language))
+            . sprintf('<p class="mz-lift" style="margin:12px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
             . esc_html('' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site'))
             . ($address !== '' ? '<br>' . esc_html($address) : '') . '</p>';
     }

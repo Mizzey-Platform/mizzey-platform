@@ -44,7 +44,7 @@ final class CodeEmail extends \WC_Email
 
     public function get_default_subject(): string
     {
-        return __('Confirm your email for Mizzey', 'mizzey-site');
+        return _x('Your Mizzey verification code', 'email subject', 'mizzey-site');
     }
 
     public function get_default_heading(): string
@@ -110,6 +110,14 @@ final class CodeEmail extends \WC_Email
         $this->recipient = 'user_preview@example.com';
     }
 
+    /** HTML goes with its plain text part. */
+    public function get_email_type()
+    {
+        $type = parent::get_email_type();
+
+        return 'html' === $type ? 'multipart' : $type;
+    }
+
     /** Already written inline for mail programs: WooCommerce's stylesheet is not mixed into it. */
     public function style_inline($content)
     {
@@ -118,39 +126,40 @@ final class CodeEmail extends \WC_Email
 
     public function get_content_html(): string
     {
-        return self::html($this->language, (string) $this->get_heading(), (string) $this->get_subject(), $this->code, EmailCode::lifetime(), $this->purpose);
+        return SafeSend::draw(fn (): string => self::html($this->language, (string) $this->get_heading(), (string) $this->get_subject(), $this->code, EmailCode::lifetime(), $this->purpose), $this);
     }
 
     public function get_content_plain(): string
     {
-        return self::plain($this->language, (string) $this->get_heading(), $this->code, EmailCode::lifetime(), $this->purpose);
+        return SafeSend::draw(fn (): string => self::plain($this->language, (string) $this->get_heading(), $this->code, EmailCode::lifetime(), $this->purpose), $this);
     }
 
     /**
-     * Board C1-Email (Email-Address, frames 0 to 7): the code mark, the heading, the lead for the purpose, the code once
-     * in its box (left to right in Arabic too), how long it works and the ignore line. $seconds is the code's lifetime.
+     * Board C1-Email (Email-Address, frames 0 to 7): the code mark, the heading, the lead for the purpose, the line that
+     * names the code, the code once in its box (left to right in Arabic too, its digits one run of text), how long it works and the ignore line. $seconds is the code's lifetime.
      */
     public static function html(string $language, string $heading, string $subject, string $code, int $seconds, string $purpose): string
     {
         $body = Layout::status('status-code')
             . Layout::heading($language, $heading)
             . Layout::text($language, self::lead($purpose), 'lead', 12, 0, 0)
-            . sprintf('<div class="mz-box" dir="ltr" style="margin-top:24px;padding:20px 8px;border-radius:16px;background:%s;text-align:center;unicode-bidi:isolate;">', Layout::QUIET)
-            . sprintf('<span class="mz-code" style="white-space:nowrap;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:32px;line-height:40px;font-weight:900;letter-spacing:.3em;margin-inline-end:-.3em;color:%s;font-variant-numeric:tabular-nums;-webkit-user-select:all;user-select:all;">%s</span></div>', Layout::INDIGO, esc_html($code))
+            . Layout::text($language, self::sentence(), 'small', 24, 0, 0)
+            . sprintf('<div class="mz-box" dir="ltr" style="margin-top:8px;padding:20px 8px;border-radius:16px;background:%s;text-align:center;unicode-bidi:isolate;">', Layout::QUIET)
+            . sprintf('<span class="mz-code" style="white-space:nowrap;font-family:Inter,\'Arial Black\',Arial,sans-serif;font-size:32px;line-height:40px;font-weight:900;letter-spacing:.3em;padding-left:.3em;color:%s;font-variant-numeric:tabular-nums;-webkit-user-select:all;user-select:all;">%s</span></div>', Layout::INDIGO, esc_html($code))
             . Layout::text($language, self::lifetime($seconds), 'small', 16, 0, 0)
             . Layout::text($language, self::ignore(), 'small', 12, 0, 0);
 
         $preview = 'email_change' === $purpose
-            ? _x('Your code to start using this address.', 'email preview line', 'mizzey-site')
-            : _x('Your code to confirm this email address.', 'email preview line', 'mizzey-site');
+            ? _x('Use this code to start using this address.', 'email preview line', 'mizzey-site')
+            : _x('Use this code to confirm your email address.', 'email preview line', 'mizzey-site');
 
         return Layout::html($language, $subject, $body, self::reason($purpose), true, $preview);
     }
 
-    /** The same words as plain text, the code on a line of its own. */
+    /** The same words as plain text, the code set apart on a line of its own. */
     public static function plain(string $language, string $heading, string $code, int $seconds, string $purpose): string
     {
-        return Layout::plain($language, implode("\n\n", [$heading, self::lead($purpose), $code, self::lifetime($seconds), self::ignore()]), self::reason($purpose));
+        return Layout::plain($language, implode("\n\n", [$heading, self::lead($purpose), self::sentence(), $code, self::lifetime($seconds), self::ignore()]), self::reason($purpose));
     }
 
     private static function lead(string $purpose): string
@@ -158,6 +167,12 @@ final class CodeEmail extends \WC_Email
         return $purpose === 'email_change'
             ? __('Enter this code to start using this address for your account.', 'mizzey-site')
             : __('Enter this code to confirm your email address.', 'mizzey-site');
+    }
+
+    /** Right above the code in both parts: what mail apps look for when they offer to copy a code. */
+    private static function sentence(): string
+    {
+        return __('Your verification code is:', 'mizzey-site');
     }
 
     private static function ignore(): string

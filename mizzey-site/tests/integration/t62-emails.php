@@ -152,7 +152,7 @@ run(
 		$arabic->update_status( 'shipped' );
 		$after_locale = get_locale();
 		$arabic_mails = array_values( array_filter( $to( "{$tag}-ar@example.invalid" ), static fn ( $m ) => false !== strpos( (string) ( $m['message'] ?? '' ), 'شركة الشحن' ) || false !== strpos( (string) ( $m['message'] ?? '' ), 'التتبع' ) ) );
-		$check( 1 === count( $arabic_mails ) && false !== strpos( (string) $arabic_mails[0]['subject'], 'في الطريق' ) && 'en_US' === $after_locale, 'NOTF-04, D6 an Arabic order\'s Shipped email is in Arabic (' . ( $arabic_mails[0]['subject'] ?? 'none' ) . ')' );
+		$check( 1 === count( $arabic_mails ) && false !== strpos( (string) $arabic_mails[0]['subject'], 'تم شحن الطلب' ) && 'en_US' === $after_locale, 'NOTF-04, D6 an Arabic order\'s Shipped email is in Arabic (' . ( $arabic_mails[0]['subject'] ?? 'none' ) . ')' );
 
 		// E-285-1: that email promised the tracking details; attaching them later sends them, once, in Arabic.
 		$owed  = '' !== (string) wc_get_order( $arabic->get_id() )->get_meta( Shipped::OWED );
@@ -163,7 +163,7 @@ run(
 		$order_again = wc_get_order( $arabic->get_id() );
 		$order_again->save();
 		$more = array_values( array_filter( $to( "{$tag}-ar@example.invalid" ), static fn ( $m ) => false !== strpos( (string) ( $m['message'] ?? '' ), 'BST-8800' ) ) );
-		$check( $owed && 1 === count( $followed ) && 1 === count( $more ) && false !== strpos( (string) $followed[0]['message'], 'Bosta' ) && false !== strpos( (string) $followed[0]['subject'], 'تفاصيل تتبع' ) && '' === (string) wc_get_order( $arabic->get_id() )->get_meta( Shipped::OWED ), 'NOTF-04 a Shipped email sent before the tracking number is followed, once the shipment is attached, by one email with the carrier and the tracking number, in Arabic (' . ( $followed[0]['subject'] ?? 'none' ) . ')' );
+		$check( $owed && 1 === count( $followed ) && 1 === count( $more ) && false !== strpos( (string) $followed[0]['message'], 'Bosta' ) && false !== strpos( (string) $followed[0]['subject'], 'تفاصيل تتبّع الطلب' ) && '' === (string) wc_get_order( $arabic->get_id() )->get_meta( Shipped::OWED ), 'NOTF-04 a Shipped email sent before the tracking number is followed, once the shipment is attached, by one email with the carrier and the tracking number, in Arabic (' . ( $followed[0]['subject'] ?? 'none' ) . ')' );
 		$check( '' === (string) $order->get_meta( Shipped::OWED ) && '' === (string) wc_get_order( $order->get_id() )->get_meta( Shipped::OWED ), 'NOTF-04 a Shipped email that carried the tracking number owes nothing' );
 
 		return $ok;

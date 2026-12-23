@@ -19,9 +19,23 @@ from html import unescape
 from tools.tests.test_order_confirmed_email import ORDER, RUN, SITE
 from tools.tests.test_order_confirmed_email import text as tags_out
 
+# Small stand-ins for how WordPress makes a note's links live, its paragraphs and its markup safe.
+NOTE_STUBS = r"""
+function make_clickable($t) { return preg_replace('~(?<!["\'>])(https?://[^\s<]+)~', '<a href="$1" rel="nofollow">$1</a>', $t); }
+function wpautop($t) { return implode("\n", array_map(static fn ($p) => '<p>' . nl2br(trim($p), false) . '</p>', preg_split('/\n\s*\n/', trim($t)))) . "\n"; }
+function wp_kses($t, $allowed) {
+    return preg_replace_callback('~<(/?)(\w+)([^>]*)>~', static function ($m) use ($allowed) {
+        if (! isset($allowed[$m[2]])) { return ''; }
+        preg_match('~\shref=["\']([^"\']*)["\']~', $m[3], $href);
+        return '<' . $m[1] . $m[2] . (isset($allowed[$m[2]]['href']) && $href ? ' href="' . $href[1] . '"' : '') . '>';
+    }, $t);
+}
+"""
+
 UPDATES = RUN.replace(
     "require $argv[1] . '/src/Emails/OrderConfirmed.php';",
-    "require $argv[1] . '/src/Emails/OrderConfirmed.php';\nrequire $argv[1] . '/src/Emails/OrderUpdates.php';",
+    "require $argv[1] . '/src/Emails/OrderConfirmed.php';\nrequire $argv[1] . '/src/Emails/OrderUpdates.php';"
+    "\nrequire $argv[1] . '/src/Emails/OrderNote.php';\nrequire $argv[1] . '/src/Emails/OrderDetails.php';" + NOTE_STUBS,
 ).replace(
     "\\MizzeySite\\Emails\\OrderConfirmed::html($facts), 'plain' => \\MizzeySite\\Emails\\OrderConfirmed::plain($facts)",
     "\\MizzeySite\\Emails\\OrderUpdates::html($facts), 'plain' => \\MizzeySite\\Emails\\OrderUpdates::plain($facts)",
@@ -158,7 +172,7 @@ class Shipped(unittest.TestCase):
 
     def test_fr002_on_its_way_is_the_current_step_with_the_van_on_its_small_chip(self) -> None:
         html, _ = render("shipped", **SHIPMENT)
-        steps = re.findall(r'<td class="mz-step[^"]*"[^>]*>(.*?)</td>', html, re.S)
+        steps = re.findall(r'<td class="mz-at"[^>]*>(.*?)</td>', html, re.S)
         self.assertEqual(len(steps), 4)
         self.assertEqual(["promise-van" in s for s in steps], [False, False, True, False])
         self.assertEqual(["step-confirmed" in s for s in steps], [True, True, True, False])
@@ -168,7 +182,7 @@ class Shipped(unittest.TestCase):
     def test_item10_dark_van_chip_is_56_by_32_and_sits_on_its_mark_as_email_shipped_draws_it(self) -> None:
         # Email-Shipped's dark frame: the chip 56 by 32 (2 4 7 around the 48 by 23 van), the current mark right under it.
         html, _ = render("shipped", **SHIPMENT)
-        steps = re.findall(r'<td class="mz-step[^"]*"[^>]*>(.*?)</td>', html, re.S)
+        steps = re.findall(r'<td class="mz-at"[^>]*>(.*?)</td>', html, re.S)
         self.assertEqual(["mz-mark" in s for s in steps], [False, False, True, False])
         css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
         self.assertIn(".mz-chip-s{background:#FFFFFF !important;border-radius:8px !important;padding:2px 4px 7px !important}", css)
@@ -192,7 +206,7 @@ class Delivered(unittest.TestCase):
                      "Total EGP 10,540", "Payment Cash on delivery, paid", "View your order"):
             self.assertIn(part, words)
         self.assertEqual([h for h in hrefs(html) if "#reviews" in h], [r["url"] for r in REVIEWS])
-        steps = re.findall(r'<td class="mz-step[^"]*"[^>]*>(.*?)</td>', html, re.S)
+        steps = re.findall(r'<td class="mz-at"[^>]*>(.*?)</td>', html, re.S)
         self.assertEqual(["promise-van" in s for s in steps], [False, False, False, True])
         self.assertEqual(["step-confirmed" in s for s in steps], [True, True, True, True])
         self.assertNotIn("★", html)
@@ -310,6 +324,62 @@ class CashOrderCancelledBeforeCollection(unittest.TestCase):
             self.assertIn("padding-inline-start:12px", style)
 
 
+LONG_NAMES = [
+    # (the full name, what the emails show of it), as board Email-Order-Long cuts a name.
+    ("Aquaphor Healing Balm Stick with Avocado Oil and Shea Butter for Dry, Chapped Skin, Pack of 2", "Aquaphor Healing Balm Stick with Avocado Oil and Shea Butter for\u2026"),
+    ("Vital Proteins Collagen Peptides Powder, Pasture Raised and Grass-Fed, 24 Ounces", "Vital Proteins Collagen Peptides Powder, Pasture Raised and\u2026"),
+    ("One name whose cut falls right after a comma and then a dash - , words follow it here", "One name whose cut falls right after a comma and then a dash\u2026"),
+    ("\u0643\u0631\u064a\u0645 " * 20 + "\u0643\u0631\u064a\u0645", "\u0643\u0631\u064a\u0645 " * 12 + "\u0643\u0631\u064a\u0645\u2026"),
+    ("W" * 90, "W" * 65 + "\u2026"),
+    ("Pack " + "W" * 90, "Pack " + "W" * 60 + "\u2026"),
+    ("Sixty six characters of a product name that fill two lines whole 6", "Sixty six characters of a product name that fill two lines whole 6"),
+]
+
+
+class LongProductNames(unittest.TestCase):
+    """Item 1: a long name is cut at a word, with an ellipsis, in every customer email; the text part keeps it whole."""
+
+    def test_item1_a_long_name_is_cut_at_a_word_in_the_order_rows_and_the_review_rows(self) -> None:
+        for full, shown in LONG_NAMES:
+            item = {"name": full, "options": "", "quantity": 1, "amount": 100, "image": ""}
+            for kind in ("failed", "delivered", "refunded", "details"):
+                with self.subTest(name=full[:30], kind=kind):
+                    html, plain = render(kind, items=[item], reviews=[{"name": full, "url": "https://store.test/p/", "image": ""}])
+                    drawn = [unescape(name) for name in re.findall(r'<span (?:class="mz-rn mz-ink" )?style="[^"]*font-weight:bold;">([^<]*)</span>', html.replace(' dir="auto"', ''))]
+                    self.assertEqual(1, drawn.count(shown), drawn)
+                    if shown != full:
+                        self.assertNotIn(full, unescape(html), "the drawn email carries the short name only")
+                    self.assertIn(full, plain, "the text part keeps the whole name")
+
+    def test_a_name_stored_with_an_escaped_sign_is_never_cut_inside_it(self) -> None:
+        name = "Peach Perfect Creatine for Women Booty Gain with Good Vitamins &amp; Biotins Pack of 2 bottles"
+        item = {"name": name, "options": "", "quantity": 1, "amount": 100, "image": ""}
+        html, _ = render("details", items=[item])
+        self.assertIn(">Peach Perfect Creatine for Women Booty Gain with Good Vitamins…<", html)
+
+    def test_item6_the_text_part_puts_the_price_on_a_line_of_its_own(self) -> None:
+        for language, quantity, amount in (("en", "Quantity 12", "EGP 62,400.50"), ("ar", "\u0627\u0644\u0643\u0645\u064a\u0629 12", "62,400.50 \u062c.\u0645")):
+            item = {"name": "A", "options": "", "quantity": 12, "amount": 62400.5, "image": ""}
+            for kind in ("failed", "refunded", "details"):
+                with self.subTest(language=language, kind=kind):
+                    lines = render(kind, language, items=[item], decimals=2, currency="\u062c.\u0645" if language == "ar" else "EGP")[1].split("\n")
+                    at = lines.index(quantity)
+                    self.assertEqual(amount, lines[at + 1].replace("\u00a0", " "))
+
+
+class ReviewRowsOnAPhone(unittest.TestCase):
+    def test_item2_write_a_review_is_under_the_name_inline_and_beside_it_from_601(self) -> None:
+        html, _ = render("delivered", reviews=REVIEWS)
+        links = re.findall(r'<a class="mz-amt mz-rv"[^>]*style="([^"]*)"', html)
+        self.assertEqual(len(REVIEWS), len(links))
+        for css in links:
+            self.assertIn("display:block;padding:12px 0;", css)
+            self.assertIn("line-height:20px;", css)
+        style = html[html.index("<style>"):html.index("</style>")]
+        wide = style[style.index("@media (min-width:601px)"):]
+        self.assertRegex(wide, r"\.mz-rn,\.mz-rv\{display:table-cell !important;")
+
+
 def decide(call: str) -> object:
     """A send rule of OrderUpdates, run by the PHP command line on its own (the rules are pure)."""
     php = shutil.which("php")
@@ -345,15 +415,16 @@ $GLOBALS['mz'] = ['filters' => [], 'doing' => [], 'saves' => 0, 'meta_saves' => 
 function __($t, $d = '') { return $t; }
 function _x($t, $c = '', $d = '') { return $t; }
 function apply_filters($tag, $value, ...$args) { $f = $GLOBALS['mz']['filters'][$tag] ?? null; return $f ? $f($value, ...$args) : $value; }
-function add_filter(...$a) {}
+function add_filter($hook, $callback, ...$a) { $GLOBALS['mz']['added'][$hook] = $callback; }
 function add_action(...$a) {}
 function doing_action($a) { return in_array($a, $GLOBALS['mz']['doing'], true); }
 function wc_get_product($id) { return new WC_Product((int) $id); }
+function get_option($key, $default = false) { return $default; }
 function get_permalink($id) { return 'https://store.test/p/' . $id . '/'; }
 function wp_get_attachment_image_url() { return ''; }
 function date_i18n($format, $time) { return gmdate('Y-m-d', (int) $time); }
 function wp_date($format, $time) { return gmdate('Y-m-d', (int) $time); }
-class WC_Email {
+class WC_Email { public $partial_refund = false;
     public $id = ''; public $object = null; public $enabled = 'yes'; public $settings = []; public $placeholders = []; public $recipient = ''; public $customer_email = false; public $title = ''; public $description = '';
     public function __construct() {}
     public function is_enabled() { return 'yes' === $this->enabled; }
@@ -362,6 +433,10 @@ class WC_Email {
     public function get_content() { return 'content'; }
     public function get_headers() { return ''; }
     public function get_attachments() { return []; }
+    public function get_option($k, $d = '') { return $this->settings[$k] ?? $d; }
+    public $plugin_id = 'woocommerce_';
+    public function get_option_key() { return $this->plugin_id . $this->id . '_settings'; }
+    public function get_default_subject() { return 'WooCommerce default'; }
     public function send($to, $subject, $content, $headers, $attachments) { $GLOBALS['mz']['sent'][] = $subject; return true; }
 }
 class WC_Order {
@@ -405,6 +480,10 @@ require $argv[1] . '/src/Orders/StatusModel.php';
 require $argv[1] . '/src/Shipping/Carrier.php';
 require $argv[1] . '/src/Shipping/BostaCarrier.php';
 require $argv[1] . '/src/Emails/LanguageWords.php';
+require $argv[1] . '/src/Emails/SafeSend.php';
+require $argv[1] . '/src/Emails/OrderLanguage.php';
+require $argv[1] . '/src/Emails/SavedSubject.php';
+require $argv[1] . '/src/Emails/OrderSubjects.php';
 require $argv[1] . '/src/Reviews/ReviewInvitationEmail.php';
 require $argv[1] . '/src/Reviews/ReviewInvitation.php';
 require $argv[1] . '/src/Emails/OrderUpdates.php';
@@ -417,6 +496,11 @@ $completed = new WC_Email();
 $completed->id = 'customer_completed_order';
 $completed->object = $order;
 $U = '\MizzeySite\Emails\OrderUpdates';
+function mz_refund_subject($order, bool $part): string {
+    \MizzeySite\Emails\OrderSubjects::register();
+    $email = new WC_Email(); $email->id = 'customer_refunded_order'; $email->partial_refund = $part;
+    return $GLOBALS['mz']['added']['woocommerce_email_subject_customer_refunded_order']('WooCommerce default', $order, $email);
+}
 $SENT = \MizzeySite\Reviews\ReviewInvitation::SENT;
 $DONE = \MizzeySite\Emails\OrderUpdates::DELIVERED_SENT;
 $marks = fn () => [$order->get_meta($SENT) !== '', $order->get_meta($DONE) !== '', $GLOBALS['mz']['saves'], $GLOBALS['mz']['meta_saves']];
@@ -471,14 +555,14 @@ class DeliveredHooks(unittest.TestCase):
     def test_item3_without_a_review_block_the_subject_is_the_delivered_subject(self) -> None:
         asked, plain = hook("$invite->object = $order; $a = $invite->get_subject();"
                             " $other = new WC_Order(); $other->id = 78; $other->items = []; $invite->object = $other; echo json_encode([$a, $invite->get_subject()]);")
-        self.assertEqual(asked, "How was your order #MZ-77?")
-        self.assertEqual(plain, "Your order #MZ-77 was delivered")
+        self.assertEqual(asked, "Order MZ-77 was delivered")
+        self.assertEqual(plain, "Order MZ-77 was delivered")
 
     def test_item4_the_cash_path_sends_delivered_while_the_invitation_is_off(self) -> None:
         off, forced, sent = hook("$invite->enabled = 'no'; $a = $invite->trigger($order); $b = $invite->trigger($order, true); echo json_encode([$a, $b, $GLOBALS['mz']['sent']]);")
         self.assertIs(off, False)
         self.assertIs(forced, True)
-        self.assertEqual(sent, ["Your order #MZ-77 was delivered"])
+        self.assertEqual(sent, ["Order MZ-77 was delivered"])
 
     def test_item4_completed_goes_by_the_invitation_only_while_it_is_on(self) -> None:
         self.assertIs(decide("invitationPathSends('completed', false, false)"), False)
@@ -514,14 +598,14 @@ class DeliveredHooks(unittest.TestCase):
 
     def test_ruling_the_subject_of_an_unpaid_cash_order_says_cancelled_or_updated_not_refunded(self) -> None:
         full = hook("$order->method = 'cod'; $order->refunds = [new WC_Order_Refund(8, 1000.0)];"
-                    " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been refunded', $order, false));")
-        self.assertEqual(full, "Your Mizzey order MZ-77 is cancelled")
+                    " echo json_encode(mz_refund_subject($order, false));")
+        self.assertEqual(full, "Order MZ-77 is cancelled")
         part = hook("$order->method = 'cod'; $order->refunds = [new WC_Order_Refund(8, 400.0)];"
-                    " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been partially refunded', $order, true));")
-        self.assertEqual(part, "Your Mizzey order MZ-77 was updated")
+                    " echo json_encode(mz_refund_subject($order, true));")
+        self.assertEqual(part, "Order MZ-77 was updated")
         paid = hook("$order->refunds = [new WC_Order_Refund(8, 400.0)];"
-                    " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been refunded', $order, false));")
-        self.assertEqual(paid, "Your Mizzey order #MZ-77 has been refunded")
+                    " echo json_encode(mz_refund_subject($order, false));")
+        self.assertEqual(paid, "Order MZ-77 has been refunded")
 
     def test_item1_once_collected_refunds_dated_before_it_are_taken_off_and_left_out_of_the_refunded_total(self) -> None:
         f = hook("$GLOBALS['mz']['payment'] = 'cod'; $order->meta['_mizzey_status_entered_cod-collected'] = '1766000000';"
@@ -538,8 +622,8 @@ class DeliveredHooks(unittest.TestCase):
                  " $order->refunds = [new WC_Order_Refund(8, 400.0)]; $f = $U::facts($order, 'refunded', true); echo json_encode([$f['unpaid'], $f['net']]);")
         self.assertEqual(f, [False, 600])
         subject = hook("$order->method = 'cod'; $order->meta['bosta_delivery_date'] = 'Sunday, 02/11/2025 03:45pm'; $order->refunds = [new WC_Order_Refund(8, 400.0)];"
-                       " echo json_encode($U::subject('Your Mizzey order #MZ-77 has been partially refunded', $order, true));")
-        self.assertEqual(subject, "Your Mizzey order #MZ-77 has been partially refunded")
+                       " echo json_encode(mz_refund_subject($order, true));")
+        self.assertEqual(subject, "Part of order MZ-77 has been refunded")
 
     def test_item5_another_way_to_pay_is_counted_for_this_order_pay_page(self) -> None:
         self.assertIs(hook("$GLOBALS['mz']['another'] = ['paytabs_all' => false]; echo json_encode($U::facts($order, 'failed')['other_ways']);"), False)
@@ -656,6 +740,7 @@ class PreviewLine(unittest.TestCase):
             ("shipped", SHIPMENT, "Your order is on its way.", "طلبك في الطريق إليك."),
             ("tracking", SHIPMENT, "Here is your tracking number.", "إليك رقم التتبّع."),
             ("delivered", {"delivered_date": "27 November 2026", "reviews": REVIEWS, "payment": "cod"}, "Tell us what you think of it.", "يسعدنا أن نعرف رأيك."),
+            ("delivered", {"delivered_date": "27 November 2026", "reviews": [], "payment": "cod"}, None, None),
             ("refunded", refund, "The refund is recorded on your order.", "الاسترداد مسجّل على الطلب."),
             ("failed", {"pay": PAY, "other_ways": False}, None, None),
             ("refunded", {**refund, "payment": "cod", "unpaid": True, "net": None}, None, None),

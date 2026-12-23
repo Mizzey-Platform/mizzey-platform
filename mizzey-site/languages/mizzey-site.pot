@@ -4651,10 +4651,6 @@ msgid "Sent when a customer creates an account or changes their email: the six-d
 msgstr ""
 
 #: mizzey-site/src/Emails/CodeEmail.php
-msgid "Confirm your email for Mizzey"
-msgstr ""
-
-#: mizzey-site/src/Emails/CodeEmail.php
 msgid "Your Mizzey code"
 msgstr ""
 
@@ -8000,10 +7996,6 @@ msgstr ""
 msgid "Refund reference"
 msgstr ""
 
-#: mizzey-site/src/Reviews/ReviewInvitationEmail.php
-msgid "Your order #{order_number} was delivered"
-msgstr ""
-
 #: mizzey-site/src/Emails/AccountWelcome.php
 #, php-format
 msgid "Welcome to Mizzey, %s."
@@ -8106,16 +8098,6 @@ msgstr ""
 
 #: mizzey-site/src/Emails/OrderUpdates.php
 msgid "To pay on delivery"
-msgstr ""
-
-#: mizzey-site/src/Emails/OrderUpdates.php
-#, php-format
-msgid "Your Mizzey order %s was updated"
-msgstr ""
-
-#: mizzey-site/src/Emails/OrderUpdates.php
-#, php-format
-msgid "Your Mizzey order %s is cancelled"
 msgstr ""
 
 #: mizzey-site/src/Emails/AccountWelcome.php
@@ -8328,16 +8310,6 @@ msgstr ""
 #: mizzey-site/src/Emails/AccountLetters.php
 msgctxt "email preview line"
 msgid "The password of your Mizzey account was changed."
-msgstr ""
-
-#: mizzey-site/src/Emails/CodeEmail.php
-msgctxt "email preview line"
-msgid "Your code to start using this address."
-msgstr ""
-
-#: mizzey-site/src/Emails/CodeEmail.php
-msgctxt "email preview line"
-msgid "Your code to confirm this email address."
 msgstr ""
 
 #: mizzey-site/src/Emails/LetterMail.php
@@ -8848,4 +8820,945 @@ msgstr ""
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Choose from the list"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderNote.php
+msgctxt "email picture label"
+msgid "Note"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderNote.php
+msgid "A note about your order."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgctxt "email picture label"
+msgid "Order details"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Your order details."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgctxt "email preview line"
+msgid "Here are the details of your order."
+msgstr ""
+
+#. translators: %s: the day the order was placed, as in "22 November 2026".
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Here are the details of your order placed on %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "An order has been created for you. You can pay for it when you are ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Pay for this order"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Not paid yet"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s is confirmed"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "We have your order %s"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Payment for order %s did not go through"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s has shipped"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Tracking details for order %s"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s was delivered"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s has been refunded"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Part of order %s has been refunded"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s was updated"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s is cancelled"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "A note about order %s"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Details of order %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgctxt "email subject"
+msgid "Welcome to Mizzey"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email subject"
+msgid "Your Mizzey verification code"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Your verification code is:"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Use this code to confirm your email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Use this code to start using this address."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A customer"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Card"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Not paid"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Cash on delivery"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "To collect: %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email, inside a sentence"
+msgid "cash on delivery"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email, inside a sentence"
+msgid "card"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Subtotal"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Delivery"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Free"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Total"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Customer"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payment"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Placed"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Customer note"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Item"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Qty"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the order"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order %s was cancelled"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order cancelled"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Do not pack or ship it."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "This order from %1$s, %2$s, was cancelled. Do not pack or ship it."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payment failed for order %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payment failed"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Do not pack or ship it until it is paid."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The payment of %1$s from %2$s did not go through. Do not pack or ship the order until it is paid."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The card payment of %1$s from %2$s did not go through. Do not pack or ship the order until it is paid."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "New order"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "New order %1$s, %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s, %2$s, %3$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s, %2$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order %1$s, %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s ordered %2$s. Payment: %3$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s ordered %2$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payments"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A payment method was switched on: %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Shoppers can now choose it at checkout."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s was switched on"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Shoppers can now choose it at checkout. If nobody on the team did this, switch it off and change the admin passwords."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open payment settings"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payment method"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Switched on"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "SKU"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the product"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "This product has reached its low stock level."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "In stock"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Low stock"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Low stock: %1$s, %2$s left"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s left: %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Out of stock: %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Out of stock"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email preview line"
+msgid "Shoppers cannot order it until new stock is recorded."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Shoppers cannot order it until new stock is recorded."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "On backorder"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Backorder"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "On backorder: %1$s, %2$s in order %3$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Ship them when the stock arrives."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s on backorder: %2$s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order %1$s includes %2$s that are not in stock yet. Ship them when the stock arrives."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s, %2$d of 5 stars"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Review"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A review is waiting for approval: %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "It does not show in the store until it is approved."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A review is waiting for approval"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s reviewed %2$s. It does not show in the store until it is approved."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the waiting reviews"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "ERP"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The store keeps selling and sends them as soon as the ERP answers."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The oldest was made on %1$s at %2$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The ERP did not answer. The store tries again on %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Stock changes are waiting to reach the ERP"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The ERP refused stock changes"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "They are kept aside for the team to check."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "They are kept aside. Check them, then choose %1$s or %2$s on the ERP settings screen."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Nothing is waiting now."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Stock changes are reaching the ERP again"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Every waiting stock change has reached the ERP."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Store"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email table header"
+msgid "ERP"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Waiting"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "and %s more"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s store SKUs are not in the ERP, and %2$s ERP SKUs are not in the store."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Nothing was changed. The figures are for the team to check."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The nightly stock comparison with the ERP failed"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Nothing was changed. It runs again tomorrow night."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The nightly stock comparison could not be completed"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Nothing was changed. The comparison runs again on %1$s at %2$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Security"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Many requests refused: %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The store keeps refusing them while they go on."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$d or more requests refused in %2$d minutes"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Limit: %s. The store keeps refusing them while they go on. If this limit bursts again, the next alert comes an hour from now at the earliest."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the store limits"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s by network address; by account: not available, as the sign-in records could not be read"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s by network address, %2$s or more by account"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s by network address, %2$s by account"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Sign-in lockouts"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Turnstile"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s failed checks, %2$s forms let through because the check could not run"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "From %1$s to %2$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The time from %1$s to %2$s is not in any summary: the daily task ran late, or the message reached nobody."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Store limits: daily summary, %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Limit"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Refused"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Most in an hour"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Email"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Mizzey: email delivery test"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Email is working."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Email is working"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "This test was sent from the store's email settings. If you can read it, the store's emails are being delivered."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open email settings"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Accounts"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A new account was made: %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "An account was added to the store."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A new account was made"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "An account was added to the store. If nobody on the team expected it, open the user and check it."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the user"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Username"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email label"
+msgid "Email"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A customer confirmed a personal data request"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Privacy"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "It is waiting for the team to complete it."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The request is waiting for the team to complete it on the privacy requests screen."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open privacy requests"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Request"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Reports"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Your report is ready to download: %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The export you asked for is ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Your %s report is ready"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The export you asked for is ready to download."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Download the report"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the ERP settings"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffMail.php
+msgctxt "staff email"
+msgid "Staff notice"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffMail.php
+msgctxt "staff email"
+msgid "Mizzey sent this to its team. You get it because your address is on the store's notice list."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%d review is waiting in total."
+msgid_plural "%d reviews are waiting in total."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s stock change is waiting to reach the ERP"
+msgid_plural "%s stock changes are waiting to reach the ERP"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The ERP refused %s stock change"
+msgid_plural "The ERP refused %s stock changes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s recent change is still on its way."
+msgid_plural "%s recent changes are still on their way."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The nightly stock comparison found %s difference with the ERP"
+msgid_plural "The nightly stock comparison found %s differences with the ERP"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s difference in the nightly stock comparison"
+msgid_plural "%s differences in the nightly stock comparison"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s item was compared. Nothing was changed: the figures below are for the team to check."
+msgid_plural "%s items were compared. Nothing was changed: the figures below are for the team to check."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s request refused in the last day"
+msgid_plural "%s requests refused in the last day"
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email preview line"
+msgid "%s request refused in the last day."
+msgid_plural "%s requests refused in the last day."
+msgstr[0] ""
+msgstr[1] ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgid "Retry parked"
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgid "Discard (never sent)"
+msgstr ""
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Open cash on delivery orders that stop another one in cash"
+msgstr ""
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Failed deliveries that stop cash on delivery"
+msgstr ""
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Cancellations by the customer, more than the number stops new orders"
+msgstr ""
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Failed sign-ins from one network"
+msgstr ""
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Sign-in links and email change codes sent by the store"
+msgstr ""
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Sign-up codes sent by the store"
+msgstr ""
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "The store's figures could not be read."
+msgstr ""
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "The comparison did not finish within %d seconds."
+msgstr ""
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "The ERP did not finish its list of figures."
+msgstr ""
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "The queue could not be read."
+msgstr ""
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "listed twice"
+msgstr ""
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "no figure"
+msgstr ""
+
+#: mizzey-site/src/Security/SecuritySummary.php
+msgid "Turnstile check failed"
 msgstr ""

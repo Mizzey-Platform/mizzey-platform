@@ -166,7 +166,7 @@ run(
 		wc_create_refund( array( 'order_id' => $order->get_id(), 'amount' => (string) $order->get_total(), 'reason' => 't173' ) );
 		$sent = $to( "{$tag}-cash@example.invalid" );
 		$body = isset( $sent[0] ) ? $text( $sent[0] ) : '';
-		$check( 1 === count( $sent ) && 'Your Mizzey order ' . $order->get_order_number() . ' is cancelled' === (string) ( $sent[0]['subject'] ?? '' ), 'the cash order cancelled before collection gets one email, its subject says cancelled (' . (string) ( $sent[0]['subject'] ?? '' ) . ')' );
+		$check( 1 === count( $sent ) && 'Order ' . $order->get_order_number() . ' is cancelled' === (string) ( $sent[0]['subject'] ?? '' ), 'the cash order cancelled before collection gets one email, its subject says cancelled (' . (string) ( $sent[0]['subject'] ?? '' ) . ')' );
 		$check( str_contains( $body, 'Your order is cancelled.' ) && ! preg_match( '/refunded|refund is complete/i', $body ), 'it says the order is cancelled and nothing is owed, never that we refunded' );
 		$check( ! str_contains( OrderUpdates::render( $order, 'refunded', true ), 'refunded' ), 'its plain part says the same' );
 

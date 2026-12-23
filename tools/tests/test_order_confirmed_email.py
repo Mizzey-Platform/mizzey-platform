@@ -11,8 +11,10 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import struct
 import subprocess
 import unittest
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -187,6 +189,32 @@ def text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.replace("&nbsp;", " "))).strip()
 
 
+def opaque_rows(path: Path) -> list[list[tuple[int, ...]]]:
+    """The pixels of an 8 bit PNG that has no clear channel, read with the standard library alone (PNG, sections 9 and 11)."""
+    data = path.read_bytes()
+    width, height, depth, kind, _, _, interlace = struct.unpack(">IIBBBBB", data[16:29])
+    at, packed = 8, b""
+    while at < len(data):
+        size, name = struct.unpack(">I4s", data[at:at + 8])
+        if name == b"tRNS":
+            raise AssertionError(f"{path.name}: a clear colour")
+        packed += data[at + 8:at + 8 + size] if name == b"IDAT" else b""
+        at += size + 12
+    if (depth, kind, interlace) != (8, 2, 0):
+        raise AssertionError(f"{path.name}: not plain red, green and blue, so a pixel may be clear")
+    raw, line, above, rows = zlib.decompress(packed), width * 3, bytes(width * 3), []
+    for y in range(height):
+        start = y * (line + 1)
+        rule, row = raw[start], bytearray(raw[start + 1:start + 1 + line])
+        for i in range(line):
+            left, up, corner = row[i - 3] if i > 2 else 0, above[i], above[i - 3] if i > 2 else 0
+            near = min((left, up, corner), key=lambda one: abs(left + up - corner - one))
+            row[i] = (row[i] + (0, left, up, (left + up) // 2, near)[rule]) & 255
+        rows.append([tuple(row[i:i + 3]) for i in range(0, line, 3)])
+        above = row
+    return rows
+
+
 class OrderConfirmedEmail(unittest.TestCase):
     def test_ac2_identifies_the_order_with_items_quantities_savings_delivery_and_total(self) -> None:
         html, _ = render()
@@ -203,10 +231,61 @@ class OrderConfirmedEmail(unittest.TestCase):
         self.assertIn('href="https://store.test/my-account/view-order/77/"', html)
         self.assertLess(words.index("Track your order"), words.index("View order details"))
 
-    def test_fr001_the_e1_layout_band_card_and_order_parts_at_their_drawn_sizes(self) -> None:
+    def test_s6_1_the_header_is_a_strip_the_body_and_the_footer_in_one_552_table(self) -> None:
+        """Board Email-Header: three rows of one table, so the header keeps its shape in a program that drops the style
+        block, margins, positioning or background pictures."""
+        for language, name, font in (("en", "Mizzey", "Inter,Arial,Helvetica,sans-serif"), ("ar", "ميزي", "Tajawal,Inter,Tahoma,Arial,sans-serif")):
+            html, _ = render(language)
+            with self.subTest(language=language):
+                body = html[html.index("<body"):]
+                self.assertRegex(body, r'^<body class="mz-bg" style="margin:0;padding:0;background:#FFFFFF;">')
+                self.assertRegex(body, r'<td class="mz-page" align="center" style="padding:12px;')
+                self.assertIn('<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:552px;border-collapse:separate;border-spacing:0;"><tr><td class="mz-strip"', body)
+                cells = [(cls, css, body.index(cls)) for cls, css in re.findall(r'<td class="(mz-(?:strip|in|foot)\b[^"]*)"[^>]*?style="([^"]*)"', body)]
+                self.assertEqual(["mz-strip", "mz-in mz-line", "mz-foot mz-line"], [cls for cls, _, _ in cells])
+                strip, inside, foot = (css for _, css, _ in cells)
+                self.assertEqual("padding:24px;border-radius:24px 24px 0 0;background-color:#263B73;background-image:linear-gradient(135deg,#1A2850 0%,#263B73 55%,#3A55A0 100%);text-align:center;", strip)
+                self.assertTrue(inside.startswith("padding:24px 23px 32px;background:#FFFFFF;border-left:1px solid #DCE0E9;border-right:1px solid #DCE0E9;text-align:center;"), inside)
+                self.assertEqual("padding:24px 23px 32px;background:#FFFFFF;border-left:1px solid #DCE0E9;border-right:1px solid #DCE0E9;border-bottom:1px solid #DCE0E9;border-top:1px solid rgba(38,59,115,.12);border-radius:0 0 24px 24px;text-align:center;", foot)
+                self.assertIn('<td class="mz-strip" align="center" bgcolor="#263B73"', body, "the flat fill every program keeps")
+                logo = re.search(r'<td class="mz-strip"[^>]*>(<img[^>]*>)</td>', body).group(1)
+                for part in ('width="112" height="38"', f'alt="{name}"', f"font-family:{font};font-size:20px;line-height:38px;font-weight:bold;color:#FFFFFF;text-align:center;"):
+                    self.assertIn(part, logo)
+                glyph = re.search(r'<img[^>]*status-[^>]*>', body).group(0)
+                self.assertNotRegex(glyph, r'height="|[";]height:(?!auto)', "a blocked status picture takes no room, so the mark is a plain disc")
+
+    def test_s6_1_nothing_of_the_old_band_is_left_in_the_layout_or_the_style_file(self) -> None:
+        for path in (SRC / "Emails" / "Layout.php", SITE / "assets" / "email" / "email.css"):
+            source = path.read_text(encoding="utf-8")
+            for gone in ("mz-band", "mz-side", "mz-wrap", "margin-top:-", "margin:-", "position:", "overflow:"):
+                self.assertNotIn(gone, source, f"{gone} in {path.name}")
+        css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
+        # Item 3: the phone paddings are inline, for a program that drops the style block; a wide screen gets the 600 ones back.
+        wide = css[css.index("@media (min-width:601px)"):]
+        for rule in (".mz-page{padding:24px 12px !important}", ".mz-in{padding:32px 39px !important}", ".mz-foot{padding:24px 39px 32px !important}"):
+            self.assertIn(rule, wide)
+        for rule in (
+                     ".mz-bg{background:#0F1730 !important}", ".mz-in,.mz-foot,.mz-sin,.mz-sfoot{background:#1B2444 !important}", ".mz-line{border-color:#2A3561 !important}"):
+            self.assertIn(rule, css)
+
+    def test_item7_dark_lines_carry_their_own_light_ground_so_they_read_on_a_ground_a_program_darkens(self) -> None:
+        """Gmail's app darkens the grounds itself and ignores our dark rules, so no picture may be dark lines on nothing."""
+        folder = SITE / "assets" / "email"
+        grounds = {"logo-footer": (255, 255, 255), "promise-authentic": (255, 255, 255), "promise-returns": (255, 255, 255), "promise-returns-rtl": (255, 255, 255),
+                   **{name: (238, 241, 250) for name in ("box-address", "box-payment", "check", "help-faq", "help-returns", "help-returns-rtl", "help-whatsapp")}}
+        for name, ground in grounds.items():
+            with self.subTest(picture=name):
+                rows = opaque_rows(folder / f"{name}.png")
+                self.assertEqual({ground}, {rows[y][x] for x in (0, -1) for y in (0, -1)})
+        with self.subTest(picture="logo-footer, the room round the artwork"):
+            rows = opaque_rows(folder / "logo-footer.png")
+            self.assertEqual((312, 128), (len(rows[0]), len(rows)))
+            drawn = [(x, y) for y, row in enumerate(rows) for x, pixel in enumerate(row) if min(pixel) < 250]
+            across, down = [x for x, _ in drawn], [y for _, y in drawn]
+            self.assertGreaterEqual(min(min(across), min(down), 311 - max(across), 127 - max(down)), 16)
+
+    def test_fr001_the_order_parts_at_their_drawn_sizes(self) -> None:
         html, _ = render()
-        self.assertIn('max-width:600px', html)
-        self.assertIn('max-width:552px;margin:-72px auto 0', html)
         self.assertIn("border-radius:999px;background:#EEF1FA", html)  # the order pill
         self.assertRegex(html, r'class="mz-total[^"]*"[^>]*style="[^"]*padding:16px;border-radius:20px;background:#EEF1FA')
         self.assertRegex(html, r'style="display:inline-block;padding:14px 24px;border-radius:999px;background:#263B73;[^"]*font-size:16px;line-height:24px;font-weight:500;color:#FFFFFF')
@@ -358,10 +437,13 @@ class OrderConfirmedEmail(unittest.TestCase):
     def test_fr003_with_images_off_the_van_and_logo_alt_text_stay_inside_their_boxes(self) -> None:
         html, _ = render()
         van = re.search(r'<img class="mz-chip-s"[^>]*>', html).group(0)
-        self.assertIn("overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;", van)
-        logo = re.search(r'<img[^>]*logo-white\.png"[^>]*alt="Mizzey"[^>]*>', html).group(0)
-        self.assertIn("color:#FFFFFF;", logo)
-        self.assertIn("font-family:Inter,Arial,Helvetica,sans-serif;", logo)
+        self.assertIn("white-space:nowrap;line-height:23px;font-size:10px;", van)
+        for language, font in (("en", "Inter,Arial,Helvetica,sans-serif"), ("ar", "Tajawal,Inter,Tahoma,Arial,sans-serif")):
+            foot = render(language)[0]
+            foot = foot[foot.index('class="mz-foot'):]
+            for kind, colour in (("mz-lt", "#1E1E1E"), ("mz-dk", "#FFFFFF")):
+                logo = re.search(r'<img class="' + kind + r'" src="[^"]*logo-[a-z]+\.png"[^>]*>', foot).group(0)
+                self.assertIn(f"color:{colour};font-family:{font};", logo, "the email's own font, Ink on the white footer")
 
     def test_fr005_arabic_bold_uses_tajawal_500_never_black(self) -> None:
         face = lambda weight: {"fontFamily": "Tajawal", "fontWeight": weight, "src": [f"file:./assets/fonts/tajawal-{weight}.woff2"]}
@@ -375,7 +457,7 @@ class OrderConfirmedEmail(unittest.TestCase):
 
     def test_fr002_dark_mode_footer_white_logo_plain_promises_and_the_van_on_a_small_chip(self) -> None:
         html, _ = render()
-        footer = html[html.index('class="mz-foot"'):]
+        footer = html[html.index('class="mz-foot'):]
         self.assertRegex(footer, r'<img class="mz-dk" src="[^"]*logo-white\.png" width="140"[^>]*display:none;width:140px;height:47px;')
         self.assertRegex(footer, r'<img class="mz-lt" src="[^"]*logo-footer\.png"')
         for icon in ("promise-authentic", "promise-returns"):
