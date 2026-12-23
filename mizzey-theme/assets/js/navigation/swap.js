@@ -441,9 +441,6 @@ async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
 	await styles( doc );
-	// A quiet refresh waits for a part at work (config.hold): replaced now, its press would seem lost. A newer change, or
-	// the time limit (router.js), ends the wait.
-	while ( quiet && config.hold && current() && old.querySelector( config.hold ) ) { await new Promise( ( resolve ) => setTimeout( resolve, 50 ) ); }
 	// A quiet refresh is dropped too once the page changed its own address meanwhile (an option chosen or cleared).
 	if ( ! current() || ( quiet && ( url.search !== location.search || chosen || router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
 	// A quiet refresh keeps the shopper where they have scrolled to by now (read first: the emptied islands shorten the page).
@@ -627,6 +624,18 @@ async function transition( update, signal, both, doc ) {
 
 /** Put a fetched page on screen, with its motion and, unless quiet (a refresh where it is), the focus moved. */
 export async function show( doc, url, scroll, quiet, { feedback = null, current = () => true, commit = () => {}, refresh = false, signal } = {} ) {
+	// A quiet refresh waits for a part at work (config.hold): replaced now, its press would seem lost. What was fetched
+	// before that press was answered is old by then (the header's count), so it is asked for again. A newer change, or the
+	// time limit (router.js), ends the wait.
+	for ( let held = false; refresh && config.hold && ! doc.refused && current(); ) {
+		if ( mainOf( document ).querySelector( config.hold ) ) {
+			held = true;
+			await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
+		} else if ( held ) {
+			held = false;
+			( { doc } = parse( await load( url.href, signal ), url.href ) );
+		} else { break; }
+	}
 	if ( refresh && doc.refused ) { return null; }
 	let fresh = null;
 	const update = async ( arrive ) => ( fresh = await swap( doc, url, scroll, current, commit, refresh, arrive ) );
