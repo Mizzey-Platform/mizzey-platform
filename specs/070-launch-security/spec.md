@@ -269,7 +269,7 @@ header; a normal browsing session never reaches it.
 **Alerts**
 
 - **FR-014**: A daily summary to the roles Mizzey names (no developer role after handover): lockouts by address and
-  account, refusals by each limit, Turnstile failures, and any limit reached more than 20 times in an hour. A burst
+  account, refusals by each limit, Turnstile failures, and for each limit the most it refused within one hour. A burst
   (100 refusals in 10 minutes on one limit) sends at once. A day with lockouts only is reported. The fixed numbers and the
   meaning of each figure are in the decided limits of slice 6, under Assumptions.
 
@@ -414,7 +414,7 @@ once, on the shared service: slice 4 moved 069's lookup limit onto it, so a look
   - The link to the Limits screen goes only to people who can open it (`manage_options`); the others get the same figures
     without it. A notification goes only to people who can see CoreX's notifications; the others are told by email.
   - Fixed numbers, in the code and not on the Limits screen: a burst is 100 refusals in 10 minutes on one limit, told once
-    an hour for each limit at most; a limit is marked above 20 refusals within an hour; the summary goes at 08:00; a try
+    an hour for each limit at most; the Limits screen (not the email) marks a limit above 20 refusals within an hour; the summary goes at 08:00; a try
     again comes after 30 minutes, three times at most.
   - Not in the summary yet: the older counters that keep no refusal record (password recovery, email codes and sign-up).
     Their refusals are still made; only the figures are missing.

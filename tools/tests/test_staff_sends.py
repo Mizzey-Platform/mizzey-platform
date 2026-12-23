@@ -21,6 +21,9 @@ final class Welcome { public const ID = 'mizzey_signup_welcome'; public static f
     $was = $GLOBALS['mz_lang']; $GLOBALS['mz_lang'] = $l; try { return $do(); } finally { $GLOBALS['mz_lang'] = $was; }
 } }
 }
+namespace MizzeySite\Accounts {
+final class VerificationOnRegistration { public static function verified(int $id): bool { return in_array($id, $GLOBALS['confirmed'], true); } }
+}
 namespace {
 $GLOBALS['mz_lang'] = 'en';
 $GLOBALS['mz_filters'] = $GLOBALS['mail'] = $GLOBALS['log'] = $GLOBALS['options'] = $GLOBALS['removed'] = [];
@@ -36,6 +39,8 @@ function apply_filters($h, $v = null, ...$more) {
 function do_action($h, ...$more) { apply_filters($h, ...$more); }
 function get_option($k, $d = false) { return $GLOBALS['options'][$k] ?? $d; }
 function get_transient($k) { return false; }
+function wp_roles() { return (object) ['roles' => ['administrator' => ['capabilities' => ['manage_options' => true]], 'agency' => ['capabilities' => ['manage_options' => true]]]]; }
+function translate_user_role($name) { return $name; }
 function __return_true() { return true; } function __return_false() { return false; } function __return_empty_array() { return []; }
 function determine_locale() { return $GLOBALS['mz_lang'] === 'ar' ? 'ar' : 'en_US'; }
 function admin_url($p = '') { return 'https://store.test/wp-admin/' . $p; }
@@ -45,11 +50,14 @@ class WP_Error { public function __construct(public string $code = '', public st
 $GLOBALS['accounts'] = [
     new WP_User(1, 'owner@store.test', 'administrator', 'en_US'), new WP_User(2, 'orders@store.test', 'shop_manager', 'ar'),
     new WP_User(3, 'help@store.test', 'agency', 'ar'), new WP_User(4, 'shopper@mail.test', 'customer', 'ar', 'shopper'),
-    new WP_User(5, 'plain@store.test', 'editor'),
+    new WP_User(5, 'plain@store.test', 'editor'), new WP_User(6, 'claimed@store.test', 'customer', 'ar', 'stranger'),
+    new WP_User(7, 'erp@store.test', 'mizzey_stock_feed', 'ar'),
 ];
+$GLOBALS['confirmed'] = [4]; // Whose owner entered the code sent to the address. The stranger who claimed the shop's never did.
+function get_users($args) { return array_values(array_filter($GLOBALS['accounts'], static fn ($a) => in_array($a->role, $args['role__in'], true))); }
 function get_user_by($field, $value) { foreach ($GLOBALS['accounts'] as $a) { if (strcasecmp($a->user_email, (string) $value) === 0) { return $a; } } return false; }
 function user_can($user, $ability) {
-    return in_array($ability, ['administrator' => ['edit_posts', 'manage_options', 'manage_woocommerce'], 'shop_manager' => ['manage_woocommerce', 'edit_posts'], 'agency' => ['manage_options'], 'editor' => ['edit_posts'], 'customer' => []][$user->role], true);
+    return in_array($ability, ['administrator' => ['edit_posts', 'manage_options', 'manage_woocommerce'], 'shop_manager' => ['manage_woocommerce', 'edit_posts'], 'agency' => ['manage_options'], 'editor' => ['edit_posts'], 'customer' => [], 'mizzey_stock_feed' => ['read', 'mizzey_feed_stock']][$user->role], true);
 }
 function wc_get_logger() { return new class { public function error($m, $c = []) { $GLOBALS['log'][] = $m; } }; }
 function wp_mail($to, $subject, $message, $headers = '', $attachments = []) {
@@ -75,8 +83,8 @@ class WC_Product {
 class WC_Order { public function get_order_number() { return 'MZ-10482'; } }
 function wc_get_product($id) { return $GLOBALS['products'][(int) $id] ?? false; }
 function wc_get_order($id) { return (int) $id === 10482 ? new WC_Order() : false; }
-class WP_Comment { public $comment_ID = 9; public $comment_post_ID = 42; public $comment_author = 'Mariam'; public $comment_content = "Good.\nArrived in two days."; }
-function get_comment($id) { return $id === 9 ? new WP_Comment() : null; }
+class WP_Comment { public $comment_type = 'review'; public $comment_ID = 9; public $comment_post_ID = 42; public $comment_author = 'Mariam'; public $comment_content = "Good.\nArrived in two days."; }
+function get_comment($id) { if ((int) $id !== 9) { return null; } $c = new WP_Comment(); $c->comment_type = $GLOBALS['comment_type'] ?? 'review'; return $c; }
 function get_post_type($id) { return $GLOBALS['post_type'] ?? 'product'; }
 function get_the_title($id) { return 'Lamp'; } function get_comment_meta($id, $k, $one) { return '4'; } function get_comments($a) { return 3; }
 function wp_user_request_action_description($name) { return $name === 'export_personal_data' ? 'Export Personal Data' : 'Erase Personal Data'; }
@@ -137,6 +145,48 @@ class Recipients(unittest.TestCase):
         self.assertEqual(1, len(run["log"]))
         self.assertNotIn("@", run["log"][0])
 
+    def test_h1_an_account_a_stranger_made_for_an_address_silences_nothing(self) -> None:
+        """An account whose owner never confirmed the address is no account: the notice goes, in the store's language."""
+        run = php("$back = \\MizzeySite\\Emails\\StaffMail::send('claimed@store.test, shopper@mail.test, orders@store.test', 'test', $test, '', 'Cc: claimed@store.test, shopper@mail.test');")
+        self.assertEqual([("claimed@store.test", False), ("orders@store.test", True)], [(m["to"], arabic(m)) for m in run["mail"]])
+        self.assertIn("Cc: claimed@store.test\n", run["mail"][0]["headers"])
+        self.assertNotIn("shopper", json.dumps(run["mail"]))
+        self.assertEqual(1, len(run["log"]))
+        run = php("$GLOBALS['options']['WPLANG'] = 'ar'; $GLOBALS['accounts'][5]->locale = 'en_US'; \\MizzeySite\\Emails\\StaffMail::send('claimed@store.test', 'test', $test);")
+        self.assertEqual([True], [arabic(m) for m in run["mail"]], "the stranger's language is not read either")
+
+    def test_h1_the_record_names_the_notice(self) -> None:
+        log = php("\\MizzeySite\\Emails\\StaffMail::send('shopper@mail.test', 'low-stock', static fn (): array => $low('Lamp'));")["log"]
+        self.assertEqual(1, len(log))
+        self.assertIn("low-stock", log[0])
+        self.assertNotIn("@", log[0])
+
+    def test_h1_the_addresses_no_order_may_claim(self) -> None:
+        run = php("$GLOBALS['options'] = ['admin_email' => 'Site@Store.test', 'woocommerce_stock_email_recipient' => 'stock@store.test; Shelf <shelf@store.test>', 'woocommerce_new_order_settings' => ['recipient' => 'a@store.test, b@store.test', 'cc' => 'c@store.test', 'bcc' => 'd@store.test'],"
+                  " 'woocommerce_cancelled_order_settings' => ['recipient' => 'e@store.test'], 'woocommerce_failed_order_settings' => ['recipient' => 'f@store.test'], \\MizzeySite\\Stock\\Erp\\ErpAlert::TO_OPTION => 'erpteam@store.test', \\MizzeySite\\Security\\SecurityAlerts::OPTION => ['agency']];"
+                  " $n = '\\MizzeySite\\Emails\\NoticeAddresses'; $all = $n::all(); sort($all); $back = [$all, $n::has(' SITE@store.TEST '), $n::has('shopper@mail.test'), $n::has('')];")
+        self.assertEqual([sorted(f"{who}@store.test" for who in ("site", "stock", "shelf", "a", "b", "c", "d", "e", "f", "erpteam", "help")), True, False, False], run["back"])
+
+    def test_h1_no_account_is_made_from_an_order_for_a_notice_address(self) -> None:
+        """The offer on the order received page and the checkout ask no code: the existing refusal answers them."""
+        run = php("""$GLOBALS['options']['admin_email'] = 'Site@store.test';
+            function sanitize_email($v) { return $v; } function wp_unslash($v) { return $v; } function current_user_can($v) { return false; }
+            eval('namespace MizzeySite\\\\Security; final class SignupCheck { public const FIELD_TOKEN = "t"; public const FIELD_TRAP = "p"; public const ROUTES = ["account"];'
+                . ' public static function verify(...$a) { return true; } public static function message() { return "refused"; } }');
+            class Errors extends WP_Error { public array $codes = []; public function add($code, $message) { $this->codes[] = $code; } public function has_errors() { return $this->codes !== []; } }
+            $routes = '\\MizzeySite\\Security\\SignupRoutes';
+            $frames = new ReflectionProperty($routes, 'frames');
+            $ask = static fn (string $email): bool => ! $routes::guard(new Errors(), '', $email)->has_errors();
+            $offer = static function (string $email) use ($routes, $ask): bool { $_POST['email'] = $email; return $routes::insideOrderReceived(static fn () => $ask($email)); };
+            $checkout = static function (string $email, ?array $token) use ($frames, $ask): bool {
+                $frames->setValue(null, [['request' => null, 'permit' => $email, 'token' => $token]]); $made = $ask($email); $frames->setValue(null, []); return $made; };
+            $code = static function (string $email) use ($routes, $ask): bool { $routes::grant('account', $email); return $ask($email); };
+            foreach (['site@store.test', 'buyer@mail.test'] as $email) { $back[] = [$offer($email), $checkout($email, ['nonce' => 'n']), $checkout($email, null), $code($email)]; }""")
+        self.assertEqual([[False, False, True, True], [True, True, True, True]], run["back"], "the offer, the checkout, a checked identity, a confirmed code")
+
+    def test_l2_the_erps_own_account_may_get_one(self) -> None:
+        self.assertEqual([("erp@store.test", True)], [(m["to"], arabic(m)) for m in php("\\MizzeySite\\Emails\\StaffMail::send('erp@store.test', 'test', $test);")["mail"]])
+
     def test_a_person_in_copy_gets_it_once(self) -> None:
         mail = php("\\MizzeySite\\Emails\\StaffMail::send('owner@store.test, orders@store.test', 'test', $test, '', ['Cc: desk@store.test']);")["mail"]
         self.assertEqual([True, False], ["Cc: desk@store.test" in m["headers"] for m in mail])
@@ -191,6 +241,21 @@ class OutsideWords(unittest.TestCase):
         body = shown(self.notice()["html"], language_runs=False)
         self.assertNotIn("www.bad.test", body)
         self.assertNotIn("me@bad.test", body)
+
+    def test_l5_an_item_code_is_copied_as_it_is(self) -> None:
+        """No unseen mark in a code: it is copied into a search. A name keeps its marks."""
+        rows = "['name' => 'Lamp.shop', 'sku' => 'MZ.AB-42', 'store' => 2, 'erp' => '3', 'waiting' => 0], ['name' => '', 'sku' => 'MZ.CD-43', 'store' => 2, 'erp' => '3', 'waiting' => 0]"
+        run = php("$to = ['owner@store.test', 'orders@store.test']; \\MizzeySite\\Emails\\StaffMail::send($to, 'low-stock', static fn (): array => ['sku' => 'MZ.AB-42'] + $low('Lamp.shop'));"
+                  f" \\MizzeySite\\Emails\\StaffMail::send($to, 'erp-differences', static fn (): array => ['count' => 2, 'compared' => 9, 'rows' => [{rows}], 'not_in_erp' => 0, 'not_in_store' => 0, 'url' => 'https://store.test/wp-admin/']);")
+        self.assertEqual(4, len(run["mail"]))
+        for mail in run["mail"]:
+            for part in ("html", "plain"):
+                with self.subTest(subject=mail["subject"], part=part):
+                    self.assertIn("MZ.AB-42", mail[part])
+                    self.assertIn("Lamp.\u200cshop", mail[part])
+        for mail in run["mail"][2:]:
+            self.assertIn("MZ.CD-43", mail["html"])
+            self.assertIn("- MZ.CD-43\n", mail["plain"])
 
     def test_a_sign_that_opens_no_tag_stays(self) -> None:
         mail = self.notice()
@@ -277,6 +342,9 @@ class Senders(unittest.TestCase):
         self.assertIn("user-edit.php?user_id=8", run[1]["message"])
         self.assertNotRegex(run[1]["subject"].replace("%%", ""), "%")
         self.assertIs(False, php("$GLOBALS['options']['admin_email'] = 'shopper@mail.test'; " + work)["back"][0])
+        claimed = php("$GLOBALS['options']['admin_email'] = 'claimed@store.test'; " + work)["back"]
+        self.assertIs(True, claimed[0], "a stranger's unconfirmed account does not stop it")
+        self.assertNotRegex(claimed[1]["subject"], "[\u0600-\u06ff]")
 
     def test_a_data_request_is_told_to_staff_only(self) -> None:
         ask = "$data = ['request' => (object) ['ID' => 3, 'action_name' => 'export_personal_data'], 'user_email' => 'mariam@mail.test', 'admin_email' => '%s', 'manage_url' => 'https://store.test/wp-admin/export-personal-data.php']; $back = [apply_filters('user_request_confirmed_email_to', '%s', $data['request']), apply_filters('user_request_confirmed_email_subject', 'S', 'Store', $data), apply_filters('user_request_confirmed_email_content', 'C', $data), apply_filters('user_request_confirmed_email_headers', '', 'S', 'C', 3, $data)];"
@@ -287,6 +355,7 @@ class Senders(unittest.TestCase):
         self.assertIn("export-personal-data.php", content)
         self.assertEqual(["Content-Type: text/html; charset=UTF-8"], headers)
         self.assertEqual("", php(ask.replace("%s", "shopper@mail.test"))["back"][0])
+        self.assertEqual("claimed@store.test", php(ask.replace("%s", "claimed@store.test"))["back"][0])
 
     def test_s6_11_a_mailer_that_throws_never_reaches_the_shop(self) -> None:
         run = php("$GLOBALS['mailer'] = static function (array $to): bool { throw new \\RuntimeException('down'); }; " + self.GATEWAY + self.SEND + " $back = [$back, apply_filters('woocommerce_should_send_low_stock_notification', true, 42), apply_filters('comment_moderation_recipients', ['owner@store.test'], 9)];")
@@ -301,6 +370,13 @@ class HeldOff(unittest.TestCase):
     def test_a6_10_a_changed_password_and_a_published_comment_tell_no_one(self) -> None:
         run = php("\\MizzeySite\\Emails\\HeldOffEmails::register(); $back = [apply_filters('woocommerce_disable_password_change_notification', false), apply_filters('wp_password_change_notification_email', ['to' => 'owner@store.test', 'subject' => 'S']), apply_filters('notify_post_author', true, 9), apply_filters('comment_notification_recipients', ['owner@store.test'], 9), $GLOBALS['removed']];")
         self.assertEqual([True, {"to": "", "subject": "S"}, False, [], ["after_password_reset"]], run["back"])
+
+    def test_m2_a_note_and_a_comment_on_a_post_keep_wordpresss_email(self) -> None:
+        for post, kind, kept in (("product", "review", False), ("product", "comment", False), ("product", "note", True), ("post", "comment", True), ("page", "note", True)):
+            with self.subTest(post=post, kind=kind):
+                run = php(f"\\MizzeySite\\Emails\\HeldOffEmails::register(); $GLOBALS['post_type'] = '{post}'; $GLOBALS['comment_type'] = '{kind}';"
+                          " $back = [apply_filters('notify_post_author', true, '9'), apply_filters('comment_notification_recipients', ['owner@store.test'], '9'), apply_filters('notify_post_author', false, 9)];")
+                self.assertEqual([kept, ["owner@store.test"] if kept else [], False], run["back"])
 
 
 if __name__ == "__main__":

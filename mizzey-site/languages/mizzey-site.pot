@@ -9101,12 +9101,22 @@ msgstr ""
 
 #: mizzey-site/src/Emails/StaffWords.php
 msgctxt "staff email"
+msgid "%1$s, %2$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
 msgid "Order %1$s, %2$s"
 msgstr ""
 
 #: mizzey-site/src/Emails/StaffWords.php
 msgctxt "staff email"
 msgid "%1$s ordered %2$s. Payment: %3$s."
+msgstr ""
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s ordered %2$s."
 msgstr ""
 
 #: mizzey-site/src/Emails/StaffWords.php

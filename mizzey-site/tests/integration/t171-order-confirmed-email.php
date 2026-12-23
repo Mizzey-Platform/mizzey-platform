@@ -54,7 +54,8 @@ run(
 			$made[] = $order;
 			return $order;
 		};
-		$ours = static fn ( array $mail ): bool => str_contains( (string) ( $mail['message'] ?? '' ), 'class="mz-card"' );
+		// The staff's own email of a new order is on the same frame: only the customer's count here.
+		$ours = static fn ( array $mail ): bool => str_contains( (string) ( $mail['message'] ?? '' ), 'class="mz-card"' ) && ! str_contains( (string) $mail['message'], 'class="mz-sfoot' );
 
 		$customer = static fn ( array $mail ): bool => str_contains( implode( ',', (array) ( $mail['to'] ?? '' ) ), 't171@example.test' );
 

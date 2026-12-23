@@ -9268,6 +9268,11 @@ msgstr "%1$s، %2$s، %3$s."
 
 #: mizzey-site/src/Emails/StaffWords.php
 msgctxt "staff email"
+msgid "%1$s, %2$s."
+msgstr "%1$s، %2$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
 msgid "Order %1$s, %2$s"
 msgstr "الطلب %1$s بقيمة %2$s"
 
@@ -9275,6 +9280,11 @@ msgstr "الطلب %1$s بقيمة %2$s"
 msgctxt "staff email"
 msgid "%1$s ordered %2$s. Payment: %3$s."
 msgstr "طلب جديد من %1$s: %2$s. طريقة الدفع: %3$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s ordered %2$s."
+msgstr "طلب جديد من %1$s: %2$s."
 
 #: mizzey-site/src/Emails/StaffWords.php
 msgctxt "staff email"

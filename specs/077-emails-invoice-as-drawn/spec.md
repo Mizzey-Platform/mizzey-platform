@@ -499,7 +499,9 @@ and subjects that differ from the brief on C4, C5 and C7 to C11.
 - **S6-11, failures.** A send that fails or throws never stops what caused it: placing an order, a payment
   callback, a status change, adding a note, a stock write, the nightly comparison, a sign-up. The failure is
   recorded as 045 records it, masked. Staff emails are never sent to a shopper's address, and a shopper's email
-  never carries an admin link.
+  never carries an admin link. An account counts as a shopper's only once its owner confirmed the address: until then
+  the address is treated as one without an account, so an account made by somebody else silences no notice. No account
+  is made from an order for the site's own address or one on a notice list.
 
 **Subjects and previews (customer).**
 

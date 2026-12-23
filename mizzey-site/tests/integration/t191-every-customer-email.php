@@ -116,6 +116,9 @@ run(
 		$person = array( 'ID' => 0, 'user_email' => 't191@example.test', 'user_login' => 't191' );
 		foreach ( $rows as $row ) {
 			foreach ( isset( $row['sender'][0] ) ? $row['sender'] : array( $row['sender'] ) as $sender ) {
+				if ( 'admin_report_export_download' === ( $sender['wc_email'] ?? '' ) ) {
+					continue; // WooCommerce makes it only when a report is ready and never lists it, so it has no switch (t192 sends it).
+				}
 				if ( isset( $sender['wc_email'] ) ) {
 					$id           = $sender['wc_email'];
 					$named[ $id ] = true;
@@ -280,14 +283,20 @@ run(
 				array( 'C1', 'Order confirmed', $cash, static fn () => $cash->update_status( 'processing' ) ),
 				array( 'C12', 'Note', $cash, static fn () => $cash->add_order_note( 'We updated your delivery address.', 1 ) ),
 				array( 'C13', 'Order details', $cash, static fn () => WC()->mailer()->customer_invoice( wc_get_order( $cash->get_id() ) ) ),
-				array( 'C6', 'Delivered', $cash, static fn () => $cash->update_status( 'completed' ) ),
 				array( 'C2', 'Order received', $held, static fn () => $held->update_status( 'on-hold' ) ),
 				array( 'C3', 'Payment failed', $lost, static fn () => $lost->update_status( 'failed' ) ),
 				array( 'C1', 'Order confirmed', $paid, static fn () => $paid->payment_complete( 't191-staff' ) ),
+				// The steps before Delivered, which a cash order reaches only once its money is recorded. Neither is in the list of subjects here.
+				array( '', 'Preparing', $paid, static fn () => $paid->update_status( 'preparing' ) ),
+				array( '', 'Shipped', $paid, static fn () => $paid->update_status( 'shipped' ) ),
+				array( 'C6', 'Delivered', $paid, static fn () => $paid->update_status( 'completed' ) ),
 				array( 'C8', 'Refund, whole order', $paid, static fn () => wc_create_refund( array( 'order_id' => $paid->get_id(), 'amount' => (string) $paid->get_total(), 'reason' => 't191' ) ) ),
 			);
 			foreach ( $moves as list( $id, $case, $order, $move ) ) {
 				$sent = $sent_for( $move );
+				if ( '' === $id ) {
+					continue;
+				}
 				$want = $words( $id, $case, 'en', (string) $order->get_order_number() )[0];
 				$check( 1 === count( $sent ) && $want === $subject( $sent ) && str_contains( $html( $sent ), 'dir="ltr"' ), "A6-6 Arabic staff, English order: {$case} keeps its subject (" . $subject( $sent ) . ')' );
 			}

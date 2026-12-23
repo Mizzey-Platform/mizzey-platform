@@ -10,6 +10,7 @@ namespace MizzeySite\Security;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Emails\NoticeAddresses;
 use Throwable;
 use WP_Error;
 use WP_REST_Request;
@@ -264,7 +265,9 @@ final class SignupRoutes
 
         if (self::$frames !== []) {
             $top = array_key_last(self::$frames);
-            if ($email !== '' && self::$frames[$top]['permit'] === $email) {
+            // The checkout's token (never Google's checked identity) says nothing about whose address it is.
+            $claimed = isset(self::$frames[$top]['token']) && NoticeAddresses::has($email);
+            if ($email !== '' && self::$frames[$top]['permit'] === $email && ! $claimed) {
                 // The token is spent only once every other check has passed (spendAtCreation, last on this filter).
                 self::$spendNext              = self::$frames[$top]['token'] ?? null;
                 self::$frames[$top]['permit'] = null;
@@ -274,7 +277,7 @@ final class SignupRoutes
             }
         } elseif (self::$offerDepth > 0) {
             $posted = self::normalise(sanitize_email((string) self::posted('email')));
-            if ($email !== '' && $posted === $email
+            if ($email !== '' && $posted === $email && ! NoticeAddresses::has($email)
                 && SignupCheck::verify('order-received', self::posted(SignupCheck::FIELD_TOKEN), self::posted(SignupCheck::FIELD_TRAP))) {
                 return $errors;
             }
