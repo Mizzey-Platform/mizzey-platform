@@ -594,7 +594,7 @@ async function taps( { pw, launch }, sites ) {
 	const HEAD = `<script>${ early }</script><script>window.acted=0;document.documentElement.dataset.mizzeyReady='';let first=0;addEventListener('click',(event)=>{first||=event.timeStamp;},true);addEventListener('pointerdown',(event)=>{window.gap=first&&event.timeStamp-first;},true);</script>`;
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
 		const other = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
-		let slow = 0, late = 0;
+		let slow = 0, late = 0, full = 0;
 		const cases = [
 			...[ 'button', 'a', 'early' ].flatMap( ( what ) => [ 80, 150, 250, 900 ].map( ( gap ) => ( { what, gap } ) ) ),
 			...[ 80, 150, 250, 900 ].map( ( gap ) => ( { what: 'early', gap, reducedMotion: 'reduce' } ) ),
@@ -628,7 +628,8 @@ async function taps( { pw, launch }, sites ) {
 				// A finger down on the new page that gives no click, then Enter on its button.
 				const down = page.evaluate( () => new Promise( ( done ) => { const look = () => { const at = document.querySelector( 'button[data-wp-on--click="x"]' ); if ( ! at ) return requestAnimationFrame( look ); at.dispatchEvent( new PointerEvent( 'pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true, clientX: 195, clientY: 340 } ) ); setTimeout( () => { at.focus(); done(); }, 50 ); }; look(); } ) );
 				await tap();
-				await down;
+				// Ended by a full load of the page, which is counted below.
+				await down.catch( () => {} );
 				await page.keyboard.press( 'Enter' );
 			} else {
 				await tap();
@@ -643,12 +644,12 @@ async function taps( { pw, launch }, sites ) {
 			// A busy machine sent the second tap too late to be a double tap: that pair again, a few times, each a little sooner.
 			const [ real, carried ] = await page.evaluate( () => [ window.gap, !! document.querySelector( '.mizzey-buy__wish > .mizzey-touch-switch' ) ] );
 			assert.equal( carried, order.length > 0, 'the iPhone button carries its switch' );
-			// No first tap heard by this document (0): the change's request failed on that machine and the page loaded in full, so
-			// the second tap is the first one of a new page. That pair again too, by the same count.
-			const anew = 0 === real && 'key' !== what;
+			// No first tap heard by this document: the change's request failed on that machine and the page loaded in full, before
+			// the second tap (0) or after both (nothing). Neither says what a double tap does. That pair again too, by the same count.
+			const anew = ! real;
 			if ( ( gap < 300 && real >= 300 ) || anew ) {
 				assert.ok( ++slow < 10, `${ engine }: the test's double taps come in time, on a page changed in place (${ anew ? 'loaded in full' : real + ' ms' })` );
-				anew || late++;
+				anew ? full++ : late++;
 				await own.close();
 				continue;
 			}
@@ -659,7 +660,7 @@ async function taps( { pw, launch }, sites ) {
 			await own.close();
 		}
 		await other.close();
-		console.log( `ok - ${ engine }: a double tap presses nothing on the page it opened, a later tap, a key and another link do` );
+		console.log( `ok - ${ engine }: a double tap presses nothing on the page it opened, a later tap, a key and another link do (${ full } pairs met a full load and were made again)` );
 	}
 }
 
@@ -1076,6 +1077,101 @@ async function fallback( { pw, launch }, sites ) {
 	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
 	console.log( 'ok - a change that falls back to a full load keeps the look of the place it goes to until it lands, in both engines' );
 }
+/**
+ * FR-021 and FR-022: the place asked for last is the one that opens, also while a page is on its way in full, and a form
+ * or a save on its way is never cut. Pages load slowly here, the layer's own requests fast. Every press is made from
+ * inside the page: WebKit answers nothing from outside while a page loads.
+ */
+async function overtaken( { pw, launch }, sites ) {
+	const site = { ...sites.en, config: { ...sites.en.config, timeout: 700 } };
+	const wrong = [];
+	const at = ( name ) => ORIGIN + site.pages[ name ].path;
+	const EXTRA = `<p><a id="x-cart" href="/cart/">Cart</a> <a id="x-saved" href="/cart/#saved">Saved for later</a> <a id="x-out" href="${ at( 'dashboard' ) }customer-logout/?_wpnonce=1">Sign out</a> <button type="button" id="x-save">Save</button></p>
+<form id="x-form" method="post" action="/sent/"><input name="a" value="1"></form>
+<script>document.querySelector( '#x-save' ).addEventListener( 'click', () => fetch( '/save/', { method: 'POST', body: 'a=1' } ).then( ( got ) => got.text() ).then( ( text ) => { sessionStorage.save = text; }, () => { sessionStorage.save = 'cut'; } ) );</script>`;
+	const cases = [
+		// [ what, the presses and when each comes, the page it ends on, whether that page is this one changed in place ]
+		...[ 'cart', 'saved' ].flatMap( ( name ) => [ 100, 500 ].map( ( ms ) => [ `${ name }, then Addresses after ${ ms } ms`, [ [ 0, '#x-' + name ], [ ms, 'edit-address' ] ], 'edit-address', true ] ) ),
+		[ 'cart, then the page shown', [ [ 0, '#x-cart' ], [ 500, 'orders' ] ], 'orders', true ],
+		[ 'cart, then Back', [ [ 0, '#x-cart' ], [ 500, 'back' ] ], 'dashboard', true ],
+		[ 'cart, Addresses, then the cart again', [ [ 0, '#x-cart' ], [ 200, 'edit-address' ], [ 250, '#x-cart' ] ], '/cart/', false ],
+		[ 'a fallback, then the page shown', [ [ 0, 'edit-account' ], [ 500, 'orders' ] ], 'orders', true ],
+		[ 'a fallback, then Back', [ [ 0, 'edit-account' ], [ 500, 'back' ] ], 'dashboard', true ],
+		[ 'sign out, then Addresses', [ [ 0, '#x-out' ], [ 500, 'edit-address' ] ], 'edit-address', false, 'signed out' ],
+		[ 'a form sent, then Addresses', [ [ 0, '#x-form' ], [ 300, 'edit-address' ] ], '/sent/', false ],
+		[ 'cart, a form sent, then Addresses', [ [ 0, '#x-cart' ], [ 200, '#x-form' ], [ 500, 'edit-address' ] ], '/sent/', false ],
+		[ 'a save, then Addresses', [ [ 0, '#x-save' ], [ 300, 'edit-address' ] ], 'edit-address', true, 'saved' ],
+		// What the browser itself does to a save when a link is pressed after it: WebKit cuts every request of a page the
+		// moment another page is asked for. The cases with a full load after a save are held to the same, no worse.
+		[ 'a save, then the cart', [ [ 0, '#x-save' ], [ 100, '#x-cart' ] ], '/cart/', false, 'saved' ],
+		[ 'a save, the cart, then Addresses', [ [ 0, '#x-save' ], [ 100, '#x-cart' ], [ 300, 'edit-address' ] ], 'edit-address', false, 'saved' ],
+		[ 'a save, the cart, then the page shown', [ [ 0, '#x-save' ], [ 100, '#x-cart' ], [ 300, 'orders' ] ], 'orders', false, 'saved' ],
+		[ 'a save, a fallback, then Addresses', [ [ 0, '#x-save' ], [ 100, 'edit-account' ], [ 500, 'edit-address' ] ], 'edit-address', false, 'saved' ],
+		[ 'a request that takes too long', [ [ 0, 'edit-account' ] ], 'edit-account', false, 'timeout' ],
+	];
+	const part = ( process.argv.find( ( one ) => one.startsWith( '--case=' ) ) || '' ).slice( 7 );
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const [ what, steps, end, inPlace, more ] of cases.filter( ( [ name ] ) => name.includes( part ) ) ) {
+			const context = await browser.newContext( { viewport: { width: 390, height: 900 } } );
+			const label = `${ engine }: ${ what }`;
+			let away = false, signedIn = true, posts = 0;
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+				const whole = 'document' === route.request().resourceType();
+				if ( 'POST' === route.request().method() ) posts++;
+				// Signed out on the server the moment it is asked, long before its answer.
+				if ( pathname.includes( 'customer-logout' ) ) signedIn = false;
+				if ( '/save/' === pathname ) { await new Promise( ( done ) => setTimeout( done, 900 ) ); return route.fulfill( { contentType: 'text/plain', body: 'saved' } ).catch( () => {} ); }
+				if ( away && ! whole && 'edit-account' === name ) return 'timeout' === more ? null : route.abort();
+				away && await new Promise( ( done ) => setTimeout( done, whole ? ( 'timeout' === more ? 500 : 1300 ) : 150 ) );
+				return name ? html_( route, document_( site, 'en', name, signedIn ).replace( '<footer>', EXTRA + '<footer>' ) ) : html_( route, `<!doctype html><title>${ pathname }</title>` );
+			} );
+			const tab = await context.newPage();
+			await tab.goto( at( 'dashboard' ) );
+			const rest = () => tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState ).then( () => tab.waitForTimeout( 400 ) );
+			await rest();
+			await tab.evaluate( ( query ) => document.querySelector( query ).click(), `${ PILLS } a[href="${ at( 'orders' ) }"]` );
+			await tab.waitForFunction( () => 'orders' === document.title );
+			await rest();
+			const booted = await tab.evaluate( () => window.booted );
+			away = true;
+			await tab.evaluate( ( [ all, late ] ) => {
+				all.forEach( ( [ ms, query ] ) => setTimeout( () => {
+					if ( 'back' === query ) return history.back();
+					const el = document.querySelector( query );
+					el.requestSubmit ? el.requestSubmit() : el.click();
+				}, ms ) );
+				if ( ! late ) return;
+				// From the moment the wait shows until this page is left, every part of it stays.
+				let shown = false, over = false;
+				addEventListener( 'pagehide', () => { over = true; }, true );
+				setInterval( () => {
+					const now = [ document.documentElement.matches( '.mizzey-nav:not(.mizzey-nav-done)' ), !! document.querySelector( '[aria-busy="true"]' ), !! document.querySelector( '[class*="mizzey-nav-skeleton"]' ) ];
+					shown ||= now.every( Boolean );
+					if ( shown && ! over ) sessionStorage.wait = JSON.stringify( { samples: 1 + ( JSON.parse( sessionStorage.wait || '{}' ).samples || 0 ), missing: sessionStorage.wait && JSON.parse( sessionStorage.wait ).missing || ( now.every( Boolean ) ? '' : `line ${ now[ 0 ] }, busy ${ now[ 1 ] }, placeholder ${ now[ 2 ] }` ) } );
+				}, 20 );
+			}, [ steps.map( ( [ ms, query ] ) => [ ms, site.pages[ query ] ? `${ PILLS } a[href="${ at( query ) }"]` : query ] ), 'timeout' === more ] );
+			await tab.waitForTimeout( 3600 );
+			const got = await tab.evaluate( () => ( { path: location.pathname, booted: window.booted, signedOut: !! document.querySelector( '#sign-in-card' ), save: sessionStorage.save, wait: JSON.parse( sessionStorage.wait || 'null' ), busy: document.querySelectorAll( '.is-pressed, .is-chosen, .is-left, [aria-busy="true"]' ).length, line: document.documentElement.classList.contains( 'mizzey-nav' ), state: document.documentElement.dataset.navigationState } ) );
+			const want = site.pages[ end ]?.path || end;
+			const say = ( text ) => wrong.push( `${ label }: ${ text }` );
+			if ( got.path !== want ) say( `ends on ${ got.path }, not ${ want }` );
+			else if ( ( got.booted === booted ) !== inPlace ) say( inPlace ? 'loaded in full' : 'changed in place' );
+			if ( site.pages[ end ] && ( got.busy || got.line || 'ready' !== got.state ) ) say( `not at rest: ${ JSON.stringify( got ) }` );
+			if ( ( 'signed out' === more ) !== got.signedOut ) say( `signed out: ${ got.signedOut }` );
+			const cut = 'webkit' === engine && steps.length > 1 && 'a save, then Addresses' !== what;
+			if ( 'saved' === more && ( cut ? 'cut' : 'saved' ) !== got.save ) say( `the save is ${ got.save }` );
+			if ( 'saved' === more && 1 !== posts ) say( `the save was sent ${ posts } times` );
+			if ( what.includes( 'form' ) && 1 !== posts ) say( `the form was sent ${ posts } times` );
+			if ( 'timeout' === more && ( ! ( got.wait?.samples > 10 ) || got.wait.missing ) ) say( `the wait: ${ JSON.stringify( got.wait ) }` );
+			await context.close();
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
+	console.log( 'ok - the place asked for last opens, also over a page on its way in full, and the layer never cuts a form or a save, in both engines' );
+}
 /** How far from its placeholder a page may land, where the cards and links that stay are in the way (FR-026, Known limits). */
 const LANDS = {
 	'dashboard orders': { 390: 19, 1440: 35 },
@@ -1238,8 +1334,8 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, leaving, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, leaving, boards, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );

@@ -75,7 +75,7 @@ Sent on `document`, each with a `detail`:
 | `navigation:fading` | the page left starts to fade out, where the change is drawn on the region (`config.transition`) and no skeleton stands | `{ url }` (the page leaving) |
 | `navigation:swapped` | the new region is in, the persistent parts marked, before its scripts run | `{ root, url }` |
 | `navigation:ready` | the page is on screen, its scripts mounted; also once on a full load | `{ root, url, title }` |
-| `navigation:failed` | a change could not be made in place. `full`: its address loads in full next, and until it is here the state stays `loading` with the look of the change; `router.cancel()`, a newer change or `timeout` ms end it | `{ url, reason, full }` |
+| `navigation:failed` | a change could not be made in place. `full`: its address loads in full next, and until it is here the state stays `loading` with the look of the change; `router.cancel()`, a newer change (it stops that load through `router.halt`, below) or `timeout` ms end it | `{ url, reason, full }` |
 | `navigation:waiting` | an action's answer (`feedback`) is not back `wait` ms after its request started: the page draws its own skeletons | `{ url }` |
 
 ## go
@@ -270,6 +270,12 @@ document or pushing another entry. It survives a reload and Back from outside th
 cache: the page stands there as soon as its scripts run, and its quiet refresh keeps the shopper where they have
 scrolled to by then. Superseding a change cancels its request, timeout, delay and loading timer, including when returning to the
 already shown page. Waiting for an unabortable prefetch is itself abortable.
+
+A page on its way in full is not a request of the layer, so the theme tells it (going.js) by two optional functions on
+`router`. `halt()` is called before a newer change, a move on the page shown and Back: it stops that load, or returns true
+where stopping could cut a save, and the newer page then loads in full. `sent()` is true while a form is on its way to its
+own page: a change that fails then loads nothing over it. `cancel()` never stops a load: it also runs just after a press
+that leaves. An entry of an earlier load of the page is never stopped either: the Interactivity runtime loads it.
 
 ## Page views and consent
 

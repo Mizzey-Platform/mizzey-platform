@@ -196,7 +196,16 @@ Every press MUST feel answered at once, whether the next page is put in place or
 - **FR-021 Return**: The look MUST return when the change is cancelled or given up, or the page is shown again from the
   browser's cache. Of two quick presses the last one wins. A change that fails and loads its address in full (FR-010)
   keeps the look, the title and the loading state of the place it goes to until that page is here. They go back only
-  when it will not come: Escape, a newer press (which also stops that load), or about 15 seconds.
+  when it will not come: Escape, a newer press, or about 15 seconds.
+  A newer move on the page (a press on a link that opens in place, on the page shown, or Back within this visit) MUST
+  stop a page still on its way in full, by its link or by a change that failed, so that page never lands over the newer
+  one. Two things are never stopped by it. A form on its way to its own page: its answer is the page that opens. And a
+  request the page may still be saving with: for 15 seconds after any press on a control that is not a link, any field
+  changed or any form sent, nothing is stopped, and the newer page loads in full and takes the first one's place.
+  Known limits: WebKit itself cuts a page's requests the moment another page is asked for in full, with this layer or
+  without it. In the first moments of a page, before going.js has loaded, no load is stopped. A press on Sign out may
+  have signed the shopper out before it is stopped: the next page's answer then says so and loads in full (FR-025), but
+  an answer the server drew before it finished signing out can still show until the next change.
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
   after 300 ms. No invented progress and no skeleton. Safari draws nothing more once the next page starts to load, so
   there the press is drawn first and the page asked for one frame later; Safari's own bar shows the loading. A link to a file (the invoice) leaves no page: neither.
@@ -251,7 +260,8 @@ Every press MUST feel answered at once, whether the next page is put in place or
   one account page to another the member card and the row of section links that are on the screen MUST stay, real and
   where they stand, until the page lands, and are never replaced by grey boxes or faded. Only the part that changes shows
   the placeholder. The filled link is the pressed one's, also when the press is on a tile, in the header's menu or on the
-  tab bar, where the tab bar's own look moves too. A placeholder of the card and the links is used only on the way in
+  tab bar, where the tab bar's own look moves too. A press on the row of section links or on a tile does not move the tab
+  bar until the landing. A placeholder of the card and the links is used only on the way in
   from a page that has none. This is the first step of the Overview morph: the motion between the two places comes
   later, with its own decision. On a slow line the
   placeholder waits for its own stylesheet: shown without it, it would push the real card down. The loading line and its
@@ -264,7 +274,8 @@ Every press MUST feel answered at once, whether the next page is put in place or
   page. From the Overview's link to one order, no section link is pressed, so Overview stays filled until the landing.
   Four moves are left for the later motion slice: the greeting's own, from a section to the Overview (64 px on a phone;
   372 px across and 66 px up at 1440); from one order to the Overview on a phone, the tiles (40 px); the "All orders"
-  way back, which stays above the card during that change; and the links with the card, up to 212 px at 1440.
+  way back, which stays above the card during that change; and the links with the card, up to 212 px at 1440. During
+  the short fade WebKit draws on a phone, from the Overview to one order, the title can show twice, up to 27 px apart.
 - **FR-025, leaving My Account in full**: a link from My Account that loads its page in full (the cart, the checkout, sign
   out) MUST keep the store's page transition and leave the console clean, for a shopper and for staff with the toolbar.
   The store's pages opt in to the transition first in the head, before any other style. From base.css the opt-in could

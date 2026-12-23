@@ -78,7 +78,8 @@ async function fixture( options = {} ) {
 	};
 	synthetic( 'in-place-navigation', { config, router, read: ( value ) => value } );
 	synthetic( '@wordpress/interactivity', { privateApis: () => api } );
-	synthetic( 'in-place-navigation/events', { emit() {} } );
+	// Heard by whoever listens (going.js), as in a browser.
+	synthetic( 'in-place-navigation/events', { emit: ( name, detail ) => ( listeners[ 'navigation:' + name ] || [] ).forEach( ( callback ) => callback( { detail } ) ) } );
 	if ( ! options.realProgress ) { synthetic( 'in-place-navigation/progress', { progress } ); }
 	synthetic( 'in-place-navigation/swap', {
 		skeleton() {}, say() {},
@@ -983,6 +984,107 @@ test( 'FR-021 the look stays when the change fails and its page loads in full, a
 	press( links[ 2 ] );
 	await pause( 1 );
 	assert.deepEqual( [ look(), f.stops.length - before ], [ [ 'is-left', '', 'is-chosen is-pressed' ], 1 ] );
+} );
+
+/** The bar, with its last link loading in full. */
+async function slowPage( t, options ) {
+	const all = await bar( t, options );
+	const { f, links } = all;
+	const closest = links[ 2 ].closest;
+	links[ 2 ].closest = ( q ) => q.includes( 'data-navigation' ) ? {} : closest( q );
+	const order = [];
+	f.router.take = () => { order.push( 'fetch ' + f.stops.length ); return new Promise( () => {} ); };
+	await pause( 5 );
+	return { ...all, order };
+}
+
+test( 'FR-021 a page on its way in full is stopped by a newer move, before that one asks for anything, and never by its own press', async ( t ) => {
+	const moves = {
+		'a section': [ ( { press, links } ) => press( links[ 1 ] ), [ 'fetch 1' ], MOVED ],
+		'the page shown': [ ( { press, links } ) => press( links[ 0 ] ), [], REST ],
+		Back: [ ( { f } ) => { f.location.href = 'https://store.test/orders/'; f.event( 'popstate', { state: { navigationKey: 'before', wpInteractivityId: 'session' } } ); }, [ 'fetch 1' ] ],
+	};
+	for ( const [ name, [ move, fetched, end ] ] of Object.entries( moves ) ) {
+		const all = await slowPage( t );
+		const { f, links, press, look, order } = all;
+		assert.equal( press( links[ 2 ] ).defaultPrevented, false );
+		await pause( 20 );
+		assert.deepEqual( [ f.stops.length, look()[ 2 ] ], [ 0, 'is-chosen is-pressed' ], `${ name }: its own press stops nothing` );
+		f.html.classList.add( 'mizzey-nav' );
+		move( all );
+		await pause( 10 );
+		assert.deepEqual( [ f.stops.length, order, f.assigned ], [ 1, fetched, [] ], name );
+		end && assert.deepEqual( look(), end, name );
+		assert.equal( f.html.classList.contains( 'mizzey-nav' ), fetched.length > 0, `${ name }: no line stays behind at rest` );
+	}
+} );
+
+test( 'FR-021 the page shown and Back stop a change that failed and loads in full', async ( t ) => {
+	for ( const back of [ false, true ] ) {
+		const { f, links, press, look } = await slowPage( t );
+		f.router.take = async () => { throw new TypeError( 'offline' ); };
+		press( links[ 1 ] );
+		await pause( 15 );
+		assert.deepEqual( [ f.assigned.length, f.stops.length, look() ], [ 1, 0, MOVED ] );
+		if ( back ) { f.event( 'popstate', { state: { navigationKey: 'product', wpInteractivityId: 'session' } } ); } else { press( links[ 0 ] ); }
+		await pause( 10 );
+		assert.deepEqual( [ f.stops.length, f.router.busy(), look() ], [ 1, false, REST ], back ? 'Back' : 'the page shown' );
+	}
+} );
+
+test( 'FR-021 after something that may be saving nothing is stopped: the newer page loads in full instead', async ( t ) => {
+	const acts = {
+		'a button': ( f ) => f.event( 'click', { target: { closest: () => null } } ),
+		'a field': ( f ) => f.event( 'change', {} ),
+		'a form answered in place': ( f ) => f.event( 'submit', { defaultPrevented: true } ),
+	};
+	for ( const [ name, act ] of Object.entries( acts ) ) for ( const shown of [ false, true ] ) {
+		const { f, links, press, order } = await slowPage( t );
+		act( f );
+		press( links[ 2 ] );
+		await pause( 5 );
+		press( links[ shown ? 0 : 1 ] );
+		await pause( 10 );
+		assert.deepEqual( [ f.stops, order, f.assigned ], [ [], [], [ `https://store.test/${ shown ? 'product' : 'orders' }/` ] ], name );
+	}
+	// With no page on its way in full, a section opens in place as always.
+	const { f, links, press, order } = await slowPage( t );
+	acts[ 'a button' ]( f );
+	press( links[ 1 ] );
+	await pause( 10 );
+	assert.deepEqual( [ f.stops, order, f.assigned ], [ [], [ 'fetch 0' ], [] ] );
+} );
+
+test( 'FR-021 a form on its way to its own page is never stopped, nor loaded over by a change that fails', async ( t ) => {
+	const { f, links, press } = await slowPage( t );
+	press( links[ 2 ] );
+	f.event( 'submit', { defaultPrevented: false } );
+	f.router.take = async () => { throw new TypeError( 'Load failed' ); };
+	press( links[ 1 ] );
+	await pause( 15 );
+	assert.deepEqual( [ f.stops, f.assigned, f.router.busy() ], [ [], [], false ] );
+} );
+
+test( 'an entry of an earlier load of the page, which the runtime loads in full, is never stopped', async ( t ) => {
+	const { f, links, press } = await slowPage( t );
+	press( links[ 2 ] );
+	await pause( 5 );
+	f.location.href = 'https://store.test/orders/';
+	f.event( 'popstate', { state: { navigationKey: 'old', wpInteractivityId: 'another' } } );
+	await pause( 5 );
+	assert.deepEqual( [ f.stops, f.assigned ], [ [], [] ] );
+} );
+
+test( 'FR-021 a change given up for its time keeps the loading look until the page comes or will not', async ( t ) => {
+	const f = await fixture( { config: { timeout: 40 } } ); t.after( f.cleanup );
+	let done = 0;
+	f.progress.done = () => { done++; };
+	f.router.take = () => new Promise( () => {} );
+	void f.router.go( 'https://store.test/orders/' );
+	await pause( 60 );
+	assert.deepEqual( [ f.assigned.length, done, f.router.busy() ], [ 1, 0, true ] );
+	await pause( 50 );
+	assert.deepEqual( [ done, f.router.busy() ], [ 1, false ] );
 } );
 
 test( 'a page shown again from the browser\'s cache has its true look', async ( t ) => {

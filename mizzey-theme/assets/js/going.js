@@ -209,21 +209,69 @@ export function start( end ) {
 	addEventListener( 'click', ( event ) => {
 		const link = leading( event );
 		asked = link && { link, at: performance.now() };
+		event.target.closest?.( 'a[href]' ) || act();
 	}, true );
 	// A change in flight gives way to a page loaded in full (an iPhone sends no beforeunload; navigation/router.js).
 	const giveWay = () => import( 'in-place-navigation' ).then( ( { router } ) => router.cancel?.() ).catch( () => {} );
-	addEventListener( 'submit', ( event ) => event.defaultPrevented || giveWay() );
+	// When something was last done that may have sent a request of its own, a save for instance: any press but one on a
+	// link that leads somewhere, a field changed, a form. And when a form last left for its own page.
+	let acted = -GIVE_UP;
+	let sent = -GIVE_UP;
+	const lately = ( at ) => performance.now() - at < GIVE_UP;
+	const act = () => { acted = performance.now(); };
+	[ 'submit', 'change' ].forEach( ( name ) => addEventListener( name, act, true ) );
+	addEventListener( 'submit', ( event ) => {
+		if ( event.defaultPrevented || ( event.target?.target && '_self' !== event.target.target ) ) {
+			return;
+		}
+		// It takes the place of a link's page on its way, and no later press may stop it.
+		sent = performance.now();
+		clear();
+		giveWay();
+	} );
 	// A change that failed and loads in full keeps its look (navigation/router.js) until that load is stopped.
 	let fallback = 0;
 	document.addEventListener( 'navigation:failed', ( { detail } ) => { fallback = detail.full ? performance.now() : 0; } );
 	const halted = () => {
 		// Not when a newer change is what stopped it: that one says so (the observer below) before this runs.
 		const at = fallback;
+		sent = -GIVE_UP;
 		at && setTimeout( () => at === fallback && giveWay() );
 		stopped();
 	};
+	/**
+	 * For the router, before a newer move on this page (a press, Back): a page on its way in full, by its link or by a
+	 * change that failed, is stopped, or it would land over the newer one (specs/071 FR-021). That cuts every request of
+	 * this page, so after something that may be saving (`acted`) nothing is stopped: true, and the page asked for loads
+	 * in full, which takes the first one's place.
+	 */
+	const halt = () => {
+		if ( ! held?.full && ! fallback ) {
+			return false;
+		}
+		if ( lately( acted ) ) {
+			asked ? take( asked.link, true ) : clear();
+			asked = null;
+			return true;
+		}
+		fallback = 0;
+		if ( held ) {
+			clearTimeout( held.timer );
+			held.full = false;
+		}
+		window.stop();
+		// The line of the page stopped (early-taps.js), shown or about to: a change that loads by then ends it itself.
+		const line = () => held?.full || 'loading' === html.dataset.navigationState || html.classList.remove( 'mizzey-nav' );
+		setTimeout( line );
+		setTimeout( line, 350 );
+		return false;
+	};
+	let layer;
+	import( 'in-place-navigation' ).then( ( { router } ) => { layer = Object.assign( router, { halt, sent: () => lately( sent ) } ); } ).catch( () => {} );
 	// Last in the click's path, so whoever answers the press in place has said so.
 	addEventListener( 'click', ( event ) => {
+		// A link a script of the page answered itself, not the layer.
+		event.defaultPrevented && layer && layer.tap !== event && act();
 		if ( asked && ! event.defaultPrevented ) {
 			const { link } = asked;
 			take( link, true );
@@ -256,7 +304,12 @@ export function start( end ) {
 		}
 	} ).observe( html, { attributes: true, attributeFilter: [ 'data-navigation-state' ] } );
 	document.addEventListener( 'mizzey-wishlist-changed', saved );
-	addEventListener( 'pageshow', ( event ) => event.persisted && clear() );
+	addEventListener( 'pageshow', ( event ) => {
+		if ( event.persisted ) {
+			clear();
+			acted = sent = -GIVE_UP;
+		}
+	} );
 	addEventListener( 'keydown', ( event ) => 'Escape' === event.key && halted() );
 	// The browser's own Stop. A second press ends the first load too, and is on its way itself by then.
 	window.navigation?.addEventListener( 'navigateerror', () => performance.now() - Math.max( fallback, held?.at || 0 ) > 100 && halted() );

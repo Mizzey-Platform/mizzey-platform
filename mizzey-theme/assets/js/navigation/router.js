@@ -67,6 +67,8 @@ const until = ( promise, signal ) => new Promise( ( resolve, reject ) => {
 // for the leaving (go).
 const idle = () => {
 	request?.abort();
+	// A page on its way in full kept the loading look its request had (go).
+	whole && progress?.done();
 	request = null;
 	quietly = loading = '';
 	whole = false;
@@ -80,7 +82,14 @@ const cancel = () => {
 // A move on the page shown ends a change on its way to another page, never a quiet refresh of this one: what it shows
 // may be from before a sign-out.
 let quietly = '';
-const stay = () => ( quietly ? press( null ) : cancel() );
+const stay = () => {
+	// A page on its way in full is stopped first, or it would land over this one (going.js, halt). Not in cancel, which
+	// also runs just after a press that leaves. Where it may not be stopped this page loads in its place: true.
+	const halted = router.halt?.();
+	quietly && ! halted ? press( null ) : cancel();
+	halted && location.reload();
+	return halted;
+};
 
 const saveScroll = () => {
 	clearTimeout( scrolling );
@@ -133,22 +142,22 @@ function inPlace( link, event ) {
 async function go( href, { push = true, scroll = null, quiet = false, given = null, delay = 0, feedback = null } = {} ) {
 	if ( quiet && loading ) { return; }
 	const link = Object.assign( document.createElement( 'a' ), { href } );
-	if ( ! inPlace( link ) ) {
+	// A newer press wins over a page still on its way in full, which would otherwise land over it (going.js, halt).
+	if ( ( ! quiet && router.halt?.() ) || ! inPlace( link ) ) {
 		cancel();
 		location.assign( href );
 		return;
 	}
 	history.scrollRestoration = 'manual';
-	// A newer press wins over a page still on its way in full, which would otherwise land over it.
-	whole && window.stop();
-	whole = false;
 	const silent = quiet || !! feedback;
 	request?.abort();
+	whole = false;
 	const mine = ++token;
 	quietly = quiet;
 	const { signal } = ( request = new AbortController() );
-	const timer = setTimeout( () => request.abort(), config.timeout || 15000 );
-	signal.addEventListener( 'abort', () => { clearTimeout( timer ); progress?.done(); } );
+	// Too long: its page loads in full, and the loading look stays until that page is here (fail, idle).
+	const timer = setTimeout( () => { whole = true; request.abort(); }, config.timeout || 15000 );
+	signal.addEventListener( 'abort', () => { clearTimeout( timer ); whole || progress?.done(); } );
 	// The page may be left: Safari stops the fetch then, and that failure loads nothing in full. Not a cancel, since the
 	// browser also says it for a press that leaves nothing (an address of an email or a phone, a file).
 	let left = false;
@@ -157,16 +166,18 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	const fail = ( error ) => {
 		if ( mine === token ) {
 			// Drawn for another state of the sign-in (error.state): loaded in full whatever is open, typed or pressed.
-			whole = !! error?.state || ! ( left || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) ) ) );
-			if ( whole ) {
+			// Never over a form on its way (going.js, sent): its own answer is the page that comes.
+			const full = ! router.sent?.() && ( !! error?.state || ! ( left || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) ) ) ) );
+			if ( full ) {
+				whole = true;
 				// The state, and so the look, goes back only when that page does not come (cancel: Escape, a newer press).
 				clearTimeout( timer );
 				setTimeout( () => mine === token && idle(), config.timeout || 15000 );
 			} else {
 				idle();
 			}
-			emit( 'failed', { url: href, reason: String( error?.message || error ), full: whole } );
-			if ( whole ) {
+			emit( 'failed', { url: href, reason: String( error?.message || error ), full } );
+			if ( full ) {
 				// At its own address already, with a part named: an assign would only scroll, and leave a half-made page.
 				push && ! ( link.hash && page( link ) === page( location ) ) ? location.assign( href ) : location.reload();
 			}
@@ -270,7 +281,9 @@ if ( mainOf( document ) ) {
 			return;
 		}
 		saveScroll();
-		stay();
+		// An entry of an earlier load of the page: the Interactivity runtime loads it in full, which nothing may stop.
+		const earlier = event.state?.wpInteractivityId && event.state.wpInteractivityId !== session;
+		if ( earlier ? cancel() : stay() ) { return; }
 		key = event.state?.navigationKey || String( Date.now() );
 		// The page shown (also its own entry after an option changed its address), or an entry of an earlier
 		// load of the page (the Interactivity runtime loads it in full).
@@ -281,10 +294,7 @@ if ( mainOf( document ) ) {
 			scrollTo( 0, lastScroll );
 			return;
 		}
-		if ( event.state?.wpInteractivityId && event.state.wpInteractivityId !== session ) {
-			return cancel();
-		}
-		go( location.href, { push: false, scroll: positions.get( key ) ?? event.state?.navigationScroll ?? 0 } );
+		earlier || go( location.href, { push: false, scroll: positions.get( key ) ?? event.state?.navigationScroll ?? 0 } );
 	} );
 	// A page shown again by Back or Forward from the browser's caches may be from before a sign-in, a sign-out or a cart
 	// change: it is asked for again and, quietly, put where the shopper is. The test reads the load's type: back_forward or reload.
