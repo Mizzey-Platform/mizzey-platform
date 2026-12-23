@@ -2,10 +2,10 @@
  * Saved for later (specs/076), loaded once the cart is idle: their motion only. What they say, their Undo and their focus
  * are cart-page.js's, there with or without this module (a refusal is saved-refusal.js's).
  */
-import { SEEN, TILE, awake, bare, boxed, cut, known, places, play, rect, roll, still, stop as rest, top } from 'mizzey-theme/saved-room';
+import { SEEN, TILE, awake, bare, boxed, known, places, play, rect, roll, still, stop as rest, top, way } from 'mizzey-theme/saved-room';
 
-// Where everything stood in the last frame.
-let last;
+// Where everything stood in the last frame, and when the last gap is closed.
+let last, shut = 0;
 // The glides and the ghost; without them (reduced motion, a failed download) things only change place.
 const flight = ! still() && await import( 'mizzey-theme/saved-flight' ).catch( () => 0 );
 
@@ -20,17 +20,17 @@ function hold( root, last ) {
 	const line = [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].find( ( el ) => ! last.has( known( el ) ) );
 	const by = rect( line ).y < 0
 		? [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite )
-		: last.scroll && last.bare === bare( root ) && top( root ) - last.top;
-	if ( ! ( Math.abs( by ) > 1 ) ) return;
+		: last.bare === bare( root ) && last.scroll && top( root ) - last.top;
+	if ( ! ( by * by > 1 ) ) return;
 	// Room to scroll in until the foot's own move has it.
 	root.style.marginBlockEnd = '100vh';
 	scrollBy( { top: by, behavior: 'instant' } );
 	const far = scrollY;
 	root.style.marginBlockEnd = '';
 	last.end = places( root );
-	last.back = far - scrollY;
+	last.end.get( 'foot' ).y -= last.back = far - scrollY;
 	const side = root.querySelector( '.mizzey-cart__summary' );
-	const [ old, rest ] = [ last, last.end ].map( ( all ) => all.get( 'mizzey-cart__summary' )?.y );
+	const [ old, rest ] = [ last, last.end ].map( ( one ) => one.get( 'mizzey-cart__summary' )?.y );
 	let from;
 	if ( old && last.back > 1 && getComputedStyle( side ).position === 'sticky' ) {
 		side.style.position = 'static';
@@ -41,8 +41,9 @@ function hold( root, last ) {
 	scrollTo( { top: far, behavior: 'instant' } );
 	return from && ( ( time ) => {
 		// The scroll starts back once the foot has used up what page there was under the window.
-		const turn = Math.max( 0, 1 - last.back / ( last.back + last.foot - last.end.foot ) );
-		play( side, { top: Array( 3 ).fill( '-100vh' ), transform: [ old + last.back, old + ( rest - old ) * turn + last.back, rest ].map( ( y ) => `translateY(${ y - from }px)` ), offset: [ 0, turn, 1 ] }, time, 0, getComputedStyle( root ).getPropertyValue( '--mizzey-motion-easing-travel' ) );
+		const [ a, b ] = last.end.get( 'foot' ).go;
+		const turn = Math.max( 0, 1 - last.back / ( a - b ) );
+		play( side, { top: Array( 3 ).fill( '-999vh' ), transform: [ old + last.back, old + ( rest - old ) * turn + last.back, rest ].map( ( y ) => `translateY(${ y - from }px)` ), offset: [ 0, turn ] }, time, 0, getComputedStyle( root ).getPropertyValue( '--mizzey-motion-easing-travel' ) );
 	} );
 }
 
@@ -56,17 +57,15 @@ function veil( root, last ) {
 	old.classList.toggle( 'mizzey-cart--empty', last.bare );
 	old.classList.add( 'mizzey-cart--veil' );
 	old.style.cssText = `left:${ last.root.x }px;top:${ last.root.y }px;width:${ last.root.width }px`;
-	if ( swap ) {
-		for ( const el of last.kids.filter( ( one ) => ! one.isConnected ) ) {
-			old.append( el );
-			el.animate( { opacity: 0 }, { duration: still() ? 100 : 160, fill: 'forwards' } );
-		}
+	if ( swap ) for ( const el of last.kids ) if ( ! el.isConnected ) {
+		old.append( el );
+		el.animate( { opacity: 0 }, { duration: still() ? 100 : 160, fill: 'forwards' } );
 	}
 	if ( box ) {
 		const at = last.get( 'mizzey-saved' );
 		box.style.cssText = `position:absolute;visibility:visible;margin:0;left:${ at.x - last.root.x }px;top:${ at.y - last.root.y }px;width:${ at.width }px`;
 		old.append( box );
-		box.animate( { clipPath: [ 'inset(0)', still() ? 'inset(0)' : 'inset(0 0 100%)' ], opacity: [ 1, 0 ] }, { duration: still() ? 200 : 320, easing: 'ease-out', fill: 'forwards' } );
+		box.animate( { clipPath: [ 'inset(0)', still() ? 'inset(0)' : 'inset(0 0 100%)' ], opacity: 0 }, { duration: still() ? 200 : 320, easing: 'ease-out', fill: 'forwards' } );
 	}
 	// Out of the page's block, whose padding knows an empty cart by its class (cart-page.css).
 	document.body.append( old );
@@ -79,7 +78,7 @@ function calm( root ) {
 	const done = [];
 	awake( root );
 	for ( const el of root.querySelectorAll( SEEN ) ) {
-		if ( last.has( known( el ) ) || done.some( ( up ) => up.contains( el ) ) ) continue;
+		if ( last.has( known( el ) ) || done.some( ( one ) => one.contains( el ) ) ) continue;
 		done.push( el );
 		el.animate( { opacity: [ 0, 1 ] }, { duration: 200 - wait, delay: wait, fill: 'backwards' } );
 	}
@@ -89,16 +88,17 @@ function calm( root ) {
 /**
  * All that moves takes one time: the change's own, longer only where a block, or the cart's foot, has so far to go on the
  * screen that it would step over 24 px in a frame (1.9 ms a px keeps the easing's fastest frame, and its rounding, under it).
+ * What is new never waits for that: it comes in on the change's own time.
  */
 function glide( root, time, delay, pic ) {
 	rest();
-	const end = last.end ||= places( root );
-	const at = ( one ) => Math.max( cut( one.y ), -one.height );
-	for ( const [ key, to ] of [ ...end, [ 'foot', { y: end.foot, width: 1, height: 0 } ] ] ) {
-		const from = key === 'foot' ? { ...to, y: last.foot } : last.get( key );
-		if ( isNaN( key ) && to.width && from?.width ) time = Math.max( time, 1.9 * Math.abs( at( to ) - at( from ) ) );
+	const own = time;
+	for ( const [ key, to ] of last.end ||= places( root ) ) {
+		const from = last.get( key );
+		const [ a, b ] = to.go = way( from?.y, to.y, last.back ? 1e9 : to.height, delay );
+		if ( isNaN( key ) && to.width && from?.width ) time = Math.max( time, 1.9 * Math.abs( a - b ) );
 	}
-	flight.glide( last, root, time, delay, pic );
+	flight.glide( last, root, time, delay, pic, own );
 	return time;
 }
 
@@ -183,9 +183,16 @@ export function ease( root, change ) {
 export function leave( line, root ) {
 	// Answered or refused by now: nothing leaves any more.
 	if ( ! line.isConnected ) return;
-	line.style.setProperty( '--mizzey-saved-height', rect( line ).height + 'px' );
+	// Its gap closes at its own pace (as glide()), and after the gap of one saved just before it: two at once would add
+	// up their steps.
+	const { height } = rect( line );
+	const now = performance.now();
+	const delay = Math.max( 160, shut - now );
+	const time = Math.max( 320, 1.9 * height );
+	shut = now + delay + time;
+	line.style.cssText = `--mizzey-saved-height:${ height }px;animation-delay:${ delay }ms;animation-duration:${ time }ms`;
 	line.addEventListener( 'animationend', ( event ) => {
-		if ( event.target === line ) line.hidden = true;
+		line.hidden = event.target === line;
 	} );
 	// No flight (its download failed) or a motion that fails: cart-page.js lets the line just go.
 	try {

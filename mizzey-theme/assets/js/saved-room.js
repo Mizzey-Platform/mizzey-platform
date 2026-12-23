@@ -3,7 +3,7 @@
 // saved cards. Never the lines block itself: a transform there would carry the fixed notice inside it (N1).
 export const SEEN = '.mizzey-cart > :not(.mizzey-cart__grid, .mizzey-cart__toasts-spot), .mizzey-cart__grid > :not(.mizzey-cart__lines), .mizzey-cart__lines > :not(.mizzey-cart__toasts-spot), .mizzey-cart__line, [data-saved]';
 export const TILE = '[class$="__tile"]';
-export const known = ( el ) => el.dataset.key || el.dataset.place || el.dataset.saved || el.dataset.cartRail || el.classList[ 0 ];
+export const known = ( { dataset: is, classList } ) => is.key || is.place || is.saved || is.cartRail || classList[ 0 ];
 export const rect = ( el ) => el?.getBoundingClientRect() || {};
 export const still = () => matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 export const shelf = ( root ) => root.querySelector( '.mizzey-saved[open] .mizzey-saved__list' );
@@ -12,7 +12,6 @@ export const boxed = ( root ) => root.querySelector( '.mizzey-saved' );
 // Where what the shopper reads begins: the lines, or an empty cart's words.
 export const top = ( root ) => rect( root.querySelector( '.mizzey-cart__lines, .mizzey-cart__empty' ) ).y;
 const counted = ( root ) => root.querySelector( '.mizzey-saved__count:not([inert])' );
-const foot = ( root ) => rect( root ).bottom + parseFloat( getComputedStyle( root ).marginBlockEnd );
 
 // The moves now playing: a new one starts from where they stand.
 let live = [];
@@ -35,8 +34,8 @@ export const stop = () => {
 };
 
 export function places( root ) {
-	return Object.assign( new Map( [ ...root.querySelectorAll( SEEN ) ].map( ( el ) => [ known( el ), Object.assign( rect( el ), { tile: rect( el.querySelector( TILE ) ) } ) ] ) ), {
-		kids: [ ...root.children ], bare: bare( root ), root: rect( root ), foot: foot( root ), top: top( root ), box: boxed( root ), count: counted( root ),
+	return Object.assign( new Map( [ ...root.querySelectorAll( SEEN ) ].map( ( el ) => [ known( el ), Object.assign( rect( el ), { tile: rect( el.querySelector( TILE ) ) } ) ] ) ).set( 'foot', { y: rect( root ).bottom + parseFloat( getComputedStyle( root ).marginBlockEnd ), width: 1, height: 1e9 } ), {
+		kids: [ ...root.children ], bare: bare( root ), root: rect( root ), top: top( root ), box: boxed( root ), count: counted( root ),
 		sums: [ ...root.querySelectorAll( '.mizzey-cart__sum:not([inert])' ) ], shelf: rect( shelf( root ) ).height, scroll: scrollY,
 	} );
 }
@@ -60,10 +59,10 @@ export function roll( root, last, time, delay ) {
 /** A row of the summary that leaves closes, and a new one opens. */
 export function sums( root, last, ...move ) {
 	const list = root.querySelector( '.mizzey-cart__sums' );
-	const now = [ ...list?.children || [] ];
-	if ( ! now[ 0 ] || ! last.sums[ 0 ] ) return;
-	const less = ( all, others ) => all.filter( ( one ) => ! others.some( ( other ) => other.className === one.className ) );
-	const steps = ( row ) => [ { height: rect( row ).height + 'px', marginBlockEnd: '0px', opacity: 1, overflow: 'hidden' }, { height: '0px', marginBlockEnd: '-' + getComputedStyle( list ).rowGap, opacity: 0, overflow: 'hidden' } ];
+	if ( ! list || ! last.sums[ 0 ] ) return;
+	const now = [ ...list.children ];
+	const less = ( all, others ) => all.filter( ( row ) => ! others.some( ( one ) => one.className === row.className ) );
+	const steps = ( row ) => [ { height: rect( row ).height + 'px', opacity: 1, overflow: 'hidden' }, { height: '0px', marginBlockEnd: '-' + getComputedStyle( list ).rowGap, opacity: 0, overflow: 'hidden' } ];
 	for ( const row of less( now, last.sums ) ) play( row, steps( row ).reverse(), ...move );
 	for ( const row of less( last.sums, now ) ) {
 		const old = row.cloneNode( true );
@@ -73,25 +72,34 @@ export function sums( root, last, ...move ) {
 	}
 }
 
-// The way the cart's foot goes, as the window shows it: what goes on under its edge takes no time.
-export const cut = ( y ) => Math.min( y, innerHeight );
+/**
+ * The way from one place to another as the window shows it: past an edge it takes no time, and what is past the same edge
+ * at both ends never comes in (it is where it will be from the first frame). `open`: a line is still closing over it, so
+ * its last place is not the window's edge but its own. `high`: how far over the window it is out of view (no end to it
+ * while the scroll comes back: what stands over the window comes along with the page).
+ */
+export const way = ( from, to, high, open ) => {
+	const at = ( y ) => Math.max( Math.min( y, innerHeight ), -high );
+	return at( from ) === at( to ) ? [ to, to ] : [ at( from ), open ? to : at( to ) ];
+};
 
 /** What stands under the cart follows its foot, never in one frame: with the page itself (hold() lent it room). */
 export function under( root, last, ...move ) {
-	const end = last.end.foot - ( last.back || 0 );
-	play( root, { marginBlockEnd: [ cut( last.foot ) - rect( root ).bottom + 'px', cut( end ) - end + 'px' ] }, ...move );
-	root.style.marginBlockEnd = '';
+	const { y, go } = last.end.get( 'foot' );
+	play( root, { marginBlockEnd: [ go[ 0 ] - rect( root ).bottom + 'px', go[ 1 ] - y + 'px' ] }, ...move );
 }
 
 // The place kept in the box for a line's card, known by its line, with the line's own picture (loaded, so never a blank
 // square, whatever becomes of the one that travels); its fade is its own, so no repaint plays it again.
 export const nook = ( row, line ) => {
 	const el = row.cloneNode( true );
+	// (Made from a card that cannot be bought, it is not one: its picture is the line's.)
+	el.className = 'mizzey-saved__row';
 	el.dataset.saved = 0;
 	el.dataset.place = '0' + known( line );
 	el.inert = true;
 	const [ to, from ] = [ el, line ].map( ( one ) => one.querySelector( TILE + ' img' ) );
-	if ( to && from ) Object.assign( to, { loading: 'eager', srcset: '', src: from.currentSrc } );
+	if ( to && from ) Object.assign( to, { srcset: '', src: from.currentSrc, loading: 'eager' } );
 	el.animate( { opacity: [ 0, 1 ] }, { duration: 320, delay: 160, fill: 'backwards' } );
 	return el;
 };
@@ -99,14 +107,14 @@ export const nook = ( row, line ) => {
 // Its own place in the window, whatever stands around it.
 export const put = ( el, x, y ) => {
 	const at = rect( el );
-	const by = el.style.translate.split( ' ' ).map( parseFloat );
-	if ( x ) el.style.translate = `${ ( by[ 0 ] || 0 ) + x - at.x }px ${ ( by[ 1 ] || 0 ) + y - at.y }px`;
+	const [ a, b ] = el.style.translate.split( ' ' );
+	if ( x ) el.style.translate = `${ ( parseFloat( a ) || 0 ) + x - at.x }px ${ ( parseFloat( b ) || 0 ) + y - at.y }px`;
 };
 
 /** How much of its way a picture goes in the window: 1 all of it, less when its place is out of view and it fades by the edge. */
 export const edge = ( from, to, high ) => {
 	const at = to < 0 ? 60 : to > innerHeight - 40 ? innerHeight - high : to;
-	return at === to ? 1 : Math.min( 1, Math.max( 0.05, ( at - from ) / ( to - from ) ) );
+	return at === to ? 1 : Math.max( 0.05, Math.min( 1, ( at - from ) / ( to - from ) ) );
 };
 
 // Safari shows a new lazy picture some frames late: an empty tile on the way. (One with no width is out of sight: it waits.)
@@ -118,7 +126,7 @@ export const awake = ( el ) => {
 export const grow = ( own, { y, width, height }, wide, far, src, time, easing ) => {
 	play( own, { transform: [ `scale(${ wide / width })`, 'none' ] }, time, 0, easing );
 	const seen = edge( y + far, y, height );
-	if ( seen < 1 ) play( own, { opacity: [ 1, 0, 0 ], offset: [ 0, seen, 1 ] }, time, 0, easing );
+	if ( seen < 1 ) play( own, { opacity: [ 1, 0, 0 ], offset: [ 0, seen ] }, time, 0, easing );
 	lend( own, src );
 };
 
@@ -127,8 +135,7 @@ export const lend = ( tile, src ) => {
 	const own = tile?.querySelector( 'img' );
 	if ( ! own || ! src || own.complete ) return;
 	const held = own.cloneNode();
-	held.removeAttribute( 'srcset' );
-	held.src = src;
+	Object.assign( held, { srcset: '', src } );
 	own.replaceWith( held );
 	own.decode().catch( () => 0 ).then( () => held.replaceWith( own ) );
 };
@@ -140,10 +147,10 @@ export function answered( id, keyboard, row, { focus, root, savedFor }, answer, 
 	// An Undo (or the line's Undo, a token) from the keyboard focuses what came back (its first stop); a move from the card,
 	// the next card's first action (the one before when it was the last; a partial move: its own Move to cart, the card
 	// stays), or the lid when none is left.
-	const near = ( row?.nextElementSibling || row?.previousElementSibling )?.dataset.saved;
+	const near = ( row?.nextElementSibling ?? row?.previousElementSibling )?.dataset.saved;
 	const to = token ? root.querySelector( `[data-key="${ answer.key }"], [data-saved="${ id }"]` )?.querySelector( ':is(a, button):not([tabindex])' )
 		: ( savedFor( answer.remaining ? id : near ) || root ).querySelector( '.mizzey-saved__summary, .mizzey-saved__cart, .mizzey-saved__remove' );
 	if ( keyboard || ! token ) focus( to );
 	// Out of the window it comes into view by the least way, once all stands; a tap moves nothing.
-	if ( keyboard ) setTimeout( () => to === document.activeElement && to.scrollIntoView( { block: 'nearest', behavior: still() ? 'instant' : 'smooth' } ), still() ? 0 : 720 );
+	if ( keyboard ) setTimeout( () => document.activeElement === to && to.scrollIntoView( { block: 'nearest', behavior: still() ? 'instant' : 'smooth' } ), still() ? 0 : 720 );
 }

@@ -266,7 +266,12 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
       own movement when the first answer lands, the box and its heading come in with the first saved item, and a box
       left empty closes over 320 ms. A long close may take longer, so that no frame steps over 24 px on the screen (at
       60 frames a second): the shortest time that does it, by what is seen of the way, and all that moves takes that one
-      time, the order summary too. The place kept for a saved item shows its picture from the press to its card.
+      time, the order summary too. What starts or ends outside the window moves only over the part that is seen, and
+      what is outside it at both ends (the footer under a long cart) does not move at all; the cards and the places
+      in the saved box always go their whole way, for a picture in the air follows them. Lines saved one after
+      another close one after another, so their steps never add up. New words come in on the change's own time (340
+      ms), never on a longer one. The place kept for a saved item shows its picture from the press to its card,
+      at full strength even when the card it is measured from is not available.
       Between an empty cart and its first line the two headings are never both readable.
       The count rolls from the old number to the new one. The totals come back in a fade, a row of the summary that
       leaves closes, and a refusal's sentence makes its room. A picture not loaded yet travels with its tile.
@@ -285,7 +290,9 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
       most recent, and the focus. A save
       pressed while an earlier change is still on its way waits for it, so another link followed in that time (not
       Checkout, which waits) can lose it, as before. In the drawer, the words of the answer wait for the motion's file,
-      and the last saved card's removal changes to the empty state in one step.
+      and the last saved card's removal changes to the empty state in one step. When a code goes the browser's own way
+      (specs/072 FR-012) and that navigation is then stopped (Escape, or the browser's Stop), the cart stays busy until
+      a reload.
   - Second fix round of the day. The options of a save are one list of label and value pairs at both ends, shown as
     "Colour: Beige". An Undo of Save for later puts the line back in its old place in the cart, on the page and in the
     mini cart. A name in a notice is shortened, and the sentence takes two lines at most. The 50 item note is a notice

@@ -56,7 +56,8 @@ foreach (json_decode($argv[3], true) as $name => $code) {
 echo json_encode($pieces + ['codes' => \\MizzeySite\\Theme\\CartPage\\codes(new WC_Cart(), ['codes' => []]), 'applied' => \\MizzeySite\\Theme\\CartPage\\codes(new WC_Cart(), ['codes' => ['save10' => 0]]),
 	'refused' => \\MizzeySite\\Theme\\CartPage\\code_field('', ' '),
 	'applying' => \\MizzeySite\\Theme\\Components\\loader(['label' => __('Applying', 'mizzey-site')]),
-	'words' => ['code' => __('Enter a code.', 'mizzey-site'), 'checking' => __('Checking', 'mizzey-site'), 'applying' => __('Applying', 'mizzey-site'),
+	'updating' => \\MizzeySite\\Theme\\Components\\loader(['label' => __('Updating', 'mizzey-site')]),
+	'words' => ['updating' => __('Updating', 'mizzey-site'), 'code' => __('Enter a code.', 'mizzey-site'), 'checking' => __('Checking', 'mizzey-site'), 'applying' => __('Applying', 'mizzey-site'),
 		'failed' => __('That did not work. Please try again.', 'mizzey-site')]]); }`;
 const rendered = ( lang ) => JSON.parse( execFileSync( 'php', [ '-r', RENDER, '--', lang, THEME, JSON.stringify( { ...PIECES, loader: LOADER, placing: PLACING } ) ], { encoding: 'utf8' } ) );
 
@@ -82,10 +83,11 @@ const checkout = ( lang, html ) => `${ head( lang ) }<body><main class="mizzey-c
 
 // The cart's summary with the code box, its total and Checkout, and the templates cart-page.php prints for them.
 const summary = ( codes ) => `<h1 tabindex="-1">Cart</h1>
-<div class="mizzey-cart__summary">${ codes }<p class="mizzey-cart__sum--total">Total EGP 900</p><a class="mizzey-button mizzey-cart__checkout" href="/checkout/">Checkout</a></div>`;
+<div class="mizzey-cart__summary">${ codes }<p class="mizzey-cart__sum--total">Total EGP 900</p><a class="mizzey-button mizzey-button--primary mizzey-button--large mizzey-button--block mizzey-cart__checkout" href="/checkout/">Checkout</a></div><div class="mizzey-cart-bar"><a class="mizzey-button mizzey-button--primary mizzey-cart-bar__checkout" href="/checkout/">Checkout</a></div>`;
 const cart = ( lang, html, codes = html.codes ) => `${ head( lang ) }<body><main class="mizzey-cart">${ summary( codes ) }</main>
 <p data-cart-status='${ JSON.stringify( { enterCode: html.words.code, codeRemoved: 'Code removed.', failed: html.words.failed, store: '/store/cart/' } ) }'></p>
 <template id="mizzey-cart-code-refused">${ html.refused }</template><template id="mizzey-cart-applying">${ html.applying }</template>
+<template id="mizzey-cart-updating">${ html.updating }</template>
 <template id="mizzey-cart-error"><p class="mizzey-cart__error"><span></span></p></template>
 <script type="module" src="/theme/assets/js/cart-page.js"></script></body></html>`;
 
@@ -108,7 +110,7 @@ async function open( browser, body, options = {} ) {
 			posts.push( url.pathname );
 			await new Promise( ( done ) => setTimeout( done, HOLD ) );
 			// The site's own answer to a refused code: a 200 that carries it (code_refused(), inc/cart-page.php).
-			if ( options.refusal ) return route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( options.refusal ) } ).catch( () => {} );
+			if ( options.refusal ) return route.fulfill( { status: options.refusal.data?.status || 200, contentType: 'application/json', body: JSON.stringify( options.refusal ) } ).catch( () => {} );
 			if ( options.answer ) return route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { mizzey_page: options.answer } ) } ).catch( () => {} );
 			return route.fulfill( { status: 400, contentType: 'application/json', body: JSON.stringify( { ok: false, errors: {}, message: 'No.', code: 'refused' } ) } ).catch( () => {} );
 		}
@@ -380,7 +382,7 @@ const field = ( tab ) => tab.evaluate( () => {
 		for ( const [ act, { codes, at, sends, own, ready } ] of Object.entries( PRESSES ) ) {
 			await check( `[${ lang }] cart: ${ act } with cart-code.js still on its way holds the cart from the press, and Checkout waits for the code's request`, async () => {
 				const gate = held();
-				const { context, tab, errors, log } = await open( browser, cart( lang, html, codes ), { path: '/cart/', held: gate.held } );
+				const { context, tab, errors, log } = await open( browser, cart( lang, html, codes ), { path: '/cart/', held: gate.held, answer: page( act === 'apply' ? html.applied : html.codes ) } );
 				await ready( tab );
 				await tab.click( at );
 				await tab.waitForTimeout( 80 );
@@ -480,6 +482,68 @@ const field = ( tab ) => tab.evaluate( () => {
 			assert.deepEqual( await tab.evaluate( () => [ document.querySelector( '.mizzey-cart__code-field .mizzey-field__message-text' ).textContent, document.querySelector( 'input[name="coupon_code"]' ).value, document.activeElement.name, document.querySelector( '.mizzey-cart' ).ariaBusy ] ), [ said, 'SAVE10', 'coupon_code', null ] );
 			assert.deepEqual( ( await button( tab, '.mizzey-cart__code-apply' ) ).busy, null );
 			assert.deepEqual( [ ...written, ...errors ], [] );
+			await context.close();
+		} );
+		const CHECKOUT = '.mizzey-cart__checkout';
+		const BAR = '.mizzey-cart-bar__checkout';
+		await check( `[${ lang }] cart: Checkout pressed while Apply waits shows the loader named "${ html.words.updating }", and a refused code keeps the shopper on the cart, at the code field`, async () => {
+			const refusal = { code: 'mizzey_code_refused', message: said, mizzey_refused: 400 };
+			const { context, tab, errors, log, written } = await open( browser, cart( lang, html ), { path: '/cart/', refusal } );
+			const before = await button( tab, CHECKOUT );
+			const bar = await button( tab, BAR );
+			await PRESSES.apply.ready( tab );
+			await tab.click( '.mizzey-cart__code-apply' );
+			await tab.click( CHECKOUT );
+			await tab.waitForTimeout( 300 );
+			const during = await button( tab, CHECKOUT );
+			assert.deepEqual( [ during.busy, during.words, during.loader, during.dots ], [ 'true', '', html.words.updating, 3 ], 'Checkout waits as the store\'s held buttons do' );
+			assert.deepEqual( await tab.locator( BAR ).evaluate( ( el ) => [ el.getAttribute( 'aria-busy' ), el.textContent.trim() ] ), [ 'true', '' ], 'the phone bar\'s too' );
+			assert.ok( Math.abs( during.width - before.width ) <= 0.5, `it keeps its width (${ before.width } then ${ during.width })` );
+			await tab.click( CHECKOUT, { force: true } );
+			await tab.waitForTimeout( HOLD + 400 );
+			assert.deepEqual( after( log, 1 ), [ 'POST /store/cart/apply-coupon' ], 'it does not go on' );
+			assert.equal( await where( tab ), '/cart/' );
+			const code = await field( tab );
+			assert.deepEqual( [ code.said, code.error, code.focused ], [ said, true, true ], 'the refusal is said in place, with the focus' );
+			assert.deepEqual( await button( tab, CHECKOUT ), before, 'Checkout is at rest again, as it was' );
+			assert.deepEqual( await button( tab, BAR ), bar, 'the phone bar\'s too' );
+			assert.equal( await tab.locator( CHECKOUT ).getAttribute( 'aria-disabled' ), null );
+			assert.deepEqual( [ ...written, ...errors ], [] );
+			await tab.click( CHECKOUT );
+			await tab.waitForURL( '**/checkout/', { timeout: 3000 } );
+			await context.close();
+		} );
+		await check( `[${ lang }] cart: Checkout pressed while Apply waits, and the session ran out: the cart is loaded again, not Checkout`, async () => {
+			const { context, tab, log } = await open( browser, cart( lang, html ), { path: '/cart/', refusal: { code: 'rest_cookie_invalid_nonce', message: 'No.', data: { status: 403 } } } );
+			await PRESSES.apply.ready( tab );
+			await tab.click( '.mizzey-cart__code-apply' );
+			await tab.click( CHECKOUT );
+			await tab.waitForTimeout( HOLD + 600 );
+			assert.deepEqual( after( log, 1 ), [ 'POST /store/cart/apply-coupon', 'GET /cart/' ] );
+			await context.close();
+		} );
+		await check( `[${ lang }] cart: Checkout pressed while Apply waits goes on once the code is applied, waiting on every frame, the repaint's too; Back from the browser memory is fresh`, async () => {
+			const { context, tab, errors, log } = await open( browser, cart( lang, html ), { path: '/cart/', answer: page( html.applied ), stays: 1 } );
+			await PRESSES.apply.ready( tab );
+			await tab.click( '.mizzey-cart__code-apply' );
+			await tab.click( CHECKOUT );
+			await tab.evaluate( ( sel ) => {
+				window.rest_ = [];
+				const loop = () => {
+					const el = document.querySelector( sel );
+					window.rest_.push( [ el.getAttribute( 'aria-busy' ), el.textContent.trim(), !! document.querySelector( '.mizzey-cart__code-chip' ) ] );
+					requestAnimationFrame( loop );
+				};
+				requestAnimationFrame( loop );
+			}, CHECKOUT );
+			await tab.waitForTimeout( HOLD + 300 );
+			assert.deepEqual( after( log, 1 ), [ 'POST /store/cart/apply-coupon', 'GET /checkout/', 'stays' ], 'the code, then Checkout' );
+			const seen = await tab.evaluate( () => window.rest_ );
+			assert.ok( seen.some( ( [ , , chip ] ) => chip ), 'the cart was drawn again meanwhile' );
+			assert.deepEqual( seen.filter( ( [ busy, words ] ) => busy !== 'true' || words ), [], 'no frame at rest' );
+			await Promise.all( [ tab.waitForEvent( 'load', { timeout: 3000 } ), tab.evaluate( () => dispatchEvent( new PageTransitionEvent( 'pageshow', { persisted: true } ) ) ) ] );
+			assert.equal( ( await button( tab, CHECKOUT ) ).busy, null );
+			assert.deepEqual( errors, [] );
 			await context.close();
 		} );
 		await check( `[${ lang }] cart: Remove code refused by the server is said on the code box of the cart as it is now, with nothing written in the console`, async () => {

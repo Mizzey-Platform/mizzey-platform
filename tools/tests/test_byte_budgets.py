@@ -123,9 +123,9 @@ BUDGETS = {
     # only on a refusal, in no page's load; measured 22 December 2026 at 0.9 KB (as shipped, without comments), on top
     # of the runtime counted for every entry.
     "saved refusal": {"styles": 0, "scripts": 17 * KB, "images": 0},
-    # 072 C1 to C4: the discount code's answers on the cart, a module cart-page.js imports when the code row is opened,
-    # typed in or pressed, in no page's load; measured 23 December 2026 at 0.7 KB (as shipped, without comments), on
-    # top of the runtime counted for every entry.
+    # 072 C1 to C4: the discount code's answers on the cart, a module cart-page.js imports as a pointer or the
+    # focus reaches the code box, in no page's load; measured 23 December 2026 at 0.8 KB (as shipped, without comments),
+    # on top of the runtime counted for every entry.
     "cart code": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # Slice 8: the suggestion panel's own files, imported on the first focus of the search field.
     "search panel": {"styles": 10 * KB, "scripts": 25 * KB, "images": 0},

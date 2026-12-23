@@ -218,6 +218,10 @@ header; a normal browsing session never reaches it.
   hour. Beside them: cart changes 60 a minute for one session, asked first; lookups 10 in 15 minutes for one order
   number, whatever the address (069 FR-008); reviews 5 in an hour for one account. Each ends with its window. A refused
   form or link shows the notice of the page it belongs to, a checkout link the cart's; none is a bare page.
+  The one exception on the cart: `apply-coupon` and `remove-coupon`, asked by the cart page itself (marked by
+  `X-Mizzey-Cart`), carry a refusal, a limit's included, as a 200 whose body says it (`mizzey_refused`, the status it
+  would have had), with the same Retry-After and `Cache-Control: no-store`; the limit counts and refuses exactly as
+  before (specs/072 FR-012). Every other caller keeps the 429.
 - **FR-006**: Scraping: anonymous product and category pages, the Store API product routes and search, 1,200 a
   minute per network address, then 429 for one full minute, the only limit with a hold. A page fetched ahead of a tap is
   refused past half the number and starts no hold; a listing's count of its filters is not counted as a page. Known

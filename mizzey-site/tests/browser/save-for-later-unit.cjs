@@ -83,10 +83,10 @@ FILES[ '/toast.js' ] = [ 'text/javascript', read( 'js', 'toast.js' ) ];
 /** A cart line as line() prints it, with its picture, name, stepper and links (Save for later posts value "save"). */
 const cartLine = ( w, key ) => `<li class="mizzey-cart__line" data-key="${ key }" style="padding-block:16px;border-block-end:1px solid #ccc"><a class="mizzey-cart__tile" href="#t" tabindex="-1" aria-hidden="true"><img alt="" width="96" height="96" loading="lazy" sizes="auto, 80px" srcset="/coming-soon.webp 112w" src="/coming-soon.webp"></a>
 <div><a class="mizzey-cart__name" href="#t">Tea ${ key }</a><form class="mizzey-cart__form" method="post"><span class="mizzey-stepper"><button class="mizzey-stepper__button mizzey-cart__more" type="submit" name="q" value="more">+</button></span><div class="mizzey-cart__links">${ w.takes ? `<a class="mizzey-cart__link" href="#r">${ w.remove }</a>` : '' }<button class="mizzey-cart__link mizzey-cart__save" type="submit" name="mizzey_line" value="save">${ w.save }</button></div></form></div></li>`;
-const grid = ( w, keys, count, ids = undefined, boxed = count ) => `<div class="mizzey-cart__grid"><section class="mizzey-cart__lines"><ul role="list" style="list-style:none;margin:0;padding:0">${ keys.map( ( key ) => cartLine( w, key ) ).join( '' ) }</ul><div class="mizzey-cart__toasts-spot"></div><a class="mizzey-cart__continue" href="#shop">Continue shopping</a></section>${ w.summary?.call ? w.summary( keys ) : w.summary || '' }${ boxed ? box( w, count, [ '' ], ids ) : '' }</div>`;
+const grid = ( w, keys, count, ids = undefined, boxed = count ) => `<div class="mizzey-cart__grid"><section class="mizzey-cart__lines">${ w.clear || '' }<ul role="list" style="list-style:none;margin:0;padding:0">${ keys.map( ( key ) => cartLine( w, key ) ).join( '' ) }</ul><div class="mizzey-cart__toasts-spot"></div><a class="mizzey-cart__continue" href="#shop">Continue shopping</a></section>${ w.summary?.call ? w.summary( keys ) : w.summary || '' }${ boxed ? box( w, count, w.kinds || [ '' ], ids ) : '' }</div>`;
 /** The page's inside as the server prints it: the lines and the box, or the empty cart (no lines) with the box under it. */
 const inside = ( w, keys, count, ids = undefined, boxed = count ) => keys.length ? '<h1 tabindex="-1">Cart</h1>' + grid( w, keys, count, ids, boxed )
-	: `<div class="mizzey-empty mizzey-cart__empty"><div style="block-size:220px"></div><h1 class="mizzey-empty__title" tabindex="-1">Your cart is empty</h1><a class="mizzey-cart__start" href="#s" style="display:block">Start shopping</a></div>${ boxed ? box( w, count, [ '' ], ids ) : '' }`;
+	: `<div class="mizzey-empty mizzey-cart__empty"><div style="block-size:220px"></div><h1 class="mizzey-empty__title" tabindex="-1">Your cart is empty</h1><a class="mizzey-cart__start" href="#s" style="display:block">Start shopping</a></div>${ boxed ? box( w, count, w.kinds || [ '' ], ids ) : '' }<div class="mizzey-cart__toasts-spot"></div>`;
 
 const FAILED = 'Something went wrong. Try again.';
 const REFUSED = 'This item could not be saved. Try again.';
@@ -100,7 +100,7 @@ async function openMoves( browser, w, keys, count, options = {} ) {
 	const state = { keys: [ ...keys ], ids: Array.from( { length: count }, ( _, i ) => i + 1 ), sent: [] };
 	// `late`: the answer's pictures are other files, slow to come.
 	const late = ( text ) => options.late ? text.replaceAll( '/coming-soon.webp', '/late.webp' ) : text;
-	const answer = ( extra ) => JSON.stringify( { ...extra, mizzey_page: { html: late( inside( w, state.keys, state.ids.length, state.ids ) ) + ( w.rail || '' ), count: state.keys.length, saved: state.ids.length, nonce: 'n', items: [] } } );
+	const answer = ( extra ) => JSON.stringify( { ...extra, mizzey_page: { html: late( inside( w, state.keys, state.ids.length, state.ids ) ), count: state.keys.length, saved: state.ids.length, nonce: 'n', items: [] } } );
 	const kept = ( body ) => {
 		const said = JSON.parse( body );
 		said.mizzey_page.html = said.mizzey_page.html.replace( /<details class="mizzey-saved"[\s\S]*<\/details>|$/, '<div data-saved-keep hidden></div>' );
@@ -111,7 +111,7 @@ async function openMoves( browser, w, keys, count, options = {} ) {
 <script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/toast.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js","mizzey-theme/saved-flight":"/saved-flight.js","mizzey-theme/saved-room":"/saved-room.js","@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/header-lazy":"/header-lazy.js"}}</script></head><body style="margin:0">${ options.ways || '' }
 <div class="mizzey-cart-page"><main class="mizzey-cart${ keys.length ? '' : ' mizzey-cart--empty' }" style="max-inline-size:840px;padding:16px;margin-inline:auto">${ inside( w, keys, count ).replace( '<div class="mizzey-cart__grid">', '$&' + above( options.above ) ) }${ w.rail || '' }</main></div>${ options.foot || '' }
 ${ options.real ? toasts( w, { site: '/wp-json/mizzey/v1/', store: '/wp-json/wc/store/v1/cart', failed: FAILED, note: options.arrived || '' } ) : `<div class="mizzey-cart-toasts" aria-live="polite" data-home=".mizzey-cart__toasts-spot"></div>
-<div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart","failed":"${ FAILED }","removed":"%s removed"}' role="status"></div>` }
+<div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart","failed":"${ FAILED }","removed":"%s removed","cleared":"All items removed"}' role="status"></div>` }
 ${ options.real ? '' : [ 'saved', 'unsaved', 'note', 'moved', 'removed' ].map( ( kind ) => `<template id="mizzey-cart-toast-${ kind }"><div class="mizzey-notice" role="status"><p class="mizzey-notice__text"></p><a class="mizzey-notice__action" href="#undo">Undo</a></div></template>` ).join( '' ) }
 <template id="mizzey-cart-updating"><span class="mizzey-loader" role="img" aria-label="Updating"><i></i><i></i><i></i></span></template>
 <template id="mizzey-cart-error"><p class="mizzey-cart__error" role="alert"><svg width="20" height="20"></svg><span></span></p></template>
@@ -145,8 +145,12 @@ ${ STEPPER }
 			state.keys = state.keys.filter( ( one ) => one !== state.took );
 			return json( answer( {} ) );
 		}
+		if ( url.pathname.endsWith( 'cart/remove-all' ) ) {
+			[ state.took, state.was, state.keys ] = [ state.keys, 0, [] ];
+			return json( answer( { keys: state.took } ) );
+		}
 		if ( url.pathname.endsWith( 'cart/undo' ) ) {
-			state.keys.splice( state.was, 0, state.took );
+			state.keys.splice( state.was, 0, ...[ state.took ].flat() );
 			return json( answer( {} ) );
 		}
 		if ( id === 'save' ) {
@@ -1430,7 +1434,7 @@ async function touchNotes( browser, name, check ) {
 		assert.ok( rows.length > 5, `${ label }: seen` );
 		const at = ( one ) => one.seen[ column ][ axis ];
 		const all = rows.map( at );
-		// As the window shows it: under its edge nothing is seen, and the way there takes no time (cut(), saved-room.js).
+		// As the window shows it: under its edge nothing is seen, and the way there takes no time (way(), saved-room.js).
 		const shown = axis === 'y' ? all.map( ( y, i ) => Math.min( y, rows[ i ].high ?? Infinity ) ) : all;
 		const reach = Math.max( ...shown ) - Math.min( ...shown );
 		for ( let i = 1; i < rows.length; i++ ) {
@@ -1658,6 +1662,105 @@ async function touchNotes( browser, name, check ) {
 		assert.ok( asked[ 2 ].length === 14 && ! asked[ 2 ].includes( 'unseen eager' ) && asked[ 2 ].includes( 'unseen lazy' ), `Nor a folded saved card (${ asked[ 2 ] })` );
 		await made.close();
 	} ) );
+	/* ---- Round 6 (the design check of 23 December): the footer under the window, a long cart emptied ---- */
+
+	/** Where a thing stands as the window shows it: past an edge nothing of it is seen (way(), saved-room.js). */
+	const shownAt = ( i ) => ( one ) => one.seen[ i ] && Math.max( Math.min( one.seen[ i ].y, one.high ), -one.seen[ i ].h );
+	const stays = ( frames, names ) => {
+		const over = names.map( ( name, i ) => [ name, Math.round( most( frames, shownAt( i ) ) * 10 ) / 10 ] ).filter( ( [ , step ] ) => step > 24 );
+		assert.deepEqual( over, [], 'Nothing steps over 24 px in a frame' );
+	};
+	const lines = ( count ) => Array.from( { length: count }, ( _, i ) => 'k' + ( i + 11 ) );
+	const TALL = { summary: ( keys ) => sums( keys ).replace( '<aside ', '<aside style="block-size:360px" ' ) };
+	const SIX = [ [ 'chromium', inChromium, DESK, EN ], [ 'chromium', inChromium, DESK, AR ], [ 'webkit', inWebkit, DESK, EN ], [ 'webkit', inWebkit, HAND, EN ] ];
+	for ( const [ name, run, viewport, w ] of SIX ) for ( const count of [ 1, 2, 3 ] ) for ( const delay of [ 300, 1000 ] ) await check( `round 6, ${ name } ${ viewport.width } ${ w.lang }: ${ count } quick Saves over a footer under the window (${ delay } ms answers): it is never seen over the cart, and nothing steps`, () => run( async ( own ) => {
+		const { made, tab } = await openMoves( own, { ...w, ...TALL }, lines( 7 ), 1, { delay, foot, context: { viewport, hasTouch: viewport === HAND } } );
+		await tab.waitForTimeout( 500 );
+		const seen = { 'The foot': '.foot', 'The line under them': '[data-key="k14"]', 'The last line': '[data-key="k17"]', 'Continue shopping': '.mizzey-cart__continue', 'The saved box': '.mizzey-saved', 'The summary': '.mizzey-cart__summary' };
+		await film( tab, [ ...Object.values( seen ), '.mizzey-cart' ], 4500 );
+		for ( const key of lines( count ) ) {
+			await tab.locator( `[data-key="${ key }"] .mizzey-cart__save` ).evaluate( ( el ) => el.click() );
+			await tab.waitForTimeout( 120 );
+		}
+		const frames = await filmed( tab, 4500 );
+		const ys = frames.map( ( one ) => one.seen[ 0 ].y );
+		assert.ok( Math.min( ys[ 0 ], ys.at( -1 ) ) > viewport.height, `Its real place is under the window (${ [ ys[ 0 ], ys.at( -1 ) ] })` );
+		assert.ok( Math.min( ...ys ) > viewport.height, `The footer is never seen (${ Math.round( Math.min( ...ys ) ) })` );
+		// (Its place in a frame is under the cart as it stands in that frame, however many lines are closing.)
+		const under = frames.map( ( one ) => one.seen[ 0 ].y - one.seen[ 6 ].y - one.seen[ 6 ].h );
+		assert.ok( Math.min( ...under ) >= under.at( -1 ) - 2, `The footer never rises over its place (${ Math.round( Math.min( ...under ) ) } px under the cart, at rest ${ Math.round( under.at( -1 ) ) })` );
+		stays( frames, Object.keys( seen ) );
+		await level( tab );
+		await made.close();
+	} ) );
+	const clear = ( w ) => ( { ...w, ...TALL, clear: '<div class="mizzey-cart__head"><form class="mizzey-cart__form" method="post"><button class="mizzey-cart__link mizzey-cart__clear" name="mizzey_clear" value="1">Remove all</button></form></div>' } );
+	for ( const w of [ EN, AR ] ) for ( const count of [ 0, 3 ] ) await check( `round 6, ${ w.lang }: Remove all with 14 lines ${ count ? 'and saved items' : 'and nothing saved' }: the empty cart's words are there within 400 ms of the answer`, async () => {
+		const { made, tab } = await openMoves( chromium, clear( w ), lines( 14 ), count, { delay: 300, foot, context: { viewport: { width: 1280, height: 1300 } } } );
+		await tab.waitForTimeout( 500 );
+		await tab.evaluate( () => document.addEventListener( 'mizzey-cart-changed', () => ( window.drawn_ = performance.now() ) ) );
+		await tab.evaluate( () => {
+			const loop = () => {
+				let light = 1;
+				const words = document.querySelector( '.mizzey-empty__title' );
+				for ( let at = words; at?.nodeType === 1; at = at.parentElement ) light *= getComputedStyle( at ).opacity;
+				if ( words && light > 0.95 ) return window.read_ = performance.now();
+				requestAnimationFrame( loop );
+			};
+			requestAnimationFrame( loop );
+		} );
+		await tab.locator( '.mizzey-cart__clear' ).evaluate( ( el ) => el.click() );
+		await tab.waitForFunction( () => window.read_ );
+		const late = await tab.evaluate( () => window.read_ - window.drawn_ );
+		assert.ok( late <= 400, `They came ${ Math.round( late ) } ms after it` );
+		await made.close();
+	} );
+	for ( const w of [ EN, AR ] ) for ( const count of [ 8, 14 ] ) await check( `round 6, ${ w.lang }: Remove all with ${ count } lines at 1280x900, then Undo: the saved box crosses the window's edge at its own pace`, async () => {
+		const { made, tab } = await openMoves( chromium, clear( w ), lines( count ), 3, { delay: 300, foot, context: { viewport: { width: 1280, height: 900 } } } );
+		await tab.waitForTimeout( 500 );
+		for ( const press of [ '.mizzey-cart__clear', '.mizzey-notice__action' ] ) {
+			await film( tab, [ '.mizzey-saved', '.foot' ], 2000 );
+			await tab.locator( press ).evaluate( ( el ) => el.click() );
+			const frames = await filmed( tab, 2000 );
+			assert.ok( ( frames[ 0 ].seen[ 0 ].y > 900 ) !== ( frames.at( -1 ).seen[ 0 ].y > 900 ), 'It came in, or went out' );
+			stays( frames, [ 'The saved box', 'The foot' ] );
+			await level( tab );
+		}
+		await made.close();
+	} );
+	for ( const w of [ EN, AR ] ) for ( const count of [ 1, 3 ] ) for ( const high of [ 260, 900 ] ) await check( `round 6, ${ w.lang } 1440: the last saved item leaves a cart of ${ count } at the end of the page (footer ${ high }): the scroll keeps under 24 px a frame`, async () => {
+		const { made, tab } = await openMoves( chromium, { ...w, ...TALL }, lines( count ), 1, { delay: 300, foot: `<footer class="foot" style="block-size:${ high }px">Foot</footer>`, context: { viewport: DESK } } );
+		await tab.waitForTimeout( 500 );
+		await tab.evaluate( () => scrollTo( 0, document.documentElement.scrollHeight ) );
+		await tab.waitForTimeout( 300 );
+		await film( tab, [ '.mizzey-cart__lines', '.foot', '.mizzey-cart__summary' ], 2600 );
+		await tab.locator( press( 1, 'remove' ) ).evaluate( ( el ) => el.click() );
+		const frames = await filmed( tab, 2600 );
+		const step = most( frames, ( one ) => one.scroll );
+		assert.ok( frames[ 0 ].scroll - frames.at( -1 ).scroll > 100, `The page got shorter (${ frames[ 0 ].scroll } to ${ frames.at( -1 ).scroll })` );
+		assert.ok( step <= 24, `The scroll: ${ Math.round( step ) } px in one frame` );
+		stays( frames, [ 'The lines', 'The foot', 'The summary' ] );
+		await level( tab );
+		await made.close();
+	} );
+	await check( 'round 6, reduced motion: a saved line goes at once, with none of the closing\'s own time or delay', async () => {
+		const { made, tab } = await openMoves( chromium, EN, lines( 3 ), 1, { delay: 900, context: { reducedMotion: 'reduce' } } );
+		await tab.waitForTimeout( 500 );
+		await tab.locator( '[data-key="k11"] .mizzey-cart__save' ).evaluate( ( el ) => el.click() );
+		await tab.waitForSelector( '.is-saving', { state: 'attached' } );
+		const fade = await tab.locator( '[data-key="k11"]' ).evaluate( ( el ) => ( ( { animationName, animationDuration, animationDelay } ) => [ animationName, animationDuration, animationDelay ] )( getComputedStyle( el ) ) );
+		// (The tokens' durations are 0 there.)
+		assert.deepEqual( fade, [ 'mizzey-saved-fade', '0s', '0s' ] );
+		await made.close();
+	} );
+	for ( const kind of [ 'gone', 'sold' ] ) await check( `round 6: the place kept for a line is no unavailable card, whatever the first saved one is (${ kind })`, async () => {
+		const { made, tab } = await openMoves( chromium, { ...EN, kinds: [ kind, '' ] }, lines( 3 ), 2, { delay: 900 } );
+		await tab.waitForTimeout( 500 );
+		assert.equal( await tab.locator( '[data-saved="1"] .mizzey-saved__image' ).evaluate( ( el ) => getComputedStyle( el ).opacity ), '0.4', 'The first card is greyed' );
+		await tab.locator( '[data-key="k11"] .mizzey-cart__save' ).evaluate( ( el ) => el.click() );
+		await tab.waitForTimeout( 600 );
+		assert.equal( await tab.locator( '[data-saved="0"] .mizzey-saved__image' ).evaluate( ( el ) => getComputedStyle( el ).opacity ), '1', 'The place shows the line\'s picture in full' );
+		await made.close();
+	} );
 	for ( const viewport of [ { width: 1280, height: 900 }, { width: 390, height: 844 } ] ) await check( `round 3, ${ viewport.width }: the mini cart's "See all" lands the box 16 to 60 px under the header`, async () => {
 		const { made, tab } = await openMoves( chromium, EN, [ 'k11', 'k12', 'k13', 'k14', 'k15', 'k16', 'k17' ], 3, { context: { viewport }, foot } );
 		const high = viewport.width < 768 ? 104 : 170;

@@ -4,8 +4,18 @@
  * cart-page.js lends. Without this file a press goes the page's own way, as with no script.
  */
 
-/** The field in the state the server would draw, refused with its sentence, the shopper's code still in it. */
-function refused( { root, template, focus }, code, message ) {
+/**
+ * The field in the state the server would draw, refused with its sentence, the shopper's code still in it. A Checkout
+ * pressed meanwhile does not go on: it is at rest again, and the shopper is at the code.
+ */
+function refused( cart, code, message ) {
+	const { root, template, focus } = cart;
+	cart.going = 0;
+	for ( const el of root.querySelectorAll( 'a[aria-busy]' ) ) if ( el.was ) {
+		el.replaceChildren( ...el.was );
+		el.removeAttribute( 'aria-busy' );
+		el.removeAttribute( 'aria-disabled' );
+	}
 	const form = root.querySelector( '.mizzey-cart__code-form' );
 	if ( ! form ) return;
 	const toggle = root.querySelector( '.mizzey-cart__code-toggle' );

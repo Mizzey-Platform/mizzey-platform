@@ -1087,7 +1087,8 @@ body {
 	/* Reduced motion: the line fades in place, nothing travels (no ghost) and nothing closes. */
 	.mizzey-cart__line.is-saving {
 		visibility: visible;
-		animation: mizzey-saved-fade var(--mizzey-motion-duration-4) linear forwards;
+		/* Over the closing's own time and delay, which saved-moves.js writes on the line. */
+		animation: mizzey-saved-fade var(--mizzey-motion-duration-4) linear forwards !important;
 	}
 }
 

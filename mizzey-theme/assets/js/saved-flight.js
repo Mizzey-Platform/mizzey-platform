@@ -8,7 +8,7 @@ const ROUND = 'round 8px';
  * Everything glides from where it stood in the last frame to where it now stands, and what is new fades in at the end.
  * `pic` is the picture of a card on its way to the cart: its line's picture starts exactly there, at that size.
  */
-export function glide( last, root, time, delay, pic ) {
+export function glide( last, root, time, delay, pic, own ) {
 	const easing = getComputedStyle( root ).getPropertyValue( '--mizzey-motion-easing-travel' );
 	sums( root, last, time, delay, easing );
 	// The box's height first: what stands under it is measured, and carried, by it.
@@ -32,8 +32,12 @@ export function glide( last, root, time, delay, pic ) {
 		if ( source ) {
 			const to = [ source.x - box.x, source.y - box.y ];
 			moved.set( el, to );
-			if ( Math.abs( to[ 0 ] - x ) + Math.abs( to[ 1 ] - y ) > 0.5 ) {
-				const move = play( el, { transform: [ `translate(${ to[ 0 ] - x }px,${ to[ 1 ] - y }px)`, 'none' ] }, time, delay, easing );
+			// Carried by a block that moves it keeps its place in it; by itself it goes as far as the window shows. Never a
+			// card or a place kept for one: a picture in the air follows it, so it may not step out of sight either.
+			const end = last.end.get( known( el ) );
+			const go = old && ! ( el.dataset.saved || y | 0 ) ? [ end.go[ 0 ] - box.y, end.go[ 1 ] - end.y ] : [ to[ 1 ] - y, 0 ];
+			if ( Math.abs( to[ 0 ] - x ) + Math.abs( go[ 0 ] ) + Math.abs( go[ 1 ] ) > 0.5 ) {
+				const move = play( el, { transform: [ `translate(${ to[ 0 ] - x }px,${ go[ 0 ] }px)`, `translate(0px,${ go[ 1 ] }px)` ] }, time, delay, easing );
 				// One caught on its way goes on at the size it had.
 				const wide = from ? pic.width : el.dataset.key && before.tile.width;
 				if ( wide && Math.abs( wide - tile.width ) > 1 ) {
@@ -44,7 +48,7 @@ export function glide( last, root, time, delay, pic ) {
 			}
 		}
 		// A list new with its line stays clear: the picture on its way is in it.
-		if ( ! old && ! ( pic && el.querySelector( '.mizzey-cart__line' ) ) ) for ( const one of source ? el.querySelectorAll( `:scope > :not(${ TILE }, .mizzey-saved__lead), .mizzey-saved__prices` ) : [ el ] ) play( one, { opacity: [ 0, 1 ] }, 180, time - 180 );
+		if ( ! old && ! ( pic && el.querySelector( '.mizzey-cart__line' ) ) ) for ( const one of source ? el.querySelectorAll( `:scope > :not(${ TILE }, .mizzey-saved__lead), .mizzey-saved__prices` ) : [ el ] ) play( one, { opacity: [ 0, 1 ] }, 180, own - 180 );
 	}
 	under( root, last, time, delay, easing );
 }
@@ -77,7 +81,7 @@ export function ghost( line, root ) {
 	// It closes as its words go, ahead of the travel: a picture crosses the page, never a wide empty card.
 	const close = ( duration ) => {
 		const clip = getComputedStyle( copy ).clipPath;
-		copy.animate( { clipPath: [ clip === 'none' ? `inset(0px 0px 0px 0px ${ ROUND })` : clip, shut( down, ROUND ) ] }, { duration, easing: 'ease-in-out', fill: 'forwards' } );
+		copy.animate( { clipPath: [ clip === 'none' ? `inset(0px ${ ROUND })` : clip, shut( down, ROUND ) ] }, { duration, easing: 'ease-in-out', fill: 'forwards' } );
 	};
 	const keep = () => {
 		// Another change's repaint can leave the box, and the place in it, as they were.
@@ -88,8 +92,8 @@ export function ghost( line, root ) {
 	};
 	// Where the picture is going now: the tile of its card (or of the place kept for it), else the lid.
 	const goal = () => {
-		const tile = spot && rect( spot.querySelector( TILE ) );
-		if ( tile?.width ) return [ tile.x, tile.y, tile.width / t.width ];
+		const tile = rect( spot?.querySelector( TILE ) );
+		if ( tile.width ) return [ tile.x, tile.y, tile.width / t.width ];
 		const cover = rect( root.querySelector( '.mizzey-saved__picture' ) );
 		return [ cover.x + cover.width / 2 - 12, rect( root.querySelector( '.mizzey-saved__summary' ) ).y, 24 / t.width, 1 ];
 	};
@@ -113,7 +117,7 @@ export function ghost( line, root ) {
 		copy.animate( steps, { duration: all, fill: 'forwards' } ).onfinish = () => ( under || wait ) && holder.remove();
 		// Its place out of view: it leaves toward it, gone by the window's edge.
 		const seen = edge( now.y + by, y, t.height );
-		if ( seen < 1 ) copy.animate( { opacity: [ getComputedStyle( copy ).opacity, 0, 0 ], offset: [ 0, seen, 1 ] }, { duration: lift ? time - 180 : time, delay: lift ? 180 : 0, easing, fill: 'forwards' } );
+		if ( seen < 1 ) copy.animate( { opacity: [ getComputedStyle( copy ).opacity, 0, 0 ], offset: [ 0, seen ] }, { duration: lift ? time - 180 : time, delay: lift ? 180 : 0, easing, fill: 'forwards' } );
 	};
 	return {
 		wait,

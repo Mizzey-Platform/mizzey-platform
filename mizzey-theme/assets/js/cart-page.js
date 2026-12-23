@@ -80,6 +80,19 @@ function refuse( target, message ) {
 	links ? links.before( error ) : target ? target.append( error ) : root.prepend( error );
 }
 
+/**
+ * Checkout, pressed while the cart waits, wears the waiting look the held buttons have (its words kept in `was`), on a
+ * repaint's new button too, until the page goes. A refused code gives it back (cart-code.js).
+ */
+function hold() {
+	if ( tools.going ) root.querySelectorAll( 'a:is(.mizzey-cart__checkout, .mizzey-cart-bar__checkout):not([aria-busy])' ).forEach( ( el ) => {
+		el.was = [ ...el.childNodes ];
+		el.setAttribute( 'aria-busy', true );
+		el.setAttribute( 'aria-disabled', true );
+		el.replaceChildren( template( 'updating' ) );
+	} );
+}
+
 /** Keep the interactive rail mounted, including the card's tick and any open options sheet. */
 function paint( page ) {
 	// The shopper's place: what goes from above the lines (a notice) is scrolled away in this same frame, so nothing on
@@ -116,6 +129,7 @@ function paint( page ) {
 	root.prepend( fragment.content );
 	// A change to the lines answers without the saved list: the one on the page stays as it is.
 	root.querySelector( '[data-saved-keep]' )?.replaceWith( kept || '' );
+	hold();
 	fold();
 	for ( const [ box, to ] of boxes ) {
 		box.getBoundingClientRect();
@@ -193,6 +207,7 @@ function change( action, body, success, failure, ready ) {
 			// A session that expired or a nonce gone stale: one reload brings fresh ones (never a loop).
 			if ( /40[13]/.test( failed.status ) && ! remembered() ) {
 				remembered( 1 );
+				tools.going = 0;
 				return location.reload();
 			}
 			// A code that was not applied changed nothing. (Remove code refused: it may have gone already, so the cart is read.)
@@ -358,7 +373,7 @@ function saved( kind, id, keyboard = ! pointer, token = '' ) {
 		() => refuse( savedFor( id, row?.replaceWith( row.spare ) ), message ) ), soon( ( all ) => ( landed = all.fly( row, root ) ) ) );
 }
 
-// What it lends to saved-room.js, saved-refusal.js and cart-code.js.
+// What it lends to saved-room.js, saved-refusal.js and cart-code.js. (`going`: a held Checkout was pressed.)
 const tools = { focus, refuse, root, savedFor, change, status, template, words };
 
 function quantity( line, button ) {
@@ -434,8 +449,8 @@ if ( root && status ) {
 	root.addEventListener( 'focusin', saves );
 	root.addEventListener( 'pointerover', code );
 	root.addEventListener( 'focusin', code );
-	// Back from the browser memory after the code went the browser's own way: the cart as it is now.
-	addEventListener( 'pageshow', ( event ) => event.persisted && plain && location.reload() );
+	// Back from the browser memory after the code went the browser's own way, or a held Checkout went on: the cart as it is now.
+	addEventListener( 'pageshow', ( event ) => event.persisted && ( plain || tools.going ) && location.reload() );
 	if ( root.querySelector( '.mizzey-cart__link' ) ) ( window.requestIdleCallback || setTimeout )( saves );
 	// What the saved list says once on arrival (two lists joined, the 50 newest kept).
 	if ( words.note ) notice( 'note', words.note );
@@ -447,11 +462,15 @@ if ( root && status ) {
 	root.addEventListener( 'click', ( event ) => {
 		const more = event.target.closest( '.mizzey-saved__more' );
 		if ( more ) return show_all( more, ! all );
-		// Checkout stays Indigo while the totals wait; a press goes on once the new total is back.
+		// Checkout stays Indigo while the totals wait; a press waits, then goes on once the new total is back. A code refused
+		// meanwhile keeps the shopper here (cart-code.js puts `going` out).
 		const checkout = event.target.closest( 'a:is(.mizzey-cart__checkout, .mizzey-cart-bar__checkout)' );
 		if ( checkout && busy && ! aside( event ) ) {
 			event.preventDefault();
-			const go = () => plain || ( busy ? setTimeout( go, 50 ) : location.assign( root.querySelector( 'a.mizzey-cart__checkout' )?.href || checkout.href ) );
+			const go = () => plain || ! tools.going || ( busy ? setTimeout( go, 50 ) : location.assign( root.querySelector( 'a.mizzey-cart__checkout' )?.href || checkout.href ) );
+			if ( tools.going ) return;
+			tools.going = 1;
+			hold();
 			go();
 		}
 		// A notice's Close (072 D4, F2, F3), on the page as sent and as repainted: the notice goes, the heading takes the focus.
