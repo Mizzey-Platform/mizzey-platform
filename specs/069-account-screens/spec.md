@@ -201,8 +201,7 @@ should be easy to reach.
   in the pills' words and order, the current one marked, and Sign out through WooCommerce's sign-out address with its
   nonce. It is a button that names what it opens and says whether it is open, closes on Escape (focus back on the
   button), on a choice outside it and on every page change (071), and shows no ring after a tap. Signed out, the
-  control stays a link to sign in; on the phone the Account tab is unchanged (AC-1). A seventh link, Saved for
-  later, follows Wishlist only while something is saved (specs/076 FR-010).
+  control stays a link to sign in; on the phone the Account tab is unchanged (AC-1).
 - **FR-014**: A signed-in customer's wishlist MUST open inside My Account at its own account address
   (`/my-account/wishlist/`, a WooCommerce account endpoint), in the account's inner layout with Wishlist current; the
   header's heart, the phone's Wishlist tab and the pill lead there when signed in, and the storefront wishlist address
@@ -307,7 +306,7 @@ Slices 2 to 5 need 1. Slice 7 needs 068 slice 5. Slice 8 needs 2 and 071 slices 
 ### Slice 8: the account menu and the Wishlist in My Account
 
 - **Rows**: ACCT-01, ACCT-08. **FRs**: FR-002, FR-013, FR-014. Test first: signed in, the menu lists the six sections
-  (and, only while something is saved, a seventh, Saved for later: specs/076 FR-010) and Sign out, marks the current one, closes on Escape with focus back and on a page change, and Sign out signs out;
+  and Sign out, marks the current one, closes on Escape with focus back and on a page change, and Sign out signs out;
   signed out there is no menu; the heart, the tab and the pill open `/my-account/wishlist/` inside the account layout
   with Wishlist current; the storefront address sends a signed-in customer there and leaves a guest's list where it
   is; both languages, Chromium and WebKit with touch at 390 and 1440. The owner sees the menu before the merge.
