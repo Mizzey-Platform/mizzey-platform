@@ -64,6 +64,7 @@ const BLOCK = 'mizzey/cart';
 const TILE_SIZES = ['(min-width:768px)', '80px', '56px'];
 
 add_filter('rest_request_after_callbacks', __NAMESPACE__ . '\\fragment', 20, 3);
+add_filter('rest_post_dispatch', __NAMESPACE__ . '\\code_refused', 100, 3);
 add_action('init', __NAMESPACE__ . '\\register');
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 
@@ -91,19 +92,29 @@ function assets(): void
             wp_enqueue_style($handle);
         }
     }
-    // Saved for later's actions load on the first one (D-21 budget); the loader shows before they settle.
-    // A refused one loads its own module from saved-moves.js (the stepper and the card set back), so a move that goes
-    // through never carries it.
+    // Saved for later's motion is no part of the page's load (D-21 budget): cart-page.js asks for it when the page is
+    // idle, or when a pointer or the focus reaches the cart. The loader and the request never wait for it.
+    // cart-page.js itself asks for what an answer says (saved-room.js) and for a refusal's stepper and card set back
+    // (saved-refusal.js), so both come without the motion too, and a move that goes through never carries the refusal.
+    $room = 'assets/js/saved-room.js';
+    wp_register_script_module('mizzey-theme/saved-room', get_theme_file_uri($room), [], (string) filemtime(get_theme_file_path($room)));
+    $flight = 'assets/js/saved-flight.js';
+    wp_register_script_module('mizzey-theme/saved-flight', get_theme_file_uri($flight), ['mizzey-theme/saved-room'], (string) filemtime(get_theme_file_path($flight)));
     $refusal = 'assets/js/saved-refusal.js';
     wp_register_script_module('mizzey-theme/saved-refusal', get_theme_file_uri($refusal), [], (string) filemtime(get_theme_file_path($refusal)));
     $moves = 'assets/js/saved-moves.js';
     wp_register_script_module('mizzey-theme/saved-moves', get_theme_file_uri($moves), [
-        ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
+        'mizzey-theme/saved-room', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($moves)));
+    // The discount code's answers (cart-code.js): asked for when the code row is opened, typed in or pressed.
+    $code = 'assets/js/cart-code.js';
+    wp_register_script_module('mizzey-theme/cart-code', get_theme_file_uri($code), [], (string) filemtime(get_theme_file_path($code)));
     $script = 'assets/js/cart-page.js';
     wp_enqueue_script_module('mizzey-theme/cart-page', get_theme_file_uri($script), [
         'mizzey-theme/stepper', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
-        ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/saved-room', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/cart-code', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($script)));
     $file = get_theme_file_path('assets/css/cart-page.css');
     // The free delivery box wears the mini cart's look (B1 to B4), so its stylesheet comes too.
@@ -237,6 +248,25 @@ function fragment($response, $handler, \WP_REST_Request $request)
         // The mini cart's "Saved for later (N)": the count only, which asks nothing about stock.
         'saved' => class_exists(SavedForLater::class) ? SavedForLater::count() : 0,
     ]]);
+    return $response;
+}
+
+/**
+ * A refused discount code is said on the cart page itself, so the answer to the page's own request is a 200 that carries
+ * the refusal and the browser writes no failed request in its console. The refusal is decided, counted and worded before
+ * (specs/072), and Retry-After stays. A session that ran out (401, 403), the lines' own writes and every other request
+ * keep their status.
+ */
+function code_refused($response, $server, \WP_REST_Request $request)
+{
+    if ('1' !== $request->get_header('X-Mizzey-Cart') || ! $response instanceof \WP_REST_Response || ! in_array($response->get_status(), [400, 429], true)
+        || ! preg_match('~^/wc/store/v1/cart/(?:apply|remove)-coupon/?$~', $request->get_route())) {
+        return $response;
+    }
+    $response->set_data((array) $response->get_data() + ['mizzey_refused' => $response->get_status()]);
+    $response->set_status(200);
+    // A limit's refusal is answered before WooCommerce, which would have said no-store; nothing may keep it.
+    $response->header('Cache-Control', 'no-store');
     return $response;
 }
 
@@ -1074,7 +1104,10 @@ function saved_section(bool $viewed = false): string
         . element('p', ['class' => 'mizzey-saved__kept'], esc_html($kept)));
 }
 
-/** The light logo inside the box: the Royal BG file the footer carries on Indigo, or nothing (no artwork is drawn). */
+/**
+ * The light logo inside the box: the Royal BG file the footer carries on Indigo, or nothing (no artwork is drawn). A stored
+ * footer is found in its own language only (WPML), so where this language has none the other's is read: the logo has no words.
+ */
 function saved_logo(): string
 {
     static $html = null;
@@ -1092,6 +1125,11 @@ function saved_logo(): string
         }
     };
     $walk(null !== $part ? parse_blocks((string) $part->content) : []);
+    if (0 === $id && null !== $part) {
+        $stored = get_posts(['post_type' => 'wp_template_part', 'post_status' => 'publish', 'name' => 'footer', 'numberposts' => 1, 'suppress_filters' => true,
+            'tax_query' => [['taxonomy' => 'wp_theme', 'field' => 'name', 'terms' => get_stylesheet()]]]);
+        $walk(isset($stored[0]) ? parse_blocks($stored[0]->post_content) : []);
+    }
     $img = $id > 0 ? wp_get_attachment_image($id, 'medium', false, ['class' => 'mizzey-saved__logo-image', 'alt' => '', 'loading' => 'lazy', 'decoding' => 'async']) : '';
 
     return $html = '' !== $img ? element('span', ['class' => 'mizzey-saved__logo', 'aria-hidden' => 'true'], $img) : '';

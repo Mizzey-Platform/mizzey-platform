@@ -33,14 +33,18 @@ async function seed( context, { rest, first, next } ) {
 /**
  * Presses, and returns the answer. WebKit for Windows can drop a POST on a kept connection as the server closes it
  * ("rewinding of the data stream failed", its curl, never Safari's): that one is pressed again, as a shopper would.
- * Any other failure, or a press that sends nothing, fails here.
+ * Any other failure fails here, and so does a press that sends nothing. A request on its way gets 40 s: the local server
+ * has taken 22 s over one while other work kept it busy, and that is not a press the page lost.
  */
 async function sent( page, action, press ) {
 	const ours = ( request ) => request.url().includes( action );
 	for ( let left = 2; ; left-- ) {
-		const answered = Promise.race( [ page.waitForResponse( ours ),
-			page.waitForEvent( 'requestfailed', ( request ) => ours( request ) && /rewinding/.test( request.failure()?.errorText ) ) ] );
+		const out = page.waitForRequest( ours ).catch( () => null );
+		const answered = Promise.race( [ page.waitForResponse( ours, { timeout: 40000 } ),
+			page.waitForEvent( 'requestfailed', { predicate: ( request ) => ours( request ) && /rewinding/.test( request.failure()?.errorText ), timeout: 40000 } ) ] );
+		answered.catch( () => null );
 		await press();
+		assert.ok( await out, 'The press sent no ' + action );
 		const answer = await answered;
 		if ( answer.ok ) return answer;
 		assert.ok( left, action + ' was dropped three times' );
@@ -386,6 +390,8 @@ async function codes( browser, lang, width, n ) {
 		assert.ok( await active( '.mizzey-cart__code-chip' ), 'C2 focus on the code row' );
 		assert.equal( await ring(), ! phone, phone ? 'K-5 no ring after a tap' : 'K-5 keyboard focus is visible' );
 		assert.equal( await chip.locator( 'bdi[dir="ltr"]' ).first().innerText(), plan.codes.ok, 'C2 the code stays left to right' );
+		// The row opens from no height (sums(), saved-room.js) and WebKit reads no words in a box with none: once it stands.
+		await page.waitForFunction( () => document.querySelector( '.mizzey-cart__sum--code' )?.getAnimations().length === 0 );
 		assert.equal( await page.locator( '.mizzey-cart__sum--code bdi[dir="ltr"]' ).first().innerText(), plan.codes.ok, 'C2 the sum row names the code left to right' );
 		if ( ! phone ) {
 			// WebKit, as Safari, leaves links out of Tab by default; after keyboard input a moved focus still shows the ring there.

@@ -3,7 +3,8 @@
  * script budget (D-21; header.js's later() and afterLoad()). Each starts once, whichever call comes first:
  *
  * - On the first scroll, the sticky header's tuck (C1-Motion-Playground): scrolling down past 200 px tucks the strip
- *   and the chips away, scrolling up brings them back (header.css). With it, the account menu (specs/069 FR-013).
+ *   and the chips away, scrolling up brings them back (header.css). With it, the account menu (specs/069 FR-013) and
+ *   the ways back to the saved list, their number and their press (specs/076 FR-010).
  * - When a pointer or the keyboard first reaches the desktop category row: "More" placed under its button (a native
  *   popover; until then it opens under the row's end), and the row's sliding underline (the owner's design addition,
  *   26 November 2026): one bar slides to the item under the pointer or in focus and settles back on the page's own
@@ -12,6 +13,8 @@
  * - Once the page has loaded, the way to another page (going.js, specs/071 FR-020).
  */
 import { start } from 'mizzey-theme/going';
+
+import { store } from '@wordpress/interactivity';
 
 const visible = ( el ) => el.getClientRects().length > 0;
 const isRtl = ( el ) => getComputedStyle( el ).direction === 'rtl';
@@ -93,8 +96,10 @@ function popover( list, control ) {
 		list.style.setProperty( '--mizzey-more-top', `${ Math.round( box.bottom + 4 ) }px` );
 		list.style.setProperty( '--mizzey-more-end', `${ Math.round( isRtl( list ) ? box.left : width - box.right ) }px` );
 	};
+	let at = scrollY;
 	list.addEventListener( 'beforetoggle', ( event ) => {
 		if ( event.newState === 'open' ) {
+			at = scrollY;
 			place();
 		}
 		control().setAttribute( 'aria-expanded', event.newState === 'open' ? 'true' : 'false' );
@@ -104,7 +109,8 @@ function popover( list, control ) {
 			list.hidePopover();
 		}
 	};
-	window.addEventListener( 'scroll', close, { passive: true } );
+	// A scroll made just before the press tells itself just after it: only a page that has moved since closes the list.
+	window.addEventListener( 'scroll', () => scrollY !== at && close(), { passive: true } );
 	window.addEventListener( 'resize', close, { passive: true } );
 	// Opened before this loaded (a quick first press): placed now.
 	if ( list.matches( ':popover-open' ) ) {
@@ -136,11 +142,84 @@ const accountList = ( list ) => {
 	}
 };
 
-function account() {
+/* The ways back to the saved list, in the account menu and My Account's pills (specs/076 FR-010): shown while something
+   is saved, with its number. Every one on the page is written here, for the runtime does not bind what an in-place
+   answer puts in (account.js); the number is kept in the mini cart's state too, which those it did bind read. The
+   mini cart, the cart page and the product cards tell each change with mizzey-cart-changed, so no motion is needed. */
+function savedWays( root ) {
+	const { state } = store( 'mizzey/mini-cart' );
+	const all = () => document.querySelectorAll( '[data-saved-way]' );
+	let changes = 0;
+	const paint = ( count ) => {
+		const n = Number( count ) || 0;
+		changes++;
+		state.savedCount = n || '';
+		all().forEach( ( way ) => {
+			way.hidden = ! n;
+			const number = way.querySelector( 'bdi' );
+			const text = n ? String( n ) : '';
+			if ( number.textContent !== text ) {
+				// The text node stays the runtime's own where there is one.
+				number.firstChild ? ( number.firstChild.data = text ) : ( number.textContent = text );
+			}
+			const words = way.querySelector( '[data-saved-words]' );
+			if ( words ) {
+				const forms = JSON.parse( words.dataset.savedWords );
+				const form = forms[ new Intl.PluralRules( document.documentElement.lang || undefined ).select( n ) ] || forms.other;
+				words.textContent = n ? form.replace( '%d', n ) : '';
+			}
+		} );
+	};
+	document.addEventListener( 'mizzey-cart-changed', ( event ) => {
+		// An answer without the saved number (the wishlist page's) leaves it as it stands.
+		const count = event.detail?.cart?.extensions?.[ 'mizzey-saved' ]?.count ?? state.savedCount;
+		undefined === count || paint( count );
+	} );
+	// A menu or pills put in by an in-place answer carry the server's number of now.
+	document.addEventListener( 'mizzey-saved-printed', ( event ) => {
+		const number = event.target.querySelector?.( '[data-saved-way] bdi' );
+		number && paint( number.textContent );
+	} );
+
+	// On the cart page the list is here: opened, and the menu over it closed.
+	const open = ( menu ) => {
+		const list = document.querySelector( '.mizzey-saved' );
+		if ( list ) {
+			list.open = true;
+			menu?.matches( ':popover-open' ) && menu.hidePopover();
+		}
+	};
+	document.addEventListener( 'click', ( event ) => {
+		const link = event.target.closest?.( '[data-saved-way] a' );
+		// A press for a new tab or window is the browser's.
+		if ( link && ! ( event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) ) {
+			open( link.closest( '[popover]' ) );
+		}
+	} );
+	if ( '#saved' === location.hash ) {
+		open( document.getElementById( ACCOUNT ) ); // pressed before this came
+	}
+
+	// A page restored from the back-forward cache shows the number of now, as header.js does for the cart's.
+	addEventListener( 'pageshow', ( event ) => {
+		if ( ! event.persisted || ! all().length ) {
+			return;
+		}
+		const ctx = JSON.parse( root.dataset.wpContext || '{}' );
+		const before = changes;
+		fetch( ctx.rest, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-WP-Nonce': ctx.nonce } } )
+			.then( ( response ) => ( response.ok ? response.json() : null ) )
+			.then( ( data ) => data?.saved && before === changes && paint( data.saved.count ) )
+			.catch( () => {} );
+	} );
+}
+
+function account( root ) {
 	if ( started.has( document ) ) {
 		return;
 	}
 	started.set( document, true );
+	savedWays( root );
 	document.addEventListener( 'beforetoggle', ( event ) => accountList( event.target ), true );
 	accountList( document.getElementById( ACCOUNT ) );
 	if ( ! ( 'popover' in HTMLElement.prototype ) ) {
@@ -195,7 +274,7 @@ function fitPanels( part ) {
 }
 
 export function tuck( root, release ) {
-	account();
+	account( root );
 	if ( ! started.has( start ) ) {
 		started.set( start, true );
 		start( release );

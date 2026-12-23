@@ -52,7 +52,7 @@ run(
             $s->note(($condition ? 'PASS  ' : 'FAIL  ') . $message);
             $ok = $ok && $condition;
         };
-        foreach (['icons', 'components', 'account', 'order-status', 'account-hub'] as $part) {
+        foreach (['icons', 'components', 'account', 'order-status', 'mini-cart', 'account-hub'] as $part) {
             require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
         }
         $previous = get_current_user_id();
