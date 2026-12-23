@@ -191,7 +191,7 @@ run(
 		$args_open = apply_filters( 'woocommerce_product_review_comment_form_args', $base );
 		wp_set_current_user( 0 );
 		wp_reset_postdata();
-		$check( $open_waiting && '' === $args_waiting['comment_field'] && '' === $args_waiting['submit_button'] && false !== strpos( (string) $args_waiting['comment_notes_before'], 'delivered' ) && false !== strpos( (string) $args_waiting['logged_in_as'], 'delivered' ) && false !== strpos( (string) $args_keen['comment_notes_before'], 'already reviewed' ) && $base['comment_field'] === $args_open['comment_field'], 'D-17 the Reviews tab stays open for everyone; a customer without a delivery, and one who has reviewed, see the reason in place of the form\'s fields; an eligible customer gets the form' );
+		$check( $open_waiting && '' === $args_waiting['comment_field'] && '' === $args_waiting['submit_button'] && false !== strpos( (string) $args_waiting['comment_notes_before'], 'delivered' ) && false !== strpos( (string) $args_waiting['logged_in_as'], 'delivered' ) && false !== strpos( (string) $args_keen['comment_notes_before'], 'already reviewed' ) && 0 === strpos( (string) $args_open['comment_field'], $base['comment_field'] ) && false !== strpos( $args_open['comment_field'], 'name="' . ReviewEligibility::NONCE_FIELD . '"' ), 'D-17 the Reviews tab stays open for everyone; a customer without a delivery, and one who has reviewed, see the reason in place of the form\'s fields; an eligible customer gets the form' );
 
 		// Every route needs a rating; the REST comments endpoint keeps it; one review there too.
 		$no_rating = t61_post( $eligible_rest, $cream->get_id(), 0 );
