@@ -483,6 +483,47 @@ async function sheetChecks( page, where, id ) {
 }
 
 /**
+ * Back to the page a shopper first saw with an empty cart, which the browser kept: the card pressed there shows its
+ * number again, and keeps it through the page's quiet refresh (watched frame by frame).
+ */
+async function backToFirst( browser, name ) {
+	const where = `en 390 ${ name }, Back to the first page`;
+	const ctx = await browser.newContext( { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } );
+	const sel = card( 'grid', ID.sale );
+	await ctx.addInitScript( ( s ) => {
+		window.__marks = [];
+		const look = () => {
+			const bubble = document.querySelector( s + ' .mizzey-card__bubble' );
+			const now = bubble && ( bubble.getClientRects().length ? bubble.textContent.trim() : 'none' );
+			if ( now && now !== window.__marks.at( -1 ) ) {
+				window.__marks.push( now );
+			}
+			requestAnimationFrame( look );
+		};
+		look();
+	}, sel );
+	const page = await ctx.newPage();
+	try {
+		await page.goto( plan.en, { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.waitForSelector( `${ sel } .mizzey-card__add`, { timeout: TIMEOUT } );
+		await page.waitForTimeout( 1500 );
+		await page.locator( `${ sel } .mizzey-card__add` ).click();
+		await page.waitForFunction( () => '1' === window.__marks.at( -1 ), null, { timeout: 30000 } );
+		await page.goto( plan.store + 'cart', { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.goBack( { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.waitForFunction( () => '1' === window.__marks.at( -1 ), null, { timeout: 30000 } ).catch( () => null );
+		// The quiet refresh follows the load; on a loaded machine it takes seconds.
+		await page.waitForTimeout( 5000 );
+		const marks = await page.evaluate( () => window.__marks );
+		check( [ '1', 'none,1' ].includes( marks.join() ), `[${ where }] the card shows its number, once and for good (${ marks.join( ', ' ) })` );
+	} catch ( e ) {
+		check( false, `[${ where }] stopped: ${ String( e.message ).split( '\n' )[ 0 ] }` );
+	} finally {
+		await ctx.close();
+	}
+}
+
+/**
  * Back after a busy press: "+" pressed, the server held, the visitor leaves and comes Back. A page restored from the
  * back-forward cache (pageshow, persisted) shows no card busy, and the cards and the header read the cart's truth.
  */
@@ -815,6 +856,7 @@ async function engine( name, type ) {
 			await ctx.close();
 		}
 
+		await backToFirst( browser, name );
 		await backForward( browser, name );
 
 		// Reduced motion, on a phone: no flight, the count changes, the tick shows; the toast fades, it does not follow.

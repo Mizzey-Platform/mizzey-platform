@@ -262,7 +262,8 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 			const left = await page.evaluate( ( [ away, detail ] ) => {
 				const old = window.contexts.slice( -3 );
 				window.change( away );
-				document.querySelector( '.mizzey-count' ).hidden = false;
+				// WooCommerce's cookie, with the header still saying the cart is empty: a page kept from before the first add.
+				document.cookie = 'woocommerce_items_in_cart=1';
 				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
 				return old.map( ( c ) => c.qty );
 			}, [ AWAY, cart ] );
