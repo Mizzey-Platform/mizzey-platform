@@ -88,10 +88,10 @@ const state = ( page ) => page.evaluate( () => {
 		expanded: button && button.getAttribute( 'aria-expanded' ),
 		named: button ? ( button.getAttribute( 'aria-label' ) || button.textContent ).trim() : '',
 		title: list ? ( list.querySelector( '.mizzey-header__account-title' ) || {} ).textContent || '' : '',
-		items: list ? [ ...list.querySelectorAll( '.mizzey-header__account-label' ) ].map( ( a ) => a.textContent.trim() ) : [],
-		current: list ? [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'page' ) : -1,
+		items: list ? [ ...list.querySelectorAll( ':not([hidden]) > .mizzey-header__account-item > .mizzey-header__account-label' ) ].map( ( a ) => a.textContent.trim() ) : [],
+		current: list ? [ ...list.querySelectorAll( ':not([hidden]) > .mizzey-header__account-item' ) ].findIndex( ( a ) => a.getAttribute( 'aria-current' ) === 'page' ) : -1,
 		headCurrent: !! list && 'page' === list.querySelector( '.mizzey-header__account-head' )?.getAttribute( 'aria-current' ),
-		hints: list ? [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].map( ( a ) => ( a.querySelector( '.mizzey-header__account-hint [aria-hidden="true"]' ) || {} ).textContent || '' ) : [],
+		hints: list ? [ ...list.querySelectorAll( ':not([hidden]) > .mizzey-header__account-item' ) ].map( ( a ) => ( a.querySelector( '.mizzey-header__account-hint [aria-hidden="true"]' ) || {} ).textContent || '' ) : [],
 		focusOnButton: focused === button,
 		ring: style ? style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 : false,
 		fill: style ? style.backgroundColor : '',
@@ -151,7 +151,7 @@ const look = ( page ) => page.evaluate( () => {
 	// The name's own text box (its bdi), so a short Latin name shows the side it really sits on.
 	const nameText = box( name.querySelector( 'bdi' ) || name );
 	const startGap = ( inner, outer ) => r( rtl ? outer.right - inner.right : inner.left - outer.left );
-	const items = [ ...list.querySelectorAll( '.mizzey-header__account-item' ) ].map( ( a ) => {
+	const items = [ ...list.querySelectorAll( ':not([hidden]) > .mizzey-header__account-item' ) ].map( ( a ) => {
 		const icon = a.querySelector( '.mizzey-icon' );
 		const label = a.querySelector( '.mizzey-header__account-label' );
 		const hint = a.querySelector( '.mizzey-header__account-hint [aria-hidden="true"]' );

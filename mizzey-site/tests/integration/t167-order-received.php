@@ -687,9 +687,9 @@ run(
 		[ , $body ] = $fetch( $decline->get_checkout_order_received_url(), $jar, array( 'mizzey_offer' => 'decline' ) );
 		$check( storefront_shows( $body, 'Your order is confirmed all the same. You can create an account any time from Account.' ) && ! sign_in_account_exists( $decline->get_billing_email() ), 'US6.4 No, thanks: said, nothing made' );
 
-		// The browser: order-received.cjs on mizzey.local, two fresh cash orders (English and Arabic) and the motion.
-		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			$check( false, 'the browser part needs mizzey.local' );
+		// The browser: order-received.cjs on a local test site, two fresh cash orders (English and Arabic) and the motion.
+		if ( ! is_local_test_site() ) {
+			$check( false, 'the browser part needs a local test site' );
 			return false;
 		}
 		// A real custom logo (293 x 100, the board's 117 x 40 and 94 x 32) in the header, and as the product's picture so

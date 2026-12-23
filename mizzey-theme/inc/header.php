@@ -466,6 +466,15 @@ function account_menu(array $d = []): string
             )
         );
         $first_item = false;
+        if ('wishlist' === $endpoint) {
+            // The way back to what was saved for later, while there is something (specs/076); the list is on the cart page.
+            $items .= element('li', \MizzeySite\Theme\AccountHub\saved_live(), element(
+                'a',
+                ['class' => 'mizzey-header__account-item', 'href' => esc_url(\MizzeySite\Theme\AccountHub\saved_url())],
+                icon('bookmark') . element('span', ['class' => 'mizzey-header__account-label'], esc_html__('Saved for later', 'mizzey-site'))
+                    . element('span', ['class' => 'mizzey-header__account-hint'], \MizzeySite\Theme\AccountHub\saved_number(true) . \MizzeySite\Theme\AccountHub\saved_words())
+            ));
+        }
     }
     $items .= element(
         'li',

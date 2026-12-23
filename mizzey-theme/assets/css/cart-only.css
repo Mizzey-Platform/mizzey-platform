@@ -746,9 +746,9 @@ body:has(.mizzey-cart-bar) {
 	font: var(--mizzey-type-label);
 }
 
-/* D8: Checkout held, Quiet and Muted, no shadow; F1 and D8: the line under it, 12 below (the summary's 16 less 4). */
-.mizzey-cart .mizzey-button[aria-disabled="true"],
-.mizzey-cart .mizzey-button[aria-disabled="true"]:hover {
+/* D8: Checkout held, Quiet and Muted, no shadow (a button that only waits, aria-busy, keeps its colour); F1 and D8: the line under it, 12 below (the summary's 16 less 4). */
+.mizzey-cart .mizzey-button[aria-disabled="true"]:not([aria-busy="true"]),
+.mizzey-cart .mizzey-button[aria-disabled="true"]:not([aria-busy="true"]):hover {
 	background-color: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-role-text-muted);
 	box-shadow: none;
@@ -903,9 +903,19 @@ body:has(.mizzey-cart-bar--note) {
    on the box. Below 768 it is folded at first, the lid is the button and the closed box shows under it. The phone's
    numbers are the base; 768 up takes the desktop's. */
 
-/* The mini cart's link lands on it, clear of the sticky header (strip and bar; the category row too from 1024). */
+/* A link from another page lands on it under the sticky header, not behind it: the browser makes that jump once, often
+   before header.js has measured the header, so the same room (the header's height and 16 px) stands here first. */
+:root {
+	scroll-padding-block-start: calc(var(--mizzey-control-strip-phone) + var(--mizzey-control-header-phone) + var(--mizzey-space-4));
+}
+
+@media (min-width: 1024px) {
+	:root {
+		scroll-padding-block-start: calc(var(--mizzey-control-strip-desktop) + var(--mizzey-control-header-desktop) + var(--mizzey-control-category-row) + var(--mizzey-space-4));
+	}
+}
+
 .mizzey-saved {
-	scroll-margin-block-start: calc(var(--mizzey-control-strip-phone) + var(--mizzey-control-header-phone) + var(--mizzey-space-4));
 	--mizzey-saved-deep: color-mix(in srgb, var(--mizzey-color-indigo-700) 22%, black);
 	--mizzey-saved-top: color-mix(in srgb, var(--mizzey-color-indigo-700) 78%, black);
 	/* The board's own measures with no token of their own, named once here. */
@@ -1302,7 +1312,7 @@ body:has(.mizzey-cart-bar--note) {
 
 /* A move in flight (C1-Save-For-Later 8 and 9.1.2): the card stays white, what it holds goes to 60%, the loader (22
    wide) in its button, its links greyed, plain and off. */
-.mizzey-saved__row.is-moving > * {
+:is(.mizzey-saved__row, .mizzey-cart__line).is-moving > * {
 	opacity: 0.6;
 }
 
@@ -1348,17 +1358,18 @@ body:has(.mizzey-cart-bar--note) {
 	transition: background-color var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out), scale var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
 
-/* One press scale, .96 as drawn, in place of base.css's .97 (not on top of it). */
-.mizzey-saved__cart:active,
-.mizzey-cart button.mizzey-cart__save:active {
+/* One press scale, .96 as drawn, in place of base.css's .97 (not on top of it). header.js sets the class and keeps it
+   160 ms, so a quick tap shows too, as on the stepper. */
+.mizzey-saved__cart.is-pressed,
+.mizzey-cart button.mizzey-cart__save.is-pressed {
 	scale: 0.96;
 }
 
-.mizzey-cart button.mizzey-cart__save:active {
+.mizzey-cart button.mizzey-cart__save.is-pressed {
 	background: var(--mizzey-color-glow-panel);
 }
 
-.mizzey-saved__cart:active {
+.mizzey-saved__cart.is-pressed {
 	background: var(--mizzey-color-indigo-100);
 }
 
@@ -1418,8 +1429,8 @@ body:has(.mizzey-cart-bar--note) {
 
 /*
  * The moment the line leaves the cart (C1-Account-Motion-Additions 5.1, saved-moves.js): the line keeps its place
- * unseen and closes from 180, so the line under it rises into the gap; its ghost lifts 6, travels to the lid
- * (--mizzey-saved-to, measured) shrinking and slips under it by 700 while the lid lifts 4.
+ * unseen and closes from 180, so the line under it rises into the gap; its ghost (saved-flight.js) lifts, travels to the
+ * box and closes around its picture, its words gone before it moves, while the lid lifts 4.
  */
 .mizzey-cart__line.is-saving {
 	box-sizing: border-box;
@@ -1429,26 +1440,88 @@ body:has(.mizzey-cart-bar--note) {
 	pointer-events: none;
 }
 
+/* The cart moves its own blocks: the browser's scroll anchoring would shift the page under them in one frame. */
+body {
+	overflow-anchor: none;
+}
+
+/* What travels may pass the screen's edge (a wide line leaving to the right in Arabic): the page never grows by it. */
+.mizzey-cart-page {
+	position: relative;
+	overflow-x: clip;
+}
+
 .mizzey-cart--flight {
-	display: contents;
+	position: absolute;
+	z-index: 19;
+	inset: 0 auto auto 0;
+	margin: 0;
+	padding: 0;
+	inline-size: 0;
+	block-size: 0;
+	max-inline-size: none;
+	filter: drop-shadow(0 var(--mizzey-space-1) var(--mizzey-space-2) var(--mizzey-color-role-border));
 }
 
 .mizzey-cart__line.is-flying {
-	position: fixed;
-	z-index: 19;
+	position: absolute;
+	box-sizing: border-box;
 	margin: 0;
+	border-color: transparent;
 	background: var(--mizzey-color-role-surface);
-	box-shadow: var(--mizzey-elevation-2);
-	transform-origin: 50% 0;
-	animation: mizzey-saved-travel calc(var(--mizzey-motion-duration-7) + var(--mizzey-motion-duration-5)) linear forwards;
 }
 
-.mizzey-cart__line.is-flying :is(.mizzey-cart__links, .mizzey-stepper, .mizzey-cart__options) {
-	animation: mizzey-saved-fade var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out) forwards;
+/* Its words stay for 120 ms, for the press on Save for later to be seen on a quick tap, then go. */
+.mizzey-cart__line.is-flying > :not(.mizzey-cart__tile) {
+	animation: mizzey-saved-fade var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-2) forwards;
 }
 
 :has(+ .mizzey-cart--flight) .mizzey-saved__picture {
 	transform: translateY(-4px);
+}
+
+/* The place kept for the card in the box: its frame and its picture, no words. */
+.mizzey-saved [data-saved="0"] > * {
+	visibility: hidden;
+}
+
+.mizzey-saved [data-saved="0"] .mizzey-saved__tile {
+	visibility: visible;
+}
+
+/* A line out of the box crosses it on its way up. */
+.mizzey-cart__line.is-landing {
+	position: relative;
+	z-index: 3;
+}
+
+.is-landing > .mizzey-cart__tile {
+	transform-origin: 0 0;
+}
+
+/* What an empty cart (or its first line) takes the place of, fading over it. */
+.mizzey-cart--veil {
+	position: fixed;
+	z-index: 1;
+	box-sizing: border-box;
+	margin: 0;
+	pointer-events: none;
+}
+
+.mizzey-cart--veil > * {
+	animation: mizzey-saved-fade var(--mizzey-motion-duration-3) linear forwards;
+}
+
+.mizzey-cart--veil .mizzey-saved {
+	visibility: hidden;
+}
+
+/* A saved section with nothing left closes where it stood (its place is written on it, saved-moves.js). */
+.mizzey-cart--veil > .mizzey-saved[style] {
+	position: absolute;
+	margin: 0;
+	visibility: visible;
+	animation: mizzey-saved-shut var(--mizzey-motion-duration-6) ease-out forwards;
 }
 
 @keyframes mizzey-saved-close {
@@ -1456,14 +1529,13 @@ body:has(.mizzey-cart-bar--note) {
 	to { block-size: 0; padding-block: 0; border-block-end-width: 0; }
 }
 
-@keyframes mizzey-saved-travel {
-	26% { transform: translateY(-6px); animation-timing-function: var(--mizzey-motion-easing-travel); }
-	74% { transform: translateY(var(--mizzey-saved-to)) scale(0.6); opacity: 1; }
-	100% { transform: translateY(var(--mizzey-saved-to)) scale(0.6); opacity: 0; }
-}
-
 @keyframes mizzey-saved-fade {
 	to { opacity: 0; }
+}
+
+@keyframes mizzey-saved-shut {
+	from { clip-path: inset(0); }
+	to { clip-path: inset(0 0 100%); opacity: 0; }
 }
 
 @media (max-width: 767.98px) {
@@ -1623,12 +1695,6 @@ body:has(.mizzey-cart-bar--note) {
 	}
 }
 
-@media (min-width: 1024px) {
-	.mizzey-saved {
-		scroll-margin-block-start: calc(var(--mizzey-header-visible-bottom) + var(--mizzey-space-4));
-	}
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.mizzey-saved__chevron,
 	.mizzey-saved__picture,
@@ -1637,8 +1703,8 @@ body:has(.mizzey-cart-bar--note) {
 		transition: none;
 	}
 
-	.mizzey-saved__cart:active,
-	.mizzey-cart button.mizzey-cart__save:active {
+	.mizzey-saved__cart.is-pressed,
+	.mizzey-cart button.mizzey-cart__save.is-pressed {
 		scale: none;
 	}
 
@@ -1649,7 +1715,18 @@ body:has(.mizzey-cart-bar--note) {
 	/* Reduced motion: the line fades in place, nothing travels (no ghost) and nothing closes. */
 	.mizzey-cart__line.is-saving {
 		visibility: visible;
-		animation: mizzey-saved-fade var(--mizzey-motion-duration-4) linear forwards;
+		/* Over the closing's own time and delay, which saved-moves.js writes on the line. */
+		animation: mizzey-saved-fade var(--mizzey-motion-duration-4) linear forwards !important;
+	}
+
+	/* An empty cart and the page it takes over from only fade: 100, then 100 more (200 for the saved section). The longer
+	   durations are 0 here. */
+	.mizzey-cart--veil > * {
+		animation-duration: calc(var(--mizzey-motion-duration-1) * 1.25) !important;
+	}
+
+	.mizzey-cart--veil > .mizzey-saved[style] {
+		animation: mizzey-saved-fade calc(var(--mizzey-motion-duration-1) * 2.5) ease-out forwards !important;
 	}
 }
 
@@ -1663,8 +1740,11 @@ body:has(.mizzey-cart-bar--note) {
 	}
 }
 
-/* While the server answers, the totals wait at 60%; Checkout stays Indigo. */
+/* While the server answers, the totals wait at 60%, and come back as softly; Checkout stays Indigo. */
+.mizzey-cart :is(.mizzey-cart__sums, .mizzey-cart-bar__sum) {
+	transition: opacity var(--mizzey-motion-duration-2) linear;
+}
+
 .mizzey-cart[aria-busy="true"] :is(.mizzey-cart__sums, .mizzey-cart-bar__sum) {
 	opacity: 0.6;
-	transition: opacity var(--mizzey-motion-duration-2) linear;
 }

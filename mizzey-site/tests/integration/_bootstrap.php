@@ -13,6 +13,8 @@
 
 namespace MizzeySite\Tests\Integration;
 
+require_once __DIR__ . '/_local_site.php';
+
 // The scenarios' fixtures stand in for the ERP's projection, so they may set stock (D-19 item 5; StockWriteGuard).
 // t67 takes the permit away to check the guard.
 add_filter( 'mizzey_stock_write_permitted', '__return_true' );
@@ -149,7 +151,13 @@ final class Scenario {
 	 */
 	public function finish( ?bool $pass ): void {
 		foreach ( $this->finishers as $fn ) {
-			$fn();
+			// One that fails does not keep the others from running: what it leaves is said, and the scenario fails.
+			try {
+				$fn();
+			} catch ( \Throwable $e ) {
+				$this->note( 'FAIL  clean-up: ' . $e->getMessage() . ' at ' . basename( $e->getFile() ) . ':' . $e->getLine() );
+				$pass = false;
+			}
 		}
 		// The fixtures' own orders go whatever their stock reservation (a scenario may leave one unsettled on purpose).
 		add_filter( 'mizzey_order_stock_forget_permitted', '__return_true' );

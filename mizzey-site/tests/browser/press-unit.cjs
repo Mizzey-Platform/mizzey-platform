@@ -59,12 +59,13 @@ const bar = ( here ) => execFileSync( 'php', [ '-r', BAR, '--', path.resolve( AS
 const BARS = { '/': bar( 'https://store.test/' ), '/wishlist/': bar( 'https://store.test/wishlist/' ) };
 
 const PARTS = [ 'tokens', 'base', 'components', 'header', 'mini-cart', 'order-received' ].map( ( name ) => `<style>${ read( `css/${ name }.css` ) }</style>` ).join( '' );
-const parts = `<!doctype html><html><head><meta name="viewport" content="width=device-width">${ PARTS }
+const parts = `<!doctype html><html><head><meta name="viewport" content="width=device-width">${ PARTS }<style>${ read( 'css/cart-only.css' ) }</style>
 <script type="importmap">{"imports":{"@wordpress/interactivity":"/wp.js"}}</script></head><body>
 <header class="mizzey-header"><button class="mizzey-header__language" id="language">Arabic</button> <a class="mizzey-header__help" id="help" href="/help/">Help</a> <a class="mizzey-header__account--named" id="named" href="/a/">Mona</a></header>
 <header class="mizzey-header mizzey-header--indigo"><div class="mizzey-header__bar" style="display:block"><button class="mizzey-header__language" id="on-indigo">Arabic</button></div></header>
 <p><button class="mizzey-button mizzey-button--primary" id="save">Save</button> <button class="mizzey-received__copy" id="copy">C</button> <a class="mizzey-chip" id="chip" href="/c/">Bags</a></p>
 <div class="mizzey-minicart" style="display:block;position:static;visibility:visible;opacity:1;transform:none"><button class="mizzey-stepper__button" id="more">+</button><button class="mizzey-stepper__button is-limit" id="limit">+</button></div>
+<div class="mizzey-cart"><button type="button" class="mizzey-cart__link mizzey-cart__save" id="later">Save for later</button> <button type="button" class="mizzey-saved__cart" id="back">Move to cart</button></div>
 <div class="mizzey-card" id="card"><a href="/p/" id="product">Lamp</a></div>
 ${ TABBAR }
 <script type="module">
@@ -436,7 +437,7 @@ ${ load } window.ready = true;</script>` } );
 				ok( seen.on.grounds.includes( ground ) && seen.rest.ground !== ground && seen.after.ground === seen.rest.ground, `${ where } ${ id }: the press ground ${ JSON.stringify( seen ) }` );
 				ok( ! ( still && seen.on.moved ), `${ where } ${ id }: moves nothing with reduced motion` );
 			}
-			for ( const [ id, box ] of [ [ '#save' ], [ '#copy' ], [ '#more' ], [ '#product', '#card' ] ] ) {
+			for ( const [ id, box ] of [ [ '#save' ], [ '#copy' ], [ '#more' ], [ '#later' ], [ '#back' ], [ '#product', '#card' ] ] ) {
 				const seen = await tapped( id, box );
 				ok( seen.on.moved === ! still && ! seen.after.moved, `${ where } ${ id }: ${ still ? 'does not move' : 'moves' } ${ JSON.stringify( seen ) }` );
 				ok( ! still || '#more' === id || seen.on.ground !== seen.rest.ground, `${ where } ${ id }: the ground says it is pressed ${ JSON.stringify( seen ) }` );

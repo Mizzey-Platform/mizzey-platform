@@ -200,7 +200,7 @@ const { state } = store( 'mizzey/mini-cart', {
 		savedCart: () => act( 'cart' ),
 		savedRemove: () => act( 'remove' ),
 		savedWishlist: () => act( 'wishlist' ),
-		savedUndo: () => undoing && write( ...undoing ),
+		savedUndo: () => write( ...state.undo ),
 		savedHold: stay,
 	},
 } );
@@ -256,9 +256,9 @@ DESKTOP.addEventListener( 'change', () => {
 function boxExpected( seen ) {
 	try {
 		if ( undefined !== seen ) {
-			window.sessionStorage.setItem( 'mizzeyFreeBox', seen ? '1' : '0' );
+			sessionStorage.setItem( 'mizzeyFreeBox', seen ? '1' : '0' );
 		}
-		const last = window.sessionStorage.getItem( 'mizzeyFreeBox' );
+		const last = sessionStorage.getItem( 'mizzeyFreeBox' );
 		return null === last ? state.freeRule : '1' === last;
 	} catch ( e ) {
 		return state.freeRule;
@@ -568,10 +568,10 @@ async function listSaves() {
 	try {
 		const look = savesLook();
 		const response = await fetch( state.site + 'saved', { cache: 'no-store', headers: { 'X-WP-Nonce': state.restNonce, 'X-Mizzey-Mini': viewed ? '1' : 'open' } } );
-		if ( ! response.ok ) {
-			throw new Error();
-		}
 		const body = await response.json();
+		if ( ! response.ok ) {
+			throw 0;
+		}
 		// One view a drawer open, counted by the first read that succeeds.
 		viewed = 1;
 		// Nothing shows unstyled: the saves wait for their stylesheet.
@@ -597,8 +597,9 @@ async function listSaves() {
 				options: options.join( ' · ' ),
 				note: item.price_note || item.label || '',
 				alert: ! item.price_note && item.availability === 'unconfirmed',
-				movable: ! [ 'no_longer_sold', 'not_available' ].includes( item.availability ),
-				wishable: item.availability !== 'no_longer_sold',
+				// 'no_longer_sold' and 'not_available' cannot move; only the first cannot be wished for.
+				movable: ! /^no/.test( item.availability ),
+				wishable: ! /^no_/.test( item.availability ),
 			};
 		} );
 	} catch ( e ) {
@@ -626,20 +627,20 @@ function savesLook() {
 }
 
 let savedNonce = '';
-let undoing, noteTimer;
-const receipt = () => '10000000-1000-4000-8000-100000000000'.replace( /[018]/g, ( n ) => ( n ^ crypto.getRandomValues( new Uint8Array( 1 ) )[ 0 ] & 15 >> n / 4 ).toString( 16 ) );
+let noteTimer;
+const receipt = () => [ ...crypto.getRandomValues( new Uint8Array( 36 ) ) ].map( ( n ) => ( n % 16 ).toString( 16 ) ).join( '' );
 
 /** How many are saved, wherever the drawer says it; "See all" only where there is more than one. */
 function total( count, none ) {
 	state.saved = count ? ( none && count > 1 ? state.words.savedAll : state.words.saved ).replace( '%d', count ) : '';
-	state.savedCount = count ? `(${ count })` : '';
+	state.savedCount = count || '';
 }
 
 /** What the drawer says after a saved action, for 5 seconds (C1-Save-For-Later 6). */
 function say( text, undo ) {
-	undoing = undo;
 	state.note = text;
-	state.undo = undo ? '1' : '';
+	state.said = 1;
+	state.undo = undo;
 	stay();
 }
 
@@ -648,7 +649,8 @@ function stay() {
 	clearTimeout( noteTimer );
 	if ( ! document.querySelector( `.mizzey-minicart__note-box:is(${ matchMedia( '(hover: hover)' ).matches ? ':hover, ' : '' }:focus-within)` ) ) {
 		noteTimer = setTimeout( () => {
-			state.note = state.undo = undoing = '';
+			// The words stay in the box while it closes.
+			state.said = 0;
 		}, 5e3 );
 	}
 }
@@ -666,6 +668,7 @@ async function write( id, kind, token ) {
 	// The click cannot tell a key from a tap: a tap is answered by a script's click (early-taps.js), without a pointer count.
 	const keyed = document.querySelector( ':focus-visible' );
 	state.savedBusy = id;
+	const move = import( 'mizzey-theme/mini-cart-' + ( kind === 'cart' ? 'saves' : 'gap' ) ).catch( () => {} );
 	let answer;
 	try {
 		const response = await fetch( state.site + 'saved/' + id + '/' + kind, {
@@ -678,11 +681,16 @@ async function write( id, kind, token ) {
 			throw 0;
 		}
 		const read = load( 1 );
-		if ( kind === 'cart' || kind === 'undo' ) {
+		// The card is on its way while the cart is read, so its line arrives as it goes; a read that fails brings it back.
+		// Its own catch: a picture that cannot be drawn is no refusal.
+		try {
+			( await move ).leave();
+		} catch {}
+		if ( /cart|undo/.test( kind ) ) {
 			await read;
 		} else {
-			state.savedItems = state.savedItems.filter( ( save ) => save.id !== id );
-			total( state.savedCount.slice( 1, -1 ) - 1, true );
+			state.savedItems = state.savedItems.filter( ( item ) => item.id !== id );
+			total( state.savedCount - 1, true );
 		}
 		// Plain text, as the server sends its sentences; past the 50 an Undo says what a save says.
 		say( answer.note || answer.message, answer.token && [ id, 'undo', answer.token ] );
@@ -695,7 +703,7 @@ async function write( id, kind, token ) {
 	// Where the focused control has gone (once drawn), focus goes on: from the keyboard to Undo after a removal, else to
 	// the next save; else to the title. Never to the page behind.
 	await new Promise( ( done ) => setTimeout( done, 60 ) );
-	const there = ( selector ) => [ ...document.querySelectorAll( '#mizzey-mini-cart ' + selector ) ].find( ( el ) => el.offsetParent );
+	const there = ( selector ) => [ ...document.querySelectorAll( '#mizzey-mini-cart :not([inert] *)' + selector ) ].find( ( el ) => el.offsetParent );
 	if ( ! there( ':focus' ) ) {
 		( keyed && ( there( '.mizzey-minicart__undo' ) || there( '.mizzey-minicart__card-cart' ) ) || document.getElementById( 'mizzey-mini-cart-title' ) ).focus( { focusVisible: keyed } );
 	}

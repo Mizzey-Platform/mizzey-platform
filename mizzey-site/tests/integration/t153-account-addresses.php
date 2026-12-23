@@ -25,7 +25,7 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
         $s->note(($pass ? 'PASS  ' : 'FAIL  ') . $message);
         $ok = $ok && $pass;
     };
-    foreach (['icons', 'components', 'account', 'order-status', 'account-hub', 'account-addresses', 'account-order'] as $part) {
+    foreach (['icons', 'components', 'account', 'order-status', 'mini-cart', 'account-hub', 'account-addresses', 'account-order'] as $part) {
         require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
     }
     $previous = get_current_user_id();

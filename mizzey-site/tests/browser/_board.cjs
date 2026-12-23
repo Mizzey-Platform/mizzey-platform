@@ -8,7 +8,7 @@
  * for the mega menu; C1-Motion-Playground for motion). A number is within 1 px of the board, a colour exact.
  */
 
-const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { loadPlaywright, withoutWpmlStrip } = require( './_theme-preview.cjs' );
 
 const TIMEOUT = 120000;
 const INDIGO = 'rgb(38, 59, 115)';
@@ -198,6 +198,7 @@ async function contexts( pw, engine, width ) {
 
 async function load( page, url, { reveal = true } = {} ) {
 	await page.goto( url, { waitUntil: 'load', timeout: TIMEOUT } );
+	await withoutWpmlStrip( page );
 	await page.evaluate( () => document.fonts.ready );
 	if ( reveal ) {
 		// Every section revealed (the scroll reveal) and settled before anything is measured.

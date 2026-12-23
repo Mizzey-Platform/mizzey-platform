@@ -802,9 +802,9 @@ run(
 		$check( is_array( $kept ) && '' === $old_url, '[HTTP] S12 the guest who placed it, 31 minutes later: no order offered (' . var_export( $old_url, true ) . ')' );
 
 		$unlimit( true );
-		// The browser: checkout-payment.cjs on mizzey.local.
-		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			$check( false, 'the browser part needs mizzey.local' );
+		// The browser: checkout-payment.cjs on a local test site.
+		if ( ! is_local_test_site() ) {
+			$check( false, 'the browser part needs a local test site' );
 			return false;
 		}
 		// A code the browser applies and removes in place (S8), gone again after the run.
@@ -832,7 +832,7 @@ run(
 		}
 		$retry_cookies = array();
 		foreach ( $retry_jar as $name => $value ) {
-			$retry_cookies[] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => 'mizzey.local', 'path' => '/' );
+			$retry_cookies[] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => (string) wp_parse_url( home_url(), PHP_URL_HOST ), 'path' => '/' );
 		}
 		// The card return page at the real order received address (slice 4 draws it there): the page, the Try again post,
 		// its answer and the script are the real ones.
@@ -861,7 +861,7 @@ run(
 			wp_set_current_user( $was_user );
 			$signed[ $kind ] = array();
 			foreach ( $jar as $name => $value ) {
-				$signed[ $kind ][] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => 'mizzey.local', 'path' => '/' );
+				$signed[ $kind ][] = array( 'name' => (string) $name, 'value' => (string) $value, 'domain' => (string) wp_parse_url( home_url(), PHP_URL_HOST ), 'path' => '/' );
 			}
 		}
 		// 070 FR-007: a phone with three open cash orders, the recommended number. The browser gives an email of its own.

@@ -1,4 +1,4 @@
-/** Saved for later (specs/076), loaded by saved-moves.js on a refused saved action: the card back, the stepper or the sentence. */
+/** Saved for later (specs/076), loaded by cart-page.js on a refused saved action: the card back, the stepper or the sentence. */
 const template = ( id ) => document.getElementById( 'mizzey-cart-' + id ).content.cloneNode( true );
 
 /**
@@ -7,13 +7,15 @@ const template = ( id ) => document.getElementById( 'mizzey-cart-' + id ).conten
  * sentence, and from the keyboard the focus stays on Move to cart.
  */
 export function refused( kind, id, keyboard, row, { focus, refuse, root, savedFor }, message, code ) {
-	if ( row ) settle( row );
+	// The server's fresh card when a repaint brought one, else as it was before the press.
+	row?.replaceWith( row.spare );
 	const here = savedFor( id );
-	const cart = kind === 'cart' && here?.querySelector( '.mizzey-saved__cart' );
-	if ( cart && code === 'quantity' ) return fewer( here, message, keyboard, focus );
+	const stepper = here?.querySelector( '.mizzey-saved__stepper' );
+	if ( stepper ) listen( stepper, focus );
+	if ( here && kind === 'cart' && code === 'quantity' ) return fewer( here, message, keyboard, focus );
 	if ( here ) under( here, message );
 	else refuse( root.querySelector( '.mizzey-saved' ), message );
-	if ( cart && keyboard ) focus( cart );
+	if ( here && keyboard ) focus( here.querySelector( `[value="${ kind }"]` ) );
 }
 
 /** The sentence under the card's links, in place of an earlier one. */
@@ -35,14 +37,23 @@ function fewer( row, message, keyboard, focus ) {
 		row.querySelector( '.mizzey-saved__qty' )?.remove();
 		if ( options && ! options.textContent.trim() ) options.remove();
 		row.querySelector( '.mizzey-saved__main' ).append( stepper );
+		listen( stepper, focus );
 		step( stepper, 0, focus );
 	}
 	under( row, message );
 	if ( keyboard ) focus( stepper.querySelector( '.mizzey-stepper__button:not(:disabled)' ) );
 }
 
+/** Its presses. (A second press's card is a copy of the first, stepper and all, but a copy keeps no listener.) */
+function listen( stepper, focus ) {
+	stepper.onclick = ( event ) => {
+		const button = event.target.closest( 'button:not([aria-disabled="true"])' );
+		if ( button ) step( stepper, button.matches( '.mizzey-cart__less' ) ? -1 : 1, focus );
+	};
+}
+
 /** The refused card's stepper: one to the saved quantity; a button that turns off hands focus to the other. */
-export function step( stepper, by, focus ) {
+function step( stepper, by, focus ) {
 	const number = stepper.querySelector( '.mizzey-cart__qty' );
 	const most = Number( stepper.closest( '[data-saved]' ).dataset.quantity ) || 1;
 	const to = Math.min( most, Math.max( 1, Number( number.textContent ) + by ) );
@@ -52,16 +63,4 @@ export function step( stepper, by, focus ) {
 	less.disabled = to <= 1;
 	more.disabled = to >= most;
 	if ( had?.disabled ) focus( had === less ? more : less );
-}
-
-/** The card back from the server: its links on again, Move to cart's own words in place of the loader. */
-function settle( row ) {
-	row.classList.remove( 'is-moving' );
-	for ( const el of row.querySelectorAll( '.mizzey-saved__cart, .mizzey-cart__link, .mizzey-saved__stepper button' ) ) el.removeAttribute( 'aria-disabled' );
-	const button = row.querySelector( '.mizzey-saved__cart' );
-	if ( button && 'label' in button.dataset ) {
-		button.removeAttribute( 'aria-busy' );
-		button.textContent = button.dataset.label;
-		delete button.dataset.label;
-	}
 }

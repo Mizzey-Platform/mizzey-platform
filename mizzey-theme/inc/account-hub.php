@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\AccountHub;
 
 use MizzeySite\Account\AddressBook;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\I18n\LanguagePreference;
 use MizzeySite\Orders\CustomerStatus;
@@ -19,6 +20,7 @@ use MizzeySite\Wishlist\Wishlist;
 use function MizzeySite\Theme\Account\member_card;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
+use function MizzeySite\Theme\MiniCart\plural_forms;
 use function MizzeySite\Theme\OrderStatus\status_label;
 use function MizzeySite\Theme\OrderStatus\status_timeline;
 
@@ -66,6 +68,57 @@ function page_title(string $section): string
     return 'edit-account' === $section ? __('Profile and password', 'mizzey-site') : sections()[$section];
 }
 
+/**
+ * How many items the customer has saved for later, for the way back to them beside Wishlist (specs/076, the owner's
+ * question of 22 December: where do I find them). They live on the cart page; with none there is no link. One query a
+ * customer a request, on their every page; a guest's are never counted here.
+ */
+function saved_items(): int
+{
+    static $counted = [];
+    $user = get_current_user_id();
+    if ($user <= 0 || ! class_exists(\MizzeySite\Cart\SavedForLater::class)) {
+        return 0;
+    }
+
+    return $counted[$user] ??= \MizzeySite\Cart\SavedForLater::count();
+}
+
+/**
+ * What keeps the way back true as items are saved and moved: its item follows the mini cart's own count
+ * (state.savedCount), which header-lazy.js keeps in step with every change of the cart, on the cart page too.
+ *
+ * @return array<string,string|bool>
+ */
+function saved_live(): array
+{
+    wp_interactivity_state('mizzey/mini-cart', ['savedCount' => saved_items() ?: '']);
+
+    return ['data-saved-way' => '', 'data-wp-interactive' => 'mizzey/mini-cart', 'data-wp-bind--hidden' => '!state.savedCount', 'hidden' => 0 === saved_items()];
+}
+
+/** The number in it, seen and heard; $seen leaves the hearing to saved_words(). */
+function saved_number(bool $seen = false): string
+{
+    return element('bdi', ['data-wp-text' => 'state.savedCount', 'aria-hidden' => $seen ? 'true' : null], saved_items() > 0 ? (string) saved_items() : '');
+}
+
+/** What the header's menu says for the number, as Wishlist beside it does; header-lazy.js picks the form as it changes. */
+function saved_words(): string
+{
+    $count = saved_items();
+    // translators: %d: the number of saved items.
+    $words = static fn (int $n): string => ', ' . _n('%d saved item', '%d saved items', $n, 'mizzey-site');
+
+    return element('span', ['class' => 'mizzey-visually-hidden', 'data-saved-words' => (string) wp_json_encode(plural_forms($words))], $count > 0 ? esc_html(sprintf($words($count), $count)) : '');
+}
+
+/** The saved list on the cart page, opened. */
+function saved_url(): string
+{
+    return wc_get_cart_url() . '#saved';
+}
+
 function navigation(): string
 {
     if (! is_user_logged_in()) {
@@ -86,6 +139,9 @@ function section_links(string $current): string
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
             'data-title' => array_key_exists($endpoint, $titles) ? $titles[$endpoint] : page_title($endpoint),
             'data-navigation-skeleton' => 'edit-account' === $endpoint ? 'profile' : null, 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
+        if ('wishlist' === $endpoint) {
+            $links .= element('li', saved_live(), element('a', ['href' => esc_url(saved_url())], element('span', [], esc_html__('Saved for later', 'mizzey-site') . ' ' . saved_number())));
+        }
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
 }
@@ -352,11 +408,10 @@ function address_summary(array $address): string
 {
     $address += array_fill_keys(AddressBook::FIELDS, '');
     $places = \MizzeySite\Account\AddressForm::locations($address);
-    $states = WC()->countries->get_states('EG');
     $line = EgyptianAddress::line($address['place'], $address['building'], $address['floor'], $address['apartment']);
     $street = array_filter([$address['address_1'], $line], static fn (string $part): bool => '' !== $part);
     $area = array_filter([\MizzeySite\Account\AddressForm::district($address),
-        $places['city'][$address['city']] ?? $address['city'], $states[$address['state']] ?? $address['state']]);
+        $places['city'][$address['city']] ?? $address['city'], AddressDirectory::stateName((string) $address['state'])]);
     return element('p', ['class' => 'mizzey-hub__address'], element('strong', [], esc_html(trim($address['first_name'] . ' ' . $address['last_name'])))
         . '<br>' . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $street)) . '<br>'
         . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $area)));

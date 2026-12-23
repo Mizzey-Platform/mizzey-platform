@@ -273,7 +273,7 @@ run(
 		$over = $ask();
 		$check( ! isset( $miss['refused'] ) && isset( $over['refused'] ), 'FR-005 order tracking: the second lookup is refused by its limit' );
 		$theme = dirname( __DIR__, 3 ) . '/mizzey-theme/inc/';
-		foreach ( array( 'icons', 'components', 'account', 'order-status', 'account-hub', 'account-order', 'account-tracking' ) as $part ) {
+		foreach ( array( 'icons', 'components', 'account', 'order-status', 'mini-cart', 'account-hub', 'account-order', 'account-tracking' ) as $part ) {
 			if ( ! function_exists( 'MizzeySite\Theme\AccountTracking\content' ) ) {
 				require_once "{$theme}{$part}.php";
 			}

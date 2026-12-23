@@ -13,9 +13,11 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\OrderReceived;
 
 use MizzeySite\Accounts\PasswordRules;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Orders\CustomerStatus;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Promotions\AutomaticPromotions;
@@ -300,7 +302,7 @@ function items(\WC_Order $order): string
         $product = $item->get_product();
         $regular = (float) $item->get_meta(OrderReceived::REGULAR);
         $image = $product ? $product->get_image('woocommerce_thumbnail', ['class' => 'mizzey-received__item-img', 'alt' => '']) : '';
-        $meta = implode(', ', array_map(static fn ($m): string => wp_strip_all_tags((string) $m->display_value), $item->get_formatted_meta_data()));
+        [$name, $meta] = OrderWords::item($item);
         $price = element('span', [], money($paid))
             . ($qty > 1 ? element('span', ['class' => 'mizzey-received__each'], sprintf(
                 /* translators: %s: a price, as in "EGP 1,750" */
@@ -312,7 +314,7 @@ function items(\WC_Order $order): string
         $lines .= element('div', ['class' => 'mizzey-received__item'],
             element('span', ['class' => 'mizzey-received__item-image'], wp_kses_post($image))
             . element('span', ['class' => 'mizzey-received__item-body'],
-                element('span', ['class' => 'mizzey-received__item-name'], esc_html($item->get_name()))
+                element('span', ['class' => 'mizzey-received__item-name'], esc_html($name))
                 . ('' !== $meta ? element('span', ['class' => 'mizzey-received__item-meta'], esc_html($meta)) : '')
                 . element('span', ['class' => 'mizzey-received__item-foot'],
                     element('span', ['class' => 'mizzey-received__price'], $price)
@@ -438,8 +440,9 @@ function free_delivery(): string
 function address(\WC_Order $order): string
 {
     $name = trim($order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name());
+    // As the checkout's done line says it, in the page's language; an order without the parts prints what it has.
     /* translators: between the city and the governorate in an address, as in "Sheikh Zayed, Giza" */
-    $lines = array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']))]);
+    $lines = OrderWords::address($order) ?? array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_city(), AddressDirectory::stateName((string) $order->get_shipping_state())]))]);
     $phone = '' !== $order->get_shipping_phone() ? $order->get_shipping_phone() : $order->get_billing_phone();
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__detail')],
@@ -451,7 +454,7 @@ function address(\WC_Order $order): string
 function payment(\WC_Order $order, bool $pending, bool $card): string
 {
     $total = money((float) $order->get_total());
-    $method = $order->get_shipping_method();
+    $method = OrderWords::method($order->get_shipping_method());
     // The chosen rate's delivery estimate on its own line under the method, as the Shipping step shows it.
     $estimate = '';
     foreach ($order->get_items('shipping') as $rate) {
@@ -522,7 +525,7 @@ function account(\WC_Order $order): string
     // The offer asks for the password only (C1-Order-Confirmed, 14 December 2026): the order's email, mobile number and
     // address are shown read-only, the number in the saved form (+20, then 2-4-4), and the account is made for them.
     $phone = '' !== $order->get_billing_phone() ? $order->get_billing_phone() : $order->get_shipping_phone();
-    $place = implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), $order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']));
+    $place = implode(_x(', ', 'city and governorate', 'mizzey-site'), OrderWords::address($order) ?? array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), $order->get_shipping_city(), AddressDirectory::stateName((string) $order->get_shipping_state())]));
     $rows = '';
     foreach ([
         [__('Email address', 'mizzey-site'), element('span', ['dir' => 'ltr'], esc_html($order->get_billing_email()))],

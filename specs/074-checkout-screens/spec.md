@@ -51,7 +51,7 @@ Functional Specification MS-SPC-2026-032 v1.4, the checkout stories that trace t
 | ORD-08 | P1 | Cancelled, said on the confirmation (FR-015) |
 | ORD-12 | P1 | Refunded, said on the confirmation (FR-015) |
 | SSC-08 | P1 | Footer content, links and columns: the compact footer of the checkout, Order confirmed and Pay for your order (FR-016) |
-| NAV-02 | P1 | Language switcher, kept on the same order on Order confirmed and Pay for your order (FR-016) |
+| NAV-02 | P1 | Language switcher, kept on the same order on Order confirmed and Pay for your order (FR-016); (a gift, beside the row) keeping what the checkout's open step holds (FR-018) |
 | CART-09 | P1 | Cart persists for signed-in customers across devices: the joined-cart note (FR-017) |
 | BR-008 | P1 | Guest checkout, with a route back (016) |
 | SHIP-04 | P1-L | Delivery estimate shown to the customer where available (041) |
@@ -135,7 +135,7 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
 ### User Story 3 - Payment and Review (Priority: High)
 
 1. **Given** Continue to payment, **Then** the shopper chooses one radio card, even with Card alone. Card and Cash
-   on delivery can appear without a wallet (A2). An enabled wallet temporarily unavailable is dimmed with "Not
+   on delivery can appear without a wallet (A2). An enabled wallet temporarily unavailable is quiet with "Not
    available at the moment." If the only method is down, the outage notice keeps the cart and details and blocks
    Place order.
 2. **Given** Continue to review, **Then** Address, Shipping and Payment each show their answer and Change. Review
@@ -237,7 +237,8 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   (the owner's ruling of 20 December 2026).
 - **FR-006**: Payment MUST show only enabled choices, without gateway marks. Card uses 073's PayTabs hosted page.
   No card fields here. Cash on delivery requires the staff switch and eligibility under 070. Hide Mobile wallet
-  unless PayTabs offers it and staff enable it. Only a temporary outage of an offered method gets the dimmed card.
+  unless PayTabs offers it and staff enable it. Only a temporary outage of an offered method gets the quiet card, drawn in its
+  own colours and never faded.
   Recheck before payment. Recovery and the payment failed email MUST suggest only other enabled, usable methods,
   omitting the suggestion when there are none (the owner's standing rules, AC-2).
 - **FR-007**: Place order MUST lock on the first submission and use 019's reservation before payment. Fail closed
@@ -291,6 +292,45 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   one quiet note, which items the saved cart added, by name and never with a stock figure (C1-Checkout, the cart
   joined, 19 December 2026). The names are said in the current language, only for items still in the cart, and the
   note is spent only when the Address step is the step shown (CART-09).
+- **FR-018**: A language link pressed on the checkout MUST keep what the open step holds and the server does not have
+  yet (typed fields, a picked address, delivery or payment option, the order note) and show it once on the same step
+  in the other language, places by code so each language shows its own names, with no message, no moved focus and no
+  request that typing the same would not make. A choice made there before it is shown stays. The copy is kept in this
+  tab only and for the same shopper; it is shown for at most 15 minutes, and removed when the next checkout opens or
+  the tab closes; a password, card field, nonce, hidden field, one-time code,
+  discount code and the terms tick are never kept. A press for a new tab keeps nothing, and where the browser refuses
+  storage, or the script that keeps the copy has not come 1.5 seconds after the press, the link works as a plain link.
+  NAV-02 asks for the language switcher; keeping typed fields through it is an extra beside it, recorded as a gift.
+- **FR-019**: An order's delivery address MUST read as the checkout's done line does, from the parts the order keeps
+  and in the language of the page: the building and street, floor and apartment; then the district, city and
+  governorate; then the phone. Order confirmed, My Account's order, the order emails and the invoice use the same
+  words (`OrderWords`). An order without the parts prints what it has. What the courier and staff read is unchanged.
+  The governorate is in the same language as the city beside it, and in Arabic it is spelled in full ("الإسكندرية")
+  wherever a shopper reads or chooses it, the courier still being sent its own list's name. A street typed with its building's number in front
+  ("12 Road 9" for building 12) says the number once (a street named after a date, "26 July Street", is not one), and a district named as its city is said once.
+- **FR-020**: The delivery method's name MUST read in the language of the page, on an order placed in the other
+  language too: Free, Standard and Express delivery are the store's own words, and any other name is the one staff
+  gave it, with its WPML translation. A product's name is printed without its options, and the options once in the
+  muted line under it, in the summary, on Order confirmed, on Pay for your order, on My Account's order page and in the
+  order emails; the invoice, the packing slip and the order screen keep the name as ordered. A product renamed since
+  keeps the name as ordered; an option deleted since prints the ordered name's word for it, or its slug when the
+  product is gone or renamed too. In the summary the delivery sentence sits under the Delivery row and above the
+  Total's line on every step. It gives the free delivery rule of the zone the order goes to, the Delivery step's own
+  figure, and is left out where that zone has no rule or a paid delivery is chosen while a free one is offered.
+- **FR-021**: Governorate, City and District MUST open the board's searched list: under the field from 1024, a bottom
+  sheet below it, the search inside it, the chosen row ticked. "My area is not listed" ends the districts; chosen,
+  the district is typed under its own helper and "Choose from the list" goes back; that list closed without a
+  choice leaves the typed district as it was. A phone's Back closes the sheet and keeps the step; a list opened as
+  another closes stays open. Only the newest governorate or city is answered; a list that does not come says so in
+  its own field, and choosing again or opening that field asks again. My Account's address form uses the same picker.
+  Without script they stay native fields with the "My area is not listed" box.
+- **FR-022**: A refusal the checkout page receives in place (a step's own check or limit, a code or a delivery method
+  refused or limited) MUST be said on the page, in the refused field or as the step's sentence, and MUST write no
+  failed request in the browser's console: those answers are 200 with the refusal in the body, the same Retry-After
+  and no caching. Place order and a failed nonce (401 or 403) keep their status. Without script a step keeps its 400
+  or 429 and the page's own notice. Continue on Address waits, busy, while the places kept through the language link
+  are put back, five seconds at most: then the step goes as it stands and the server answers it. Another governorate
+  or city chosen by hand ends that wait at once.
 
 ### Key Entities
 

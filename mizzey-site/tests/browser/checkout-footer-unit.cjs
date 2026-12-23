@@ -126,6 +126,35 @@ ${ FOOTERS[ lang ] }</div></main></body></html>`;
 					assert.ok( Math.abs( m.foot - m.inner ) <= 1, `the footer ends at ${ m.foot } of ${ m.inner }` );
 					assert.ok( ! phone || m.legal <= m.bar, `the legal line ends at ${ m.legal }, the bar starts at ${ m.bar }` );
 				} );
+				await check( `${ at }: a short Pay for your order, payable or a frame, ends at the foot of the window (buying screens, point 1)`, async () => {
+					tall = 60;
+					for ( const state of [ 'payable', 'paid' ] ) {
+						await tab.goto( ORIGIN + '/pay/?' + state, { waitUntil: 'load' } );
+						const m = await tab.evaluate( ( as ) => {
+							const pay = document.querySelector( '.mizzey-pay' );
+							pay.dataset.pay = as;
+							if ( as !== 'payable' ) { document.querySelector( '.mizzey-pay__bar' ).remove(); }
+							return { inner: innerHeight, foot: document.querySelector( 'footer' ).getBoundingClientRect().bottom, high: document.documentElement.scrollHeight };
+						}, state );
+						assert.ok( Math.abs( m.foot - Math.max( m.inner, m.high ) ) <= 1 && m.foot >= m.inner - 1, `${ state }: the footer ends at ${ m.foot } of ${ m.inner }` );
+					}
+				} );
+				if ( phone ) {
+					await check( `${ at }: 48 between the copyright line and the bar on every step, Review too (point 13)`, async () => {
+						for ( const step of [ 'address', 'shipping', 'payment', 'review' ] ) {
+							tall = 1600;
+							await tab.goto( ORIGIN + '/checkout/', { waitUntil: 'load' } );
+							const gap = await tab.evaluate( ( name ) => {
+								document.querySelector( '[data-checkout]' ).dataset.step = name;
+								document.querySelector( '.mizzey-checkout-bar__wait' ).hidden = name === 'review';
+								scrollTo( 0, document.documentElement.scrollHeight );
+								return document.querySelector( '.mizzey-checkout-bar' ).getBoundingClientRect().top - document.querySelector( '.mizzey-after__legal' ).getBoundingClientRect().bottom;
+							}, step );
+							console.log( `   ${ step }: ${ gap }` );
+							assert.ok( Math.abs( gap - 48 ) <= 0.5, `${ step }: ${ gap }` );
+						}
+					} );
+				}
 				await check( `${ at }: a landmark named for the site; a page that would leave the steps opens a new tab`, async () => {
 					await measure( 60 );
 					assert.equal( await tab.getByRole( 'contentinfo' ).count(), 1 );

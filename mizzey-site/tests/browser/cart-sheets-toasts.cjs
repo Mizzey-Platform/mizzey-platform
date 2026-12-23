@@ -574,6 +574,9 @@ async function sharePopover( browser, engine, lang ) {
 	await opened( page, '.mizzey-share' );
 	await page.waitForFunction( () => ! document.querySelector( '.mizzey-share' ).classList.contains( 'is-placing' ) );
 	await page.waitForTimeout( 200 );
+	// The popover is placed from the button at rest, and the button comes back from its press for about 320 ms
+	// (specs/071 FR-018), so it is measured at rest too. One that stays pressed fails the check below.
+	await page.waitForFunction( () => 'none' === getComputedStyle( document.querySelector( '.mizzey-buy__share' ) ).scale, null, { timeout: 3000 } ).catch( () => {} );
 	const g = await page.evaluate( () => {
 		const b = document.querySelector( '.mizzey-buy__share' ).getBoundingClientRect();
 		const p = document.querySelector( '.mizzey-share__panel' ).getBoundingClientRect();

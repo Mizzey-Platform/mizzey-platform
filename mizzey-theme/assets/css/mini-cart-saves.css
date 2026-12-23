@@ -5,7 +5,8 @@
 /* ---- Saved for later under an empty cart (specs/076, C1-Save-For-Later "Mini cart, empty cart with saves"): the
    empty cart shrinks to one row, the lid and the Mizzey box hold the first two saves as cards, "See all N saved items",
    and Start shopping at the foot. The board's measures are named once here. */
-.mizzey-minicart__body.has-saves {
+.mizzey-minicart__body.has-saves,
+.mizzey-minicart__note-box {
 	--mizzey-minisaves-disc: 56px;
 	--mizzey-minisaves-edge: 6px;
 	--mizzey-minisaves-gap: 10px;
@@ -40,7 +41,8 @@
 }
 
 /* Arabic steps up as board 8.1.5: 13/20 to 14/22, 15 to 16, the title 17/28. */
-.mizzey-minicart__body.has-saves:lang(ar) {
+.mizzey-minicart__body.has-saves:lang(ar),
+.mizzey-minicart__note-box:lang(ar) {
 	--mizzey-minisaves-text-13: 0.875rem;
 	--mizzey-minisaves-text-15: 1rem;
 	--mizzey-minisaves-line-20: 1.375rem;
@@ -214,9 +216,18 @@
 	box-shadow: var(--mizzey-minisaves-card-shadow);
 }
 
-/* While it is with the server the card stays white and what it holds goes to 60%. */
+/* While it is with the server the card stays white and what it holds goes to 60%, with the drawer's sweep of light on its picture. */
 .mizzey-minicart__card.is-busy > * {
 	opacity: 0.6;
+}
+
+.mizzey-minicart__card.is-busy .mizzey-minicart__card-tile::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(100deg, transparent 20%, var(--mizzey-color-brand-white) 50%, transparent 80%);
+	transform: translateX(calc(-100% * var(--mizzey-dir)));
+	animation: mizzey-minicart-sweep var(--mizzey-motion-loop-pulse) var(--mizzey-motion-easing-loop) infinite;
 }
 
 .mizzey-minicart__card-side {
@@ -227,6 +238,7 @@
 }
 
 .mizzey-minicart__card-tile {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -373,21 +385,81 @@
 	text-underline-offset: var(--mizzey-minisaves-underline);
 }
 
-.mizzey-minicart__note-box:not([hidden]) {
-	display: flex;
-	align-items: center;
-	gap: var(--mizzey-space-2);
-	margin-block-start: var(--mizzey-space-2);
-	padding: var(--mizzey-minisaves-gap) var(--mizzey-space-3);
-	background: var(--mizzey-color-indigo-50);
-	border-radius: var(--mizzey-radius-thumbnail);
-	color: var(--mizzey-color-brand-ink);
-	font-size: var(--mizzey-minisaves-text-13);
-	line-height: var(--mizzey-minisaves-line-20);
+/* The answer, as the notices are drawn (C1-Notices: white, level 2, 56 high, 12 above and below, 16 at the ends). Its
+   place opens and closes, so nothing under it moves in one frame; its words stay until it has gone. */
+.mizzey-minicart__note-saved {
+	display: grid;
+	flex-shrink: 0;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows var(--mizzey-motion-duration-5) var(--mizzey-motion-easing-travel);
 }
 
-.mizzey-minicart__undo {
-	margin-inline-start: auto;
+.mizzey-minicart__note-saved:has(.mizzey-minicart__note-box:not([hidden])) {
+	grid-template-rows: 1fr;
+}
+
+/* As wide as the drawer, so the box keeps its shadow where the place clips it. */
+.mizzey-minicart__note-slot {
+	min-block-size: 0;
+	overflow: hidden;
+	margin-inline: calc(var(--mizzey-space-4) * -1);
+	padding-inline: var(--mizzey-space-4);
+}
+
+.mizzey-minicart__note-box {
+	--mizzey-notice-tone: var(--mizzey-color-role-primary);
+	--mizzey-notice-tint: var(--mizzey-color-indigo-50);
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	min-block-size: var(--mizzey-control-notice);
+	margin-block: var(--mizzey-space-4);
+	padding: var(--mizzey-space-3) var(--mizzey-space-4);
+	background: var(--mizzey-color-role-surface-raised);
+	border-radius: var(--mizzey-radius-field);
+	box-shadow: var(--mizzey-elevation-2), 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-notice);
+	transition: opacity var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out), display var(--mizzey-motion-duration-5) allow-discrete;
+}
+
+.mizzey-minicart__note-box:not([hidden]) {
+	display: flex;
+}
+
+.mizzey-minicart__note-box[hidden] {
+	opacity: 0;
+}
+
+@starting-style {
+	.mizzey-minicart__note-box:not([hidden]) {
+		opacity: 0;
+	}
+}
+
+/* Moved to the cart (mini-cart-saves.js): the empty cart's picture over the new parts while it fades off them, its card
+   already on the way to its line, and the product's own picture. */
+.mizzey-minicart__old {
+	position: absolute;
+	z-index: 1;
+	overflow: hidden;
+	background: var(--mizzey-color-brand-white);
+	pointer-events: none;
+}
+
+img.mizzey-minicart__old {
+	z-index: 2;
+	object-fit: contain;
+	background: none;
+	transform-origin: 0 0;
+}
+
+.mizzey-minicart__old .mizzey-minicart__saves-inside {
+	overflow: visible;
+}
+
+.mizzey-minicart__card.is-going {
+	position: relative;
+	z-index: 1;
 }
 
 .mizzey-minicart__shop-spot:not([hidden]) {
@@ -436,6 +508,14 @@
 @media (prefers-reduced-motion: reduce) {
 	.mizzey-minicart__card-cart:active {
 		scale: none;
+	}
+
+	.mizzey-minicart__card.is-busy .mizzey-minicart__card-tile::after {
+		animation: none;
+	}
+
+	.mizzey-minicart__note-saved {
+		transition: none;
 	}
 }
 
