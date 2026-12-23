@@ -19,17 +19,18 @@ require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
 
 /**
- * Sign in on wp-login.php and return the raw Set-Cookie lines with the cookies.
+ * Sign in on the account page, a customer's only door (specs/078), and return the raw Set-Cookie lines with the cookies.
  *
  * @return array{lines:list<string>,cookies:array}
  */
 function t48_sign_in( string $login, string $password, bool $remember ): array {
-	$test   = new \WP_Http_Cookie( array( 'name' => 'wordpress_test_cookie', 'value' => 'WP Cookie check' ) );
-	$fields = array( 'log' => $login, 'pwd' => $password, 'testcookie' => 1, 'redirect_to' => admin_url( 'profile.php' ) );
+	$account = sign_in_account_url( 'en' );
+	$form    = two_factor_http( 'GET', $account );
+	$fields  = array( 'username' => $login, 'password' => $password, 'woocommerce-login-nonce' => two_factor_field( $form['body'], 'woocommerce-login-nonce' ), '_wp_http_referer' => wp_parse_url( $account, PHP_URL_PATH ), 'login' => 'Log in' );
 	if ( $remember ) {
 		$fields['rememberme'] = 'forever';
 	}
-	$r     = wp_remote_post( site_url( 'wp-login.php', 'login_post' ), array( 'timeout' => 30, 'redirection' => 0, 'cookies' => array( $test ), 'body' => $fields ) ); // storefront-guard: exempt, sign-in answers.
+	$r     = wp_remote_post( $account, array( 'timeout' => 30, 'redirection' => 0, 'cookies' => $form['cookies'], 'body' => $fields ) ); // storefront-guard: exempt, sign-in answers.
 	$lines = wp_remote_retrieve_headers( $r )->getAll()['set-cookie'] ?? array();
 	return array( 'lines' => (array) $lines, 'cookies' => wp_remote_retrieve_cookies( $r ) );
 }
