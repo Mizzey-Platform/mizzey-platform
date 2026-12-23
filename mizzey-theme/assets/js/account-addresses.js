@@ -30,7 +30,7 @@
     const waiting = (button) => {
         if (!button || button.dataset.mizzeyBusy === undefined || button.getAttribute('aria-busy') === 'true') { return () => {}; }
         const resting = [...button.childNodes];
-        const box = getComputedStyle(button.parentElement), own = getComputedStyle(button), width = button.getBoundingClientRect().width, room = button.parentElement.clientWidth - parseFloat(box.paddingInlineStart) - parseFloat(box.paddingInlineEnd) + 0.5;
+        const box = getComputedStyle(button.parentElement), own = getComputedStyle(button), width = button.offsetWidth, room = button.parentElement.clientWidth - parseFloat(box.paddingInlineStart) - parseFloat(box.paddingInlineEnd) + 0.5;
         // Kept in pixels unless it fits its box only without its margins (WooCommerce's 1em on a full-width button made an
         // Arabic 390 page one pixel wide); then 100% (fix round C5).
         button.style.minInlineSize = width <= room && width + parseFloat(own.marginInlineStart) + parseFloat(own.marginInlineEnd) > room ? '100%' : `${width}px`;
@@ -229,9 +229,18 @@
         message.tabIndex = -1;
         focus(message);
     };
-    const navigate = async (href, push = true) => {
+    const navigate = async (href, push = true, link = null) => {
         if (pending) { return; }
         pending = true;
+        // The pressed link waits as pressed until the form is here, and a slow answer shows the store's loading line
+        // (specs/071 FR-022, FR-023).
+        const html = document.documentElement;
+        let drawn = false;
+        const line = setTimeout(() => {
+            drawn = !html.classList.contains('mizzey-nav');
+            html.classList.add('mizzey-nav');
+        }, 300);
+        link?.setAttribute('aria-busy', 'true');
         try {
             const target = local(href);
             const answer = await fetch(target, { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store' });
@@ -242,7 +251,18 @@
             show(next);
         } catch (error) {
             failure();
-        } finally { pending = false; }
+        } finally {
+            pending = false;
+            clearTimeout(line);
+            link?.removeAttribute('aria-busy');
+            // Only the line drawn here, and not while the page layer is loading and shows it: it ends as every other does
+            // (base.css), and a change that starts meanwhile takes it over.
+            const ours = () => html.dataset.navigationState !== 'loading';
+            if (drawn && ours()) {
+                html.classList.add('mizzey-nav-done');
+                setTimeout(() => ours() && html.classList.contains('mizzey-nav-done') && html.classList.remove('mizzey-nav', 'mizzey-nav-done'), 450);
+            }
+        }
     };
     document.addEventListener('pointerdown', () => { pointer = true; root.dataset.pointer = ''; }, true);
     document.addEventListener('keydown', (event) => {
@@ -326,7 +346,7 @@
         }
         if (control.hasAttribute('data-address-nav') || control.hasAttribute('data-address-keep')) {
             event.preventDefault();
-            navigate(control.href);
+            navigate(control.href, true, control);
         }
     });
     document.addEventListener('submit', async (event) => {

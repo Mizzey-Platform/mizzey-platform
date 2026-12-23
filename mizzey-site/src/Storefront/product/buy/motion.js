@@ -35,7 +35,9 @@ export function fly( root ) {
 
 /** The share popover under Share, its end edge on Share's; above it when it does not fit below. */
 export function placeShare( dialog, button ) {
-	const r = button.getBoundingClientRect();
+	// The button is still giving under the press: its place is the one it has at rest, around the same centre.
+	const now = button.getBoundingClientRect();
+	const r = new DOMRect( now.x - ( button.offsetWidth - now.width ) / 2, now.y - ( button.offsetHeight - now.height ) / 2, button.offsetWidth, button.offsetHeight );
 	const rtl = getComputedStyle( button ).direction === 'rtl';
 	const panel = q( dialog, '.mizzey-share__panel' );
 	const box = panel.getBoundingClientRect();

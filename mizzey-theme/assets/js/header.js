@@ -279,30 +279,33 @@ function pushLevel( from, to, forward ) {
 	loadMotion();
 }
 
-const PRESSABLE = '.mizzey-button, .mizzey-chip, .mizzey-tabbar__item, .mizzey-menu__tile, .mizzey-shortcuts__link, .mizzey-collections__link, .mizzey-brands__link, .mizzey-card';
-
 /** Lets go of the pressed look (pressFeedback); also when a panel opens and on Back. */
 let releasePress = () => {};
 
 function pressFeedback() {
-	let pressed = null;
+	let pressed = null, timer, at;
 	const release = () => {
-		if ( pressed ) {
-			pressed.classList.remove( 'is-pressed' );
-			pressed = null;
-		}
+		clearTimeout( timer );
+		pressed?.classList.remove( 'is-pressed' );
+		pressed = null;
 	};
 	releasePress = release;
 	document.addEventListener( 'pointerdown', ( event ) => {
 		release();
-		const el = event.button ? null : event.target.closest?.( PRESSABLE ) || event.target.closest?.( 'a[href], button, summary, label, [role="option"]' );
+		const el = event.button ? null : event.target.closest?.( 'a[href], button, summary, label, [role="option"]' );
 		if ( ! el || el.matches( ':disabled, [aria-disabled="true"]' ) ) {
 			return;
 		}
 		pressed = el;
+		at = performance.now();
 		el.classList.add( 'is-pressed' );
 	}, { passive: true, capture: true } );
-	[ 'pointerup', 'pointercancel', 'dragstart', 'scroll', 'popstate' ].forEach( ( name ) => addEventListener( name, release, { passive: true, capture: true } ) );
+	// A quick tap's press stays 160 ms, long enough to be seen (duration 3; specs/071 FR-018). A link the page layer is
+	// loading keeps it until the page is here (its own press, or going.js's).
+	addEventListener( 'pointerup', () => {
+		timer = setTimeout( () => pressed?.href && 'loading' === document.documentElement.dataset.navigationState || release(), at + 160 - performance.now() );
+	}, { passive: true, capture: true } );
+	[ 'pointercancel', 'dragstart', 'scroll', 'popstate' ].forEach( ( name ) => addEventListener( name, release, { passive: true, capture: true } ) );
 	addEventListener( 'blur', release );
 }
 
@@ -486,7 +489,7 @@ store( 'mizzey/header', {
 		init() {
 			const ctx = getContext();
 			const root = getElement().ref;
-			const tuck = () => later().then( ( m ) => m && m.tuck( root ) );
+			const tuck = () => later().then( ( m ) => m && m.tuck( root, releasePress ) );
 			// A field or anchor the page scrolls to (a field given the focus, a link to "#billing_phone", the first
 			// field in error) lands below the sticky header, never under it: the page keeps the header's height, and
 			// a little more, as its top scroll padding. Set on the page's own box only, so nothing else restyles.

@@ -187,6 +187,7 @@ echo json_encode([
         OrderWords::$parts = null;
         return [$stored, $shown, $place(['get_billing_country' => 'AE'])];
     })(),
+    'repeats' => array_map(static fn (string $street): bool => InvoiceReceipt::repeats($street, 'Dar Masr', ''), ['', ' ', '-', '– -', 'dar - masr', 'Street 14']),
     'long_word' => ['lines' => $wrapped, 'calls' => $calls],
     'capped' => [mb_strlen($capped['seller']['name']), mb_strlen($capped['customer']['name']), max(array_map(static fn (array $l): int => mb_strlen(flat_line($l)), $capped['customer']['lines']))],
     'html12' => $html12, 'html_ar' => $htmlAr, 'access' => $access,
@@ -253,6 +254,9 @@ class InvoiceReceipt(unittest.TestCase):
         self.assertEqual(1, typed.lower().count("dar masr"), typed)
         self.assertRegex(street, r"Street 14.*\|Dar Masr")
         self.assertRegex(longer, r"ElAndalos 2.*\|Dar Masr")
+
+    def test_a_street_line_that_says_nothing_never_stands_for_an_area_without_a_name(self) -> None:
+        self.assertEqual([False, False, False, False, True, False], self.out["repeats"])
 
     def test_us5_the_discount_carries_its_code_and_rate_between_subtotal_and_delivery(self) -> None:
         self.assertEqual(["Subtotal=EGP\u00a010,540", "Discount · WELCOME10, 10%=-EGP\u00a01,054", "Delivery=Free"], self.out["discount"])

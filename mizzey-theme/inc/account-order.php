@@ -270,10 +270,13 @@ function address(\WC_Order $order): string
     $saved = $order->get_address($type);
     $state = 'EG' === $saved['country'] ? AddressDirectory::stateName((string) $saved['state']) : (((array) WC()->countries->get_states($saved['country']))[$saved['state']] ?? $saved['state']);
     $district = (string) $order->get_meta('_wc_' . $type . '/' . EgyptianAddress::DISTRICT);
-    $places = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::locations($saved + ['district' => $district]) : ['city' => [], 'district' => []];
-    $parts = array_filter([$places['district'][$district] ?? $district, $places['city'][$saved['city']] ?? $saved['city'], $state]);
-    // As the checkout's done line says it, in the page's language; an order without the parts prints what it has.
-    [$street, $area] = OrderWords::address($order, $type) ?? [
+    $places = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::locations($saved + ['district' => $district]) : ['city' => []];
+    $area = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::district($saved + ['district' => $district]) : $district;
+    $parts = array_filter([$area, $places['city'][$saved['city']] ?? $saved['city'], $state]);
+    // As the checkout's done line says it, in the page's language, its area once (specs/071 FR-024); an order without
+    // the parts prints what it has.
+    $words = OrderWords::parts($order, $type);
+    [$street, $area] = null !== $words ? [CheckoutAddress::street($words), CheckoutAddress::area(['district' => '' === $area ? '' : $words['district']] + $words)] : [
         implode(_x(', ', 'address parts', 'mizzey-site'), array_filter([$saved['address_1'], $saved['address_2']])),
         implode(_x(', ', 'address parts', 'mizzey-site'), $parts),
     ];
@@ -295,7 +298,7 @@ function invoice(\WC_Order $order): string
 {
     $body = '';
     if (InvoiceNumber::issuable($order) && InvoiceRoutes::allowed($order)) {
-        $body = button(['label' => __('Download invoice', 'mizzey-site'), 'variant' => 'secondary', 'url' => InvoiceRoutes::url($order), 'leading_icon' => 'download']);
+        $body = button(['label' => __('Download invoice', 'mizzey-site'), 'variant' => 'secondary', 'url' => InvoiceRoutes::url($order), 'leading_icon' => 'download', 'attrs' => ['type' => 'application/pdf']]);
     } elseif (! $order->has_status(['cancelled', 'delivery-failed'])) {
         $body = element('p', ['class' => 'mizzey-order__muted'], esc_html__('The invoice isn’t available yet.', 'mizzey-site'));
     }

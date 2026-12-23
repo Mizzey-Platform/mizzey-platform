@@ -156,7 +156,10 @@ add_action(
         // The header's parts imported by header.js when first needed (D-21): the sticky header's tuck, "More" and the
         // desktop row's sliding underline.
         $later = get_theme_file_path('assets/js/header-lazy.js');
-        wp_register_script_module('mizzey-theme/header-lazy', get_theme_file_uri('assets/js/header-lazy.js'), [], is_file($later) ? (string) filemtime($later) : false);
+        // The way to another page (specs/071 FR-020), with its stylesheet, which carries the script's version.
+        $going = array_filter([get_theme_file_path('assets/js/going.js'), get_theme_file_path('assets/css/going.css')], 'is_file');
+        wp_register_script_module('mizzey-theme/going', get_theme_file_uri('assets/js/going.js'), [], [] === $going ? false : (string) max(array_map('filemtime', $going)));
+        wp_register_script_module('mizzey-theme/header-lazy', get_theme_file_uri('assets/js/header-lazy.js'), ['mizzey-theme/going'], is_file($later) ? (string) filemtime($later) : false);
         // The header's own behaviour (spec 066, slice 2): the mega menu, the phone menu's levels, the Categories tab
         // and the cart's live count. The header is on every page, so it is too.
         $header = get_theme_file_path('assets/js/header.js');

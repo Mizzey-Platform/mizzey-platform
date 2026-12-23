@@ -137,8 +137,7 @@ function address_text(array $a): string
     $join = _x(', ', 'address parts', 'mizzey-site');
     $places = AddressForm::locations($a);
     $city = $places['city'][$a['city']] ?? $a['city'];
-    $district = $places['district'][$a['district']] ?? $a['district'];
-    $parts = [implode($join, array_filter([$a['address_1'], $line])), implode($join, array_filter([$district, $city, AddressDirectory::stateName((string) $a['state'])]))];
+    $parts = [implode($join, array_filter([$a['address_1'], $line])), implode($join, array_filter([AddressForm::district($a), $city, AddressDirectory::stateName((string) $a['state'])]))];
     $html = element('strong', [], esc_html(trim($a['first_name'] . ' ' . $a['last_name'])));
     foreach ($parts as $part) { $html .= element('span', [], address_part($part)); }
     if ('' !== ($a['landmark'] ?? '')) {

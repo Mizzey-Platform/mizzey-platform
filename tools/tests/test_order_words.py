@@ -158,6 +158,26 @@ class OrderWords(unittest.TestCase):
         self.assertIn('<span class="mizzey-order__item-name">Travel Mug</span><span class="mizzey-order__note">Blue, Large</span>', html)
         self.assertEqual(1, html.count("Blue"))
 
+    def test_my_accounts_order_page_names_an_area_once_where_the_street_is_the_area_itself(self):
+        """specs/071 FR-024 on an order that keeps its address parts (specs/074)."""
+        page = lambda street, language: say(r"""
+            function esc_html($t) { return htmlspecialchars((string) $t, ENT_QUOTES); }
+            function add_action(...$a) {} function add_filter(...$a) {}
+            eval('namespace MizzeySite\Theme\Components; function element($t, $a = [], ...$c) { return "<$t>" . implode("", $c) . "</$t>"; }');
+            eval('namespace MizzeySite\Invoices; final class InvoiceDocument {}');
+            require $GLOBALS['root'] . '/src/Invoices/InvoiceReceipt.php';
+            eval('namespace MizzeySite\Account; final class AddressForm { public static function locations(array $a): array { return ["city" => [], "district" => []]; }
+                public static function district(array $a): string { return \MizzeySite\Invoices\InvoiceReceipt::repeats($a["address_1"], $a["district"], "الحي السابع") ? "" : $a["district"]; } }');
+            require dirname($GLOBALS['root']) . '/mizzey-theme/inc/account-order.php';
+            $order = new class(order($flat)->d) extends WC_Order { public function get_address($t = '') {
+                return ['first_name' => 'Mona', 'last_name' => '', 'address_1' => $this->d['get_shipping_address_1'], 'address_2' => $this->d['get_shipping_address_2'],
+                    'city' => 'Sheikh Zayed', 'state' => 'EG-GZ', 'country' => 'EG', 'phone' => '']; } };
+            $order->d['get_shipping_address_1'] = '__STREET__';
+            return \MizzeySite\Theme\AccountOrder\address($order);""".replace("__STREET__", street), language)
+        self.assertIn("<span>14 7th district, floor 3, apartment 8</span><span>Sheikh Zayed, Giza</span>", page("7th district", "en"))
+        self.assertIn("<span>الشيخ زايد، الجيزة</span>", page("الحي السابع", "ar"))
+        self.assertIn("<span>7th district, Sheikh Zayed, Giza</span>", page("Al Nakheel Street", "en"))
+
     def test_a_name_that_looks_like_a_tag_is_kept_and_printed_as_text(self):
         """t152 "hostile item and address render as text": the name is what was ordered, and the page escapes it."""
         hostile = "<img src=x onerror=alert(152)>"

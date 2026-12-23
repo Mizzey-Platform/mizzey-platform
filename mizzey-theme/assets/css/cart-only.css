@@ -179,7 +179,7 @@
 	color: var(--mizzey-color-role-on-primary);
 }
 
-.mizzey-cart .mizzey-stepper__button:active:not(:disabled) {
+.mizzey-cart .mizzey-stepper__button.is-pressed:not(:disabled) {
 	transform: scale(var(--mizzey-motion-scale-press-icon));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -565,7 +565,7 @@ body:has(.mizzey-cart-bar) {
 
 @media (prefers-reduced-motion: reduce) {
 	.mizzey-cart .mizzey-stepper__button,
-	.mizzey-cart .mizzey-stepper__button:active:not(:disabled) {
+	.mizzey-cart .mizzey-stepper__button.is-pressed:not(:disabled) {
 		transform: none;
 		transition: none;
 	}

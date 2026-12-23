@@ -104,6 +104,18 @@ final class InvoiceReceipt
         return $line;
     }
 
+    /**
+     * Whether the street line is the district alone, whatever its capitals, dashes and spaces, so an address names it
+     * once: on the invoice and on the account's address card, which gives the district's name in each language. An
+     * empty street line, or one of dashes alone, names nothing.
+     */
+    public static function repeats(string $street, string ...$names): bool
+    {
+        $street = self::plain($street);
+
+        return '' !== $street && in_array($street, array_map([self::class, 'plain'], $names), true);
+    }
+
     /** A place's name as compared, never as printed. */
     private static function plain(string $name): string
     {
@@ -114,8 +126,7 @@ final class InvoiceReceipt
     public static function customer(\WC_Order $order): array
     {
         $district = (string) $order->get_meta('_wc_billing/' . EgyptianAddress::DISTRICT);
-        // An address written as its district alone names it once, whatever its capitals, dashes and spaces.
-        if (self::plain($district) === self::plain($order->get_billing_address_1())) {
+        if (self::repeats((string) $order->get_billing_address_1(), $district)) {
             $district = '';
         }
         // The governorate in the order's language, as its city and district; another country's is WooCommerce's.
