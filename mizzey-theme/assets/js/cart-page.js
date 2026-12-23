@@ -307,8 +307,15 @@ const soon = ( run, none = () => 0, file = saves() ) => new Promise( ( done ) =>
 } );
 
 // The discount code's file, asked for as a pointer or the focus reaches its box (0 as above).
-let codes, plain;
+let codes, plain, went;
 const code = ( event ) => event && ( codes === 0 || ! event.target.closest( '.mizzey-cart__code' ) ) || ( codes ||= import( 'mizzey-theme/cart-code' ).catch( () => ( codes = 0 ) ) );
+
+/** Copied while the press that sent it is still shown (header.js keeps it 160 ms): the copy starts at rest. */
+function copy( el ) {
+	const own = el.cloneNode( true );
+	for ( const one of [ own, ...own.querySelectorAll( '.is-pressed' ) ] ) one.classList.remove( 'is-pressed' );
+	return own;
+}
 
 /**
  * Apply or Remove code: the cart is held, and the button waits, from the press. Its file lost or a second late: the same
@@ -317,7 +324,7 @@ const code = ( event ) => event && ( codes === 0 || ! event.target.closest( '.mi
 function coded( act, el ) {
 	const button = el.querySelector( 'button' ) || el;
 	if ( button.matches( '[aria-busy]' ) ) return;
-	const was = button.cloneNode( true );
+	const was = copy( button );
 	button.setAttribute( 'aria-busy', true );
 	if ( button !== el ) {
 		button.setAttribute( 'aria-disabled', true );
@@ -339,7 +346,7 @@ function saved( kind, id, keyboard = ! pointer, token = '' ) {
 	const row = savedFor( id );
 	// Kept as it was, for a refusal; a repaint brings a fresher one (saved-moves.js).
 	if ( row ) {
-		row.spare = row.cloneNode( true );
+		row.spare = copy( row );
 		row.classList.add( 'is-moving' );
 		row.querySelectorAll( 'button' ).forEach( ( el ) => el.setAttribute( 'aria-disabled', true ) );
 	}
@@ -446,7 +453,7 @@ if ( root && status ) {
 	root.addEventListener( 'pointerover', code );
 	root.addEventListener( 'focusin', code );
 	// Back from the browser memory after the code went the browser's own way, or a held Checkout went on: the cart as it is now.
-	addEventListener( 'pageshow', ( event ) => event.persisted && ( plain || tools.going ) && location.reload() );
+	addEventListener( 'pageshow', ( event ) => event.persisted && ( plain || went ) && location.reload() );
 	if ( root.querySelector( '.mizzey-cart__link' ) ) ( window.requestIdleCallback || setTimeout )( saves );
 	// What the saved list says once on arrival (two lists joined, the 50 newest kept).
 	if ( words.note ) notice( 'note', words.note );
@@ -463,7 +470,14 @@ if ( root && status ) {
 		const checkout = event.target.closest( 'a:is(.mizzey-cart__checkout, .mizzey-cart-bar__checkout)' );
 		if ( checkout && busy && ! aside( event ) ) {
 			event.preventDefault();
-			const go = () => plain || ! tools.going || ( busy ? setTimeout( go, 50 ) : location.assign( root.querySelector( 'a.mizzey-cart__checkout' )?.href || checkout.href ) );
+			const go = () => {
+				if ( plain || ! tools.going ) return;
+				if ( busy ) return setTimeout( go, 50 );
+				// Stopped on its way (Escape, or the browser's Stop), a later press is a new one.
+				tools.going = 0;
+				went = 1;
+				location.assign( root.querySelector( 'a.mizzey-cart__checkout' )?.href || checkout.href );
+			};
 			if ( tools.going ) return;
 			tools.going = 1;
 			hold();

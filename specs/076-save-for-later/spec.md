@@ -292,7 +292,8 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
       Checkout, which waits) can lose it, as before. In the drawer, the words of the answer wait for the motion's file,
       and the last saved card's removal changes to the empty state in one step. When a code goes the browser's own way
       (specs/072 FR-012) and that navigation is then stopped (Escape, or the browser's Stop), the cart stays busy until
-      a reload.
+      a reload. A Checkout that waited, went on and is stopped the same way keeps its waiting look until the next change
+      is answered or the page is loaded again; pressed again, it goes on, after a change still on its way if there is one.
   - Second fix round of the day. The options of a save are one list of label and value pairs at both ends, shown as
     "Colour: Beige". An Undo of Save for later puts the line back in its old place in the cart, on the page and in the
     mini cart. A name in a notice is shortened, and the sentence takes two lines at most. The 50 item note is a notice

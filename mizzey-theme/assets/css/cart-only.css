@@ -746,9 +746,9 @@ body:has(.mizzey-cart-bar) {
 	font: var(--mizzey-type-label);
 }
 
-/* D8: Checkout held, Quiet and Muted, no shadow; F1 and D8: the line under it, 12 below (the summary's 16 less 4). */
-.mizzey-cart .mizzey-button[aria-disabled="true"],
-.mizzey-cart .mizzey-button[aria-disabled="true"]:hover {
+/* D8: Checkout held, Quiet and Muted, no shadow (a button that only waits, aria-busy, keeps its colour); F1 and D8: the line under it, 12 below (the summary's 16 less 4). */
+.mizzey-cart .mizzey-button[aria-disabled="true"]:not([aria-busy="true"]),
+.mizzey-cart .mizzey-button[aria-disabled="true"]:not([aria-busy="true"]):hover {
 	background-color: var(--mizzey-color-indigo-50);
 	color: var(--mizzey-color-role-text-muted);
 	box-shadow: none;

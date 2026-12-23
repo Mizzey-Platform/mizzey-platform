@@ -81,6 +81,9 @@ FILES[ '/header-lazy.js' ] = [ 'text/javascript', read( 'js', 'header-lazy.js' )
 FILES[ '/going.js' ] = [ 'text/javascript', read( 'js', 'going.js' ) ];
 FILES[ '/css/going.css' ] = [ 'text/css', read( 'css', 'going.css' ) ];
 FILES[ '/toast.js' ] = [ 'text/javascript', read( 'js', 'toast.js' ) ];
+// The real press of header.js, as press-unit.cjs runs it (`press`).
+FILES[ '/press-wp.js' ] = [ 'text/javascript', 'export const store = () => ( { state: {}, actions: {} } ); export const getContext = () => ( {} ); export const getElement = () => ( {} ); export const withSyncEvent = ( f ) => f;' ];
+FILES[ '/header.js' ] = [ 'text/javascript', read( 'js', 'header.js' ) + '\npressFeedback();' ];
 
 /** A cart line as line() prints it, with its picture, name, stepper and links (Save for later posts value "save"). */
 const cartLine = ( w, key ) => `<li class="mizzey-cart__line" data-key="${ key }" style="padding-block:16px;border-block-end:1px solid #ccc"><a class="mizzey-cart__tile" href="#t" tabindex="-1" aria-hidden="true"><img alt="" width="96" height="96" loading="lazy" sizes="auto, 80px" srcset="/coming-soon.webp 112w" src="/coming-soon.webp"></a>
@@ -130,7 +133,7 @@ ${ STEPPER }
 		// A slow connection: the motion's two modules take their time.
 		if ( options.slow && /saved-(moves|flight)\.js$/.test( url.pathname ) ) await new Promise( ( done ) => setTimeout( done, options.slow ) );
 		if ( file ) return route.fulfill( { contentType: file[ 0 ], body: file[ 1 ] } ).catch( () => null );
-		if ( ! url.pathname.startsWith( '/wp-json/' ) ) return route.fulfill( { contentType: 'text/html', body: html } );
+		if ( ! url.pathname.startsWith( '/wp-json/' ) ) return route.fulfill( { contentType: 'text/html', body: options.press ? html.replace( '"/wp-interactivity.js"', '"/press-wp.js"' ).replace( '</body>', '<script type="module" src="/header.js"></script></body>' ) : html } );
 		// Only a saved route prints the box; every other answer keeps the one on the page (cart-page.php, data-saved-keep).
 		const json = ( body ) => route.fulfill( { contentType: 'application/json', body: url.pathname.includes( '/v1/saved/' ) ? body : kept( body ) } );
 		// The read after a refused write: the cart as the server has it.
@@ -1266,6 +1269,16 @@ async function touchNotes( browser, name, check ) {
 		await made.close();
 	} );
 
+	for ( const w of [ EN, AR ] ) for ( const kind of [ 'cart', 'remove', 'wishlist' ] ) await check( `${ w.lang }: a refused ${ kind } leaves its card at rest, no button pressed (header.js's own press)`, async () => {
+		const { made, tab } = await openMoves( chromium, w, [ 'k1' ], 2, { delay: 40, refuse: '1', press: true } );
+		await tab.evaluate( () => addEventListener( 'click', () => ( window.pressed_ = document.querySelectorAll( '.is-pressed' ).length ), true ) );
+		await tab.locator( `[data-saved="1"] [value="${ kind }"]` ).click();
+		await tab.waitForTimeout( 1200 );
+		assert.equal( await tab.evaluate( () => window.pressed_ ), 1, 'It was pressed' );
+		assert.equal( await tab.locator( '[data-saved="1"] .mizzey-cart__error' ).count(), 1, 'The refusal is said' );
+		assert.equal( await tab.locator( '.is-pressed' ).count(), 0, 'Nothing stays pressed' );
+		await made.close();
+	} );
 	await check( 'a refused Save for later: the line reopens in place (no sweep from afar) and its own ghost goes', async () => {
 		const { made, tab } = await openMoves( chromium, EN, [ 'k1', 'k2' ], 2, { refuse: 'save' } );
 		const line = await tab.locator( '[data-key="k1"]' ).boundingBox();
