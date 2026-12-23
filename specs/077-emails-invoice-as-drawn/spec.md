@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: In build, slices 1, 2 and 3 built with their review fixes; slice 4 in build on its own branch; slice 5 built, with its review fixes (uncommitted, 21 December 2026); slice 6 in build (23 December 2026)
+**Status**: In build, slices 1, 2 and 3 built with their review fixes; slice 4 built; slice 5 built, with its review fixes (21 December 2026); slice 6 built, with its review fixes (23 December 2026)
 
 **Work type**: requirement
 
