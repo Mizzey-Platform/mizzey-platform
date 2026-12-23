@@ -361,7 +361,9 @@ namespace MizzeySite\Theme\Navigation {
                 'page'    => ['head', 'line*6', 'line short'],
             ],
         ];
-        $routes = is_user_logged_in() ? account_routes() : [];
+        // The account's shapes hold its section links (account-hub.php, which functions.php always loads): this file loaded
+        // by itself gives every account page the plain account shape.
+        $routes = is_user_logged_in() && function_exists('MizzeySite\\Theme\\AccountHub\\page_title') ? account_routes() : [];
         if ([] === $routes) {
             return $look;
         }
@@ -383,7 +385,7 @@ namespace MizzeySite\Theme\Navigation {
         $where = ['overview' => 'dashboard', 'orders' => 'orders', 'order' => 'orders', 'addresses' => 'edit-address', 'wishlist' => 'wishlist', 'profile' => 'edit-account'];
         $pills = static fn(string $type): array => ['pills', ...array_map(static fn(string $key, string $name): string => ($key === $where[$type] ? 'pill current|' : 'pill|') . $name, array_keys($names), $names)];
         $links = static fn(string $type): array => ['account-nav', 'member', $pills($type)];
-        $frame = static fn(string $type): array => [$links($type), ['account-heading', 'crumb', 'account-title|' . $names[$where[$type]]]];
+        $frame = static fn(string $type): array => [$links($type), ['account-heading', 'crumb', 'account-title|' . \MizzeySite\Theme\AccountHub\page_title($where[$type])]];
         // How many cards a list has, where the server knows: on a page of the account. Then the placeholder is as long
         // as the page that lands; elsewhere it keeps the screen's height (specs/071, Known limits).
         $on     = function_exists('is_account_page') && is_account_page();

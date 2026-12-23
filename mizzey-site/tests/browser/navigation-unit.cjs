@@ -33,8 +33,10 @@ async function fixture( options = {} ) {
 		hasAttribute() { return false; }
 	}
 	const observers = [];
-	// Only the state of a change is observed (going.js): its records arrive in a microtask, as in a browser.
-	const dataset = new Proxy( {}, { set( values, name, value ) { values[ name ] = value; observers.forEach( ( tell ) => queueMicrotask( tell ) ); return true; } } );
+	// Only the state of a change is observed (going.js): its records arrive together in one microtask, as in a browser.
+	let told = false;
+	const report = () => { told = false; observers.forEach( ( tell ) => tell() ); };
+	const dataset = new Proxy( {}, { set( values, name, value ) { values[ name ] = value; told || queueMicrotask( report ); told = true; return true; } } );
 	const html = { dataset, classList: { add: ( ...names ) => names.forEach( ( n ) => classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ), contains: ( n ) => classes.has( n ) } };
 	const off = ( name, callback ) => { listeners[ name ] = ( listeners[ name ] || [] ).filter( ( one ) => one !== callback ); };
 	const on = ( name, callback, { signal } = {} ) => { ( listeners[ name ] ||= [] ).push( callback ); signal?.addEventListener( 'abort', () => off( name, callback ) ); };
@@ -51,7 +53,7 @@ async function fixture( options = {} ) {
 	const api = { sessionId: 'session', ...runtime };
 	const sandbox = {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
-		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
+		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, querySelectorAll: () => [], createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
 		removeEventListener: off,
 		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
@@ -567,7 +569,7 @@ test( 'an abandoned WebKit swap cancels its filled leave animation', async () =>
 		document.importNode = () => ( {} );
 		const fetched = { ...document, querySelectorAll: () => [ { href: 'slow.css' } ] };
 		const context = vm.createContext( {
-			document, CSS: { supports: () => true }, matchMedia: () => ( { matches: false } ),
+			document, location: { href: 'https://store.test/a/' }, CSS: { supports: () => true }, matchMedia: () => ( { matches: false } ),
 			getComputedStyle: () => ( { opacity } ),
 			setTimeout: () => 0, addEventListener() {},
 		} );

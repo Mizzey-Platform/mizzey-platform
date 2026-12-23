@@ -72,6 +72,7 @@ Sent on `document`, each with a `detail`:
 | Event | When | detail |
 |---|---|---|
 | `navigation:before-leave` | the page is about to be replaced, before the unmounts | `{ root, url }` (the page leaving) |
+| `navigation:fading` | the page left starts to fade out, where the change is drawn on the region (`config.transition`) and no skeleton stands | `{ url }` (the page leaving) |
 | `navigation:swapped` | the new region is in, the persistent parts marked, before its scripts run | `{ root, url }` |
 | `navigation:ready` | the page is on screen, its scripts mounted; also once on a full load | `{ root, url, title }` |
 | `navigation:failed` | a change could not be made in place; the address loads in full next | `{ url, reason }` |
@@ -171,7 +172,8 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
   both parts: `progress.class` on the root element, from which the theme draws its line (Mizzey: 3px of Persimmon on
   the header's bottom edge, `assets/css/base.css`), and the skeletons. An answer inside `wait` shows neither. A change
   that takes over from one whose loading state shows keeps it at once, with the look of the page now asked for. Once the
-  new page is in (`navigation:swapped`) neither starts any more, however long its scripts take.
+  page left starts to fade (`navigation:fading`) or the new page is in (`navigation:swapped`) neither starts any more,
+  however long its scripts take.
 - An action (`feedback`) always refetches, even for a remembered address: the line, and `navigation:waiting` for the
   page's own skeletons. A private prefetch past its one-use deadline also refetches and shows loading feedback.
 - A change of page: the region gets a skeleton of the page it goes to, and its own children are hidden

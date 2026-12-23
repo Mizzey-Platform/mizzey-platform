@@ -80,37 +80,48 @@ function choose( link, full ) {
 
 /**
  * From one section of the account to another the head names the new one at once (specs/071 FR-025): its words in the
- * place they have, kept as high as it is until the placeholder stands under it (navigation.css). The Overview has a
- * head of its own, so to it nothing changes.
+ * place they have, kept as high as it is until the placeholder stands under it (navigation.css): the breadcrumb its
+ * name, as its link has it, and the H1 its page's title (`data-title`). The Overview has a head of its own, so to it
+ * nothing changes.
  */
 let named = [];
 function name( link ) {
 	const head = link && document.querySelector( '.mizzey-account__head' );
 	const [ , ...sections ] = head ? document.querySelectorAll( '.mizzey-account-nav__links a' ) : [];
-	const label = sections.find( ( section ) => section.href === link.href )?.textContent;
+	const to = sections.find( ( section ) => section.href === link.href );
 	named.forEach( ( { el, words } ) => { el.textContent = words; el.style.minBlockSize = ''; } );
-	named = label ? [ ...head.querySelectorAll( '.mizzey-account__crumbs [aria-current], h1' ) ].map( ( el ) => ( { el, words: el.textContent } ) ) : [];
+	named = to ? [ ...head.querySelectorAll( '.mizzey-account__crumbs [aria-current], h1' ) ].map( ( el ) => ( { el, words: el.textContent } ) ) : [];
 	named.forEach( ( { el } ) => {
-		'H1' === el.tagName && ( el.style.minBlockSize = `${ el.offsetHeight }px` );
-		el.textContent = label;
+		const title = 'H1' === el.tagName;
+		title && ( el.style.minBlockSize = `${ el.offsetHeight }px` );
+		el.textContent = ( title && to.dataset.title ) || to.textContent;
 	} );
 }
 
-function clear() {
-	name( null );
+function release() {
 	if ( held ) {
 		clearTimeout( held.timer );
 		held.link.classList.remove( 'is-pressed' );
 		held = null;
 	}
+}
+
+function clear() {
+	name( null );
+	release();
 	putBack();
 }
 
+/** A change with no press of its own, as Back is: the link held goes, and the section at the address it goes to shows. */
+function returning() {
+	release();
+	const link = [ ...document.querySelectorAll( '.mizzey-account-nav__links a:not([aria-current])' ) ].find( ( one ) => one.href === location.href );
+	link ? choose( link, false ) : putBack();
+	name( link );
+}
+
 function take( link, full ) {
-	if ( held ) {
-		clearTimeout( held.timer );
-		held.link.classList.remove( 'is-pressed' );
-	}
+	release();
 	letGo(); // the short press of header.js ends here, and this one goes on
 	link.classList.add( 'is-pressed' );
 	held = { link, full, at: performance.now(), timer: full ? setTimeout( stopped, GIVE_UP ) : 0 };
@@ -166,8 +177,8 @@ function saved( event ) {
 	}
 }
 
-export function start( release ) {
-	letGo = release;
+export function start( end ) {
+	letGo = end;
 	const sheet = document.createElement( 'link' );
 	sheet.rel = 'stylesheet';
 	sheet.href = new URL( `../css/going.css${ new URL( import.meta.url ).search }`, import.meta.url ).href;
@@ -201,7 +212,9 @@ export function start( release ) {
 		if ( loading && asked && performance.now() - asked.at < 1000 ) {
 			take( asked.link, false );
 			asked = null;
-		} else if ( ! loading ) {
+		} else if ( loading ) {
+			held?.full || returning();
+		} else {
 			if ( ! held?.full ) {
 				clear();
 			}

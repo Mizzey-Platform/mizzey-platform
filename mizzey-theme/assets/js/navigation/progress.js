@@ -11,7 +11,8 @@
  *   (skeleton), which loads after the page or as the change starts, so the shapes are not in the first load.
  * - The stylesheet config.progress.style is linked on idle or before the first change starts its request.
  * - The new page is in (navigation:swapped): a wait that has not shown by then never does, however long the page's own
- *   scripts take. Drawn over the page it would hide it again, and its heading from the focus.
+ *   scripts take. Drawn over the page it would hide it again, and its heading from the focus. The same from the moment
+ *   the page left starts to fade (navigation:fading): built in it, the skeleton would fade with it and then show again.
  * - done(): the skeleton, aria-busy and the busy class go; the line takes `<class>-done` until the stylesheet's fade
  *   (config.progress.fade, CSS custom properties or milliseconds, added up) is over.
  */
@@ -33,7 +34,7 @@ if ( look.style && ! document.getElementById( name + '-style' ) ) {
 	document.head.append( Object.assign( document.createElement( 'link' ), { id: name + '-style', rel: 'stylesheet', href: look.style } ) );
 }
 
-document.addEventListener( 'navigation:swapped', () => clearTimeout( waiting ) );
+[ 'fading', 'swapped' ].forEach( ( at ) => document.addEventListener( 'navigation:' + at, () => clearTimeout( waiting ) ) );
 
 export const progress = {
 	start( href = location.href, link = null, action = false ) {

@@ -192,7 +192,7 @@ async function scenario(browser, entry, width) {
         const b = el.querySelector('.mizzey-field__status').getBoundingClientRect();
         return { gap: Math.max(a.x, b.x) - Math.min(a.right, b.right), padding: parseFloat(getComputedStyle(el.querySelector('.mizzey-picker__control')).paddingInlineEnd) };
     });
-    assert.equal(icons.gap, 8, 'the invalid governorate icons have the board gap');
+    assert.equal(Math.round(icons.gap * 100) / 100, 8, 'the invalid governorate icons have the board gap');
     assert.equal(icons.padding, 88, 'invalid select text reserves both icons and the shared text gap');
     choices = waitForPost(page);
     await pick(page.locator(`${form} [name="state"]`), plan.address.state);

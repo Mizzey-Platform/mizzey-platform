@@ -104,8 +104,13 @@ $who->first_name = 'Mona'; $pages['noted'] = ['path' => '/noted/', 'body' => str
 $noted = InPlaceNavigation\\config(); $GLOBALS['meta']['billing_phone'] = '1'; $config = InPlaceNavigation\\config();
 $GLOBALS['in'] = false; $away = InPlaceNavigation\\config(); $GLOBALS['in'] = true; $GLOBALS['bar'] = true;
 echo json_encode(['asked' => $asked, 'crumbs' => $crumbs, 'pages' => $pages, 'config' => $config, 'noted' => $noted, 'away' => $away, 'staff' => InPlaceNavigation\\config()]); }`;
-/** Each section's own word, as its link has it. */
-const named = ( site ) => ( { ...site, names: Object.fromEntries( [ 'orders', 'edit-address', 'edit-account', 'wishlist' ].map( ( name ) => [ name, site.pages[ name ].body.match( /aria-current="page"[^>]*>(?:<svg.*?<\/svg>)?\s*(?:<span[^>]*>)?([^<]+)/ )[ 1 ].trim() ] ) ) } );
+/** Each section's own word, as its link has it, and its page's own title (the Wishlist's is its name). */
+const word = ( html, from ) => ( html.match( from ) || [] )[ 1 ]?.trim();
+const named = ( site ) => {
+	const each = ( does ) => Object.fromEntries( [ 'orders', 'edit-address', 'edit-account', 'wishlist' ].map( ( name ) => [ name, does( site.pages[ name ].body ) ] ) );
+	const names = each( ( body ) => word( body, /aria-current="page"[^>]*>(?:<svg.*?<\/svg>)?\s*(?:<span[^>]*>)?([^<]+)/ ) );
+	return { ...site, names, titles: { ...names, ...JSON.parse( JSON.stringify( each( ( body ) => word( body, /<h1 class="mizzey-account__title"[^>]*>([^<]+)/ ) ) ) ) } };
+};
 const rendered = ( lang ) => named( JSON.parse( execFileSync( 'php', [ '-d', 'error_reporting=E_ALL&~E_DEPRECATED', '-r', RENDER, '--', lang, THEME ], { encoding: 'utf8', maxBuffer: 8e6 } ) ) );
 
 // As WordPress's own runtime keeps the history: an entry that is not its own loads the page in full. An island answers a
@@ -289,10 +294,12 @@ async function measure( { pw, launch }, sites ) {
 			await tab.evaluate( ( href ) => { const link = document.createElement( 'a' ); link.href = href; link.id = 'go'; link.textContent = 'go'; link.style = 'position:fixed;top:0;left:0;z-index:99'; document.querySelector( 'header' ).append( link ); }, site.pages[ page ].path );
 			// Between two sections the head names the new one as the link is pressed, at the place it has (FR-025).
 			const heads = () => tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-account__crumbs [aria-current], .mizzey-account__head h1' ) ].map( ( el ) => [ el.textContent.trim(), Math.round( el.getBoundingClientRect().top ), Math.round( el.getBoundingClientRect().height ) ] ) );
-			const [ before, label_ ] = [ await heads(), site.names[ page ] ];
+			const before = await heads();
 			await tab.evaluate( () => document.querySelector( '#go' ).click() );
 			const [ pressed, inner ] = [ await heads(), ! PLAIN[ from ] && ! [ from, page ].includes( 'dashboard' ) && 'view-order' !== to && 'view-order' !== from ];
-			if ( inner && JSON.stringify( pressed ) !== JSON.stringify( before.map( ( [ , ...place ] ) => [ label_, ...place ] ) ) ) wrong.push( `${ label }: the head at the press ${ JSON.stringify( pressed ) }, before it ${ JSON.stringify( before ) }` );
+			// The breadcrumb has the section's name and the H1 its page's title, which takes the lines it needs (Profile's has two on a phone in Arabic).
+			const longer = 'ar' === lang && 390 === width && 'edit-account' === page;
+			if ( inner && JSON.stringify( pressed ) !== JSON.stringify( before.map( ( [ , top, height ], i ) => [ i ? site.titles[ page ] : site.names[ page ], top, i && longer ? 2 * height : height ] ) ) ) wrong.push( `${ label }: the head at the press ${ JSON.stringify( pressed ) }, before it ${ JSON.stringify( before ) }` );
 			if ( ! await tab.waitForSelector( '.mizzey-nav-skeleton', { timeout: 8000, state: 'attached' } ).catch( () => null ) ) { wrong.push( `${ label }: no placeholder` ); await tab.close(); continue; }
 			await tab.waitForTimeout( 300 );
 			const whole = ! await tab.locator( '.mizzey-nav-skeleton--panel' ).count();
@@ -304,7 +311,7 @@ async function measure( { pw, launch }, sites ) {
 			const titles = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-account__head h1, .mizzey-nav-skeleton__account-title, .mizzey-nav-skeleton__banner-title' ) ].filter( ( one ) => one.getClientRects().length && 'hidden' !== getComputedStyle( one ).visibility ).map( ( one ) => one.textContent.trim() ) );
 			const footer = await box( tab, 'footer' );
 			if ( 'empty' === to && cards ) wrong.push( `${ label }: ${ cards } cards drawn for a wishlist with nothing in it` );
-			if ( inner && 'empty' !== to && ( 1 !== titles.length || titles[ 0 ] !== label_ ) ) wrong.push( `${ label }: the titles while it waits: ${ titles.join( ', ' ) || 'none' }` );
+			if ( inner && 'empty' !== to && ( 1 !== titles.length || titles[ 0 ] !== site.titles[ page ] ) ) wrong.push( `${ label }: the titles while it waits: ${ titles.join( ', ' ) || 'none' }` );
 			answer();
 			await tab.waitForFunction( () => ! document.querySelector( '.mizzey-nav-skeleton' ), null, { timeout: 8000 } );
 			await tab.waitForTimeout( 350 );
@@ -632,7 +639,7 @@ async function refusals() {
 /** WebKit draws the arrival on the region itself: from the first frame it shows, and nothing moves down after. */
 async function arrival( { pw }, sites ) {
 	const browser = await pw.webkit.launch();
-	for ( const lang of [ 'en', 'ar' ] ) for ( const [ from, wait ] of [ [ 'orders', 0 ], [ 'orders', 900 ], [ 'dashboard', 900 ] ] ) {
+	for ( const lang of [ 'en', 'ar' ] ) for ( const [ from, wait ] of [ [ 'orders', 0 ], [ 'orders', 120 ], [ 'orders', 180 ], [ 'orders', 240 ], [ 'orders', 900 ], [ 'dashboard', 900 ] ] ) {
 		const site = sites[ lang ];
 		const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
 		// A slow phone: the new page's own scripts take longer than a frame (below), and the page itself, the second time,
@@ -668,19 +675,56 @@ async function arrival( { pw }, sites ) {
 		await tab.waitForFunction( () => frames_.length > 5 && 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 8000 } );
 		await tab.waitForTimeout( 700 );
 		const [ frames, stood, drawn ] = await tab.evaluate( () => [ frames_, !! window.stood, window.drawn ] );
-		const label = `${ lang } from ${ from } ${ wait ? 'after a placeholder' : 'at once' }`;
+		const label = `${ lang } from ${ from }, answered after ${ wait } ms`;
 		// FR-026: no frame without a placeholder or a page, and the row of links lands where it stays, and stood.
 		if ( stood ) assert.ok( drawn.every( ( one ) => one.ink >= 0.05 ), `${ label }: a frame shows neither: ${ JSON.stringify( drawn.map( ( one ) => one.ink ) ) }` );
+		// Nor is it built in a page that is already fading, to go with it and then show again.
+		assert.ok( drawn.every( ( one ) => one.landed || 1 === one.ink ), `${ label }: the placeholder fades with the page left: ${ JSON.stringify( drawn.map( ( one ) => one.ink ) ) }` );
 		const rows = drawn.filter( ( one ) => one.landed ).map( ( one ) => one.link );
 		assert.ok( rows.every( ( left ) => left === rows.at( -1 ) ), `${ label }: the row of links moves after the landing: ${ JSON.stringify( rows ) }` );
 		assert.ok( drawn.every( ( one ) => null === one.bone || Math.abs( one.bone - rows.at( -1 ) ) <= 1 ), `${ label }: the placeholder's links stand off the real ones: ${ JSON.stringify( [ drawn.map( ( one ) => one.bone ), rows.at( -1 ) ] ) }` );
 		if ( 'dashboard' === from ) assert.ok( drawn.some( ( one ) => null !== one.bone ), `${ label }: the placeholder has the links` );
 		const [ rest ] = frames.at( -1 );
-		assert.ok( stood || ! wait, `${ label }: a slow page has its placeholder` );
+		assert.ok( stood || wait < 300, `${ label }: a slow page has its placeholder` );
 		assert.ok( frames[ 0 ][ 1 ] < 0.5, `${ label }: the page is drawn in from its first frame: ${ JSON.stringify( frames.slice( 0, 12 ) ) }` );
 		assert.equal( frames.at( -1 )[ 1 ], 1, `${ label }: and shows in full` );
 		assert.ok( frames.every( ( [ top, shows ], i ) => ! i || ( top <= frames[ i - 1 ][ 0 ] && shows >= frames[ i - 1 ][ 1 ] ) ), `${ label }: nothing moves down or fades after it shows: ${ JSON.stringify( frames ) }` );
 		if ( stood ) assert.ok( frames.every( ( [ top ] ) => top === rest ), `${ label }: nothing moves at all: ${ JSON.stringify( frames ) }` );
+		await context.close();
+	}
+	// The header has the landed page's form from its first frame, while the placeholder still goes over it (FR-026).
+	for ( const lang of [ 'en', 'ar' ] ) for ( const from of [ 'orders', 'shop' ] ) {
+		const site = sites[ lang ];
+		const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
+		await serve( context, async ( pathname, route ) => {
+			const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+			if ( 'home' === name ) await new Promise( ( done ) => setTimeout( done, 800 ) );
+			return name ? html_( route, document_( site, lang, name ) ) : route.fulfill( { status: 404, body: '' } );
+		} );
+		const tab = await context.newPage();
+		await tab.goto( ORIGIN + site.pages[ from ].path );
+		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+		await tab.waitForTimeout( 500 );
+		const [ frames, stood ] = await tab.evaluate( ( href ) => new Promise( ( done ) => {
+			const frames = [];
+			let stood = false, last = 0;
+			const see = () => {
+				stood ||= !! document.querySelector( '.mizzey-nav-skeleton' );
+				if ( document.querySelector( '.mizzey-home-page' ) ) {
+					last ||= performance.now();
+					frames.push( [ '.mizzey-home-page h1', '.mizzey-header' ].map( ( query ) => { const box = document.querySelector( query ).getBoundingClientRect(); return Math.round( query.endsWith( 'h1' ) ? box.top : box.bottom ); } ) );
+				}
+				last && performance.now() - last > 900 ? done( [ frames, stood ] ) : requestAnimationFrame( see );
+			};
+			see();
+			const link = Object.assign( document.createElement( 'a' ), { href, textContent: 'go' } );
+			document.querySelector( 'header' ).append( link );
+			link.click();
+			link.remove();
+		} ), site.pages.home.path );
+		assert.ok( stood, `${ lang } ${ from } to home: a slow page has its placeholder` );
+		// The page rises by nothing where a placeholder stood, so every frame is the last one.
+		assert.ok( frames.every( ( one ) => String( one ) === String( frames.at( -1 ) ) ), `${ lang } ${ from } to home: the title and the header stand still from the first frame: ${ [ ...new Set( frames.map( String ) ) ].join( ' then ' ) }` );
 		await context.close();
 	}
 	await browser.close();
@@ -719,6 +763,49 @@ async function late( { pw, launch }, sites ) {
 	console.log( 'ok - a page whose scripts are slow keeps its place on screen, its heading focused' );
 }
 
+/** The head names the page on its way, and only that one: after Back during a change, and after a change given up (FR-025). */
+async function words( { pw, launch }, sites ) {
+	const site = sites.en;
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		const context = await browser.newContext( { viewport: { width: 1280, height: 900 } } );
+		let held = null, answer = () => {};
+		await serve( context, async ( pathname, route ) => {
+			const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+			'document' !== route.request().resourceType() && await held;
+			return name ? html_( route, document_( site, 'en', name ) ) : route.fulfill( { status: 404, body: '' } );
+		} );
+		const tab = await context.newPage();
+		const hold = () => { held = new Promise( ( done ) => { answer = done; } ); };
+		const pill = ( name ) => tab.click( `${ PILLS } a[href="${ ORIGIN + site.pages[ name ].path }"]` );
+		const rest = async ( name ) => { await tab.waitForFunction( ( title ) => document.title === title && 'ready' === document.documentElement.dataset.navigationState, name ); await tab.waitForTimeout( 400 ); };
+		// The breadcrumb, the H1 and the filled pill, and how many links still look pressed.
+		const says = () => tab.evaluate( ( rail ) => [ ...[ '.mizzey-account__crumbs [aria-current]', '.mizzey-account__head h1', `${ rail } .is-chosen, ${ rail } [aria-current]:not(.is-left)` ].map( ( query ) => document.querySelector( query )?.textContent.trim() ), document.querySelectorAll( 'a.is-pressed' ).length ], PILLS );
+		await tab.goto( ORIGIN + site.pages.orders.path );
+		await rest( 'orders' );
+		await pill( 'edit-address' );
+		await rest( 'edit-address' );
+
+		hold();
+		await pill( 'wishlist' );
+		assert.deepEqual( await says(), [ 'Wishlist', 'Wishlist', 'Wishlist', 1 ], `${ engine }: the head names the section pressed` );
+		await pill( 'edit-address' );
+		assert.deepEqual( await says(), [ 'Addresses', 'Addresses', 'Addresses', 0 ], `${ engine }: a change given up puts the old words back` );
+
+		await pill( 'edit-account' );
+		assert.deepEqual( await says(), [ 'Profile', 'Profile and password', 'Profile', 1 ], `${ engine }: the breadcrumb has the section's name and the H1 its page's title` );
+		await tab.goBack();
+		await tab.waitForTimeout( 100 );
+		assert.deepEqual( await says(), [ 'Orders', 'Orders', 'Orders', 0 ], `${ engine }: Back during a change names the page it goes to` );
+		answer();
+		held = null;
+		await rest( 'orders' );
+		assert.deepEqual( await says(), [ 'Orders', 'Orders', 'Orders', 0 ], `${ engine }: and lands there` );
+		await browser.close();
+	}
+	console.log( 'ok - the head names the page on its way, after Back during a change and after one given up' );
+}
+
 /** The built sections against their boards (C1-Account, C1-Profile-Reorganised, C1-Addresses, C1-Wishlist). */
 async function boards( { pw, launch }, sites ) {
 	// Point by point: one helper reads the name, and the Profile crumb is the pill's own word.
@@ -729,6 +816,9 @@ async function boards( { pw, launch }, sites ) {
 	}
 	assert.match( fs.readFileSync( path.join( THEME, 'templates/index.html' ), 'utf8' ), /wp:post-content \{[^}]*"tagName":"main"/, 'the page template prints the one main' );
 	assert.doesNotMatch( fs.readFileSync( path.join( THEME, 'woocommerce/myaccount/my-account.php' ), 'utf8' ), /<\/?main/, 'the account prints no second main' );
+	// navigation.php by itself, as t147 loads it: a signed-in visitor's settings are still made, with the plain account shape.
+	const alone = RENDER.split( "foreach (['icons'" )[ 0 ] + "require $theme . '/inc/navigation.php'; echo json_encode(array_keys(MizzeySite\\Theme\\Navigation\\loading_look()['types'])); }";
+	assert.deepEqual( JSON.parse( execFileSync( 'php', [ '-d', 'error_reporting=E_ALL&~E_DEPRECATED', '-r', alone, '--', 'en', THEME ], { encoding: 'utf8' } ) ), [ 'listing', 'product', 'account' ] );
 	const browser = await pw.chromium.launch( launch );
 	for ( const lang of [ 'en', 'ar' ] ) for ( const width of [ 1440, 390 ] ) {
 		const label = `${ lang } ${ width }`;
@@ -816,8 +906,8 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or refusals, header, parts, taps, arrival, late, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, refusals, header, parts, taps, arrival, late, boards, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, late, words, boards, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );
@@ -957,7 +1047,9 @@ async function boards( { pw, launch }, sites ) {
 		await press( pill( 'edit-account' ) );
 		await tab.waitForSelector( '.mizzey-nav-skeleton--panel', { timeout: 8000 } );
 		await tab.waitForTimeout( 300 );
-		assert.deepEqual( await boxes(), still, `${ label }: the head, the card and the pills stay where they are` );
+		// Profile's Arabic title has two lines on a phone, from the press on.
+		const lines = 'ar' === lang && 390 === width ? 2 : 1;
+		assert.deepEqual( await boxes(), { ...still, title: [ still.title[ 0 ], lines * still.title[ 1 ] ] }, `${ label }: the head, the card and the pills stay where they are` );
 		assert.equal( await tab.locator( '.woocommerce-MyAccount-content' ).getAttribute( 'aria-busy' ), 'true', `${ label }: the panel is busy` );
 		const drawn = await top( '.mizzey-nav-skeleton__profile-card' );
 		// One filled pill in every frame, pressed or landed.

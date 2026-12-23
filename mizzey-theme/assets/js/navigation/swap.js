@@ -557,6 +557,7 @@ async function transition( update, signal, both, doc ) {
 	// The new page's stylesheets first: nothing is on screen from the end of the fade to the new page.
 	await styles( doc );
 	if ( signal?.aborted ) { return; }
+	covered || emit( 'fading', { url: location.href } );
 	const leaving = ! covered && part( document ).animate( { opacity: [ getComputedStyle( part( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
 	const stop = () => leaving && leaving.cancel();
 	signal?.addEventListener( 'abort', stop, { once: true } );

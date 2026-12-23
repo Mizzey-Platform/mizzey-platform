@@ -29,10 +29,11 @@
 
 /* The header while it shows is the next page's, as the change leaves it (swap.js, config.form): every page but the home
    page and a product has the search row and no chips, and so has a product under a header printed without the search
-   control. With the control, a product's header has it in place of the search row, and no chips. */
+   control. With the control, a product's header has it in place of the search row, and no chips. A placeholder that goes
+   over the page that is in stands on the body (swap.js, lift), and the header is that page's then. */
 @media not (min-width: 1024px) {
-	body:has(.mizzey-nav-skeleton:not([data-type="product"])) .mizzey-header:not(.mizzey-header--form-listing),
-	body:has(.mizzey-nav-skeleton[data-type="product"]) .mizzey-header--form-home:not(:has(.mizzey-header__search-toggle)) {
+	body:has(main .mizzey-nav-skeleton:not([data-type="product"])) .mizzey-header:not(.mizzey-header--form-listing),
+	body:has(main .mizzey-nav-skeleton[data-type="product"]) .mizzey-header--form-home:not(:has(.mizzey-header__search-toggle)) {
 		> .mizzey-header__chips,
 		.mizzey-header__search-toggle {
 			display: none;
@@ -49,7 +50,7 @@
 		}
 	}
 
-	body:has(.mizzey-nav-skeleton[data-type="product"]) .mizzey-header:not(.mizzey-header--form-compact):has(.mizzey-header__search-toggle) {
+	body:has(main .mizzey-nav-skeleton[data-type="product"]) .mizzey-header:not(.mizzey-header--form-compact):has(.mizzey-header__search-toggle) {
 		> .mizzey-header__chips {
 			display: none;
 		}
@@ -784,15 +785,11 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 	}
 }
 
-/* The Arabic title of Profile takes a second line on a phone narrower than this: its panel keeps that line free, and
-   where the placeholder shows the title, it has both lines. */
+/* The Arabic title of Profile takes a second line on a phone narrower than this: where the placeholder shows the
+   title, it has both lines. */
 @media (max-width: 450px) {
 	.mizzey-nav-skeleton[data-type="profile"]:lang(ar) .mizzey-nav-skeleton__account-title {
 		--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height) * 2);
-	}
-
-	.mizzey-account:lang(ar):not(:has(.mizzey-profile)) .mizzey-nav-skeleton--panel[data-type="profile"] {
-		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-3) + var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height));
 	}
 }
 

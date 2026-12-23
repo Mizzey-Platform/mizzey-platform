@@ -60,6 +60,12 @@ function sections(): array
         'edit-account' => __('Profile', 'mizzey-site')];
 }
 
+/** The title of a section's own page: its name, but for Profile (C1-Profile-Reorganised). */
+function page_title(string $section): string
+{
+    return 'edit-account' === $section ? __('Profile and password', 'mizzey-site') : sections()[$section];
+}
+
 function navigation(): string
 {
     if (! is_user_logged_in()) {
@@ -68,13 +74,14 @@ function navigation(): string
     return element('div', ['class' => 'mizzey-account-nav'], member_card(wp_get_current_user()) . section_links(current_section()));
 }
 
-/** Every account section, the current one marked. Inner pages and the Overview (owner's ruling, 7 Dec 2026) share it. */
+/** Every account section, the current one marked. Inner pages and the Overview (owner's ruling, 7 Dec 2026) share it.
+    `data-title` is what the head shows as its link is pressed (going.js). */
 function section_links(string $current): string
 {
     $links = '';
     foreach (sections() as $endpoint => $label) {
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
-            'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
+            'data-title' => page_title($endpoint), 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
 }
@@ -83,7 +90,7 @@ function section_links(string $current): string
 function inner_head(): string
 {
     $profile = 'edit-account' === current_section();
-    $title = (string) apply_filters('mizzey_account_inner_title', $profile ? __('Profile and password', 'mizzey-site') : sections()[current_section()]);
+    $title = (string) apply_filters('mizzey_account_inner_title', page_title(current_section()));
     // The breadcrumb names Profile as its link does (C1-Profile-Reorganised); the title above the cards is the long one.
     $crumbs = element('a', ['href' => esc_url((string) apply_filters('wpml_home_url', home_url('/')))], esc_html__('Home', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
