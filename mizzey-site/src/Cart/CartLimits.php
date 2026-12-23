@@ -437,6 +437,9 @@ final class CartLimits
     public static function form(): void
     {
         if (isset($_POST['mizzey_saved']) && function_exists('WC') && WC()->session && self::savedWait()) {
+            if (SavedRoutes::fromAccount()) {
+                SavedRoutes::refused(self::savedMessage());
+            }
             unset($_REQUEST['mizzey_saved'], $_POST['mizzey_saved'], $_GET['mizzey_saved']);
             wc_add_notice(self::savedMessage(), 'error');
             // No return: a cart action posted with it is still counted, and stopped, by the cart's own window.

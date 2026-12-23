@@ -478,5 +478,5 @@ function section_modules(): void
 add_filter('mizzey_navigation_modules', static fn(array $ids): array => ! is_user_logged_in() ? $ids : array_merge(
     $ids,
     ['mizzey-theme/account', 'mizzey-theme/account-hub', 'mizzey-theme/account-order', 'mizzey-theme/account-orders', 'mizzey-theme/phone', 'mizzey-theme/wishlist-page',
-        'mizzey-theme/move-moment', 'mizzey-theme/account-saved', 'mizzey-theme/saved-refusal']
+        'mizzey-theme/account-saved', 'mizzey-theme/saved-refusal']
 ));

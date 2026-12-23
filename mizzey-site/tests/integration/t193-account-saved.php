@@ -115,6 +115,7 @@ run(
 		$guest  = bin2hex( random_bytes( 32 ) );
 		$put( 'guest', hash( 'sha256', $guest ), array( 'candle' ) );
 		$row_of = static fn ( array $who ): int => (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE owner_id = %s ORDER BY id LIMIT 1", (string) $who['id'] ) ); // phpcs:ignore WordPress.DB
+		$saves  = static fn ( array $who ): array => $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE owner_id = %s ORDER BY id", (string) $who['id'] ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		$line   = curl_init();
 		$plan   = array();
 		foreach ( array( 'en' => 'Saved for later', 'ar' => 'محفوظ لوقت لاحق' ) as $lang => $title ) {
@@ -137,6 +138,19 @@ run(
 				$other = t193_get( $line, $url, $sent( $second ) );
 				$check( array( (string) $row_of( $second ) ) === $shown( $other['body'] ) && ! str_contains( $other['body'], "$tag lamp" ), "$lang FR-015 the second account sees its own save only" . ( $at ? ', with the first account named in the address' : ', right after the first on the same connection' ) );
 			}
+
+			// FR-013 without script: a form refused before anything is done comes back to this page with the reason, not to the cart.
+			$held = $saves( $first );
+			$post = wp_remote_post( $plan['languages'][ $lang ]['cart'], array( // storefront-guard: exempt, a refused form post answered by a redirect, not a page.
+				'timeout' => 60, 'redirection' => 0, 'headers' => array( 'Cookie' => $sent( $first ), 'Origin' => untrailingslashit( home_url() ) ),
+				'body' => array( 'mizzey_saved' => 'remove', 'mizzey_saved_id' => $row_of( $first ), 'mizzey_saved_place' => 'account', 'woocommerce-cart-nonce' => 'bad' ),
+			) );
+			$to   = (string) wp_remote_retrieve_header( $post, 'location' );
+			$told = t193_get( $line, $place, $sent( $first ) );
+			$why  = 'ar' === $lang ? 'يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى.' : 'Please reload the page and try again.';
+			$check( 302 === wp_remote_retrieve_response_code( $post ) && $place === $to, "$lang FR-013 a refused form comes back to the saved page (" . rawurldecode( $to ) . ')' );
+			$check( substr_count( $told['body'], $why ) > substr_count( $mine['body'], $why ), "$lang FR-013 the page says why the form was refused" );
+			$check( $held === $saves( $first ) && 2 === count( $shown( $told['body'] ) ), "$lang FR-008 the refused form changed nothing" );
 
 			// Nothing saved: the drawn card, and the way still in the pills and the menu, without a number.
 			$none = t193_get( $line, $place, $sent( $bare ) );

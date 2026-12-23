@@ -15,6 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVER = ROOT / "mizzey-site/tests/browser/_account-saved-server.php"
+MAPS = ROOT / "mizzey-site/tests/browser/_import-map-server.php"
+REFUSED = ROOT / "mizzey-site/tests/browser/_saved-refused-server.php"
 THEME = ROOT / "mizzey-theme"
 SITE = ROOT / "mizzey-site"
 
@@ -28,6 +30,21 @@ def asked(what: str, lang: str = "en", **given: object) -> dict:
 
 def printed(what: str, lang: str = "en", **given: object) -> str:
     return asked(what, lang, **given)["html"]
+
+
+def modules(who: str, page: str) -> dict:
+    run = subprocess.run(["php", str(MAPS), who, page], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if run.returncode:
+        raise AssertionError(run.stdout[-1500:] + run.stderr[-1500:])
+    return json.loads(run.stdout)
+
+
+def posted(lang: str = "en", place: str = "account", **given: object) -> dict:
+    post = {"mizzey_saved": "remove", "mizzey_saved_id": "12", "woocommerce-cart-nonce": "a"} | ({"mizzey_saved_place": place} if place else {})
+    run = subprocess.run(["php", str(REFUSED), lang, json.dumps({"post": post | given.pop("more", {})} | given)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if run.returncode:
+        raise AssertionError(run.stdout[-1500:] + run.stderr[-1500:])
+    return json.loads(run.stdout)
 
 
 def source(path: str) -> str:
@@ -163,8 +180,48 @@ class TheAccountsOwn(unittest.TestCase):
 
     def test_fr015_no_id_or_account_is_read_from_the_request_to_show_the_list(self) -> None:
         page = source("mizzey-theme/inc/cart-page.php")
-        body = re.search(r"function account_saved\(.*?\n}\n", page, re.S).group(0)
-        self.assertNotRegex(body, r"\$_(GET|POST|REQUEST|COOKIE)|get_query_var")
+        for name in ("account_saved", "account_box", "saved_items"):
+            body = re.search(rf"function {name}\(.*?\n}}\n", page, re.S).group(0)
+            # The one word it may read names the card that gets a number field; it chooses no save and no account.
+            allowed = re.sub(r"\$_GET\['mizzey_fewer'\]", "", body) if "saved_items" == name else body
+            self.assertNotRegex(allowed, r"\$_(GET|POST|REQUEST|COOKIE|SERVER)|\$GLOBALS|get_query_var|filter_input", name)
+
+
+@unittest.skipUnless(shutil.which("php"), "php is not on PATH")
+class ARefusedPostWithoutScript(unittest.TestCase):
+    """FR-008, FR-013: a post of the account's page that is refused comes back to that page and changes nothing."""
+
+    WAYS = {"a bad or expired nonce": {"nonce": False}, "another origin": {"origin": "https://other.test"}, "over the limit": {"full": True}}
+    AGAIN = {"en": "Please reload the page and try again.", "ar": "يرجى إعادة تحميل الصفحة والمحاولة مرة أخرى."}
+    WAIT = {"en": "Please wait a minute before changing your saved items again.", "ar": "يرجى الانتظار دقيقة قبل تعديل منتجاتك المحفوظة مرة أخرى."}
+
+    def test_fr013_a_good_post_is_done_and_comes_back(self) -> None:
+        self.assertEqual(posted(), {"changed": ["remove"], "events": [], "notices": [["success", "done"]], "to": "/my-account/saved/"})
+
+    def test_fr013_a_refused_post_comes_back_with_the_notice_and_changes_nothing(self) -> None:
+        for way, given in self.WAYS.items():
+            for lang in ("en", "ar"):
+                did = posted(lang, **given)
+                self.assertEqual((did["to"], did["changed"]), ("/my-account/saved/", []), (way, lang))
+                words = (self.WAIT if "full" in given else self.AGAIN)[lang]
+                self.assertEqual(did["notices"], [["error", words]], (way, lang))
+                self.assertEqual(did["events"], [] if "full" in given else ["saved_action_blocked"], (way, lang))
+
+    def test_fr013_a_cart_action_sent_along_with_a_refused_post_is_not_done(self) -> None:
+        self.assertEqual(posted(full=True, more={"add-to-cart": "5"})["to"], "/my-account/saved/")
+
+    def test_fr014_signed_out_meanwhile_it_comes_back_to_the_sign_in_there(self) -> None:
+        for way, given in self.WAYS.items():
+            did = posted(signed=False, **given)
+            self.assertEqual((did["to"], did["changed"], did["notices"]), ("/my-account/saved/", [], []), way)
+            self.assertEqual(did["events"], [] if "full" in given else ["saved_action_blocked"], way)
+
+    def test_fr016_a_refused_post_of_the_cart_page_still_shows_the_cart(self) -> None:
+        for place in ("", "elsewhere"):
+            for way, given in self.WAYS.items():
+                did = posted(place=place, **given)
+                self.assertEqual((did["to"], did["changed"]), (None, []), way)
+                self.assertEqual(did["notices"], [["error", self.WAIT["en"]]] if "full" in given else [], way)
 
 
 class TheEndpoint(unittest.TestCase):
@@ -184,10 +241,15 @@ class TheEndpoint(unittest.TestCase):
         self.assertEqual(len(re.findall(r"account_assets\(\)", hub)), 1)
 
     def test_fr013_a_page_reached_in_place_finds_its_modules_in_the_import_map(self) -> None:
-        hub = source("mizzey-theme/inc/account-hub.php")
-        names = re.search(r"add_filter\('mizzey_navigation_modules'.*?\n\)\);", hub, re.S).group(0)
-        for name in ("account-saved", "move-moment", "saved-refusal"):
-            self.assertIn(f"'mizzey-theme/{name}'", names)
+        # spec 071: a page whose map names a module the first page's map does not is loaded in full.
+        for who, page, module in (("guest", "wishlist", "move-moment"), ("customer", "wishlist", "move-moment"), ("customer", "saved", "account-saved")):
+            there = modules(who, page)
+            self.assertIn(f"mizzey-theme/{module}", there["map"] + there["loaded"], (who, page))
+            for opened_from in ("home", "shop"):
+                here = modules(who, opened_from)
+                self.assertIn("in-place-navigation/router", here["loaded"], (who, opened_from))
+                self.assertEqual(set(there["map"]) - set(here["map"]), set(), f"{who}: {page} opened from {opened_from}")
+                self.assertEqual(here["dropped"] + there["dropped"], [], (who, opened_from, page))
 
     def test_fr013_the_skeleton_knows_the_page(self) -> None:
         nav = source("mizzey-theme/inc/navigation.php")

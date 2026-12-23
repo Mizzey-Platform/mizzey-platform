@@ -164,6 +164,9 @@ final class SavedRoutes
         if (! isset($_POST['mizzey_saved'])) {
             return;
         }
+        if (self::fromAccount() && ! self::checked($_POST)) {
+            self::refused(__('Please reload the page and try again.', 'mizzey-site'), ['event' => 'saved_action_blocked', 'action' => 'form', 'reason' => 'checks']);
+        }
         $answer = self::submit($_POST);
         if (null === $answer) {
             return;
@@ -172,6 +175,35 @@ final class SavedRoutes
         // WooCommerce prints a notice as HTML and the answer is plain text, so it is escaped here.
         SavedForLater::inSession(static fn () => wc_add_notice(esc_html((string) $answer['message']), 200 === $answer['status'] ? 'success' : 'error'));
         wp_safe_redirect(self::back(sanitize_key(wp_unslash((string) $_POST['mizzey_saved'])), $answer, absint($_POST['mizzey_saved_id'] ?? 0), sanitize_key(wp_unslash((string) ($_POST['mizzey_saved_place'] ?? '')))));
+        exit;
+    }
+
+    /** Whether the form action came from the account's own page (FR-013); the cart page's forms name no place. */
+    public static function fromAccount(): bool
+    {
+        return function_exists('WC') && 'account' === sanitize_key(wp_unslash((string) ($_POST['mizzey_saved_place'] ?? '')));
+    }
+
+    /**
+     * Back to the account's page from a form refused there before anything is done, instead of the cart its form posts
+     * to: with the words, or, signed out meanwhile, to the sign-in that page then is, which needs none. The request
+     * ends here, so nothing else posted with it is done either.
+     *
+     * @param array<string,mixed> $event what the refusal records, if anything
+     */
+    public static function refused(string $message, array $event = []): never
+    {
+        if (is_user_logged_in()) {
+            SavedForLater::inSession(static function () use ($message, $event): void {
+                if ([] !== $event) {
+                    Events::queue($event);
+                }
+                wc_add_notice(esc_html($message), 'error');
+            });
+        } elseif ([] !== $event) {
+            Events::queue($event);
+        }
+        wp_safe_redirect(wc_get_account_endpoint_url('saved'));
         exit;
     }
 
@@ -187,12 +219,19 @@ final class SavedRoutes
         return 'cart' === $action && 'quantity' === ($answer['code'] ?? '') && $id > 0 ? add_query_arg('mizzey_fewer', $id, $cart) . '#mizzey-saved-' . $id : $cart;
     }
 
+    /** The cart nonce and this site's origin, for a form action. */
+    private static function checked(array $post): bool
+    {
+        $nonce = sanitize_text_field(wp_unslash((string) ($post['woocommerce-cart-nonce'] ?? '')));
+
+        return function_exists('WC') && wp_verify_nonce($nonce, 'woocommerce-cart') && \MizzeySite\Accounts\InPlace::sameOrigin();
+    }
+
     /** The checked form action, or null when the request is refused before anything is done. */
     public static function submit(array $post): ?array
     {
         $action = sanitize_key(wp_unslash((string) ($post['mizzey_saved'] ?? '')));
-        $nonce = sanitize_text_field(wp_unslash((string) ($post['woocommerce-cart-nonce'] ?? '')));
-        if (! function_exists('WC') || ! wp_verify_nonce($nonce, 'woocommerce-cart') || ! \MizzeySite\Accounts\InPlace::sameOrigin()) {
+        if (! self::checked($post)) {
             if (function_exists('WC')) {
                 Events::queue(['event' => 'saved_action_blocked', 'action' => 'form', 'reason' => 'checks']);
             }

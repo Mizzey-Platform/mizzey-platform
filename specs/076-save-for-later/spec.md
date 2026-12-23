@@ -74,6 +74,13 @@ the account, and is built as drawn; the owner judges it on staging, and a change
 | AC-8 | Only a signed-in shopper can move a save to the Wishlist in My Account. An existing favourite appears just once | FR-006 | provisional |
 | AC-9 | Every action answers in place in English and Arabic and gives the same result by form submission without script | FR-007 | provisional |
 | AC-10 | A bad nonce, a cross-origin request or a request over either limit changes nothing. A retry records no duplicate outcome | FR-008, FR-009 | provisional |
+| AC-11 | A signed-in customer reaches Saved for later from My Account's pills and the header's account menu, at its own address in both languages. The two ways stay with nothing saved, then without a number | FR-011 | provisional |
+| AC-12 | The page shows the saved box always open, with the cards, actions, notices and fold of the cart page, and the Wishlist's form of empty card with nothing saved. Move to cart sends the picture to the header's cart and leaves the card's place in the list | FR-012 | provisional |
+| AC-13 | The page opens and every action on it answers in place. Without script a form comes back to the page, a refused one too, with the reason and nothing changed | FR-013 | provisional |
+| AC-14 | A visitor who is not signed in gets the sign-in and comes back to the page after it. No guest save is shown on an account address | FR-014 | provisional |
+| AC-15 | The page and its answers are never stored and show only the signed-in account's saves, whatever the address asks for | FR-015, FR-008 | provisional |
+| AC-16 | The cart page and the mini cart keep their saved box, its link and their behaviour | FR-016 | provisional |
+| AC-17 | Opening the page records one `saved_list_viewed`, with the place `account` | FR-017 | provisional |
 
 ## User Scenarios & Testing *(mandatory)*
 

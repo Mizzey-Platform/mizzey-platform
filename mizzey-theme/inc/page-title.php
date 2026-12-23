@@ -61,6 +61,7 @@ function is_text_page(): bool
 
 function assets(): void
 {
+    move_moment();
     if (! is_text_page()) {
         return;
     }
@@ -71,12 +72,22 @@ function assets(): void
     }
 }
 
+/**
+ * A card's picture going to the cart (C1-Motion-Moments 4.8), played by the Wishlist and the account's Saved for later.
+ * Registered on every page and named to it below: the Wishlist's script imports it, and a guest's Wishlist changes in
+ * place only when the page it is opened from names every module in its import map (specs/071). Named is not loaded.
+ */
+function move_moment(): void
+{
+    $file = get_theme_file_path('assets/js/move-moment.js');
+    wp_register_script_module('mizzey-theme/move-moment', get_theme_file_uri('assets/js/move-moment.js'), [], is_file($file) ? (string) filemtime($file) : false);
+}
+add_filter('mizzey_navigation_modules', static fn(array $ids): array => array_merge($ids, ['mizzey-theme/move-moment']));
+
 /** The Wishlist page's Move to cart and heart, answered in place (specs/015-wishlist, the C1-Wishlist board). */
 function wishlist_script(bool $load = true): void
 {
-    // A card's picture going to the cart: the account's Saved for later plays the same moment (C1-Motion-Moments 4.8).
-    $moment = get_theme_file_path('assets/js/move-moment.js');
-    wp_register_script_module('mizzey-theme/move-moment', get_theme_file_uri('assets/js/move-moment.js'), [], is_file($moment) ? (string) filemtime($moment) : false);
+    move_moment();
     $js = get_theme_file_path('assets/js/wishlist-page.js');
     wp_register_script_module('mizzey-theme/wishlist-page', get_theme_file_uri('assets/js/wishlist-page.js'), ['mizzey-theme/move-moment', ['id' => '@wordpress/interactivity', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']], is_file($js) ? (string) filemtime($js) : false);
     if ($load) {
