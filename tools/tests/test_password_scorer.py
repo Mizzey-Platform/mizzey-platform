@@ -31,9 +31,12 @@ for ($i = 0; $i < 400; $i++) {
 }
 $own = ['a-word-longer-than-any-in-the-lists']; $long = '4-word-longer-than-any-in-the-lists';
 $same_long = $all($library->passwordStrength($long, $own)) == $all($ours->passwordStrength($long, $own));
-$worst = substr(str_repeat('4@8({[<3691!|1|70$5+7%2z', 5), 0, 40);
-$best = static function ($scorer) use ($worst): float { $best = INF; for ($i = 0; $i < 3; $i++) { $s = microtime(true); $scorer->passwordStrength($worst, ['x']); $best = min($best, microtime(true) - $s); } return $best; };
-echo json_encode(['different' => $different, 'swapped' => $swapped, 'long' => $same_long, 'share' => $best($ours) / $best($library)]);
+$again = $ours->passwordStrength('x4hm3d-lamp', []); $named = $ours->passwordStrength('x4hm3d-lamp', ['ahmed']);
+$twice = $all($again) == $all($library->passwordStrength('x4hm3d-lamp', [])) && $all($named) == $all($library->passwordStrength('x4hm3d-lamp', ['ahmed'])) && $all($again) != $all($named);
+$worst = substr(str_repeat('4@8({[<3691!|1|70$5+7%2z', 5), 0, 40); $repeated = str_repeat('4@8({[<3691!|70$5+%2', 2);
+$best = static function ($scorer, string $worst): float { $best = INF; for ($i = 0; $i < 3; $i++) { $s = microtime(true); $scorer->passwordStrength($worst, ['x']); $best = min($best, microtime(true) - $s); } return $best; };
+echo json_encode(['different' => $different, 'swapped' => $swapped, 'long' => $same_long, 'twice' => $twice, 'share' => $best($ours, $worst) / $best($library, $worst),
+    'repeated' => $best($ours, $repeated) / $best($library, $repeated)]);
 """
 
 
@@ -52,8 +55,12 @@ class PasswordScorer(unittest.TestCase):
         self.assertTrue(self.said["long"], "the shopper's own long word, with a letter swapped")
         self.assertGreater(self.said["swapped"], 100, "too few of the passwords had letter swaps for the check to mean anything")
 
-    def test_the_slowest_password_costs_under_half(self) -> None:
+    def test_the_same_password_with_other_words_is_judged_afresh(self) -> None:
+        self.assertTrue(self.said["twice"])
+
+    def test_the_slowest_passwords_cost_under_half(self) -> None:
         self.assertLess(self.said["share"], 0.5)
+        self.assertLess(self.said["repeated"], 0.6, "a part said twice, which the library judges in its own way")
 
 
 if __name__ == "__main__":

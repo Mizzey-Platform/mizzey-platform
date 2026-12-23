@@ -9,7 +9,8 @@ defined('ABSPATH') || exit;
 /**
  * The zxcvbn score with its one slow step done quickly (specs/068 FR-013). Undoing letter swaps ("4" for "a") tries
  * every mix of swaps, and for each the library looks up every piece of the password in every word list. Here each piece
- * is looked up once per mix, and only a real word goes on to the lists. The answer is the library's own, piece by piece and in its order; only the time changes.
+ * is looked up once per mix, and only a real word goes on to the lists. A password that repeats a part still has that part
+ * judged the library's way (its RepeatMatch), at most 20 characters of it. The answer is the library's own, piece by piece and in its order; only the time changes.
  *
  * Loaded by PasswordRules::score() once the library is: its classes are extended here.
  */
@@ -33,9 +34,12 @@ final class PasswordScorer extends \ZxcvbnPhp\Zxcvbn
 /** The library's letter swap step: each piece is looked up once, and only one that is a word goes to the word lists. */
 final class LetterSwaps extends \ZxcvbnPhp\Matchers\L33tMatch
 {
-    /** @var array<array-key, int> Every word of the library's lists, and the length of the longest. */
+    /** @var array<array-key, int> Every word of the library's lists, and the bytes of the longest. */
     private static array $known = [];
     private static int $longest = 0;
+
+    /** The bytes of the longest word of all, the shopper's own included. */
+    private static int $limit = 0;
 
     /** @var array<array-key, int> The shopper's own words, for the password being judged. */
     private static array $own = [];
@@ -52,6 +56,7 @@ final class LetterSwaps extends \ZxcvbnPhp\Matchers\L33tMatch
             self::$longest = max(array_map('strlen', array_map('strval', array_keys(self::$known))));
         }
         self::$own = array_flip(array_map('mb_strtolower', $userInputs));
+        self::$limit = max([self::$longest, ...array_map('strlen', array_map('strval', array_keys(self::$own)))]);
         self::$cut = ['', []];
 
         return parent::match($password, $userInputs, $rankedDictionaries);
@@ -81,7 +86,6 @@ final class LetterSwaps extends \ZxcvbnPhp\Matchers\L33tMatch
     {
         $letters = mb_str_split($lower);
         $length  = count($letters);
-        $longest = max([self::$longest, ...array_map('strlen', array_map('strval', array_keys(self::$own)))]);
         $words   = [];
         for ($first = 0; $first < $length; $first++) {
             $word = '';
@@ -89,7 +93,7 @@ final class LetterSwaps extends \ZxcvbnPhp\Matchers\L33tMatch
                 $word .= $letters[$last];
                 if (isset(self::$known[$word]) || isset(self::$own[$word])) {
                     $words[] = [$first, $last, $word];
-                } elseif (strlen($word) > $longest) {
+                } elseif (strlen($word) > self::$limit) {
                     break;
                 }
             }

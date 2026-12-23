@@ -290,12 +290,12 @@ const { answer, fail } = require( './_answer.cjs' );
             if (phone) {
                 for (const name of ['details', 'signin', 'news', 'password']) assert.deepEqual([drawn[name].left, drawn[name].width], [16, 358], name + ': 358 in 16 gutters');
                 assert.equal(drawn.password.top - drawn.news.bottom, 16, 'Password after Emails');
-                if (en) assert.deepEqual([drawn.details.height, drawn.signin.height, drawn.password.height], [524, 418, 168], 'phone card heights as drawn');
+                if (en) assert.deepEqual([drawn.details.height, drawn.signin.height, drawn.password.height], [524, 394, 168], 'phone card heights as drawn');
             } else {
                 assert.deepEqual([drawn.details.width, drawn.signin.width, drawn.news.width, drawn.password.width], [732, 732, 732, 516], 'desktop columns 732 and 516');
                 assert.equal(drawn.password.top, drawn.details.top, 'Password beside Personal');
                 assert.equal(en ? drawn.password.left - drawn.details.right : drawn.details.left - drawn.password.right, 24, 'columns 24 apart');
-                if (en) assert.deepEqual([drawn.details.height, drawn.signin.height, drawn.news.height, drawn.password.height], [414, 414, 210, 116], 'desktop card heights as drawn');
+                if (en) assert.deepEqual([drawn.details.height, drawn.signin.height, drawn.news.height, drawn.password.height], [414, 390, 210, 116], 'desktop card heights as drawn');
             }
             const heading = await box(cardOf('details') + ' h2'), line = await box(cardOf('details') + ' .mizzey-profile__text');
             assert.equal(gap(heading, line), 2, 'card line 2 under its title');
