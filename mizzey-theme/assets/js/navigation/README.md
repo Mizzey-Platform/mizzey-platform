@@ -196,13 +196,16 @@ address; without one it stays a bar. The site's stylesheet shows the words only 
 `around` (a selector) is the element that holds the row and what stays beside it. To a page whose shape has a row, but
 where no panel can change alone, the skeleton is built in it as `<class>-skeleton--kept`: the row on screen stays real
 until the landing, and the stylesheet hides the shape's own. `fades` (a selector) is every part of such a page that
-goes; the rest never fades. In a browser with view transitions the parts that stay need a `view-transition-name`.
+goes; the rest never fades. Between two pages that both have `around` the change is drawn on the region in every browser,
+never in a view transition, so a script of the site can move what stays from its old place to its new one at
+`navigation:swapped`. On the way to any other page, in a browser with view transitions, the parts that stay need a
+`view-transition-name`.
 
 The header that shows over a skeleton is drawn in the form the next page gives it (`form`; `navigation.css`), so the
 content under it does not move when the page lands. The exception is a page with the chips row (the home page, a drawn
 404): the row comes with the page, so its content starts lower than its skeleton did.
 
-While Chromium's view transition draws a landing it covers the page. Once the old page has faded, a finger or
+While Chromium's view transition draws a landing (never one between two pages with `around`) it covers the page. Once the old page has faded, a finger or
 a pen ends the drawing, and its tap goes once to the link under it (`tappable`, swap.js), never to a button. A tap
 before that is not passed on, and the link shows no press before the tap lands. In every browser the second press of a
 double tap on a link (within 300 ms and 24 px) presses nothing once the new page is in, whatever it has there and

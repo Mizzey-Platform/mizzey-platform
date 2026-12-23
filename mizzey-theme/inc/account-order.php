@@ -169,7 +169,31 @@ function money(string|float $amount, \WC_Order $order): string
         . wp_kses_post($price));
 }
 
-/** Stored line subtotals before the separately listed discounts. Product objects supply only the picture. */
+/**
+ * The page of a line's product in the language of this page, or '' when a shopper cannot open it there (specs/086 FR-002,
+ * FR-003). A variation opens its parent with the ordered options chosen; a translated one says them in its own words.
+ */
+function product_url(\WC_Order_Item_Product $line): string
+{
+    $shown = static function (int $id, string $type): ?\WC_Product {
+        $local = $id > 0 ? (int) apply_filters('wpml_object_id', $id, $type, false) : 0;
+        $product = $local > 0 ? wc_get_product($local) : null;
+        // The status is asked for too: is_visible() lets the staff see a draft.
+        return $product instanceof \WC_Product && 'publish' === $product->get_status() && $product->is_visible() ? $product : null;
+    };
+    $product = $shown((int) $line->get_product_id(), 'product');
+    if (null === $product) {
+        return '';
+    }
+    $ordered = (int) $line->get_variation_id();
+    $variation = $shown($ordered, 'product_variation');
+    if (null === $variation) {
+        return (string) $product->get_permalink();
+    }
+    return (string) $variation->get_permalink($variation->get_id() === $ordered ? $line : null);
+}
+
+/** Stored line subtotals before the separately listed discounts. Product objects supply only the picture and the link. */
 function order_item(\WC_Order_Item_Product $line, \WC_Order $order): string
 {
     [$name, $options] = OrderWords::item($line);
@@ -180,8 +204,13 @@ function order_item(\WC_Order_Item_Product $line, \WC_Order $order): string
         /* translators: 1: quantity label, 2: unit price as charged, isolated left to right. */
         $qty = sprintf(esc_html__('%1$s · %2$s each', 'mizzey-site'), $qty, money($order->get_item_subtotal($line, false, false), $order));
     }
-    return element('li', ['class' => 'mizzey-order__item'], thumbnail($line->get_product())
-        . element('div', ['class' => 'mizzey-order__item-text'], element('span', ['class' => 'mizzey-order__item-name'], esc_html($name))
+    $url = product_url($line);
+    $picture = thumbnail($line->get_product());
+    // One stop for the keyboard and a reader, named by the product: the picture's link is only for a pointer.
+    $picture = '' === $url ? $picture
+        : element('a', ['class' => 'mizzey-order__item-picture', 'href' => esc_url($url), 'tabindex' => '-1', 'aria-hidden' => 'true'], $picture);
+    return element('li', ['class' => 'mizzey-order__item'], $picture
+        . element('div', ['class' => 'mizzey-order__item-text'], element('' === $url ? 'span' : 'a', ['class' => 'mizzey-order__item-name', 'href' => '' === $url ? null : esc_url($url)], esc_html($name))
             . ('' === $options ? '' : element('span', ['class' => 'mizzey-order__note'], esc_html($options)))
             . element('span', ['class' => 'mizzey-order__note'], $qty))
         . element('span', ['class' => 'mizzey-order__item-price'], money($line->get_subtotal(), $order)));

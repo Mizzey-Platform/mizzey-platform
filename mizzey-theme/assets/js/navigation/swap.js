@@ -580,7 +580,11 @@ async function transition( update, signal, both, doc ) {
 	if ( matchMedia( '(prefers-reduced-motion: reduce)' ).matches || document.visibilityState !== 'visible' ) {
 		return update();
 	}
-	if ( ! WEBKIT && document.startViewTransition ) {
+	// Between two pages of a panel only the panel moves: the head and links they share stay still. Between two others
+	// that have the row, all but the row and what stays with it: drawn on the region in every browser,
+	// so that a script of the skin can move the row and its neighbour from their old places.
+	const near = [ document, doc ].every( ( one ) => skin.panel && mainOf( one )?.querySelector( skin.panel.around ) );
+	if ( ! near && ! WEBKIT && document.startViewTransition ) {
 		// A transition the browser gives up on (a DOM update over its time limit on a slow device) still shows the page:
 		// its promises are answered, so nothing is reported as an error.
 		const moving = document.startViewTransition( () => update() );
@@ -589,9 +593,6 @@ async function transition( update, signal, both, doc ) {
 		moving.ready.then( () => tappable( moving ), () => {} );
 		return moving.updateCallbackDone;
 	}
-	// Between two pages of a panel only the panel moves: the head and links they share stay still. Between two others
-	// that have the row, all but the row and what stays with it.
-	const near = [ document, doc ].every( ( one ) => skin.panel && mainOf( one )?.querySelector( skin.panel.around ) );
 	const move = ( ...how ) => ( both ? [ panelOf( document ) ] : near ? [ ...mainOf( document ).querySelectorAll( skin.panel.fades ) ] : [ mainOf( document ) ] ).map( ( el ) => el.animate( ...how ) );
 	// The new page's stylesheets first: nothing is on screen from the end of the fade to the new page.
 	await styles( doc );

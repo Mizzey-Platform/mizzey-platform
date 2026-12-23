@@ -17,6 +17,7 @@ use MizzeySite\Shipping\CarrierStatus;
 use function MizzeySite\Theme\AccountOrder\page;
 
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_catalogue.php';
 
 /** A fixture cannot jump over the order model or manufacture first-entered dates. */
 function t152_reach(\WC_Order $order, array $route): \WC_Order
@@ -70,6 +71,58 @@ function t152_has_price(string $html, string|float $amount): bool
         }
     }
     return false;
+}
+
+/** specs/086 FR-001 to FR-003: a line opens its product in the page's language, and has no link where a shopper cannot. */
+function t152_links(Scenario $s, int $customer, callable $check): void
+{
+    $sku = 'T152-' . wp_rand();
+    $simple = catalogue_simple($s, $sku . '-S', 't152 linked');
+    $arabic = catalogue_duplicate($s, $simple);
+    $single = catalogue_simple($s, $sku . '-E', 't152 English only');
+    $parent = catalogue_variable($s, $sku . '-V', [$sku . '-V1', $sku . '-V2']);
+    $variation = (int) wc_get_product_id_by_sku($sku . '-V2');
+    $gone = [];
+    foreach (['draft', 'hidden', 'deleted'] as $case) {
+        $gone[$case] = catalogue_simple($s, $sku . '-' . $case, 't152 ' . $case);
+    }
+    $lines = [];
+    foreach (['simple' => $simple, 'single' => $single, 'variation' => $variation] + $gone as $case => $id) {
+        $lines[$case] = t152_order($s, wc_get_product($id), $customer, ['processing']);
+    }
+    wp_update_post(['ID' => $gone['draft'], 'post_status' => 'draft']);
+    $hidden = wc_get_product($gone['hidden']);
+    $hidden->set_catalog_visibility('hidden');
+    $hidden->save();
+    wp_delete_post($gone['deleted'], true);
+
+    /** The addresses of a line's links: the picture's and the name's. */
+    $links = static function (string $case, string $language) use ($lines): array {
+        do_action('wpml_switch_language', $language);
+        $found = [];
+        $dom = t152_dom(page(wc_get_order($lines[$case]->get_id())));
+        foreach ($dom->query('//li[contains(@class, "mizzey-order__item")]//a[contains(@class, "mizzey-order__item-")]') as $link) {
+            $found[] = $link->getAttribute('href');
+        }
+        return $found;
+    };
+    try {
+        do_action('wpml_switch_language', 'en');
+        $check($links('simple', 'en') === array_fill(0, 2, get_permalink($simple)), 'en: the picture and the name open the product');
+        $found = $links('variation', 'en');
+        parse_str((string) wp_parse_url($found[0] ?? '', PHP_URL_QUERY), $chosen);
+        $check(2 === count($found) && str_starts_with($found[0], strtok((string) get_permalink($parent), '?')) && 'Large' === ($chosen['attribute_size'] ?? ''),
+            'en: a variation opens its product with the ordered option chosen');
+        foreach (array_keys($gone) as $case) {
+            $check([] === $links($case, 'en'), "en: a $case product has its line without a link");
+        }
+        $check($arabic > 0, 'the fixture has an Arabic translation');
+        $found = $links('simple', 'ar');
+        $check($found === array_fill(0, 2, get_permalink($arabic)) && $found[0] !== get_permalink($simple), 'ar: the links open the Arabic page');
+        $check([] === $links('single', 'ar'), 'ar: a product with no Arabic page has no link');
+    } finally {
+        do_action('wpml_switch_language', 'en');
+    }
 }
 
 run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charged amounts, tracking and invoice, EN/AR'),
@@ -315,6 +368,7 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                 }
             }
         }
+        t152_links($s, $customers['owner'], $check);
         return $ok;
     }
 );

@@ -333,4 +333,8 @@ export function start( end ) {
 			halted();
 		}
 	} );
+	// The account's card and links travel between the Overview and a section (specs/086 slice 2).
+	const morph = () => document.querySelector( ROW ) && import( 'mizzey-theme/account-morph' ).catch( () => {} );
+	morph();
+	document.addEventListener( 'navigation:swapped', morph );
 }
