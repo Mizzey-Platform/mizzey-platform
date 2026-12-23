@@ -79,7 +79,7 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
             $s->note(($condition ? 'PASS  ' : 'FAIL  ') . $message);
             $ok = $ok && $condition;
         };
-        foreach (['icons', 'components', 'account', 'order-status', 'account-hub', 'account-order'] as $part) {
+        foreach (['icons', 'components', 'account', 'order-status', 'mini-cart', 'account-hub', 'account-order'] as $part) {
             require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
         }
         $previous = get_current_user_id();

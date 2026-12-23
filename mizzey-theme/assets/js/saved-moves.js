@@ -57,15 +57,12 @@ function veil( root, last ) {
 	old.classList.toggle( 'mizzey-cart--empty', last.bare );
 	old.classList.add( 'mizzey-cart--veil' );
 	old.style.cssText = `left:${ last.root.x }px;top:${ last.root.y }px;width:${ last.root.width }px`;
-	if ( swap ) for ( const el of last.kids ) if ( ! el.isConnected ) {
-		old.append( el );
-		el.animate( { opacity: 0 }, { duration: still() ? 100 : 160, fill: 'forwards' } );
-	}
+	// How they go is cart-only.css's.
+	if ( swap ) old.append( ...last.kids.filter( ( el ) => ! el.isConnected ) );
 	if ( box ) {
 		const at = last.get( 'mizzey-saved' );
-		box.style.cssText = `position:absolute;visibility:visible;margin:0;left:${ at.x - last.root.x }px;top:${ at.y - last.root.y }px;width:${ at.width }px`;
+		box.style.cssText = `left:${ at.x - last.root.x }px;top:${ at.y - last.root.y }px;width:${ at.width }px`;
 		old.append( box );
-		box.animate( { clipPath: [ 'inset(0)', still() ? 'inset(0)' : 'inset(0 0 100%)' ], opacity: 0 }, { duration: still() ? 200 : 320, easing: 'ease-out', fill: 'forwards' } );
 	}
 	// Out of the page's block, whose padding knows an empty cart by its class (cart-page.css).
 	document.body.append( old );
@@ -93,9 +90,19 @@ function calm( root ) {
 function glide( root, time, delay, pic ) {
 	rest();
 	const own = time;
+	// The lowest thing the cart shows, before and after: the window's edge or a block's end past it.
+	let old = innerHeight, now = old;
 	for ( const [ key, to ] of last.end ||= places( root ) ) {
 		const from = last.get( key );
-		const [ a, b ] = to.go = way( from?.y, to.y, last.back ? 1e9 : to.height, delay );
+		let [ a, b ] = way( from?.y, to.y, last.back ? 1e9 : to.height, delay );
+		// The foot (last of all) comes in, or goes out, under that, never over it.
+		if ( key === 'foot' && a !== b ) {
+			a = Math.min( from.y, old );
+			b = Math.min( to.y, now );
+		}
+		old = Math.max( old, a + from?.height || 0 );
+		now = Math.max( now, b + to.height );
+		to.go = [ a, b ];
 		if ( isNaN( key ) && to.width && from?.width ) time = Math.max( time, 1.9 * Math.abs( a - b ) );
 	}
 	flight.glide( last, root, time, delay, pic, own );

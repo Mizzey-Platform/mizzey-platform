@@ -267,8 +267,9 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
       left empty closes over 320 ms. A long close may take longer, so that no frame steps over 24 px on the screen (at
       60 frames a second): the shortest time that does it, by what is seen of the way, and all that moves takes that one
       time, the order summary too. What starts or ends outside the window moves only over the part that is seen, and
-      what is outside it at both ends (the footer under a long cart) does not move at all; the cards and the places
-      in the saved box always go their whole way, for a picture in the air follows them. Lines saved one after
+      what is outside it at both ends (the footer under a long cart) does not move at all. The footer comes in from
+      the window's edge, and goes out to it, under the lowest block that crosses it too, never over what the cart
+      still shows. The cards and the places in the saved box always go their whole way, for a picture in the air follows them. Lines saved one after
       another close one after another, so their steps never add up. New words come in on the change's own time (340
       ms), never on a longer one. The place kept for a saved item shows its picture from the press to its card,
       at full strength even when the card it is measured from is not available.
@@ -294,6 +295,8 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
       (specs/072 FR-012) and that navigation is then stopped (Escape, or the browser's Stop), the cart stays busy until
       a reload. A Checkout that waited, went on and is stopped the same way keeps its waiting look until the next change
       is answered or the page is loaded again; pressed again, it goes on, after a change still on its way if there is one.
+      While lines are saved one quickly after another, the footer can drop 186 to 340 px in one frame while it is below
+      the window (it lands 2018 to 2151 px down the screen): it is never in view in a window under about 2100 px high.
   - Second fix round of the day. The options of a save are one list of label and value pairs at both ends, shown as
     "Colour: Beige". An Undo of Save for later puts the line back in its old place in the cart, on the page and in the
     mini cart. A name in a notice is shortened, and the sentence takes two lines at most. The 50 item note is a notice

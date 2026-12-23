@@ -1471,8 +1471,9 @@ body {
 	background: var(--mizzey-color-role-surface);
 }
 
+/* Its words stay for 120 ms, for the press on Save for later to be seen on a quick tap, then go. */
 .mizzey-cart__line.is-flying > :not(.mizzey-cart__tile) {
-	animation: mizzey-saved-fade var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) forwards;
+	animation: mizzey-saved-fade var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out) var(--mizzey-motion-duration-2) forwards;
 }
 
 :has(+ .mizzey-cart--flight) .mizzey-saved__picture {
@@ -1507,8 +1508,20 @@ body {
 	pointer-events: none;
 }
 
+.mizzey-cart--veil > * {
+	animation: mizzey-saved-fade var(--mizzey-motion-duration-3) linear forwards;
+}
+
 .mizzey-cart--veil .mizzey-saved {
 	visibility: hidden;
+}
+
+/* A saved section with nothing left closes where it stood (its place is written on it, saved-moves.js). */
+.mizzey-cart--veil > .mizzey-saved[style] {
+	position: absolute;
+	margin: 0;
+	visibility: visible;
+	animation: mizzey-saved-shut var(--mizzey-motion-duration-6) ease-out forwards;
 }
 
 @keyframes mizzey-saved-close {
@@ -1518,6 +1531,11 @@ body {
 
 @keyframes mizzey-saved-fade {
 	to { opacity: 0; }
+}
+
+@keyframes mizzey-saved-shut {
+	from { clip-path: inset(0); }
+	to { clip-path: inset(0 0 100%); opacity: 0; }
 }
 
 @media (max-width: 767.98px) {
@@ -1699,6 +1717,16 @@ body {
 		visibility: visible;
 		/* Over the closing's own time and delay, which saved-moves.js writes on the line. */
 		animation: mizzey-saved-fade var(--mizzey-motion-duration-4) linear forwards !important;
+	}
+
+	/* An empty cart and the page it takes over from only fade: 100, then 100 more (200 for the saved section). The longer
+	   durations are 0 here. */
+	.mizzey-cart--veil > * {
+		animation-duration: calc(var(--mizzey-motion-duration-1) * 1.25) !important;
+	}
+
+	.mizzey-cart--veil > .mizzey-saved[style] {
+		animation: mizzey-saved-fade calc(var(--mizzey-motion-duration-1) * 2.5) ease-out forwards !important;
 	}
 }
 

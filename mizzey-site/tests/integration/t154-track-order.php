@@ -73,7 +73,7 @@ run(new Scenario('t154-track-order', '069 slice 5: private in-place tracking loo
             $s->note(($condition ? 'PASS  ' : 'FAIL  ') . $message);
             $ok = $ok && $condition;
         };
-        foreach (['icons', 'components', 'account', 'order-status', 'account-hub', 'account-order', 'account-tracking'] as $part) {
+        foreach (['icons', 'components', 'account', 'order-status', 'mini-cart', 'account-hub', 'account-order', 'account-tracking'] as $part) {
             require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
         }
         $previous = get_current_user_id();

@@ -120,7 +120,7 @@ run(
             $s->note(($condition ? 'PASS  ' : 'FAIL  ') . $message);
             $ok = $ok && $condition;
         };
-        foreach (['icons', 'components', 'account', 'order-status', 'account-hub'] as $part) {
+        foreach (['icons', 'components', 'account', 'order-status', 'mini-cart', 'account-hub'] as $part) {
             require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
         }
         // The endpoint's Arabic slug and the rewrite rules, the way a release makes them (`wp mizzey languages provision`).

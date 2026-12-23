@@ -81,7 +81,7 @@ export function ghost( line, root ) {
 	// It closes as its words go, ahead of the travel: a picture crosses the page, never a wide empty card.
 	const close = ( duration ) => {
 		const clip = getComputedStyle( copy ).clipPath;
-		copy.animate( { clipPath: [ clip === 'none' ? `inset(0px ${ ROUND })` : clip, shut( down, ROUND ) ] }, { duration, easing: 'ease-in-out', fill: 'forwards' } );
+		copy.animate( { clipPath: [ clip === 'none' ? `inset(0px ${ ROUND })` : clip, shut( down, ROUND ) ] }, { duration, easing: 'ease-in', fill: 'forwards' } );
 	};
 	const keep = () => {
 		// Another change's repaint can leave the box, and the place in it, as they were.

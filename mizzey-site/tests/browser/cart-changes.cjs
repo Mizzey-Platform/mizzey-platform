@@ -33,14 +33,18 @@ async function seed( context, { rest, first, next } ) {
 /**
  * Presses, and returns the answer. WebKit for Windows can drop a POST on a kept connection as the server closes it
  * ("rewinding of the data stream failed", its curl, never Safari's): that one is pressed again, as a shopper would.
- * Any other failure, or a press that sends nothing, fails here.
+ * Any other failure fails here, and so does a press that sends nothing. A request on its way gets 40 s: the local server
+ * has taken 22 s over one while other work kept it busy, and that is not a press the page lost.
  */
 async function sent( page, action, press ) {
 	const ours = ( request ) => request.url().includes( action );
 	for ( let left = 2; ; left-- ) {
-		const answered = Promise.race( [ page.waitForResponse( ours ),
-			page.waitForEvent( 'requestfailed', ( request ) => ours( request ) && /rewinding/.test( request.failure()?.errorText ) ) ] );
+		const out = page.waitForRequest( ours ).catch( () => null );
+		const answered = Promise.race( [ page.waitForResponse( ours, { timeout: 40000 } ),
+			page.waitForEvent( 'requestfailed', { predicate: ( request ) => ours( request ) && /rewinding/.test( request.failure()?.errorText ), timeout: 40000 } ) ] );
+		answered.catch( () => null );
 		await press();
+		assert.ok( await out, 'The press sent no ' + action );
 		const answer = await answered;
 		if ( answer.ok ) return answer;
 		assert.ok( left, action + ' was dropped three times' );
