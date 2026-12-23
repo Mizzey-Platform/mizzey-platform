@@ -58,13 +58,14 @@ ${ group( 'attribute_size', size, [ '150g', '300g' ], inLook ) }${ group( 'attri
 	return `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head>
 <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/buy.css">
 <script type="importmap">{"imports":{"@wordpress/interactivity":"/api.js"}}</script></head><body>
-${ inLook ? `<div class="mizzey-look">${ buy }</div>` : buy }
+${ inLook ? `<dialog class="mizzey-look" open>${ buy }</dialog>` : buy }
 <script type="module">
 import { store } from '@wordpress/interactivity';
 store( 'mizzey/buy', { state: { words: ${ JSON.stringify( WORDS[ lang ] ) } } } );
 const view = await import( '/view.js' );
 const root = document.querySelector( '.mizzey-buy' );
-view.start( root );
+// Quick Look ends with its dialog; the product page gives the signal that ends it.
+view.start( root, undefined, root.closest( 'dialog' ) ? undefined : new AbortController().signal );
 const actions = store( 'mizzey/buy' ).actions;
 root.querySelectorAll( '.mizzey-buy__option' ).forEach( ( b ) => b.addEventListener( 'click', ( event ) => actions.choose( { currentTarget: b } ) ) );
 root.querySelector( 'form' ).addEventListener( 'submit', ( event ) => actions.submit( event ) );
