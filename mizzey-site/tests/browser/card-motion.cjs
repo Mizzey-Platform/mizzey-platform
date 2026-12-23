@@ -68,7 +68,12 @@ function recorder() {
 		const marks = [];
 		const card = document.querySelector( sel );
 		const watch = new MutationObserver( ( list ) => list.forEach( ( m ) => {
-			if ( m.type === 'attributes' ) {
+			if ( m.type === 'attributes' && m.target !== card ) {
+				// The header's count: its roll and its bump, with the largest scale the bump is set to reach.
+				const bump = m.target.classList.contains( 'is-bumping' ) && m.target.getAnimations().find( ( a ) => 'mizzey-count-bump' === a.animationName );
+				const scale = bump ? Math.max( ...bump.effect.getKeyframes().map( ( k ) => parseFloat( ( /scale\(([\d.]+)/.exec( k.transform || '' ) || [ 0, 0 ] )[ 1 ] ) || parseFloat( k.scale ) || 0 ) ) : 0;
+				marks.push( { t: performance.now(), rolls: m.target.classList.contains( 'is-rolling' ), scale } );
+			} else if ( m.type === 'attributes' ) {
 				marks.push( { t: performance.now(), classes: card.className } );
 			} else {
 				m.addedNodes.forEach( ( n ) => {
@@ -106,6 +111,7 @@ function recorder() {
 			}
 		} ) );
 		watch.observe( card, { attributes: true, attributeFilter: [ 'class' ] } );
+		document.querySelectorAll( '.mizzey-header__cart .mizzey-count' ).forEach( ( el ) => el.getClientRects().length || el.closest( 'a' ).getClientRects().length ? watch.observe( el, { attributes: true, attributeFilter: [ 'class' ] } ) : null );
 		watch.observe( document.body, { childList: true } );
 		return { stop: () => {
 			on = false;
@@ -243,8 +249,9 @@ function sequence( where, rec, at, { reduce = false, hold = 0, wasCount = '' } =
 		const landed = start ? start.t + 540 : rec.answer + 540;
 		const changed = f.find( ( x ) => x.badge && x.badge.text === count && ! x.badge.hidden && x.badge.spans === 0 ) || f.find( ( x ) => x.badge && x.badge.spans > 0 );
 		check( changed && changed.t >= landed - 60, `C1-Motion [${ where }] the count changes as the product lands, not before (${ changed ? Math.round( changed.t - rec.answer ) : '-' } ms after the answer)` );
-		check( f.some( ( x ) => x.badge && x.badge.spans >= 2 ) || wasCount === '', `C1-Motion [${ where }] the count rolls from ${ wasCount || 'none' } to ${ count }` );
-		const scales = f.filter( ( x ) => x.badge && /matrix/.test( x.badge.transform ) ).map( ( x ) => parseFloat( x.badge.transform.split( '(' )[ 1 ] ) );
+		check( f.some( ( x ) => x.badge && x.badge.spans >= 2 ) || rec.marks.some( ( m ) => m.rolls ) || wasCount === '', `C1-Motion [${ where }] the count rolls from ${ wasCount || 'none' } to ${ count }` );
+		// As drawn, or as set: on a loaded machine the bump can pass between two frames.
+		const scales = f.filter( ( x ) => x.badge && /matrix/.test( x.badge.transform ) ).map( ( x ) => parseFloat( x.badge.transform.split( '(' )[ 1 ] ) ).concat( rec.marks.map( ( m ) => m.scale ).filter( Boolean ) );
 		check( scales.some( ( s ) => s > 1.08 ), `C1-Motion [${ where }] the count bumps (largest scale ${ scales.length ? Math.max( ...scales ).toFixed( 2 ) : '-' })` );
 		const dashes = after( rec.answer ).filter( ( x ) => x.dash !== null ).map( ( x ) => x.dash );
 		check( dashes.some( ( d ) => d > 4 ) && dashes.some( ( d ) => d === 0 ), `C1-Motion [${ where }] the White tick draws (${ dashes.length ? Math.round( Math.max( ...dashes ) ) : '-' } to 0)` );
@@ -480,6 +487,47 @@ async function sheetChecks( page, where, id ) {
 	// next taps' scripted focus, a keyboard state a phone never has).
 	await dialog.locator( '.mizzey-overlay__header button' ).first().tap( { force: true } );
 	await page.waitForTimeout( 700 );
+}
+
+/**
+ * Back to the page a shopper first saw with an empty cart, which the browser kept: the card pressed there shows its
+ * number again, and keeps it through the page's quiet refresh (watched frame by frame).
+ */
+async function backToFirst( browser, name ) {
+	const where = `en 390 ${ name }, Back to the first page`;
+	const ctx = await browser.newContext( { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } );
+	const sel = card( 'grid', ID.sale );
+	await ctx.addInitScript( ( s ) => {
+		window.__marks = [];
+		const look = () => {
+			const bubble = document.querySelector( s + ' .mizzey-card__bubble' );
+			const now = bubble && ( bubble.getClientRects().length ? bubble.textContent.trim() : 'none' );
+			if ( now && now !== window.__marks.at( -1 ) ) {
+				window.__marks.push( now );
+			}
+			requestAnimationFrame( look );
+		};
+		look();
+	}, sel );
+	const page = await ctx.newPage();
+	try {
+		await page.goto( plan.en, { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.waitForSelector( `${ sel } .mizzey-card__add`, { timeout: TIMEOUT } );
+		await page.waitForTimeout( 1500 );
+		await page.locator( `${ sel } .mizzey-card__add` ).click();
+		await page.waitForFunction( () => '1' === window.__marks.at( -1 ), null, { timeout: 30000 } );
+		await page.goto( plan.store + 'cart', { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.goBack( { waitUntil: 'load', timeout: TIMEOUT } );
+		await page.waitForFunction( () => '1' === window.__marks.at( -1 ), null, { timeout: 30000 } ).catch( () => null );
+		// The quiet refresh follows the load; on a loaded machine it takes seconds.
+		await page.waitForTimeout( 5000 );
+		const marks = await page.evaluate( () => window.__marks );
+		check( [ '1', 'none,1' ].includes( marks.join() ), `[${ where }] the card shows its number, once and for good (${ marks.join( ', ' ) })` );
+	} catch ( e ) {
+		check( false, `[${ where }] stopped: ${ String( e.message ).split( '\n' )[ 0 ] }` );
+	} finally {
+		await ctx.close();
+	}
 }
 
 /**
@@ -815,6 +863,7 @@ async function engine( name, type ) {
 			await ctx.close();
 		}
 
+		await backToFirst( browser, name );
 		await backForward( browser, name );
 
 		// Reduced motion, on a phone: no flight, the count changes, the tick shows; the toast fades, it does not follow.

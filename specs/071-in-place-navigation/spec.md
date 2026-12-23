@@ -255,7 +255,9 @@ buy box's document listeners at module level are the same kind. A card on a page
 last cart the page heard of, not from the cart read when the store was first loaded. That cart is dropped, and the
 next cards read it again, when a change tells only the count, when a read fails, and when the tab is shown again
 (another tab may have changed the cart); a read that fails, is refused or never reaches the site is dropped only if no
-later read has taken its place. The hero's focus listeners are on its stop signal too: a focused arrow taken
+later read has taken its place. Whether there is a cart to read is asked of WooCommerce's cookie, not of the header's
+count: Back may show a page the browser kept from before the first add. A card that showed its number on the page left
+starts with it on the new one (header-lazy.js), so the quiet refresh after Back does not blink it. The hero's focus listeners are on its stop signal too: a focused arrow taken
 away with the page fires focusout after the hero has stopped, which restarted its timer on a hero no longer shown.
 
 Prefetch (FR-011) is slice 1's prefetch.js: it asks only for links that change in place, so the cart, checkout, the
