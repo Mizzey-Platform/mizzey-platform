@@ -24,7 +24,7 @@
 
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
-const { loadPlaywright } = require( './_theme-preview.cjs' );
+const { loadPlaywright, withoutWpmlStrip } = require( './_theme-preview.cjs' );
 const { answer } = require( './_answer.cjs' );
 
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
@@ -49,6 +49,7 @@ async function open( browser, url, { width, first = false, reduced = false } ) {
 	}
 	const page = await context.newPage();
 	await page.goto( url, { waitUntil: 'load', timeout: TIMEOUT } );
+	await withoutWpmlStrip( page );
 	await page.evaluate( () => document.fonts.ready );
 	return { context, page };
 }
