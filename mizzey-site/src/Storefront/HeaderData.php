@@ -26,7 +26,8 @@ use MizzeySite\Wishlist\Wishlist;
  *   children, three levels at most. It is driven by the admin, never by code: the categories themselves, WooCommerce's own drag-and-drop order
  *   in Products > Categories, and a "Show in the main menu" setting on each category, kept on the category in the
  *   store's main language so one setting governs both languages. Empty categories and WooCommerce's default category
- *   are left out.
+ *   are left out, and so is a top category where the shopper can see no product, its sub-categories included: the count
+ *   WordPress keeps on a category also holds hidden products, and a translated category can keep an old one.
  *
  * The logo is WordPress's site logo (NAV-01), and the menu links beside the categories are WordPress's navigation
  * menus: both admin-managed and native, so neither is repeated here.
@@ -37,6 +38,10 @@ final class HeaderData
 {
     public const HIDDEN = 'mizzey_menu_hidden';
     private const DEPTH = 3;
+    private const SEEN = 'mizzey_menu_categories';
+
+    /** @var array<string,array<int,true>|null> The categories with a product to see, by language, for this request. */
+    private static array $seen = [];
 
     public static function register(): void
     {
@@ -45,6 +50,29 @@ final class HeaderData
         add_action('product_cat_edit_form_fields', [self::class, 'editField']);
         add_action('created_product_cat', [self::class, 'saveField']);
         add_action('edited_product_cat', [self::class, 'saveField']);
+        // What the shopper can see in a category changes with a product's categories, visibility, stock or status, with
+        // the categories themselves, and with a translation.
+        add_action('set_object_terms', static function ($id, $terms, $now, $taxonomy, $append, $was): void {
+            [] !== array_diff((array) $now, (array) $was) && self::forgetFor((string) $taxonomy);
+        }, 10, 6);
+        add_action('deleted_term_relationships', static fn ($id, $terms, $taxonomy) => self::forgetFor((string) $taxonomy), 10, 3);
+        add_action('transition_post_status', static function ($new, $old, $post): void {
+            $new !== $old && 'product' === get_post_type($post) && self::forget();
+        }, 10, 3);
+        foreach (['edited_product_cat', 'delete_product_cat', 'wpml_translation_update', 'update_option_woocommerce_hide_out_of_stock_items'] as $hook) {
+            add_action($hook, [self::class, 'forget'], 10, 0);
+        }
+    }
+
+    private static function forgetFor(string $taxonomy): void
+    {
+        in_array($taxonomy, ['product_cat', 'product_visibility'], true) && self::forget();
+    }
+
+    public static function forget(): void
+    {
+        self::$seen = [];
+        delete_transient(self::SEEN);
     }
 
     public static function routes(): void
@@ -102,9 +130,10 @@ final class HeaderData
             'hide_empty' => true,
             'menu_order' => 'ASC',
         ]);
+        $seen = 0 === $parent ? self::seen() : null;
         $tree = [];
         foreach (is_array($terms) ? $terms : [] as $term) {
-            if (! $term instanceof \WP_Term || self::isDefault($term, $default) || self::hidden($term)) {
+            if (! $term instanceof \WP_Term || (null !== $seen && ! isset($seen[(int) $term->term_id])) || self::isDefault($term, $default) || self::hidden($term)) {
                 continue;
             }
             $image  = (int) get_term_meta(self::original($term), 'thumbnail_id', true);
@@ -123,6 +152,55 @@ final class HeaderData
         }
 
         return $tree;
+    }
+
+    /**
+     * The categories, in the request's language, where the shopper can see a product, in them or in one below: what the
+     * shop's own list shows. One query for all of them, kept an hour or until something changes. Null when the database
+     * did not answer: the menu then goes by WordPress's counts.
+     *
+     * @return array<int,true>|null
+     */
+    private static function seen(): ?array
+    {
+        $language = (string) apply_filters('wpml_current_language', null);
+        if (array_key_exists($language, self::$seen)) {
+            return self::$seen[$language];
+        }
+        $kept = get_transient(self::SEEN);
+        $kept = is_array($kept) ? $kept : [];
+        if (is_array($kept[$language] ?? null)) {
+            return self::$seen[$language] = array_fill_keys($kept[$language], true);
+        }
+        global $wpdb;
+        $visibility = wc_get_product_visibility_term_ids();
+        $hidden     = [(int) $visibility['exclude-from-catalog']];
+        if ('yes' === get_option('woocommerce_hide_out_of_stock_items')) {
+            $hidden[] = (int) $visibility['outofstock'];
+        }
+        // WordPress writes the products' query, so WPML's language is in it; it is not run on its own (as Listing::bars()).
+        add_filter('posts_pre_query', '__return_empty_array');
+        $products = new \WP_Query([
+            'post_type' => 'product', 'post_status' => 'publish', 'fields' => 'ids', 'posts_per_page' => -1, 'no_found_rows' => true, 'orderby' => 'none',
+            'tax_query' => [['taxonomy' => 'product_visibility', 'field' => 'term_taxonomy_id', 'terms' => $hidden, 'operator' => 'NOT IN']],
+        ]);
+        remove_filter('posts_pre_query', '__return_empty_array');
+        $rows = $wpdb->get_results("SELECT tt.term_id, tt.parent, mzs.id IS NOT NULL AS shown FROM {$wpdb->term_taxonomy} tt
+            LEFT JOIN (SELECT DISTINCT tr.term_taxonomy_id AS id FROM {$wpdb->term_relationships} tr JOIN ({$products->request}) mzq ON mzq.ID = tr.object_id) mzs ON mzs.id = tt.term_taxonomy_id
+            WHERE tt.taxonomy = 'product_cat'"); // phpcs:ignore WordPress.DB -- prepared by WP_Query; table names.
+        if ('' !== $wpdb->last_error || ! is_array($rows)) {
+            return self::$seen[$language] = null;
+        }
+        $parents = array_column($rows, 'parent', 'term_id');
+        $seen    = [];
+        foreach ($rows as $row) {
+            for ($id = $row->shown ? (int) $row->term_id : 0; $id > 0 && ! isset($seen[$id]); $id = (int) ($parents[$id] ?? 0)) {
+                $seen[$id] = true;
+            }
+        }
+        set_transient(self::SEEN, [$language => array_keys($seen)] + $kept, HOUR_IN_SECONDS);
+
+        return self::$seen[$language] = $seen;
     }
 
     /** The category in the store's main language, where its settings are kept. */

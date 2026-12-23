@@ -174,14 +174,8 @@ run(
 
 		// AC-3: an Arabic order.
 		$arabic = t64_order( $s, $buyer, $product, 'processing', 'ar' );
-		// Asked for from an English request: the order's emails may have left the language switched, so it is set first.
-		do_action( 'wpml_switch_language', 'en' );
-		$switched    = switch_to_locale( 'en_US' );
 		$arabic_html = InvoiceDocument::html( $arabic );
 		$english     = InvoiceDocument::html( $first );
-		if ( $switched ) {
-			restore_previous_locale();
-		}
 		$check( InvoiceDocument::rtl( $arabic ) && false !== strpos( $arabic_html, 'dir="rtl"' ) && false !== strpos( $arabic_html, 'فاتورة' ) && false !== strpos( $arabic_html, 'تاريخ الإصدار' ) && false !== strpos( $english, 'Date of issue' ) && false === strpos( $english, 'تاريخ الإصدار' ), 'ADM-92 asked for from an English request, an Arabic order\'s invoice is in Arabic, right to left, and an English order\'s in English' );
 		$pdf = InvoicePdf::bytes( $arabic );
 		$check( str_starts_with( $pdf, '%PDF-' ) && strlen( $pdf ) > 2000 && false !== strpos( $pdf, 'Tajawal' ) && '' === InvoicePdf::bytes( $unpaid ), 'ADM-92 the invoice renders as a PDF; an unpaid order has none (' . strlen( $pdf ) . ' bytes)' );

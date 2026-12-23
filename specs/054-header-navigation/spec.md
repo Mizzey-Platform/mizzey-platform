@@ -66,7 +66,10 @@ menu". Owned by #253.
 
 ### Edge Cases
 
-- A category with no products is left out.
+- A category with no products is left out. A top category is judged by what the shopper can see in it and below it, as
+  the shop's chips are: products kept out of the catalogue do not count, nor those out of stock where the store hides
+  them. WordPress's stored count, which a translated category can keep after its products have gone, does not decide it.
+  One query answers for all categories, kept an hour or until a product, a category or a translation changes.
 - The setting is kept on the category in the main language, so the Arabic category always follows it.
 
 ## Native coverage
