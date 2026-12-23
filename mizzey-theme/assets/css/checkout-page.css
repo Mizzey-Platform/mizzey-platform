@@ -79,8 +79,9 @@ body:has(.mizzey-checkout) {
 }
 
 .mizzey-checkout__main { display: flex; flex-direction: column; gap: var(--mizzey-space-3); }
-/* The step cards sit 12 apart: the Shipping step's host is no card of its own, so it adds no second gap. */
-.mizzey-checkout__shipping-host { display: contents; }
+/* The step cards sit 12 apart: the Shipping step's host, and the dropped items' sentences', are no cards of their own, so they add no gap. */
+.mizzey-checkout__shipping-host,
+.mizzey-checkout__left-out { display: contents; }
 
 /* The steps, as drawn: four equal steps with no gap, a 24 disc over a 12/18 label, a 2 px connector from disc centre
    to disc centre; the current one outlined in the primary with its label in black, the others muted. */

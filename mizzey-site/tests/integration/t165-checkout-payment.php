@@ -8,6 +8,7 @@ use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderStock;
+use MizzeySite\Checkout\ReviewMark;
 use MizzeySite\Payments\PaymentGate;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Security\LimitSettings;
@@ -274,7 +275,7 @@ run(
 				'billing_address'  => $read['billing_address'] ?? array(),
 				'shipping_address' => $read['shipping_address'] ?? array(),
 				'payment_method'   => '' !== $method ? $method : PayTabsProvider::ID,
-				'payment_data'     => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ) ),
+				'payment_data'     => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ), array( 'key' => ReviewMark::KEY, 'value' => ReviewMark::of( WC()->cart ) ) ),
 			);
 			$body = array_replace_recursive( $body, $change );
 			$r = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
@@ -565,6 +566,11 @@ run(
 		$step = \MizzeySite\Theme\Checkout\review( true );
 		$check( str_contains( $step, 'id="mizzey-checkout-place-form"' ) && str_contains( $step, 'method="post"' ) && str_contains( $step, 'name="_mizzey_place"' ) && str_contains( \MizzeySite\Theme\Checkout\place( true ), 'form="mizzey-checkout-place-form"' ), 'no script: Place order submits the Review form to the server' );
 		$plain = array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ) );
+		// What the form's hidden field carries: the mark of the order as Review shows it now.
+		$shown_now = static function (): array {
+			WC()->cart->calculate_totals();
+			return array( ReviewMark::KEY => ReviewMark::of( WC()->cart ) );
+		};
 		$unlimit();
 		$forged = CheckoutPayment::place( array( '_mizzey_place' => 'nope', 'terms' => 'yes' ) );
 		$unlimit();
@@ -577,7 +583,7 @@ run(
 		WC()->session->set( 'store_api_draft_order', null );
 		$failure = 'network';
 		$unlimit();
-		$down = CheckoutPayment::place( $plain + array( 'terms' => 'yes' ) );
+		$down = CheckoutPayment::place( $plain + $shown_now() + array( 'terms' => 'yes' ) );
 		$failure = '';
 		if ( (int) WC()->session->get( 'store_api_draft_order' ) > 0 ) {
 			$s->track_order( (int) WC()->session->get( 'store_api_draft_order' ) );
@@ -604,7 +610,7 @@ run(
 		}
 		$sales = array();
 		$unlimit();
-		$handed = CheckoutPayment::place( $plain + array( 'terms' => 'yes', 'note' => 'Call on arrival' ) );
+		$handed = CheckoutPayment::place( $plain + $shown_now() + array( 'terms' => 'yes', 'note' => 'Call on arrival' ) );
 		$check( 200 === $handed['status'] && str_starts_with( (string) ( $handed['body']['url'] ?? '' ), $endpoint . '/pay/' ) && 1 === count( $sales ), 'no script, card: one order, and the redirect goes to the secure payment page (' . $handed['status'] . ' ' . wp_json_encode( $handed['body']['frame']['state'] ?? $handed['body']['url'] ?? '' ) . ', ' . count( $sales ) . ' sales)' );
 		$draft = (int) WC()->session->get( 'store_api_draft_order' );
 		if ( $draft > 0 ) {
@@ -649,7 +655,7 @@ run(
 		$unlimit();
 		CheckoutPayment::submit( array( '_mizzey_payment' => $nonce, 'method' => CheckoutPayment::COD ) );
 		$unlimit();
-		$cod_place = CheckoutPayment::place( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', 'note' => 'Call on arrival' ) );
+		$cod_place = CheckoutPayment::place( $plain + $shown_now() + array( 'terms' => 'yes', 'note' => 'Call on arrival' ) );
 		$check( '' === CheckoutShipping::note(), 'no script, cash on delivery placed: the kept note is cleared' );
 		$check( 200 === $cod_place['status'] && str_contains( (string) ( $cod_place['body']['url'] ?? '' ), 'order-received' ), 'no script, cash on delivery: placed, and the redirect goes to the order received page (' . $cod_place['status'] . ')' );
 		if ( preg_match( '/order-received\/(\d+)/', (string) ( $cod_place['body']['url'] ?? '' ), $m ) ) {
@@ -718,7 +724,7 @@ run(
 			'url'     => rest_url( 'wc/store/v1/checkout' ),
 			'type'    => 'POST',
 			'headers' => $auth + array( 'Content-Type' => 'application/json' ),
-			'data'    => (string) wp_json_encode( array( 'billing_address' => $good, 'shipping_address' => $good, 'payment_method' => CheckoutPayment::COD, 'payment_data' => $terms ) ),
+			'data'    => (string) wp_json_encode( sign_in_reviewed( array( 'billing_address' => $good, 'shipping_address' => $good, 'payment_method' => CheckoutPayment::COD, 'payment_data' => $terms ), $auth, $selected['cookies'] ) ),
 			'cookies' => $jar_of( array(), $selected ),
 		);
 		$codes = $at_once( $one );
@@ -750,7 +756,7 @@ run(
 			'url'     => $checkout,
 			'type'    => 'POST',
 			'headers' => array( 'Origin' => $origin, 'Content-Type' => 'application/x-www-form-urlencoded', 'Cookie' => implode( '; ', $pairs ) ),
-			'data'    => array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', 'note' => 'Call on arrival' ),
+			'data'    => array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', 'note' => 'Call on arrival', ReviewMark::KEY => sign_in_review( array(), $jar )['mark'] ),
 		);
 		$codes = $at_once( $press );
 		$made_ns = $orders_for( $ns_email );
@@ -780,7 +786,7 @@ run(
 		$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $own_email, 'phone' => $phone_of( $own_email ) ) ) );
 		$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
 		$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
-		$own_code = $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes' ) );
+		$own_code = $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', ReviewMark::KEY => sign_in_review( array(), $jar )['mark'] ) );
 		$own_order = wc_get_order( (int) ( $orders_for( $own_email )[0] ?? 0 ) );
 		[ $own_url, $own_cache ] = $lookup( $jar );
 		$check( $own_order && $own_url === $own_order->get_checkout_order_received_url() && str_contains( $own_cache, 'no-store' ), '[HTTP] S12 the session that placed the order finds it, the answer never cached (' . $own_code . '; ' . $own_url . '; ' . $own_cache . ')' );
@@ -800,6 +806,75 @@ run(
 		}
 		[ $old_url ] = $lookup( $jar );
 		$check( is_array( $kept ) && '' === $old_url, '[HTTP] S12 the guest who placed it, 31 minutes later: no order offered (' . var_export( $old_url, true ) . ')' );
+
+		// 074 FR-004: the order changed after the shopper reviewed it. Over HTTP, so every request reads the store as staff
+		// left it. Each change is refused with nothing placed and nothing held, then the order as shown again goes through.
+		$extra = $s->simple_product( "$tag Cream", '100', null );
+		$extra->set_manage_stock( true );
+		$extra->set_stock_quantity( 9 );
+		$extra->save();
+		$rated = static function ( string $cost ) use ( $option ): void {
+			update_option( $option, array( 'enabled' => 'yes', 'title' => 'Standard delivery', 'cost' => $cost, 'tax_status' => 'none' ) );
+			\WC_Cache_Helper::get_transient_version( 'shipping', true );
+		};
+		$priced = static function ( string $price, string $status = 'publish' ) use ( $extra ): void {
+			$fresh = wc_get_product( $extra->get_id() );
+			$fresh->set_regular_price( $price );
+			$fresh->set_status( $status );
+			$fresh->save();
+		};
+		$changes = array(
+			'a price raised'          => static fn () => $priced( '130' ),
+			'an item unpublished'     => static fn () => $priced( '100', 'draft' ),
+			'a delivery cost changed' => static fn () => $rated( '75' ),
+		);
+		$shown_total = static fn ( array $review ): float => (int) ( $review['cart']['totals']['total_price'] ?? 0 ) / 10 ** (int) ( $review['cart']['totals']['currency_minor_unit'] ?? 0 );
+		foreach ( array( 'script', 'no script' ) as $way ) {
+			foreach ( $changes as $what => $change ) {
+				$unlimit( true );
+				$email = $tag . '-' . substr( md5( $way . $what ), 0, 8 ) . '@example.invalid';
+				$jar = array();
+				foreach ( array( $product, $extra ) as $item ) {
+					$jar = $jar_of( $jar, wp_remote_post( add_query_arg( 'add-to-cart', $item->get_id(), home_url( '/' ) ), array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $jar, 'body' => array() ) ) ); // storefront-guard: exempt, the add to cart handler answers with a redirect, not a page.
+				}
+				$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $email, 'phone' => $phone_of( $email ) ) ) );
+				$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
+				$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
+				// Place order with the mark of a Review: the page's request, or the form's post. The answer's status and body.
+				$press = static function ( array $review ) use ( &$jar, $way, $form ): array {
+					if ( 'script' !== $way ) {
+						return array( $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', ReviewMark::KEY => $review['mark'] ) ), array() );
+					}
+					$nonce_now = sign_in_header( sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ), null, array(), $jar ), 'nonce' );
+					$sent = array(
+						'billing_address'  => $review['cart']['billing_address'] ?? array(),
+						'shipping_address' => $review['cart']['shipping_address'] ?? array(),
+						'payment_method'   => CheckoutPayment::COD,
+						'payment_data'     => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ), array( 'key' => ReviewMark::KEY, 'value' => $review['mark'] ) ),
+					);
+					$answer = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), $sent, array( 'Nonce' => $nonce_now, 'X-Mizzey-Checkout' => '1' ), $jar );
+					return array( $answer['status'], (array) $answer['data'] );
+				};
+				$before = sign_in_review( array(), $jar );
+				$change();
+				[ $status, $body ] = $press( $before );
+				$none = array() === $orders_for( $email );
+				foreach ( sign_in_orders_for( $email ) as $id ) {
+					$s->track_order( (int) $id );
+					$none = $none && ! OrderStock::active( wc_get_order( $id ) );
+				}
+				$held = (int) wc_get_held_stock_quantity( wc_get_product( $extra->get_id() ) );
+				$check( 409 === $status && ( 'script' !== $way || ( 'mizzey_checkout_changed' === ( $body['code'] ?? '' ) && 'changed' === ( $body['mizzey_checkout']['state'] ?? '' ) ) ), "[HTTP] FR-004 $way, $what after Review: Place order says the order changed ($status " . ( $body['code'] ?? '' ) . ')' );
+				$check( $none && 0 === $held, "[HTTP] FR-004 $way, $what: no order to pay and no stock held ($held)" );
+				$after = sign_in_review( array(), $jar );
+				[ $status, $body ] = $press( $after );
+				$ids = $orders_for( $email );
+				$made_now = wc_get_order( (int) ( $ids[0] ?? 0 ) );
+				$check( '' !== $before['mark'] && $before['mark'] !== $after['mark'] && ( 'script' === $way ? 200 : 303 ) === $status && 1 === count( $ids ) && $made_now && abs( (float) $made_now->get_total() - $shown_total( $after ) ) < 0.005 && $shown_total( $before ) !== $shown_total( $after ), "[HTTP] FR-004 $way, $what: placed again, one order at the total Review then showed (" . $shown_total( $before ) . ' then ' . $shown_total( $after ) . ', order ' . ( $made_now ? $made_now->get_total() : 'none' ) . ", $status " . ( $body['code'] ?? '' ) . ')' );
+				$priced( '100' );
+				$rated( '60' );
+			}
+		}
 
 		$unlimit( true );
 		// The browser: checkout-payment.cjs on a local test site.

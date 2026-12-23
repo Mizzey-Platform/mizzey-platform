@@ -234,13 +234,24 @@ final class CheckoutPayment
         if (null === $refused && $order instanceof \WC_Order && ($existing || 'POST' === $request->get_method())) {
             $refused = self::orderLimits((string) $order->get_billing_phone(), (string) $order->get_billing_email(), get_current_user_id(), $method, $order->get_id(), $existing);
         }
+        // Last, so a step that no longer holds is said first: the order is the one Review showed (FR-004), or nothing is
+        // placed. A new order only: an order that already exists has no Review, and its own total.
+        if (null === $refused && ! $existing && 'POST' === $request->get_method() && WC()->cart instanceof \WC_Cart && ! ReviewMark::agrees(WC()->cart, (array) $request->get_param('payment_data'))) {
+            $refused = ['code' => 'mizzey_checkout_changed', 'message' => self::changed(), 'status' => 409];
+        }
         if (null !== $refused) {
             throw new RouteException($refused['code'], esc_html($refused['message']), $refused['status'], isset($refused['retry_after']) ? ['retry_after' => $refused['retry_after']] : []);
         }
     }
 
+    private static function changed(): string
+    {
+        return __('An item, a price or the delivery changed while you were here. Check your items and the total, then place your order again.', 'mizzey-site');
+    }
+
     /**
-     * The same checks for WooCommerce's classic checkout (wc-ajax=checkout), so no placement on this site skips them.
+     * The same checks for WooCommerce's classic checkout (wc-ajax=checkout), so no placement on this site skips them,
+     * but for the mark of the Review step (ReviewMark): that form has no Review.
      *
      * @param array<string,mixed> $data
      * @param mixed $errors
@@ -379,7 +390,10 @@ final class CheckoutPayment
             'billing_address' => (array) ($cart['billing_address'] ?? []),
             'shipping_address' => (array) ($cart['shipping_address'] ?? []),
             'payment_method' => (string) WC()->session->get(self::CHOSEN, ''),
-            'payment_data' => [['key' => self::TERMS, 'value' => 'yes' === ($input['terms'] ?? '') ? 'yes' : 'no']],
+            'payment_data' => [
+                ['key' => self::TERMS, 'value' => 'yes' === ($input['terms'] ?? '') ? 'yes' : 'no'],
+                ['key' => ReviewMark::KEY, 'value' => is_string($input[ReviewMark::KEY] ?? null) ? $input[ReviewMark::KEY] : ''],
+            ],
             // The Review step's order note; CheckoutShipping keeps it and puts it on the order once.
             'customer_note' => isset($input['note']) && is_scalar($input['note']) ? (string) $input['note'] : '',
         ]));
@@ -491,6 +505,9 @@ final class CheckoutPayment
         }
         if ('mizzey_checkout_limited' === $code) {
             return self::frame('limited', '', $message);
+        }
+        if ('mizzey_checkout_changed' === $code) {
+            return self::frame('changed', __('Your order changed', 'mizzey-site'), self::changed());
         }
         // Cloudflare's bot check refused a guest's order (spec 070): its own sentence, never "something went wrong".
         if ('mizzey_turnstile' === $code) {

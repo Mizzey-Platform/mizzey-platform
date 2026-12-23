@@ -10,6 +10,8 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Checkout\ReviewMark;
+
 require_once __DIR__ . '/_two_factor.php';
 
 const SIGN_IN_COREX_OPTION = 'corex_login_protection_settings';
@@ -177,6 +179,26 @@ function sign_in_json( string $method, string $url, ?array $body = null, array $
 function sign_in_header( array $answer, string $name ): string {
 	$value = $answer['headers'][ strtolower( $name ) ] ?? '';
 	return is_array( $value ) ? (string) reset( $value ) : (string) $value;
+}
+
+/**
+ * The cart of a session as the checkout page's own request reads it, with the mark of the order its summary shows
+ * (specs/074 FR-004), which Place order must send back.
+ *
+ * @return array{mark:string,cart:array}
+ */
+function sign_in_review( array $headers, array $cookies ): array {
+	$read = sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ), null, array( 'X-Mizzey-Checkout' => '1' ) + $headers, $cookies );
+	$cart = is_array( $read['data'] ) ? $read['data'] : array();
+	preg_match( '~name="' . ReviewMark::KEY . '" value="([0-9a-f]+)"~', (string) ( $cart['mizzey_checkout']['summary'] ?? '' ), $mark );
+	return array( 'mark' => $mark[1] ?? '', 'cart' => $cart );
+}
+
+/** A Store API checkout body whose order was reviewed: its address is saved first, as the steps do, then the mark read. */
+function sign_in_reviewed( array $body, array $headers, array $cookies ): array {
+	sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/update-customer' ), array( 'billing_address' => $body['billing_address'], 'shipping_address' => $body['shipping_address'] ), $headers, $cookies );
+	$body['payment_data'][] = array( 'key' => ReviewMark::KEY, 'value' => sign_in_review( $headers, $cookies )['mark'] );
+	return $body;
 }
 
 /** Orders whose billing email is this one. */
