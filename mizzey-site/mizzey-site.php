@@ -323,6 +323,7 @@ require_once __DIR__ . '/src/Emails/OrderLanguage.php';
 require_once __DIR__ . '/src/Emails/SafeSend.php';
 require_once __DIR__ . '/src/Emails/HeldOffEmails.php';
 require_once __DIR__ . '/src/Emails/SavedSubject.php';
+require_once __DIR__ . '/src/Emails/NoticeAddresses.php';
 require_once __DIR__ . '/src/Emails/OrderSubjects.php';
 require_once __DIR__ . '/src/Emails/LanguageWords.php';
 require_once __DIR__ . '/src/Emails/Shipped.php';
