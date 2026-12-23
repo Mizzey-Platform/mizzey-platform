@@ -1082,8 +1082,9 @@ async function headerMore( page, { width, tag, check, engine } ) {
 	} );
 	check( up.strip === 0 && up.part === 0, `K-1 ${ tag } scrolling up, the strip comes back above the header row: ${ JSON.stringify( up ) }` );
 	// The page change, in place in every engine (specs/071 FR-001, FR-002): from the home page a category link of the row;
-	// the old page goes out in 120 ms and the new one comes in over 320 ms after 80, as the root's view transition, in
-	// WebKit on the content region itself (swap.js).
+	// the old page goes out in 120 ms and the new one comes in over 320 ms after 80, as the root's view transition. WebKit
+	// draws it on the content region itself (swap.js): a quick page comes in when the old one is out; a page slow enough
+	// for the loading look (300 ms) comes in after 80 under the placeholder, which goes out in 120.
 	if ( width > 1000 ) {
 		await page.evaluate( () => window.scrollTo( 0, 0 ) );
 		const change = await page.context().newPage();
@@ -1094,18 +1095,27 @@ async function headerMore( page, { width, tag, check, engine } ) {
 		await change.evaluate( () => {
 			window.__mizzeyDrawn = [];
 			const seen = new WeakSet();
+			const note = ( animation ) => {
+				const effect = animation.effect || {};
+				const pseudo = String( effect.pseudoElement || '' );
+				const on = effect.target;
+				const target = pseudo || ( on && ( 'MAIN' === on.tagName ? 'main' : on.parentElement === document.body && /-skeleton( |$)/.test( on.className ) ? 'placeholder' : '' ) ) || '';
+				if ( ( [ 'main', 'placeholder' ].includes( target ) || target.includes( '(root)' ) ) && ! seen.has( animation ) ) {
+					seen.add( animation );
+					const timing = effect.getTiming();
+					window.__mizzeyDrawn.push( `${ target }:${ Math.round( timing.duration ) }+${ Math.round( timing.delay ) }` );
+				}
+			};
 			const look = () => {
-				document.getAnimations().forEach( ( animation ) => {
-					const effect = animation.effect || {};
-					const pseudo = String( effect.pseudoElement || '' );
-					const target = pseudo || ( effect.target && effect.target.tagName === 'MAIN' ? 'main' : '' );
-					if ( ( 'main' === target || target.includes( '(root)' ) ) && ! seen.has( animation ) ) {
-						seen.add( animation );
-						const timing = effect.getTiming();
-						window.__mizzeyDrawn.push( `${ target }:${ Math.round( timing.duration ) }+${ Math.round( timing.delay ) }` );
-					}
-				} );
+				document.getAnimations().forEach( note );
 				requestAnimationFrame( look );
+			};
+			// One a script starts is noted at its start: a fade of 120 ms can pass between two frames of a busy page.
+			const { animate } = Element.prototype;
+			Element.prototype.animate = function ( ...how ) {
+				const animation = animate.apply( this, how );
+				note( animation );
+				return animation;
 			};
 			requestAnimationFrame( look );
 		} );
@@ -1115,8 +1125,10 @@ async function headerMore( page, { width, tag, check, engine } ) {
 		await change.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 30000 } );
 		await change.waitForTimeout( 800 );
 		const drawn = await change.evaluate( () => window.__mizzeyDrawn || [] );
-		const [ out, enter ] = engine === 'webkit' ? [ 'main', 'main' ] : [ '::view-transition-old(root)', '::view-transition-new(root)' ];
-		check( 0 === documents && drawn.includes( `${ out }:120+0` ) && drawn.includes( `${ enter }:320+80` ), `K-1 ${ tag } changing pages draws the transition in place, with no page load (${ documents } loads; ${ drawn.join( ', ' ) || 'no animation' })` );
+		const ways = 'webkit' === engine
+			? [ [ 'main:120+0', 'main:320+0' ], [ 'placeholder:120+0', 'main:320+80' ] ]
+			: [ [ '::view-transition-old(root):120+0', '::view-transition-new(root):320+80' ] ];
+		check( 0 === documents && ways.some( ( way ) => way.every( ( one ) => drawn.includes( one ) ) ), `K-1 ${ tag } changing pages draws the transition in place, with no page load (${ documents } loads; ${ drawn.join( ', ' ) || 'no animation' })` );
 		await change.close();
 	}
 }
