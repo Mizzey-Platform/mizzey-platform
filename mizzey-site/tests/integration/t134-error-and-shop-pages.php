@@ -146,6 +146,8 @@ run(
 			} );
 			$link( $p->get_id(), 'post_product', $ar );
 		}
+		// WPML puts the counting of categories off to the end of a request; a member of staff's save ends, this one has not.
+		wp_defer_term_counting( false );
 
 		// ---- A. Not found ------------------------------------------------------------------------------------------------
 		$heading = array( 'en' => 'This address isn’t on our route', 'ar' => 'هذا العنوان ليس على مسارنا' );
@@ -222,6 +224,7 @@ run(
 		};
 		// Each language's own address word (WPML answers get_term in the request's language).
 		$slugs = array( 'en' => (string) get_term( $cat['en'] )->slug, 'ar' => (string) $in( 'ar', static fn () => get_term( $cat['ar'] )->slug ) );
+		$names = array( 'en' => "{$tag} Garden", 'ar' => "{$tag} حديقة" );
 		$name_shop( 'Shop', 'Shop' );
 		foreach ( $shop as $l => $url ) {
 			list( $code, $body ) = t134_get( $url );
@@ -229,13 +232,14 @@ run(
 			$check( str_starts_with( t134_title( $body ), $named[ $l ] ), "B {$l}: and its document title (" . t134_title( $body ) . ')' );
 			$check( str_ends_with( t134_words( $body, '//nav[' . t134_class( 'woocommerce-breadcrumb' ) . ']' )[0] ?? '', $named[ $l ] ), "B {$l}: and its breadcrumb" );
 			$check( 12 === count( t134_find( $body, '//*[' . t134_class( 'mizzey-listing__results' ) . ']//*[' . t134_class( 'mizzey-card' ) . ']' ) ) && 1 === count( t134_find( $body, '//nav[' . t134_class( 'mizzey-pagination' ) . ']' ) ), "B {$l}: twelve products, and the paging" );
-			$total = $in( $l, static fn (): int => count( wc_get_products( array( 'status' => 'publish', 'visibility' => 'catalog', 'limit' => -1, 'return' => 'ids', 'suppress_filters' => false ) ) ) );
+			$ids   = $in( $l, static fn (): array => wc_get_products( array( 'status' => 'publish', 'visibility' => 'catalog', 'limit' => -1, 'return' => 'ids', 'suppress_filters' => false ) ) );
+			$total = count( $ids );
 			$count = t134_words( $body, '//*[' . t134_class( 'mizzey-listing__count' ) . ']//*[' . t134_class( 'mizzey-listing__number' ) . ']' )[0] ?? '';
 			$check( number_format_i18n( $total ) === $count, "B {$l}: the count is every product of the store ({$count} of {$total})" );
 			$chips = t134_words( $body, '//nav[' . t134_class( 'mizzey-listing__cats' ) . ']//li' );
-			// A category with nothing to show has no chip (Listing::shopChips()).
-			$tree  = $in( $l, static fn (): array => array_column( array_filter( HeaderData::categories(), static fn ( array $node ): bool => $node['count'] > 0 ), 'name' ) );
-			$check( count( $chips ) === count( $tree ) + 1 && array() === array_filter( $tree, static fn ( string $n ): bool => array() === array_filter( $chips, static fn ( string $c ): bool => str_starts_with( $c, $n ) ) ), "B {$l}: the chips are \"All\" and the top categories with products (" . count( $chips ) . ' of ' . ( count( $tree ) + 1 ) . ')' );
+			// The top categories with a product of this language; one with none has no chip (Listing::shopChips()).
+			$tree  = $in( $l, static fn (): array => array_column( array_filter( HeaderData::categories(), static fn ( array $node ): bool => array() !== array_intersect( $ids, get_objects_in_term( array_merge( array( $node['id'] ), get_term_children( $node['id'], 'product_cat' ) ), 'product_cat' ) ) ), 'name' ) );
+			$check( in_array( $names[ $l ], $tree, true ) && count( $chips ) === count( $tree ) + 1 && array() === array_filter( $tree, static fn ( string $n ): bool => array() === array_filter( $chips, static fn ( string $c ): bool => str_starts_with( $c, $n ) ) ), "B {$l}: the chips are \"All\" and the top categories with products, the run's own among them (" . count( $chips ) . ' of ' . ( count( $tree ) + 1 ) . ')' );
 			$check( in_array( $slugs[ $l ], array_map( static fn ( $n ): string => $n->getAttribute( 'value' ), t134_find( $body, '//input[@name="categories[]"]' ) ), true ), "B {$l}: the Category filter lists the top categories" );
 			$check( 'true' === ( ( t134_find( $body, '//*[' . t134_class( 'mizzey-tabbar__categories' ) . ']' )[0] ?? null )?->getAttribute( 'aria-current' ) ), "B {$l}: the tab bar marks Categories, as on a category page" );
 			$check( str_contains( $body, 'rel="canonical" href="' . esc_url( $url ) ), "B {$l}: its canonical address is its own" );

@@ -172,14 +172,15 @@ async function at( page, frame, width ) {
 	for ( const l of [ 'en', 'ar' ] ) {
 		for ( const { slug, url, blocks } of ( plan.templates || {} )[ l ] || [] ) {
 			const { page, frame } = await canvasOf( context, url, 1440, `[data-type="${ blocks[ 0 ] }"]` );
-			const seen = await frame.evaluate( () => ( {
+			// Only the page's own blocks: the strip above them has a box of WordPress's too while the store has no message.
+			const seen = await frame.evaluate( ( own ) => ( {
 				missing: document.querySelectorAll( '[data-type="core/missing"], .block-editor-warning' ).length,
 				unknown: /support for the|doesn.t include support/.test( document.body.textContent ),
-				named: [ ...document.querySelectorAll( '[data-type^="mizzey/"] .components-placeholder' ) ].map( ( e ) => {
+				named: [ ...document.querySelectorAll( '[data-type^="mizzey/"] .components-placeholder' ) ].filter( ( e ) => own.includes( e.closest( '[data-type]' ).dataset.type ) ).map( ( e ) => {
 					const box = e.getBoundingClientRect();
 					return { name: e.closest( '[data-type]' ).dataset.type, words: e.textContent, font: getComputedStyle( e ).fontSize, seen: box.width > 200 && box.height > 60, dir: getComputedStyle( e ).direction };
 				} ),
-			} ) );
+			} ), blocks );
 			// What a manager would try: to remove each block and the group around it, and to move them.
 			const held = await page.evaluate( ( names ) => {
 				const { select, dispatch } = wp.data;
