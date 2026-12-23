@@ -244,13 +244,13 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 			assert.equal( await page.locator( '.mizzey-products__arrow' ).first().isDisabled(), true, 'the rail at its start has no way back' );
 			assert.equal( await page.locator( '.mizzey-products__arrow' ).last().isDisabled(), false, 'and a way on' );
 			const html = this.main( ar );
-			const go = ( events ) => page.evaluate( async ( [ main, away, list ] ) => {
+			const go = ( events, cards = html ) => page.evaluate( async ( [ main, away, list ] ) => {
 				list.forEach( ( detail ) => ( detail ? document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) ) : document.dispatchEvent( new Event( 'visibilitychange' ) ) ) );
 				window.change( away );
 				window.change( main );
 				await new Promise( ( done ) => setTimeout( done, 60 ) );
 				return window.contexts.slice( -3 ).map( ( c ) => c.qty );
-			}, [ html, AWAY, events ] );
+			}, [ cards, AWAY, events ] );
 			// The cart's answer brings the wishlist's nonce for the session it began.
 			await page.evaluate( () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { cart: { items: [], extensions: { mizzey: { wishlist_nonce: 'begun' } } } } } ) ) );
 			const keys = () => page.evaluate( () => [ 'mizzey/card', 'mizzey/buy' ].map( ( name ) => window.stores[ name ].state.wishNonce ) );
@@ -262,7 +262,8 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 			const left = await page.evaluate( ( [ away, detail ] ) => {
 				const old = window.contexts.slice( -3 );
 				window.change( away );
-				document.querySelector( '.mizzey-count' ).hidden = false;
+				// WooCommerce's cookie, with the header still saying the cart is empty: a page kept from before the first add.
+				document.cookie = 'woocommerce_items_in_cart=1';
 				document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
 				return old.map( ( c ) => c.qty );
 			}, [ AWAY, cart ] );
@@ -284,6 +285,10 @@ ${ [ 1, 2, 3 ].map( ( n ) => `<div class="mizzey-hero__slide" style="flex:0 0 10
 			assert.equal( reads.length, 5, 'a read that never reaches the site' );
 			await go( [] );
 			assert.equal( reads.length, 6, 'keeps nothing either: the next cards read again' );
+			// A number carried from the page left (header-lazy.js), and the cart emptied since: the cookie's answer takes it away.
+			await page.evaluate( () => ( document.cookie = 'woocommerce_items_in_cart=; max-age=0' ) );
+			assert.deepEqual( await go( [ { count: 0 } ], html.replaceAll( '"qty":0', '"qty":1' ) ), [ 0, 0, 0 ], 'an emptied cart leaves no number on a card' );
+			assert.equal( reads.length, 6, 'and is not read' );
 			// The heart tells the page the wishlist changed, so a kept page is dropped.
 			const told = await page.evaluate( async () => {
 				let heard = 0;
