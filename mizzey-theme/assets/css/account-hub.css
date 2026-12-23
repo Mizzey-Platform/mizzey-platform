@@ -38,6 +38,15 @@
 @media (max-width: 1023px) { .mizzey-account-nav__links ul::after { content: ""; flex: 0 0 calc(var(--mizzey-space-4) - var(--mizzey-space-1)); } }
 .mizzey-account-nav__links a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); padding-inline: var(--mizzey-space-4); border-radius: var(--mizzey-radius-pill); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-account-link); text-decoration: none; white-space: nowrap; }
 .mizzey-account-nav__links [aria-current="page"] { background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); font-weight: var(--mizzey-font-weight-bold); }
+.mizzey-account-nav__links a:not([aria-current], .is-chosen):is(:active, .is-pressed) { background: var(--mizzey-color-indigo-100); opacity: 1; }
+/* The pressed section looks current at once (going.js, specs/071 FR-020): one filled pill slides from the page's own to
+   it, 450 ms as the board's travel, and the words change colour on the way. aria-current moves with the page. */
+.mizzey-account-nav__links .is-chosen { background: var(--mizzey-color-role-primary); color: var(--mizzey-color-role-on-primary); font-weight: var(--mizzey-font-weight-bold); opacity: 1; }
+.mizzey-account-nav__links .is-chosen, .mizzey-account-nav__links .is-left { transition: none; }
+.mizzey-account-nav__links .is-left { background: none; color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-medium); }
+.mizzey-account-nav__links .is-moving { position: relative; isolation: isolate; }
+.mizzey-account-nav__links .is-moving::before { content: ""; position: absolute; z-index: -1; inset-block-start: var(--mizzey-pill-top); inset-inline-start: var(--mizzey-pill-start); inline-size: var(--mizzey-pill-width); block-size: var(--mizzey-pill-height); border-radius: var(--mizzey-radius-pill); background: var(--mizzey-color-role-primary); transition: inset var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out), inline-size var(--mizzey-motion-duration-7) var(--mizzey-motion-easing-out); }
+.mizzey-account-nav__links .is-moving :is(.is-left, .is-chosen) { background: none; transition: color var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out); }
 
 .mizzey-hub { display: grid; gap: var(--mizzey-space-account-head); }
 .mizzey-hub__head { display: flex; flex-direction: column; gap: var(--mizzey-space-3); min-inline-size: 0; }

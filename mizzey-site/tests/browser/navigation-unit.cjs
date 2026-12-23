@@ -17,13 +17,24 @@ async function fixture( options = {} ) {
 	location.assign = ( href ) => assigned.push( href );
 	location.reload = () => assigned.push( location.href );
 	class Anchor {
-		constructor() { this.classList = { add() {}, remove() {} }; }
+		constructor() {
+			this.classes = new Set();
+			this.classList = { add: ( ...names ) => names.forEach( ( n ) => this.classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => this.classes.delete( n ) ), contains: ( n ) => this.classes.has( n ) };
+			this.style = { setProperty() {} };
+		}
+		get pathname() { return new URL( this.href ).pathname; }
+		get search() { return new URL( this.href ).search; }
+		get hash() { return new URL( this.href ).hash; }
 		closest() { return null; }
 		getAttribute() { return null; }
 		hasAttribute() { return false; }
 	}
-	const html = { dataset: {}, classList: { add: ( ...names ) => names.forEach( ( n ) => classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ), contains: ( n ) => classes.has( n ) } };
-	const on = ( name, callback ) => ( listeners[ name ] ||= [] ).push( callback );
+	const observers = [];
+	// Only the state of a change is observed (going.js): its records arrive in a microtask, as in a browser.
+	const dataset = new Proxy( {}, { set( values, name, value ) { values[ name ] = value; observers.forEach( ( tell ) => queueMicrotask( tell ) ); return true; } } );
+	const html = { dataset, classList: { add: ( ...names ) => names.forEach( ( n ) => classes.add( n ) ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ), contains: ( n ) => classes.has( n ) } };
+	const off = ( name, callback ) => { listeners[ name ] = ( listeners[ name ] || [] ).filter( ( one ) => one !== callback ); };
+	const on = ( name, callback, { signal } = {} ) => { ( listeners[ name ] ||= [] ).push( callback ); signal?.addEventListener( 'abort', () => off( name, callback ) ); };
 	const history = {
 		state: options.state || { navigationKey: 'product', wpInteractivityId: 'session' },
 		replaceState( state ) { this.state = state; },
@@ -36,13 +47,15 @@ async function fixture( options = {} ) {
 	const api = { sessionId: 'session' };
 	const sandbox = {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
-		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
+		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
+		removeEventListener: off,
 		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
 		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
 		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
-		performance: { getEntriesByType: () => [] },
+		performance: { getEntriesByType: () => [], now: () => Date.now() },
+		MutationObserver: class { constructor( tell ) { this.tell = tell; } observe() { observers.push( this.tell ); } },
 		navigator: options.navigator || {}, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
 		fetch: options.fetch || ( () => new Promise( () => {} ) ),
 	};
@@ -73,9 +86,9 @@ async function fixture( options = {} ) {
 	} );
 	async function moduleOf( id ) {
 		if ( ! modules.has( id ) ) {
-			const filename = path.join( directory, id.split( '/' ).pop() + '.js' );
+			const filename = path.join( id.startsWith( 'mizzey-theme/' ) ? path.dirname( directory ) : directory, id.split( '/' ).pop() + '.js' );
 			modules.set( id, new vm.SourceTextModule( fs.readFileSync( filename, 'utf8' ), {
-				context, importModuleDynamically: async ( name ) => {
+				context, initializeImportMeta: ( meta ) => { meta.url = 'https://store.test/going.js?ver=1'; }, importModuleDynamically: async ( name ) => {
 					if ( options.rejectImports?.includes( name ) ) { throw new TypeError( 'Importing a module script failed.' ); }
 					const module = await moduleOf( name ); if ( module.status === 'linked' ) { await module.evaluate(); } return module;
 				},
@@ -89,6 +102,7 @@ async function fixture( options = {} ) {
 	await module.evaluate();
 	return {
 		router, config, progress, commits, assigned, history, location, html, sandbox,
+		heard: ( name ) => ( listeners[ name ] || [] ).length,
 		event: ( name, event = {} ) => ( listeners[ name ] || [] ).forEach( ( callback ) => callback( event ) ),
 		anchor: ( href ) => Object.assign( new Anchor(), { href } ),
 		advance: ( ms ) => { now += ms; },
@@ -103,6 +117,127 @@ test( 'a tapped prefetch that never answers falls back at the configured deadlin
 	void f.router.go( 'https://store.test/category/' );
 	await pause( 70 );
 	assert.deepEqual( f.assigned, [ 'https://store.test/category/' ] );
+} );
+
+test( 'FR-022 leaving for another page while a change loads: the fetch Safari stops then does not load the old page', async ( t ) => {
+	let stop;
+	const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+	f.router.take = () => new Promise( ( resolve, reject ) => { stop = reject; } );
+	void f.router.go( 'https://store.test/category/' );
+	await pause( 10 );
+	f.event( 'beforeunload' );
+	stop( new TypeError( 'Load failed' ) );
+	await pause( 10 );
+	assert.deepEqual( [ f.assigned.length, f.commits.length, f.router.busy() ], [ 0, 0, false ], 'left: nothing is loaded over the new page' );
+	// Not left, the same failure still loads the page in full; and nothing listens for the leaving between changes, which
+	// would keep the page out of a browser's page cache.
+	void f.router.go( 'https://store.test/category/' );
+	await pause( 10 );
+	stop( new TypeError( 'Load failed' ) );
+	await pause( 10 );
+	assert.deepEqual( f.assigned, [ 'https://store.test/category/' ] );
+	let heard = 0;
+	f.router.take = () => { heard++; return Promise.resolve( { status: 200 } ); };
+	await f.router.go( 'https://store.test/other/' );
+	assert.deepEqual( [ heard, f.commits.length, f.heard( 'beforeunload' ) ], [ 1, 1, 0 ] );
+} );
+
+test( 'FR-022 a press that leaves nothing (an address of an email, a file) lets the change on its way finish', async ( t ) => {
+	const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+	let answer;
+	f.router.take = () => new Promise( ( resolve ) => { answer = resolve; } );
+	const going = f.router.go( 'https://store.test/category/' );
+	await pause( 10 );
+	// Chromium says beforeunload for these too, and the page stays.
+	f.event( 'beforeunload' );
+	answer( { status: 200 } );
+	await going;
+	assert.deepEqual( f.commits.map( ( one ) => one.url ), [ 'https://store.test/category/' ] );
+} );
+
+test( 'FR-025 a move on the page shown never ends its own quiet refresh: what it shows may be from before a sign-out', async ( t ) => {
+	const moves = {
+		'a link to a part of it': ( f ) => { f.location.href = 'https://store.test/product/#part'; f.history.state = null; f.event( 'popstate', { state: null } ); },
+		'Back out of a menu': ( f ) => f.event( 'popstate', { state: { navigationKey: 'product', wpInteractivityId: 'session' } } ),
+		'its own link': ( f ) => f.event( 'click', { target: { closest: () => f.anchor( 'https://store.test/product/' ) }, preventDefault() {} } ),
+		'an address of an email': ( f ) => f.event( 'beforeunload' ),
+	};
+	for ( const [ name, move ] of Object.entries( moves ) ) {
+		const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+		let answer;
+		let asked = 0;
+		f.router.take = () => { asked++; return new Promise( ( resolve ) => { answer = resolve; } ); };
+		f.event( 'pageshow', { persisted: true } );
+		await pause( 10 );
+		move( f );
+		answer( { status: 200 } );
+		await pause( 20 );
+		assert.deepEqual( [ asked, f.commits.length, f.router.busy() ], [ 1, 1, false ], name );
+	}
+} );
+
+test( 'FR-025 a page left while a change or its refresh is in flight asks for itself again when it is shown again', async ( t ) => {
+	for ( const refreshing of [ false, true ] ) {
+		const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+		const asked = [];
+		const answers = [];
+		f.router.take = ( href ) => { asked.push( href ); return new Promise( ( resolve ) => answers.push( resolve ) ); };
+		if ( refreshing ) { f.event( 'pageshow', { persisted: true } ); } else { void f.router.go( 'https://store.test/category/' ); }
+		await pause( 10 );
+		// Left by the browser's own buttons, and kept whole.
+		f.event( 'beforeunload' );
+		f.event( 'pagehide', { persisted: true } );
+		f.event( 'pageshow', { persisted: true } );
+		await pause( 10 );
+		answers.forEach( ( answer ) => answer( { status: 200 } ) );
+		await pause( 20 );
+		assert.deepEqual( [ asked.length, asked[ 1 ], f.commits.map( ( one ) => one.url ) ], [ 2, 'https://store.test/product/', [ 'https://store.test/product/' ] ], refreshing ? 'its refresh' : 'a change' );
+	}
+} );
+
+test( 'FR-025 a refresh that cannot be shown loads the page in full, also after a press that left nothing', async ( t ) => {
+	const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+	let reloads = 0;
+	f.location.reload = () => { reloads++; };
+	let answer;
+	f.router.take = () => new Promise( ( resolve ) => { answer = resolve; } );
+	f.router.keep = () => { throw new Error( 'an answer for another page' ); };
+	f.event( 'pageshow', { persisted: true } );
+	await pause( 10 );
+	f.event( 'beforeunload' ); // an address of an email
+	answer( { status: 200 } );
+	await pause( 20 );
+	assert.equal( reloads, 1 );
+} );
+
+test( 'FR-025 a page shown again at one of its parts is asked for too, and stays where it is', async ( t ) => {
+	const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+	const asked = [];
+	f.router.take = ( href ) => { asked.push( href ); return Promise.resolve( { status: 200 } ); };
+	f.location.href = 'https://store.test/product/#part';
+	f.event( 'pageshow', { persisted: true } );
+	await pause( 20 );
+	assert.deepEqual( [ asked, f.commits.length, f.assigned ], [ [ 'https://store.test/product/' ], 1, [] ] );
+} );
+
+test( 'Back from a part of the page returns to where the link was pressed, also at once after scrolling and while the page is refreshed', async ( t ) => {
+	for ( const refreshing of [ false, true ] ) {
+		const f = await fixture( { config: { timeout: 60000 } } ); t.after( f.cleanup );
+		f.router.take = () => new Promise( () => {} );
+		if ( refreshing ) { f.event( 'pageshow', { persisted: true } ); await pause( 10 ); }
+		// Pressed before the scroll is recorded (150 ms after its last event).
+		f.sandbox.scrollY = 800;
+		f.event( 'scroll' );
+		f.event( 'click', { target: { closest: () => f.anchor( 'https://store.test/product/#part' ) }, preventDefault() {} } );
+		f.location.href = 'https://store.test/product/#part';
+		f.history.state = null;
+		f.sandbox.scrollY = 1700;
+		f.event( 'popstate', { state: null } );
+		f.location.href = 'https://store.test/product/';
+		f.history.state = { navigationKey: 'product', wpInteractivityId: 'session' };
+		f.event( 'popstate', { state: f.history.state } );
+		assert.equal( f.sandbox.scrollY, 800, refreshing ? 'while refreshed' : 'at once' );
+	}
 } );
 
 test( 'failed idle imports do not surface as script errors', async ( t ) => {
@@ -148,6 +283,33 @@ test( 'an overlay stepping back to the shown entry, whose address the page itsel
 	f.event( 'click', { target: { closest: () => f.anchor( 'https://store.test/product/?attribute_flavour=Vanilla' ) }, preventDefault() {} } );
 	await pause( 20 );
 	assert.deepEqual( [ asked, f.commits.length ], [ [], 0 ] );
+} );
+
+test( 'a link to a part of the page shown stays where the browser put it, and Back returns to where it was pressed', async ( t ) => {
+	const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+	const asked = [];
+	f.router.take = ( href ) => { asked.push( href ); return Promise.resolve( { status: 200 } ); };
+	f.sandbox.scrollY = 120;
+	f.event( 'scroll' );
+	await pause( 200 );
+	// WebKit scrolls to the part first and sends popstate after it, for an entry of its own with no state.
+	f.location.href = 'https://store.test/product/#part';
+	f.history.state = null;
+	f.sandbox.scrollY = 900;
+	f.event( 'popstate', { state: null } );
+	assert.equal( f.sandbox.scrollY, 900, 'the part stays under the header' );
+	const part = f.history.state.navigationKey;
+	assert.ok( part && part !== 'product', 'the entry has its own key' );
+	f.location.href = 'https://store.test/product/';
+	f.history.state = { navigationKey: 'product', wpInteractivityId: 'session' };
+	f.event( 'popstate', { state: f.history.state } );
+	assert.equal( f.sandbox.scrollY, 120, 'Back' );
+	f.location.href = 'https://store.test/product/#part';
+	f.history.state = { navigationKey: part };
+	f.event( 'popstate', { state: f.history.state } );
+	assert.equal( f.sandbox.scrollY, 900, 'Forward' );
+	await pause( 20 );
+	assert.deepEqual( asked, [], 'nothing is asked for' );
 } );
 
 test( 'tapping the shown page cancels a pending different page', async ( t ) => {
@@ -428,10 +590,10 @@ test( 'FR-011 prefetch.exclude keeps a page that changes in place from being ask
 } );
 
 /** swap.js in a sandbox: its exports, the document given (body, toolbar) and DOMParser answering with `parsed`. */
-async function swapModule( { document = {}, parsed = null, listen = () => {} } = {} ) {
-	const page = { body: { className: '' }, querySelector: () => null, getElementById: () => ( {} ), ...document };
+async function swapModule( { document = {}, parsed = null, listen = () => {}, at = 'https://store.test/a/' } = {} ) {
+	const page = { body: { className: '', children: [] }, querySelector: () => null, getElementById: () => ( {} ), ...document };
 	const context = vm.createContext( {
-		document: page, location: new URL( 'https://store.test/a/' ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
+		document: page, location: new URL( at ), URL, CSS: { supports: () => false }, addEventListener: listen, scrollY: 0,
 		matchMedia: () => ( { matches: true } ),
 		DOMParser: class { parseFromString() { return parsed; } },
 	} );
@@ -451,12 +613,15 @@ async function swapModule( { document = {}, parsed = null, listen = () => {} } =
 
 test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and a page shown again do not hold it', async () => {
 	const field = ( inside, value = '' ) => { const el = { inside, value, defaultValue: '', closest: ( selector ) => ( selector.includes( 'input' ) ? el : null ) }; return el; };
-	const kept = async ( { before = [], active = null, then = () => {} } ) => {
+	const kept = async ( { before = [], active = null, then = () => {}, at, moved = false } ) => {
 		const heard = {};
-		const region = { querySelectorAll: () => before, contains: ( el ) => !! el?.inside };
-		const module = await swapModule( { listen: ( name, callback ) => ( heard[ name ] = callback ), document: { activeElement: active, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		const region = { querySelectorAll: () => before, contains: ( el ) => !! el?.inside, matches: () => false, replaceWith() { left = true; } };
+		let left = false;
+		const module = await swapModule( { at, listen: ( name, callback ) => { const all = heard[ name ]; heard[ name ] = ( event ) => { all?.( event ); callback( event ); }; }, document: { body: { className: '', append() {} }, activeElement: active, adoptNode: ( node ) => node, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
 		then( heard );
-		const fetched = { scripts: [], querySelector: () => ( {} ), querySelectorAll: () => [] };
+		const fetched = { scripts: [], body: { className: '', children: [] }, querySelector: () => ( {} ), querySelectorAll: () => [] };
+		// A change in place first: the sandbox ends it once the old region has gone.
+		if ( moved ) { await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true ).catch( ( error ) => { if ( ! left ) { throw error; } } ); assert.ok( left ); }
 		let replaced = false;
 		// Past the check the swap commits first: stopped there, it has been let through.
 		await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true, { refresh: true, commit() { replaced = true; throw new Error( 'let through' ); } } ).catch( ( error ) => { if ( ! replaced ) { throw error; } } );
@@ -464,10 +629,17 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 	};
 	assert.equal( await kept( { then: ( heard ) => heard.input( { target: field( true ) } ) } ), true, 'typed in' );
 	assert.equal( await kept( { active: field( true ) } ), true, 'a field has the focus' );
+	const press = ( inside ) => ( heard ) => heard.click( { target: { closest: ( selector ) => ( selector === 'form button' ? { inside } : null ) } } );
+	assert.equal( await kept( { then: press( true ) } ), true, 'the first of two options chosen: not in the address yet' );
+	assert.equal( await kept( { then: press( false ) } ), false, 'a button of the header' );
+	assert.equal( await kept( { then: ( heard ) => { press( true )( heard ); heard.pageshow( { persisted: true } ); } } ), false, 'chosen before, and the page shown again by Back' );
+	assert.equal( await kept( { then: press( true ), moved: true } ), false, 'chosen on a page left since, in place' );
+	assert.equal( await kept( { at: 'https://store.test/a/?attribute_size=20' } ), true, 'an option chosen since' );
+	assert.equal( await kept( { at: 'https://store.test/a/#reviews' } ), false, 'a part of the page gone to' );
 	assert.equal( await kept( { before: [ field( true, 'sara@' ) ] } ), true, 'typed before the script loaded' );
 	assert.equal( await kept( { before: [ field( true ) ] } ), false, 'nothing typed' );
 	assert.equal( await kept( { active: field( false ), then: ( heard ) => heard.input( { target: field( false ) } ) } ), false, 'the header search' );
-	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow(); } } ), false, 'shown again by Back' );
+	assert.equal( await kept( { then: ( heard ) => { heard.input( { target: field( true ) } ); heard.pageshow( {} ); } } ), false, 'shown again by Back' );
 } );
 
 /** The few element features the toolbar reconcile uses. */
@@ -607,4 +779,224 @@ test( 'a page drawn for a signed-in visitor (its body class) is never kept, even
 	await pause( 1 );
 	f.advance( 11 );
 	assert.equal( cache.ready( f.location.href ), false );
+} );
+
+/* ---- The look moves on the press (going.js, specs/071 FR-020 to FR-022) ---------------------------------------- */
+
+/** A bar of three places, the first one current, with the router and going.js both listening. */
+async function bar( t, options = {} ) {
+	const f = await fixture( { config: { timeout: 500 }, ...options } ); t.after( f.cleanup );
+	const { start } = await f.module( 'mizzey-theme/going' );
+	options.before?.( f );
+	start( () => {} );
+	const links = [ 'product', 'orders', 'addresses' ].map( ( name ) => f.anchor( `https://store.test/${ name }/` ) );
+	links[ 0 ].getAttribute = ( name ) => 'aria-current' === name ? 'page' : null;
+	links[ 0 ].hasAttribute = ( name ) => 'aria-current' === name;
+	const group = { matches: () => false, querySelector: () => links[ 0 ], querySelectorAll: () => links };
+	// `data-navigation="off"` stands for any page that loads in full: the router leaves those links to the browser.
+	links.forEach( ( link ) => { link.matches = () => !! link.file; link.closest = ( q ) => q.includes( 'mizzey-tabbar' ) ? group : 'a[href]' === q ? link : options.full && q.includes( 'data-navigation' ) ? {} : null; } );
+	const press = ( link, event = {} ) => {
+		const click = { target: link, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...event };
+		f.event( 'click', click );
+		return click;
+	};
+	const look = () => links.map( ( link ) => [ 'is-chosen', 'is-left', 'is-pressed' ].filter( ( n ) => link.classes.has( n ) ).join( ' ' ) );
+	return { f, links, press, look };
+}
+const REST = [ '', '', '' ];
+const MOVED = [ 'is-left', 'is-chosen is-pressed', '' ];
+
+test( 'the current look moves on the press, for a change in place and for a full load', async ( t ) => {
+	for ( const full of [ false, true ] ) {
+		const { f, links, press, look } = await bar( t, { full } );
+		f.router.take = () => new Promise( () => {} );
+		assert.equal( press( links[ 1 ] ).defaultPrevented, ! full );
+		await pause( 1 );
+		assert.deepEqual( look(), MOVED );
+		assert.equal( links[ 0 ].getAttribute( 'aria-current' ), 'page', 'the page itself has not changed yet' );
+	}
+} );
+
+test( 'the look returns when the change is cancelled', async ( t ) => {
+	const { f, links, press, look } = await bar( t );
+	f.router.take = () => new Promise( () => {} );
+	press( links[ 1 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), MOVED );
+	press( links[ 0 ] ); // the page shown: the router cancels
+	await pause( 5 );
+	assert.deepEqual( look(), REST );
+} );
+
+test( 'the look returns when the change fails', async ( t ) => {
+	const { f, links, press, look } = await bar( t );
+	f.router.take = async () => { await pause( 10 ); throw new TypeError( 'offline' ); };
+	press( links[ 1 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), MOVED );
+	await pause( 40 );
+	assert.deepEqual( look(), REST );
+	assert.deepEqual( f.assigned, [ 'https://store.test/orders/' ] );
+} );
+
+test( 'a page shown again from the browser\'s cache has its true look', async ( t ) => {
+	const { f, links, press, look } = await bar( t, { full: true } );
+	press( links[ 1 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), MOVED );
+	f.event( 'pageshow', { persisted: true } );
+	assert.deepEqual( look(), REST );
+} );
+
+test( 'FR-022 a link that loads in full ends the change in flight by its press (an iPhone tells nothing of the leaving)', async ( t ) => {
+	const { f, links, press, look } = await bar( t );
+	let stop;
+	f.router.take = () => new Promise( ( resolve, reject ) => { stop = reject; } );
+	press( links[ 1 ] );
+	await pause( 1 );
+	const closest = links[ 2 ].closest;
+	links[ 2 ].closest = ( q ) => q.includes( 'data-navigation' ) ? {} : closest( q );
+	assert.equal( press( links[ 2 ] ).defaultPrevented, false );
+	await pause( 5 );
+	stop( new TypeError( 'Load failed' ) );
+	await pause( 5 );
+	assert.deepEqual( [ f.assigned, f.router.busy() ], [ [], false ] );
+	assert.deepEqual( look(), [ 'is-left', '', 'is-chosen is-pressed' ] );
+} );
+
+test( 'FR-022 a form sent to another page ends the change in flight, one answered in place does not', async ( t ) => {
+	for ( const answered of [ false, true ] ) {
+		const { f, links, press } = await bar( t );
+		let stop;
+		f.router.take = () => new Promise( ( resolve, reject ) => { stop = reject; } );
+		press( links[ 1 ] );
+		await pause( 1 );
+		f.event( 'submit', { defaultPrevented: answered } );
+		await pause( 5 );
+		assert.equal( f.router.busy(), answered );
+		stop( new TypeError( 'Load failed' ) );
+		await pause( 5 );
+		assert.deepEqual( f.assigned, answered ? [ 'https://store.test/orders/' ] : [] );
+	}
+} );
+
+test( 'of two quick presses the last one wins', async ( t ) => {
+	const { f, links, press, look } = await bar( t );
+	f.router.take = () => new Promise( () => {} );
+	press( links[ 1 ] );
+	press( links[ 2 ] );
+	await pause( 5 );
+	assert.deepEqual( look(), [ 'is-left', '', 'is-chosen is-pressed' ] );
+} );
+
+test( 'a modified click, a new tab and the current place leave the look where it is', async ( t ) => {
+	for ( const event of [ { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 } ] ) {
+		const { links, press, look } = await bar( t );
+		press( links[ 1 ], event );
+		await pause( 1 );
+		assert.deepEqual( look(), REST );
+	}
+	for ( const full of [ false, true ] ) {
+		const { links, press, look } = await bar( t, { full } );
+		links[ 1 ].target = '_blank';
+		press( links[ 1 ] );
+		await pause( 1 );
+		assert.deepEqual( look(), REST, 'a new tab' );
+	}
+	const { links, press, look } = await bar( t, { full: true } );
+	links[ 1 ].file = true;
+	press( links[ 1 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), REST, 'a file to download is never held' );
+	press( links[ 0 ] );
+	await pause( 1 );
+	assert.deepEqual( look(), [ 'is-pressed', '', '' ], 'the current place loads again: pressed, and nothing moves' );
+} );
+
+test( 'a second press while the first page loads in full takes the press from the first link', async ( t ) => {
+	const { links, press, look } = await bar( t, { full: true } );
+	press( links[ 1 ] );
+	await pause( 1 );
+	press( links[ 2 ] );
+	assert.deepEqual( look(), [ 'is-left', '', 'is-chosen is-pressed' ] );
+} );
+
+test( 'a page that never comes lets go after 15 s, and its loading line goes', async ( t ) => {
+	const late = [];
+	const { f, links, press, look } = await bar( t, { full: true, before: ( { sandbox } ) => {
+		const real = sandbox.setTimeout;
+		sandbox.setTimeout = ( callback, ms ) => ms < 1000 ? real( callback, ms ) : late.push( { callback, ms } );
+	} } );
+	press( links[ 1 ] );
+	f.html.classList.add( 'mizzey-nav' );
+	assert.deepEqual( late.map( ( { ms } ) => ms ), [ 15000 ] );
+	assert.deepEqual( look(), MOVED );
+	late[ 0 ].callback();
+	assert.deepEqual( look(), REST );
+	assert.equal( f.html.classList.contains( 'mizzey-nav' ), false );
+} );
+
+test( 'a full load stopped with Escape: the look returns and the line goes, also one that was about to show', async ( t ) => {
+	const { f, links, press, look } = await bar( t, { full: true } );
+	press( links[ 1 ] );
+	f.html.classList.add( 'mizzey-nav' );
+	f.event( 'keydown', { key: 'a' } );
+	assert.deepEqual( look(), MOVED, 'any other key' );
+	f.event( 'keydown', { key: 'Escape' } );
+	assert.deepEqual( look(), REST );
+	assert.equal( f.html.classList.contains( 'mizzey-nav' ), false );
+	f.html.classList.add( 'mizzey-nav' ); // early-taps.js's own wait, still running
+	await pause( 380 );
+	assert.equal( f.html.classList.contains( 'mizzey-nav' ), false );
+} );
+
+test( 'a full load stopped by the browser\'s Stop: the look returns, but not for the error of the load this press ended', async ( t ) => {
+	let failed;
+	const { links, press, look } = await bar( t, { full: true, before: ( { sandbox } ) => {
+		sandbox.navigation = { addEventListener: ( name, callback ) => { assert.equal( name, 'navigateerror' ); failed = callback; } };
+	} } );
+	press( links[ 1 ] );
+	failed();
+	assert.deepEqual( look(), MOVED );
+	await pause( 120 );
+	failed();
+	assert.deepEqual( look(), REST );
+} );
+
+test( 'a change that starts long after a press another script answered is not that press\'s', async ( t ) => {
+	for ( const [ later, seen ] of [ [ 900, MOVED ], [ 1100, REST ] ] ) {
+		let now = 1000;
+		const { f, links, press, look } = await bar( t, { full: true, before: ( { sandbox } ) => { sandbox.performance = { now: () => now }; } } );
+		press( links[ 1 ], { defaultPrevented: true } );
+		assert.deepEqual( look(), REST );
+		now += later;
+		f.html.dataset.navigationState = 'loading';
+		await pause( 1 );
+		assert.deepEqual( look(), seen, `${ later } ms` );
+	}
+} );
+
+test( 'leaving within 300 ms of the press ends the wait for the loading line, so the page shown again has none (early-taps.js)', () => {
+	const load = ( file, ...events ) => {
+		const on = {}, classes = new Set(), timers = new Map();
+		let id = 0;
+		const listen = ( name, callback ) => ( on[ name ] ||= [] ).push( callback );
+		const sandbox = {
+			URL, location: new URL( 'https://store.test/' ), addEventListener: listen,
+			document: { documentElement: { classList: { add: ( n ) => classes.add( n ), remove: ( ...names ) => names.forEach( ( n ) => classes.delete( n ) ) }, hasAttribute: () => true }, addEventListener: listen },
+			setTimeout: ( callback, ms ) => { timers.set( ++id, { callback, ms: ms || 0 } ); return id; }, clearTimeout: ( n ) => timers.delete( n ),
+		};
+		vm.runInNewContext( fs.readFileSync( path.join( path.dirname( directory ), 'early-taps.js' ), 'utf8' ), sandbox );
+		const due = ( ms ) => [ ...timers ].filter( ( [ , timer ] ) => timer.ms <= ms ).forEach( ( [ n, { callback } ] ) => { timers.delete( n ); callback(); } );
+		const link = { href: 'https://store.test/orders/', type: file ? 'application/pdf' : '' };
+		on.click.forEach( ( callback ) => callback( { type: 'click', timeStamp: 1, target: { closest: ( q ) => 'a[href]' === q ? link : null } } ) );
+		due( 0 );
+		events.forEach( ( event ) => on[ event.type ].forEach( ( callback ) => callback( event ) ) );
+		due( 300 );
+		return [ ...classes ];
+	};
+	const run = load.bind( null, false );
+	assert.deepEqual( run(), [ 'mizzey-nav' ], 'a slow page shows the line' );
+	assert.deepEqual( load( true ), [], 'a file to download shows none' );
+	assert.deepEqual( run( { type: 'pagehide' }, { type: 'pageshow', persisted: true } ), [] );
 } );
