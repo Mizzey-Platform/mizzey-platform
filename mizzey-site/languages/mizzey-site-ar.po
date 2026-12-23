@@ -6400,8 +6400,8 @@ msgid "Remove all"
 msgstr "إزالة الكل"
 
 #: mizzey-theme/inc/cart-page.php
-msgid "All items removed."
-msgstr "تمت إزالة جميع المنتجات."
+msgid "Your cart is empty."
+msgstr "سلتك فارغة."
 
 #: mizzey-theme/inc/cart-page.php
 #, php-format

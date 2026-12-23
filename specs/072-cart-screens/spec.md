@@ -137,7 +137,7 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   through WooCommerce's Store API or the theme's own endpoint with the same server checks, with a full POST fallback
   without script (the owner's rule of 7 December 2026, no page loads).
 - **FR-003**: Remove MUST be undoable from its toast for as long as the toast shows; several removals each keep their
-  own Undo. "Remove all" with one Undo is the owner's request, not drawn: it sits in the list head beside the item
+  own Undo. "Remove all" (it says "Your cart is empty.", as C1-Notices) with one Undo is the owner's request, not drawn: it sits in the list head beside the item
   count, away from Checkout (the owner, 8 December 2026), built from the drawn text button and toast.
 - **FR-004**: The free delivery line MUST read the rule staff set (items or amount) from 018's data, in the drawn forms
   B1 to B4, and nothing when no rule is set (AC-4).
@@ -160,7 +160,11 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   per item, linked to its line on the cart page and to the product's page in the mini cart (a lowered row by its
   product or variation, not its name), with no Close (D7, cart page and mini cart; the mini cart lists no rows for
   lowered lines, the cart page does, the owner's ruling of 21 December 2026); a lone line says it on its line only (as C1-Cart-Desktop D7 draws), and a single removed item
-  (D4) or lowered quantity (F3) has its own notice. WooCommerce's own "not in stock" error is not shown beside them.
+  (D4) or lowered quantity (F3) has its own notice. WooCommerce's own notices never stack: of several, the last is
+  shown, an error first; beside the grouped notice only an error or an Undo stays.
+  An arrival after adding says "Added to your cart" in the Indigo tile with no link, as the shopper is on the cart
+  (C1-Notices draws "View cart" on other pages), with or without script, and gives way to any other notice. The lines
+  follow the notice at the grid's own gap. WooCommerce's own "not in stock" error is not shown beside them.
   The line states are worked out on every read, the Store API's too (its own stock check stops before
   `woocommerce_check_cart_items`), without a notice. A held Checkout leads nowhere: the mini cart's has no address
   while held (still in the keyboard's order, told why), and a held cart that opens the checkout's address goes back to
@@ -183,7 +187,8 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 - **FR-008**: "Popular now" MUST be a staff-picked list kept by staff in the admin, shown only while in stock, with no
   automatic ranking (1 December ruling). The list's admin screen is new.
 - **FR-009**: Suggestions ("Add to your order") MUST come from 018's `CartSuggestions` (the staff's related products)
-  and use the built product card (AC-5).
+  and use the built product card (AC-5). A product that cannot be bought now (out of stock, not published, no price) is
+  not suggested, and the section is not drawn when none is left.
 - **FR-010**: The mini cart MUST follow C1-Mini-Cart in its drawn states; its note takes the wording the final board
   draws, "Delivery and any code are worked out in the cart." ("يُحسب التوصيل وأي كود في السلة."), not the 1 December
   wording (the owner's ruling of 21 December 2026: the board wins) (AC-7).

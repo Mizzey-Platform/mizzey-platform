@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Cart;
 
+use MizzeySite\Stock\CardStock;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -16,8 +18,8 @@ defined('ABSPATH') || exit;
  *
  * WooCommerce's cart takes its suggestions from `WC_Cart::get_cross_sells()`, which the classic cart's cross-sells and
  * the Store API cart's `cross_sells` (the cart block's suggestions) both read; its filter returns the assigned products
- * here, without those already in the cart, in the order assigned. A cart whose items have nothing assigned suggests
- * nothing: there is no automatic fallback (D-19).
+ * here, without those already in the cart or that cannot be bought now, in the order assigned. A cart whose items have
+ * nothing assigned, or nothing left to buy, suggests nothing: there is no automatic fallback (D-19).
  *
  * Register ids: CART-08. See specs/018-cart.
  */
@@ -55,6 +57,15 @@ final class CartSuggestions
             }
         }
 
-        return array_values(array_diff(array_unique($assigned), $inCart));
+        return array_values(array_filter(array_diff(array_unique($assigned), $inCart), [self::class, 'buyable']));
+    }
+
+    /** Whether the shopper can add it now, by the stock state its card shows. */
+    private static function buyable(int $id): bool
+    {
+        $product = wc_get_product($id);
+
+        return $product instanceof \WC_Product && 'publish' === $product->get_status() && $product->is_purchasable()
+            && CardStock::OUT !== CardStock::of($product)['state'];
     }
 }

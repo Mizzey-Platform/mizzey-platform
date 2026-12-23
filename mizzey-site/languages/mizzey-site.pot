@@ -6175,7 +6175,7 @@ msgid "Remove all"
 msgstr ""
 
 #: mizzey-theme/inc/cart-page.php
-msgid "All items removed."
+msgid "Your cart is empty."
 msgstr ""
 
 #: mizzey-theme/inc/cart-page.php

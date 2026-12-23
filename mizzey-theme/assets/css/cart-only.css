@@ -847,6 +847,11 @@ body:has(.mizzey-cart-bar--note) {
 		margin-block-end: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
 	}
 
+	/* The summary spans both rows: what it is taller by goes to the lines' row, never to the notice's. */
+	.mizzey-cart__grid:has(> .mizzey-cart__notices) {
+		grid-template-rows: auto 1fr;
+	}
+
 	/* A summary given its rows is placed before the auto-placed items, so its column is named too. */
 	.mizzey-cart__grid:has(> .mizzey-cart__notices) > .mizzey-cart__summary {
 		grid-column: 2;

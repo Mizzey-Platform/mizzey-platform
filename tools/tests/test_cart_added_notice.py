@@ -1,0 +1,153 @@
+"""Spec 072, the cart page against its closed boards: the notice above the lines and "Add to your order".
+
+- A page opened after an add draws one notice, "Added to your cart" in the Indigo tile, whatever the number of adds, and
+  no link to the page it is on (C1-Notices, C1-Components "One toast at a time").
+- WooCommerce's other notices are not stacked either: an error first, else the last said, its Undo kept.
+- The lines follow the notice: the summary beside both does not stretch the notice's row.
+- "Remove all" says "Your cart is empty.", in Arabic "سلتك فارغة.".
+- A suggestion the shopper cannot buy now is left out, so a rail with none left is not drawn (CART-08).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "mizzey-site" / "src"
+THEME = ROOT / "mizzey-theme"
+
+
+def php(code: str, payload: object = None) -> object:
+    binary = shutil.which("php")
+    if binary is None:
+        raise unittest.SkipTest("php is not on PATH")
+    done = subprocess.run([binary, "-r", code, str(SRC), str(THEME / "inc")], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise AssertionError(done.stderr or done.stdout)
+    return json.loads(done.stdout)
+
+
+NOTICES = r"""
+namespace MizzeySite\Theme\Components { function notice(array $args): string { return json_encode($args) . "\n"; } }
+namespace MizzeySite\Cart {
+final class CartAttention {
+    const GONE = 'gone';
+    public static function take($at) { return []; }
+    public static function listed($state) { return true; }
+    public static function form($listed, $gone, $lowered) { return $gone > 0 ? 'gone' : ''; }
+}
+final class CartMerge {
+    const LOWERED = 'lowered';
+    public static bool $joined = false;
+    public static function together(): bool { return self::$joined; }
+    public static function said(): void { self::$joined = false; }
+}
+}
+namespace {
+define('ABSPATH', __DIR__);
+function __($t, $d = null) { return $t; }
+function add_action(...$a) {}
+function add_filter(...$a) {}
+function wp_strip_all_tags($s) { return trim(strip_tags((string) $s)); }
+function wc_get_cart_url() { return 'https://shop.test/cart/'; }
+function wc_get_notices($kind) { return $GLOBALS['said'][$kind] ?? []; }
+function wc_clear_notices() { $GLOBALS['said'] = []; }
+require $argv[2] . '/cart-page.php';
+$out = [];
+foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
+    $GLOBALS['said'] = array_map(static fn (array $all): array => array_map(static fn ($one): array => is_array($one) ? $one : ['notice' => $one, 'data' => []], $all), $case['said']);
+    \MizzeySite\Cart\CartMerge::$joined = $case['joined'] ?? false;
+    $out[] = array_map(static fn (string $one): array => json_decode(preg_replace('/^mizzey-cart__notice /', '', $one), true),
+        array_values(array_filter(explode("\n", \MizzeySite\Theme\CartPage\notices()))));
+}
+echo json_encode($out);
+}
+"""
+
+SUGGESTED = r"""
+namespace MizzeySite\Stock {
+final class CardStock { const OUT = 'out'; public static function of($product): array { return ['state' => $product->d['state'] ?? 'in']; } }
+}
+namespace {
+define('ABSPATH', __DIR__);
+function apply_filters($hook, $value) { return $value; }
+function wc_get_product($id) { return $GLOBALS['products'][$id] ?? false; }
+class WC_Product {
+    public function __construct(public array $d = []) {}
+    public function get_upsell_ids() { return $this->d['upsells'] ?? []; }
+    public function get_status() { return $this->d['status'] ?? 'publish'; }
+    public function is_purchasable() { return $this->d['purchasable'] ?? true; }
+}
+class WC_Cart { public function get_cart() { return [['product_id' => 1, 'variation_id' => 0]]; } }
+$given = json_decode(file_get_contents('php://stdin'), true);
+$GLOBALS['products'] = array_map(static fn (array $d): WC_Product => new WC_Product($d), $given);
+require $argv[1] . '/Cart/CartSuggestions.php';
+echo json_encode(\MizzeySite\Cart\CartSuggestions::assigned([], new WC_Cart()));
+}
+"""
+
+
+def added(name: str) -> str:
+    return f'&ldquo;{name}&rdquo; has been added to your cart. <a href="https://shop.test/cart/" class="button wc-forward">View cart</a>'
+
+
+ADDED = {"type": "cart", "text": "Added to your cart"}
+UNDO = 'Mug removed. <a href="https://shop.test/cart/?undo_item=1" class="restore-item">Undo?</a>'
+
+
+class CartAddedNotice(unittest.TestCase):
+    def test_adds_say_one_notice_in_the_boards_words_without_a_link(self) -> None:
+        one, four = php(NOTICES, [{"said": {"success": [added("Mug")]}}, {"said": {"success": [added(str(n)) for n in range(4)]}}])
+        self.assertEqual([ADDED], one)
+        self.assertEqual([ADDED], four)
+
+    def test_an_add_made_in_the_other_language_or_leading_on_to_the_shop_says_the_same(self) -> None:
+        arabic = 'تمت إضافة "كوب". <a href="https://shop.test/ar/cart/" class="button wc-forward">عرض السلة</a>'
+        shop = 'Added. <a href="https://shop.test/shop/" class="button wc-forward">Continue shopping</a>'
+        self.assertEqual([[ADDED], [ADDED]], php(NOTICES, [{"said": {"success": [arabic]}}, {"said": {"success": [shop]}}]))
+
+    def test_other_notices_are_one_too_an_error_first_and_undo_kept(self) -> None:
+        full = 'You cannot add more. <a href="https://shop.test/cart/" class="button wc-forward">View cart</a>'
+        error, undo, last = php(NOTICES, [
+            {"said": {"error": ["Old error", full], "success": [added("Mug"), UNDO], "notice": ["Note"]}},
+            {"said": {"success": [UNDO, added("Mug")]}},
+            {"said": {"success": ["Cart updated."], "notice": ["Note"]}},
+        ])
+        self.assertEqual([{"type": "error", "close": False, "text": "You cannot add more."}], error)
+        self.assertEqual([{"type": "success", "close": False, "text": "Mug removed.", "action": {"url": "https://shop.test/cart/?undo_item=1", "label": "Undo?"}}], undo)
+        self.assertEqual(["Note"], [one["text"] for one in last])
+
+    def test_what_the_lines_need_is_said_before_an_add_and_a_join_waits(self) -> None:
+        gone, joined = php(NOTICES, [
+            {"said": {"success": [added("Mug")], "notice": [{"notice": "gone", "data": {"gone": "Lamp"}}]}},
+            {"said": {"success": [added("Mug")]}, "joined": True},
+        ])
+        self.assertEqual(["An item is no longer sold and was removed from your cart."], [one["text"] for one in gone])
+        self.assertEqual([ADDED], joined)
+
+    def test_the_summary_beside_the_notice_does_not_stretch_its_row(self) -> None:
+        css = (THEME / "assets" / "css" / "cart-only.css").read_text(encoding="utf-8")
+        rule = re.search(r"\.mizzey-cart__grid:has\(> \.mizzey-cart__notices\) \{([^}]*)\}", css)
+        self.assertIsNotNone(rule, "no rows named for a grid with a notice")
+        self.assertIn("grid-template-rows: auto 1fr;", rule.group(1))
+
+    def test_remove_all_says_the_cart_is_empty(self) -> None:
+        page = (THEME / "inc" / "cart-page.php").read_text(encoding="utf-8")
+        self.assertIn("'cleared' => __('Your cart is empty.', 'mizzey-site')", page)
+        words = subprocess.run(["php", "-r", "echo json_encode((require $argv[1])['messages']['Your cart is empty.'] ?? null);",
+                                str(ROOT / "mizzey-site" / "languages" / "mizzey-site-ar.l10n.php")], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual("سلتك فارغة.", json.loads(words.stdout))
+
+    def test_a_suggestion_the_shopper_cannot_buy_now_is_left_out(self) -> None:
+        products = {"1": {"upsells": [2, 3, 4, 5, 6]}, "2": {"state": "out"}, "3": {}, "4": {"purchasable": False}, "5": {"status": "draft"}}
+        self.assertEqual([3], php(SUGGESTED, products))
+        self.assertEqual([], php(SUGGESTED, {"1": {"upsells": [2]}, "2": {"state": "out"}}))
+
+
+if __name__ == "__main__":
+    unittest.main()

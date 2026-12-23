@@ -136,7 +136,7 @@ function render(): string
         // The name isolated in the page's direction, as its line shows it: a name in the other script reads in its own order.
         /* translators: %s: name of the product removed from the cart. */
         'removed' => str_replace('%s', (is_rtl() ? "\u{2067}" : "\u{2066}") . "%s\u{2069}", __('%s removed.', 'mizzey-site')),
-        'cleared' => __('All items removed.', 'mizzey-site'),
+        'cleared' => __('Your cart is empty.', 'mizzey-site'),
         'changed' => __('Cart updated.', 'mizzey-site'),
         'added' => __('Added to your cart', 'mizzey-site'),
         'failed' => __('Something went wrong with your cart. Please try again.', 'mizzey-site'),
@@ -315,8 +315,9 @@ function page(): string
 /**
  * The notices above the lines (072 D4, D7, F2, F3): the lines that need attention, an item no longer sold and the
  * quantities lowered when the carts joined, together in one notice that names them, or the one alone in its own; the
- * carts joined, when nothing else is said; then WooCommerce's other notices (the no-script changes) in the site's
- * notice. The stock findings themselves are said on their lines. All of them cleared once shown.
+ * carts joined, when nothing else is said; then one of WooCommerce's other notices (the no-script changes) in the
+ * site's notice, never a stack: the last error, else the last said, else, however many adds, "Added to your cart" as
+ * C1-Notices draws it, without its link to this page. The stock findings themselves are said on their lines. All of them cleared once shown.
  *
  * @param array<string,array{state:string,plus_off:bool,holds:bool,added:?float,now:float}> $attention
  */
@@ -326,6 +327,7 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
         return '';
     }
     $html    = '';
+    $added   = false;
     $gone    = [];
     $lowered = [];
     $alone   = '';
@@ -351,20 +353,32 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
             $args = ['type' => $type, 'close' => false];
             // A link in the notice (WooCommerce's "Undo?") becomes the notice's own action.
             if (preg_match('/<a\s[^>]*href=(["\'])(.*?)\1[^>]*>(.*?)<\/a>/is', $raw, $link)) {
-                $label = trim(html_entity_decode(wp_strip_all_tags($link[3]), ENT_QUOTES, 'UTF-8'));
+                if ('success' === $kind && preg_match('/\bwc-forward\b/', $link[0])) {
+                    $added = true;
+                    continue;
+                }
+                $url   = html_entity_decode($link[2], ENT_QUOTES, 'UTF-8');
+                $label = $url === wc_get_cart_url() ? '' : trim(html_entity_decode(wp_strip_all_tags($link[3]), ENT_QUOTES, 'UTF-8'));
                 $raw   = str_replace($link[0], '', $raw);
-                $args += '' === $label ? [] : ['action' => ['url' => html_entity_decode($link[2], ENT_QUOTES, 'UTF-8'), 'label' => $label]];
+                $args += '' === $label ? [] : ['action' => ['url' => $url, 'label' => $label]];
             }
-            $text  = trim(html_entity_decode(wp_strip_all_tags($raw), ENT_QUOTES, 'UTF-8'));
-            $html .= '' === $text ? '' : notice($args + ['text' => $text]);
+            $text = trim(html_entity_decode(wp_strip_all_tags($raw), ENT_QUOTES, 'UTF-8'));
+            $html = '' === $text ? $html : notice($args + ['text' => $text]);
+        }
+        if ('error' === $kind && '' !== $html) {
+            $error = $html;
         }
     }
+    $html = $error ?? $html;
     wc_clear_notices();
     // F2 stays until it is said (first() clears it when it draws it), for 24 hours at most.
     $joined = class_exists(CartMerge::class) && CartMerge::together();
 
     $cut   = class_exists(CartAttention::class) ? CartAttention::take('page') : [];
-    $first = first($attention, $cart, $gone, $lowered, $alone, $joined && '' === $html, $cut);
+    $first = first($attention, $cart, $gone, $lowered, $alone, $joined && '' === $html && ! $added, $cut);
+    if ($added && '' === $first . $html) {
+        return notice(['type' => 'cart', 'text' => __('Added to your cart', 'mizzey-site')]);
+    }
 
     return $first . $html;
 }
