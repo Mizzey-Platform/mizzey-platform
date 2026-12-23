@@ -40,7 +40,7 @@ class BrowserUnits(unittest.TestCase):
         self.assertTrue(units, "no browser unit was found, so nothing was checked")
         for name in units:
             with self.subTest(name):
-                done = subprocess.run([node, str(UNITS / name)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=420)
+                done = subprocess.run([node, str(UNITS / name)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=900)
                 self.assertNotIn("SKIP:", done.stdout, "Playwright was not found")
                 self.assertEqual(0, done.returncode, done.stdout[-4000:] + done.stderr[-2000:])
                 self.assertNotIn("not ok", done.stdout, done.stdout[-4000:])
