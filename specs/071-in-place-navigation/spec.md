@@ -228,7 +228,11 @@ Every press MUST feel answered at once, whether the next page is put in place or
 - **FR-029 A tap around a landing**: The second tap of a double tap on a link MUST press nothing on the page it opened,
   also where a script presses for the finger. Before that page shows, a tap on another link still wins (FR-021). A tap
   while the browser still draws a landing, once the old page has faded, MUST reach the link under it once, and never a
-  button: there it only ends the drawing. This is the one exception to FR-018, during the landing only (about 400 ms).
+  button: there it only ends the drawing; a mouse press on a button then is treated the same. This is the one exception to
+  FR-018, during the landing only (about 400 ms).
+  Known limits: with the iPhone press script loaded after this layer, a touch or key within 350 ms of a double tap can
+  press the control under the double tap; and an Enter on a button within a second of a double tap can be lost. Both
+  need a double tap on a link that lands within about 200 ms, so they are recorded rather than fixed.
 
 ## Delivery stage
 
