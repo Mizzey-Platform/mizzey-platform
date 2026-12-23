@@ -57,10 +57,10 @@ const read = ( cache ) => {
 	return mine;
 };
 
-/** One read of the cart for the page; none when WooCommerce's cookie says it is empty. Not the header's count: Back may
-    show a page the browser kept from before the first add, whose header still says so. */
+/** One read of the cart for the page; when WooCommerce's cookie says it is empty no read, and a cart with nothing in it.
+    Not the header's count: Back may show a page the browser kept from before the first add, whose header still says so. */
 function readCart() {
-	return reading = reading || ( /woocommerce_items_in_cart=[1-9]/.test( document.cookie ) ? read() : Promise.resolve( null ) );
+	return reading = reading || ( /woocommerce_items_in_cart=[1-9]/.test( document.cookie ) ? read() : Promise.resolve( {} ) );
 }
 
 /** The quantity of a card's product (all its variations together) in a Store API cart. */
