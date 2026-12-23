@@ -403,6 +403,7 @@ async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const fresh = next;
 	fresh.id ||= old.id;
 	was.replaceWith( document.adoptNode( frame ) );
+	landed = performance.now();
 	arrive?.();
 	router.typed = chosen = false;
 	parts.push( ...marks( doc ) );
@@ -436,19 +437,21 @@ function land( fresh ) {
 }
 
 // The second press of a double tap (or double click) on a link that changes the page in place: it was meant for the link,
-// and a fast page has another control under the finger by then. It presses nothing. The keyboard's click has no count.
-let again = false;
-addEventListener( 'pointerdown', ( { timeStamp, clientX, clientY } ) => {
+// and a fast page has another control under the finger by then. It presses nothing, whoever sends its click: the browser,
+// or a script that presses for the finger, on its lift or a moment after it. On the old page only the same link is the
+// same press: of two links the last wins. A key is a press of its own.
+let landed = 0;
+let again = 0;
+addEventListener( 'pointerdown', ( { timeStamp, clientX, clientY, target } ) => {
 	const { tap } = router;
-	again = !! tap && timeStamp - tap.timeStamp < 300 && Math.hypot( clientX - tap.clientX, clientY - tap.clientY ) < 24;
+	again = tap && timeStamp - tap.timeStamp < 300 && Math.hypot( clientX - tap.clientX, clientY - tap.clientY ) < 24 && ( landed >= tap.timeStamp || tap.target.closest( 'a[href]' )?.contains( target ) ) ? timeStamp : 0;
 }, true );
-addEventListener( 'pointercancel', () => { again = false; }, true );
+[ 'pointercancel', 'keydown' ].forEach( ( type ) => addEventListener( type, () => { again = 0; }, true ) );
 addEventListener( 'click', ( event ) => {
-	if ( again && event.detail ) {
+	if ( again && event.timeStamp - again < 1000 ) {
 		event.preventDefault();
 		event.stopImmediatePropagation();
 	}
-	again = false;
 }, true );
 
 /**
@@ -461,9 +464,11 @@ function tappable( moving ) {
 	const listen = ( type, run ) => addEventListener( type, run, { capture: true, signal: over.signal } );
 	let touched = false;
 	listen( 'pointerdown', ( { pointerType } ) => {
+		// The touch before gave no click (a drag): this one is a new tap, and the browser's own.
+		if ( touched ) { return over.abort(); }
 		// While the old page still shows, the finger is on that one.
 		const fading = document.getAnimations().some( ( { effect, playState } ) => '::view-transition-old(root)' === effect?.pseudoElement && 'running' === playState );
-		if ( pointerType === 'mouse' || touched || again || fading ) { return; }
+		if ( pointerType === 'mouse' || again || fading ) { return; }
 		touched = true;
 		moving.skipTransition();
 		setTimeout( () => over.abort(), 1000 );

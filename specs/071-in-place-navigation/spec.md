@@ -222,8 +222,13 @@ Every press MUST feel answered at once, whether the next page is put in place or
   Any other refusal keeps its own status.
 - **FR-028 A corrected field**: A field put right MUST drop its error at once, without a save. A form being filled MUST keep
   its typing through a link to a part of its own page (the skip link), Back and Forward.
-- **FR-029 A tap around a landing**: The second tap of a double tap on a link MUST press nothing on the page it opened. A tap
-  while the browser still draws a landing, once the old page has faded, MUST reach the link under it once, and never a button.
+
+### Added on 23 December 2026 from review
+
+- **FR-029 A tap around a landing**: The second tap of a double tap on a link MUST press nothing on the page it opened,
+  also where a script presses for the finger. Before that page shows, a tap on another link still wins (FR-021). A tap
+  while the browser still draws a landing, once the old page has faded, MUST reach the link under it once, and never a
+  button: there it only ends the drawing. This is the one exception to FR-018, during the landing only (about 400 ms).
 
 ## Delivery stage
 

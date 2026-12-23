@@ -191,8 +191,9 @@ content under it does not move when the page lands. The exception is a page with
 While Chromium's view transition draws a landing it covers the page. Once the old page has faded, a finger or
 a pen ends the drawing, and its tap goes once to the link under it (`tappable`, swap.js), never to a button. A tap
 before that is not passed on, and the link shows no press before the tap lands. In every browser the second press of a
-double tap on a link (within 300 ms and 24 px) presses nothing, whatever the new page has there. For
-the rest the mouse and the keyboard are unchanged; WebKit has no transition.
+double tap on a link (within 300 ms and 24 px) presses nothing once the new page is in, whatever it has there and
+whichever script sends the click (for one second, or until the next press or key). Before that only the same link is
+swallowed: a tap on another one wins. For the rest the mouse and the keyboard are unchanged; WebKit has no transition.
 
 WebKit's arrival starts with the frame that first shows the page, and only fades where a skeleton stood: the content
 is already in its place, and nothing moves after a landing.

@@ -488,54 +488,106 @@ async function taps( { pw, launch }, sites ) {
 	await tab.touchscreen.tap( 195, 340 );
 	await tab.waitForTimeout( 100 );
 	assert.equal( await tab.evaluate( () => window.acted ), 1, 'after it, the button is pressed as always' );
+	// A touch that gives no click (held, or drawn over a part that does not scroll): the next tap is a new one, and presses the button it is on.
+	const finger = await context.newCDPSession( tab );
+	const touch = ( type, x = 195, y = 340 ) => finger.send( 'Input.dispatchTouchEvent', { type, touchPoints: 'touchEnd' === type ? [] : [ { x, y } ] } );
+	await start();
+	await tab.evaluate( () => { document.documentElement.style.touchAction = 'none'; window.acted = 0; window.downs = []; addEventListener( 'pointerdown', ( event ) => window.downs.push( event.timeStamp ), true ); } );
+	await buttoned();
+	await visible();
+	await touch( 'touchStart' );
+	await touch( 'touchMove', 195, 400 );
+	// Still before it lifts: after a throw the browser gives the next tap no click.
+	await tab.waitForTimeout( 200 );
+	await touch( 'touchMove', 195, 401 );
+	await touch( 'touchEnd' );
+	await tab.waitForTimeout( 300 );
+	await touch( 'touchStart' );
+	await touch( 'touchEnd' );
+	await tab.waitForTimeout( 100 );
+	const [ before, after ] = await tab.evaluate( () => window.downs );
+	assert.ok( after - before < 1000, `the tap comes soon after the first touch (${ after - before } ms)` );
+	assert.equal( await tab.evaluate( () => window.acted ), 1, 'a tap after a touch without a click during the landing presses the button' );
 	assert.deepEqual( errors, [], 'no script error' );
 	await browser.close();
 	console.log( 'ok - chromium: a tap while the landing is drawn reaches the link under it, once, and no button' );
 
-	// Two taps at one point, the first on a link: the second is the same press, whatever stands there by then.
+	// Two taps at one point, the first on a link: the second is the same press, whatever stands there by then. The
+	// store's own buttons act on the finger's lift (early-taps.js) and, on an iPhone, through a switch (haptics.js).
+	const FIX = 'style="position:fixed;margin:0;inset:300px 0 auto 0;height:80px;z-index:99;background:#fff"';
+	const WISHLIST = site.pages.wishlist.path, ADDRESSES = site.pages[ 'edit-address' ].path;
+	const UNDER = {
+		button: `<button ${ FIX } onclick="acted++">Remove</button>`,
+		a: `<a ${ FIX } href="${ WISHLIST }">Wishlist</a>`,
+		early: `<button type="button" data-wp-on--click="x" ${ FIX } onclick="acted++">Buy now</button>`,
+		iphone: `<button type="button" data-wp-on--click="x" class="mizzey-buy__wish" ${ FIX } onclick="acted++">Save</button>`,
+	};
+	// As inc/performance.php prints it: first in the head, its comment and whitespace taken out.
+	const early = read( 'js/early-taps.js' ).replace( /^\s*\/\*\*[\s\S]*?\*\//, '' ).replace( /\s+/g, ' ' ).replace( /\s*([(){};,=:!&|<>?+\-])\s*/g, '$1' ).trim();
+	const HEAD = `<script>${ early }</script><script>window.acted=0;document.documentElement.dataset.mizzeyReady='';let first=0;addEventListener('click',(event)=>{first||=event.timeStamp;},true);addEventListener('pointerdown',(event)=>{window.gap=first&&event.timeStamp-first;},true);</script>`;
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
 		const other = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
 		let slow = 0;
-		const cases = [ 'button', 'a' ].flatMap( ( kind ) => [ 80, 150, 250, 900 ].map( ( ms ) => [ kind, ms ] ) );
+		const cases = [
+			...[ 'button', 'a', 'early' ].flatMap( ( what ) => [ 80, 150, 250, 900 ].map( ( gap ) => ( { what, gap } ) ) ),
+			...[ 80, 150, 250, 900 ].map( ( gap ) => ( { what: 'early', gap, reducedMotion: 'reduce' } ) ),
+			...[ [ 'swap', 'haptics' ], [ 'haptics', 'swap' ] ].flatMap( ( order ) => [ 200, 270, 900 ].map( ( gap ) => ( { what: 'iphone', gap, order } ) ) ),
+			...[ 'no-preference', 'reduce' ].flatMap( ( reducedMotion ) => [ { what: 'below', gap: 90, reducedMotion }, { what: 'key', gap: 0, reducedMotion } ] ),
+		];
 		while ( cases.length ) {
-			const [ what, gap ] = cases[ 0 ];
-			const own = await other.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
-			const FIX = 'style="position:fixed;inset:300px 0 auto 0;height:80px;z-index:99;background:#fff"';
-			await serve( own, ( pathname, route ) => {
+			const { what, gap, order = [], reducedMotion = 'no-preference' } = cases[ 0 ];
+			const own = await other.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion } );
+			await serve( own, async ( pathname, route ) => {
 				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
-				const under = 'orders' === name ? `<a ${ FIX } href="${ site.pages[ 'edit-address' ].path }">Go</a>` : `<${ what } ${ FIX } ${ 'a' === what ? `href="${ site.pages.wishlist.path }"` : '' } onclick="window.acted=(window.acted||0)+1">Remove</${ what }>`;
-				return name ? html_( route, document_( site, 'en', name ).replace( /<main[^>]*>/, ( open ) => open + under ) ) : route.fulfill( { status: 404, body: '' } );
+				if ( ! name ) return route.fulfill( { status: 404, body: '' } );
+				// The old page still shows when the finger comes down on its other link.
+				if ( 'below' === what && 'edit-address' === name ) await new Promise( ( done ) => setTimeout( done, 700 ) );
+				const under = 'orders' !== name ? UNDER[ what ] || UNDER.early : 'below' === what
+					? `<a ${ FIX.replace( '80px', '50px' ) } href="${ ADDRESSES }">Addresses</a><a ${ FIX.replace( '300px', '350px' ) } href="${ WISHLIST }">Wishlist</a>`
+					: `<a ${ FIX } href="${ ADDRESSES }">Go</a>`;
+				return html_( route, document_( site, 'en', name ).replace( /<head[^>]*>/, ( open ) => open + HEAD ).replace( /<main[^>]*>/, ( open ) => open + under ) );
 			} );
 			const page = await own.newPage();
 			await page.goto( ORIGIN + site.pages.orders.path );
 			await page.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
 			await page.waitForTimeout( 600 );
-			await page.evaluate( () => { let first = 0; addEventListener( 'click', ( event ) => { first ||= event.timeStamp; }, true ); addEventListener( 'pointerdown', ( event ) => { window.gap = first && event.timeStamp - first; }, true ); } );
+			// Both come after the page, in either order: each hears the finger first in one of them.
+			await page.evaluate( async ( names ) => { window.mizzeyHaptics = { vibrate: null, hasSwitch: true }; for ( const name of names ) await import( `/assets/js/${ 'swap' === name ? 'navigation/' : '' }${ name }.js` ); }, order );
 			// Through the browser's own protocol in Chromium: Playwright's tap adds its own waits.
 			const cdp = 'chromium' === engine && await own.newCDPSession( page );
-			const tap = async () => { if ( ! cdp ) return page.touchscreen.tap( 195, 340 ); await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ { x: 195, y: 340 } ] } ); await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } ); };
+			const tap = async ( y = 340 ) => { if ( ! cdp ) return page.touchscreen.tap( 195, y ); await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [ { x: 195, y } ] } ); await cdp.send( 'Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] } ); };
 			const landed = () => page.waitForFunction( () => 'orders' !== document.title && 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 10000 } );
-			await tap();
-			await page.waitForTimeout( gap );
-			// The later tap is one on the page that landed, however long this machine takes.
-			900 === gap && await landed();
-			await tap();
+			if ( 'key' === what ) {
+				// A finger down on the new page that gives no click, then Enter on its button.
+				const down = page.evaluate( () => new Promise( ( done ) => { const look = () => { const at = document.querySelector( 'button[data-wp-on--click="x"]' ); if ( ! at ) return requestAnimationFrame( look ); at.dispatchEvent( new PointerEvent( 'pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true, clientX: 195, clientY: 340 } ) ); setTimeout( () => { at.focus(); done(); }, 50 ); }; look(); } ) );
+				await tap();
+				await down;
+				await page.keyboard.press( 'Enter' );
+			} else {
+				await tap();
+				await page.waitForTimeout( gap );
+				// The later tap is one on the page that landed, however long this machine takes.
+				900 === gap && await landed();
+				await tap( 'below' === what ? 360 : 340 );
+			}
 			await landed();
-			await page.waitForTimeout( 600 );
+			// Longer than the wait after which haptics.js presses for the finger itself.
+			await page.waitForTimeout( 800 );
 			// A busy machine sent the second tap too late to be a double tap: that pair again, a few times.
-			const real = await page.evaluate( () => window.gap );
+			const [ real, carried ] = await page.evaluate( () => [ window.gap, !! document.querySelector( '.mizzey-buy__wish > .mizzey-touch-switch' ) ] );
+			assert.equal( carried, order.length > 0, 'the iPhone button carries its switch' );
 			if ( gap < 300 && real >= 300 ) {
 				assert.ok( ++slow < 10, `${ engine }: the test's double taps come in time (${ real } ms)` );
 				await own.close();
 				continue;
 			}
 			cases.shift();
-			const wanted = 900 === gap ? [ 'a' === what ? 'wishlist' : 'edit-address', 1 ] : [ 'edit-address', 0 ];
-			assert.deepEqual( await page.evaluate( () => [ document.title, window.acted || 0 ] ), wanted, `${ engine }: two taps ${ gap } ms apart, ${ what } under the second` );
+			const wanted = { below: [ 'wishlist', 0 ], key: [ 'edit-address', 1 ] }[ what ] || ( 900 === gap ? [ 'a' === what ? 'wishlist' : 'edit-address', 'a' === what ? 0 : 1 ] : [ 'edit-address', 0 ] );
+			assert.deepEqual( await page.evaluate( () => [ document.title, window.acted ] ), wanted, `${ engine }, motion ${ reducedMotion }: ${ [ what, ...order ].join( ' ' ) } under the second tap, ${ gap } ms (${ Math.round( real ) }) after the first` );
 			await own.close();
 		}
 		await other.close();
-		console.log( `ok - ${ engine }: a double tap presses nothing on the page it opened, and a later tap does` );
+		console.log( `ok - ${ engine }: a double tap presses nothing on the page it opened, a later tap, a key and another link do` );
 	}
 }
 
