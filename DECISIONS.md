@@ -2791,3 +2791,25 @@ the recommended option. `client_confirmed: false`.** It adds no register row and
 
 **Known limits, recorded and not fixed.** In Safari a full page load shows the browser's own bar, not the store's line. The
 development tools name one advisory, in PHPUnit's own tree (random_compat); it is a test dependency and is not shipped.
+
+## 2026-12-23 - D-52: the emails' design, the order the shopper reviewed, and dropped items
+
+**Status: decided in the build on 23 December 2026, under the owner's word to take the recommended option; the lines marked
+"owner" are the owner's own. `client_confirmed: false`.** They add no register row and change no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| Which emails wear the store's design (spec 077, owner) | Every email a customer gets, and the notices staff act on. About 19 rare WordPress system notices keep their plain look |
+| The emails' header (spec 077, owner) | One calm band with the logo. No curve or arc |
+| How an email is judged (spec 077) | As Gmail shows it on a phone, not only in a browser |
+| The verification code (spec 077) | The subject and the first words say it is a code, so a mail program can offer to copy it. An email cannot hold a copy button of its own |
+| WordPress's "Password Changed" notice to staff | Switched off: a customer changing a password is not staff work |
+| Placing an order whose total moved (spec 074 FR-004) | Place order takes only the order the shopper reviewed. When a price, an item, a discount or the delivery cost changed since, nothing is placed, the page says "Your order changed." and shows it, and the next press places that |
+| The delivery address in that check | Left out: WooCommerce rewrites address text, and a shopper who changed nothing would be refused |
+| An item the store dropped from a cart (spec 072) | Said once, on the cart or the checkout, in the language being read. A name is given only while the store still shows the product |
+| Long product names in a message | Two lines, from 60 characters. In Arabic the verb before the name stays on its first line |
+| How much of a password is scored (spec 068 FR-013) | The first 32 characters, 40 before: the slowest password takes half the time, and 1,500 sample passwords were judged the same |
+
+**Known limits, recorded and not fixed.** In Gmail on a phone some total labels take two or three lines, and Outlook on a computer
+shows the phone's paddings. When the answer that names a dropped item is lost on the way, the next press still says the order
+changed, but not which item.

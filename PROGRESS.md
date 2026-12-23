@@ -2,7 +2,19 @@
 
 Live status. First action each session: read this, then continue from **Next**.
 
-## Now (22 December 2026)
+## Now (23 December 2026)
+
+- **Every piece of Stage 3 is built and merged.** Merged since 22 December: every press answers at once (071, #710) and My
+  Account's sections in place (#722); every email in the store's design (077, #725); Place order takes only the order the
+  shopper reviewed (074, #727); cart notices and dropped items (072, #723); the cart's code box (#718); the checkout's
+  footer (#705), the buying screens and their refusals (#716); the magnifier and shared links (#708); turned pictures
+  (#704); signing out (#703); the password rule's cost (068, #726); search and cart repairs (#706, #709, #711 to #714,
+  #721); scenario repairs (#707, #715, #717, #720, #724). Save for later in My Account (076, #719) is change request
+  MS-CHG-2026-028, not Stage 3 work. D-49 to D-52 record the rulings.
+- **Left for Stage 3:** the full regression on the joined main, then the staging release.
+- **Staging:** v0.1.52 (19 December). The rest of the Stage 3 work is not on staging yet.
+
+## Now (22 December 2026): history
 
 - **Stage 3 is mostly merged.** Sign-in and account (068, 069), the cart (072, parts 1 to 4), checkout (074), the
   PayTabs card method (073, slices 1 to 3), Quick Look (075), in-place navigation (071, slices 1 to 3, now also for
@@ -67,17 +79,19 @@ Live status. First action each session: read this, then continue from **Next**.
   the home page (#566). Staging runs v0.1.31 with staging-only sample content (home page, menus, strip, logo); the
   logo files sit on the server, not in this repository.
 
-## Next (22 December 2026)
+## Next (23 December 2026)
 
-1. Finish Stage 3: every press answers at once (071 FR-018 to FR-024), then the My Account sections in place; the full
-   scenario run on the joined main and its outdated scenarios. Alongside it, the change request's motion and its link in
-   My Account (076).
+1. The full regression on the joined main, on both local test sites, with a pass with the debug switches off and the page
+   cache scenario.
 2. The Stage 3 staging release, with the order limits' baseline and a check that the staff sign-in address is on.
-3. Stage 4: the payment sandbox on staging, the courier proof, an SEO check on staging (spec 038 is built; the Google
+3. Three owner requests of 23 December: product links in the order summary, a Saved for later page inside My Account
+   (change request MS-CHG-2026-028), and a visible motion between My Account's Overview and its sections.
+4. Stage 4: the payment sandbox on staging, the courier proof, an SEO check on staging (spec 038 is built; the Google
    and Bing codes are entered at go-live), and analytics last.
-4. The full regression across the four stages.
-5. At go-live: set the store's stock source to its own stock (a new site starts on the ERP source, which nothing reads yet),
-   the trusted proxy ranges, the request limits' baseline, and the search engine codes.
+5. The full regression across the four stages.
+6. At go-live: set the store's stock source to its own stock (a new site starts on the ERP source, which nothing reads yet),
+   the trusted proxy ranges, the request limits' baseline, and the search engine codes. The mail provider adds no
+   unsubscribe header to code and order emails.
 
 ## Next (3 December 2026): history
 
