@@ -9770,3 +9770,11 @@ msgstr ""
 #: mizzey-site/src/Security/SecuritySummary.php
 msgid "Turnstile check failed"
 msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Nothing saved for later"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Set an item aside from your cart with “Save for later”, and it will wait for you here."
+msgstr ""

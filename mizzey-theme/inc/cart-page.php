@@ -44,6 +44,7 @@ use MizzeySite\Cart\SavedForLater;
 use MizzeySite\Marketing\Events;
 use MizzeySite\Promotions\AutomaticPromotions;
 use MizzeySite\Promotions\Combination;
+use MizzeySite\Wishlist\WishlistPage;
 use MizzeySite\Wishlist\WishlistRoutes;
 use function MizzeySite\Theme\Components\loader;
 use function MizzeySite\Theme\Components\notice;
@@ -79,6 +80,31 @@ function register(): void
         'supports'        => ['html' => false, 'inserter' => false, 'multiple' => false, 'reusable' => false, 'className' => false, 'customClassName' => false],
         'render_callback' => __NAMESPACE__ . '\\render',
     ]);
+}
+
+/** The account page's own script and what it asks for; registered on every page a signed-in shopper can reach it from in place. */
+function account_modules(): void
+{
+    $refusal = 'assets/js/saved-refusal.js';
+    wp_register_script_module('mizzey-theme/saved-refusal', get_theme_file_uri($refusal), [], (string) filemtime(get_theme_file_path($refusal)));
+    $script = get_theme_file_path('assets/js/account-saved.js');
+    wp_register_script_module('mizzey-theme/account-saved', get_theme_file_uri('assets/js/account-saved.js'), [
+        ['id' => 'mizzey-theme/move-moment', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
+    ], is_file($script) ? (string) filemtime($script) : false);
+}
+
+/** My Account > Saved for later: the cart page's stylesheets, the Wishlist's for its moved place and empty card, and its own. */
+function account_assets(): void
+{
+    foreach (\WP_Block_Type_Registry::get_instance()->get_registered('mizzey/product-card')->style_handles ?? [] as $handle) {
+        wp_enqueue_style($handle);
+    }
+    foreach (['page' => ['mizzey-header'], 'cart-page' => ['mizzey-header'], 'cart-only' => ['mizzey-cart-page'], 'account-saved' => ['mizzey-cart-only', 'mizzey-page']] as $name => $after) {
+        $file = get_theme_file_path('assets/css/' . $name . '.css');
+        wp_enqueue_style('mizzey-' . $name, get_theme_file_uri('assets/css/' . $name . '.css'), $after, is_file($file) ? (string) filemtime($file) : null);
+    }
+    account_modules();
+    wp_enqueue_script_module('mizzey-theme/account-saved');
 }
 
 function assets(): void
@@ -206,9 +232,15 @@ function saved_stepper(): string
         . $step('mizzey-cart__more', __('Increase quantity', 'mizzey-site'), 'plus'));
 }
 
-/** Opt in on cart-page requests only. Prices, offer rows and delivery have one server-side calculation. */
+/**
+ * Opt in on cart-page requests only. Prices, offer rows and delivery have one server-side calculation. The account's
+ * Saved for later page asks with its own word and gets its own list back, never the cart (076 FR-013).
+ */
 function fragment($response, $handler, \WP_REST_Request $request)
 {
+    if ('account' === $request->get_header('X-Mizzey-Cart')) {
+        return account_fragment($response, $request);
+    }
     if ('1' !== $request->get_header('X-Mizzey-Cart') || ! $response instanceof \WP_REST_Response
         || ! preg_match('~^/(?:wc/store/v1/cart(?:/(?:update-item|remove-item|add-item|apply-coupon|remove-coupon))?|mizzey/v1/(?:cart/(?:undo|remove-all)|wishlist/from-cart|saved/(?:save|\d+/(?:cart|remove|undo|wishlist))))/?$~', $request->get_route())
         || $response->get_status() >= 400 || ! WC()->cart) {
@@ -239,7 +271,15 @@ function fragment($response, $handler, \WP_REST_Request $request)
     // request, so what this paint says once (a dropped code, a changed price) is written under the lock too.
     $html = ($saved && class_exists(SavedForLater::class) ? SavedForLater::inSession($paint) : null) ?? $paint();
     $cart = WC()->cart;
-    $response->set_data($response->get_data() + ['mizzey_page' => [
+    $response->set_data($response->get_data() + ['mizzey_page' => page_state($html)]);
+    return $response;
+}
+
+/** What a repaint carries beside its markup: the cart's numbers and fresh nonces. */
+function page_state(string $html): array
+{
+    $cart = WC()->cart;
+    return [
         'html' => $html,
         'count' => $cart->get_cart_contents_count(),
         'items' => array_values(array_map(static fn (array $line): array => [
@@ -249,7 +289,19 @@ function fragment($response, $handler, \WP_REST_Request $request)
         'wishlistNonce' => wishlist_nonce(),
         // The mini cart's "Saved for later (N)": the count only, which asks nothing about stock.
         'saved' => class_exists(SavedForLater::class) ? SavedForLater::count() : 0,
-    ]]);
+    ];
+}
+
+/** The saved list again after an action on the account's page, or after the mini cart changed it: the signed-in customer's own only. */
+function account_fragment($response, \WP_REST_Request $request)
+{
+    if (! $response instanceof \WP_REST_Response || $response->get_status() >= 400 || ! is_user_logged_in() || ! class_exists(SavedForLater::class) || ! WC()->cart
+        || ! preg_match('~^/mizzey/v1/saved(?:/\d+/(?:cart|remove|undo|wishlist))?/?$~', $request->get_route())) {
+        return $response;
+    }
+    $paint = static fn (): string => account_box(false);
+    $html  = SavedForLater::inSession($paint) ?? $paint();
+    $response->set_data($response->get_data() + ['mizzey_page' => page_state($html)]);
     return $response;
 }
 
@@ -1113,29 +1165,117 @@ function saved_note(?string $set = null): string
     return $note = $set ?? $note;
 }
 
-function saved_section(bool $viewed = false): string
+/**
+ * The shopper's saves as their cards need them, for the cart page or, with the place, the account's own page.
+ *
+ * @return list<array<string,mixed>>
+ */
+function saved_items(bool $viewed, string $place = ''): array
 {
-    if (! class_exists(SavedForLater::class)) {
-        return '';
-    }
-    $items = SavedForLater::items();
-    if ([] === $items) {
-        return '';
-    }
-    // A view of the cart page shows the list once; an in-place repaint is not another view.
-    if ($viewed && class_exists(Events::class)) {
-        Events::queue(['event' => 'saved_list_viewed', 'count' => count($items)]);
+    $items = class_exists(SavedForLater::class) ? SavedForLater::items() : [];
+    // A view of the page shows the list once; an in-place repaint is not another view.
+    if ([] !== $items && $viewed && class_exists(Events::class)) {
+        Events::queue(['event' => 'saved_list_viewed', 'count' => count($items)] + ('' !== $place ? ['place' => $place] : []));
     }
     // Back from a move refused for its quantity without script (SavedRoutes::back()): that card offers a number field.
     $fewer = absint(wp_unslash($_GET['mizzey_fewer'] ?? 0)); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only shows a field
     foreach ($items as &$item) {
         $item['fewer'] = (int) $item['id'] === $fewer;
+        $item['place'] = $place;
     }
     unset($item);
-    $count = count($items);
-    // Never inside the box itself, which is folded on a phone. A repaint leaves it for the next view (its answer carries its own).
+    return $items;
+}
+
+/** The note said once on a view, over the box for a page without script. A repaint leaves it for the next view. */
+function saved_said(bool $viewed): string
+{
     $said = $viewed ? saved_note((string) (SavedForLater::mergeNote()['note'] ?? '')) : '';
-    $note = '' === $said ? '' : element('noscript', [], notice(['text' => $said, 'close' => false]));
+    return '' === $said ? '' : element('noscript', [], notice(['text' => $said, 'close' => false]));
+}
+
+function saved_title(int $count): string
+{
+    return esc_html__('Saved for later', 'mizzey-site') . ' ' . element('span', ['class' => 'mizzey-saved__count'], element('bdi', [], '(' . esc_html(number_format_i18n($count)) . ')'));
+}
+
+function saved_picture(): string
+{
+    return element('img', ['class' => 'mizzey-saved__picture', 'src' => esc_url(get_theme_file_uri('assets/images/coming-soon-112.webp')), 'alt' => '', 'width' => '112', 'height' => '112', 'loading' => 'lazy', 'decoding' => 'async']);
+}
+
+/** The cart page's saved list: a box that folds, under the cart. */
+function saved_section(bool $viewed = false): string
+{
+    $items = saved_items($viewed);
+    if ([] === $items) {
+        return '';
+    }
+    return element('details', ['class' => 'mizzey-saved', 'id' => 'saved', 'open' => true, 'data-saved-count' => (string) count($items)],
+        element('summary', ['class' => 'mizzey-saved__summary'],
+            saved_picture()
+            . element('h2', ['class' => 'mizzey-saved__title'], saved_title(count($items)))
+            . element('span', ['class' => 'mizzey-saved__aside'], esc_html__('Not part of your order', 'mizzey-site'))
+            . icon('down', ['size' => 20, 'class' => 'mizzey-saved__chevron']))
+        // Never inside the box itself, which is folded on a phone.
+        . saved_said($viewed)
+        . saved_box($items));
+}
+
+/**
+ * My Account > Saved for later (C1-Account-Saved): the cart page's cards and box, always open, under a lid that is the
+ * page's title. It shows the signed-in customer's own saves and reads no id or account from the request; it is sent to
+ * be kept nowhere, and the navigation layer never asks for it before a press.
+ */
+function account_saved(): string
+{
+    if (! class_exists(SavedForLater::class) || ! is_user_logged_in()) {
+        return '';
+    }
+    nocache_headers();
+    // The page first: a view of it takes the saved list's note.
+    $page = account_box(true);
+    $config = [
+        'site' => rest_url('mizzey/v1/'),
+        'cartNonce' => wp_create_nonce('woocommerce-cart'),
+        'restNonce' => wp_create_nonce('wp_rest'),
+        'failed' => __('Something went wrong with your cart. Please try again.', 'mizzey-site'),
+        'note' => saved_note(),
+    ];
+    return element('div', ['class' => 'mizzey-cart mizzey-account-saved', 'data-mizzey-saved-page' => true],
+        element('div', ['class' => 'mizzey-account-saved__page'], $page)
+        . element('div', ['class' => 'mizzey-cart__toasts-spot'], '')
+        . messages($config)
+        . element('template', ['data-mizzey-saved-moved' => true], WishlistPage::movedPlace()));
+}
+
+/** The account page's list, or its one card when nothing is saved. */
+function account_box(bool $viewed): string
+{
+    $items = saved_items($viewed, 'account');
+    if ([] === $items) {
+        return account_empty();
+    }
+    return element('section', ['class' => implode(' ', ['mizzey-saved', 'mizzey-saved--page']), 'id' => 'saved', 'aria-labelledby' => 'mizzey-saved-title', 'data-saved-count' => (string) count($items)],
+        element('div', ['class' => 'mizzey-saved__summary'],
+            saved_picture() . element('h1', ['class' => 'mizzey-saved__title', 'id' => 'mizzey-saved-title', 'tabindex' => '-1'], saved_title(count($items))))
+        . saved_said($viewed)
+        . saved_box($items));
+}
+
+function account_empty(): string
+{
+    return WishlistPage::nothing(
+        str_replace('mizzey-saved__picture', 'mizzey-account-saved__picture', saved_picture()),
+        __('Nothing saved for later', 'mizzey-site'),
+        __('Set an item aside from your cart with “Save for later”, and it will wait for you here.', 'mizzey-site')
+    );
+}
+
+/** The box, its cards, Show all and the line on how long they are kept: the same on both pages. */
+function saved_box(array $items): string
+{
+    $count = count($items);
     $folded = $count >= SAVED_FOLD;
     $more   = $folded ? element('button', [
         'class' => 'mizzey-saved__more', 'type' => 'button', 'aria-expanded' => 'false', 'aria-controls' => 'mizzey-saved-list',
@@ -1147,22 +1287,14 @@ function saved_section(bool $viewed = false): string
     // The wave hangs once from the top edge of the inside, Cream on Indigo (the board's own path).
     $wave = '<svg class="mizzey-saved__wave" viewBox="0 0 172 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 12C28 0 52 22 86 12S144 2 172 12V24H0Z"/></svg>';
 
-    return element('details', ['class' => 'mizzey-saved', 'id' => 'saved', 'open' => true, 'data-saved-count' => (string) $count],
-        element('summary', ['class' => 'mizzey-saved__summary'],
-            element('img', ['class' => 'mizzey-saved__picture', 'src' => esc_url(get_theme_file_uri('assets/images/coming-soon-112.webp')), 'alt' => '', 'width' => '112', 'height' => '112', 'loading' => 'lazy', 'decoding' => 'async'])
-            . element('h2', ['class' => 'mizzey-saved__title'],
-                esc_html__('Saved for later', 'mizzey-site') . ' ' . element('span', ['class' => 'mizzey-saved__count'], element('bdi', [], '(' . esc_html(number_format_i18n($count)) . ')')))
-            . element('span', ['class' => 'mizzey-saved__aside'], esc_html__('Not part of your order', 'mizzey-site'))
-            . icon('down', ['size' => 20, 'class' => 'mizzey-saved__chevron']))
-        . $note
-        . element('div', ['class' => 'mizzey-saved__box'],
-            element('div', ['class' => 'mizzey-saved__inside'],
-                $wave . saved_logo()
-                . element('ul', ['class' => implode(' ', ['mizzey-saved__list', $folded ? 'mizzey-saved__list--folded' : '']), 'id' => 'mizzey-saved-list', 'role' => 'list'],
-                    implode('', array_map(__NAMESPACE__ . '\\saved_row', $items)))))
+    return element('div', ['class' => 'mizzey-saved__box'],
+        element('div', ['class' => 'mizzey-saved__inside'],
+            $wave . saved_logo()
+            . element('ul', ['class' => implode(' ', ['mizzey-saved__list', $folded ? 'mizzey-saved__list--folded' : '']), 'id' => 'mizzey-saved-list', 'role' => 'list'],
+                implode('', array_map(__NAMESPACE__ . '\\saved_row', $items)))))
         // Show all sits under the box, its start in line with the inside's edge (C1-Save-For-Later).
         . $more
-        . element('p', ['class' => 'mizzey-saved__kept'], esc_html($kept)));
+        . element('p', ['class' => 'mizzey-saved__kept'], esc_html($kept));
 }
 
 /**
@@ -1278,7 +1410,7 @@ function saved_row(array $item): string
             ('' !== $url ? element('a', ['class' => 'mizzey-saved__name', 'id' => $nameId, 'href' => esc_url($url), 'title' => $name], esc_html($name)) : element('span', ['class' => 'mizzey-saved__name', 'id' => $nameId, 'title' => $name], esc_html($name)))
             . ('' !== $options ? element('p', ['class' => 'mizzey-saved__options'], $options) : '')
             . $notes)
-        . saved_form(['mizzey_saved_id' => (string) $id], '', $cart . element('div', ['class' => 'mizzey-cart__links'], $links)));
+        . saved_form(['mizzey_saved_id' => (string) $id] + ('' !== ($item['place'] ?? '') ? ['mizzey_saved_place' => (string) $item['place']] : []), '', $cart . element('div', ['class' => 'mizzey-cart__links'], $links)));
 }
 
 /** A saved action's form, for the no-script post: the cart nonce, a request id for a safe retry, and the fields. */

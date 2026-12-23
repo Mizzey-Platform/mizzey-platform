@@ -138,11 +138,14 @@ final class SavedRoutes
             $data = SavedForLater::inSession($read) ?? ['items' => SavedForLater::items(true), 'note' => ''];
         }
 
-        $response = new \WP_REST_Response($data + [
-            'nonce' => wp_create_nonce('woocommerce-cart'),
-        ]);
-        // A shopper's own list, with a nonce: never kept by a browser or a shared cache.
-        $response->header('Cache-Control', 'no-store');
+        return self::answer($data + ['nonce' => wp_create_nonce('woocommerce-cart')]);
+    }
+
+    /** A shopper's own list or a change to it: never kept by a browser or a shared cache (FR-015). */
+    private static function answer(array $data, int $status = 200): \WP_REST_Response
+    {
+        $response = new \WP_REST_Response($data, $status);
+        $response->header('Cache-Control', 'no-store, private');
 
         return $response;
     }
@@ -152,7 +155,7 @@ final class SavedRoutes
         $args = array_filter($args, static fn ($value) => null !== $value);
         $answer = SavedForLater::change($action, $args);
 
-        return new \WP_REST_Response($answer, (int) $answer['status']);
+        return self::answer($answer, (int) $answer['status']);
     }
 
     /** The same actions without scripts: the cart nonce, this site's origin, then post, redirect, get. */
@@ -168,17 +171,18 @@ final class SavedRoutes
         // The notice goes to the session under the cart's lock too, since nothing writes it at the end of this request.
         // WooCommerce prints a notice as HTML and the answer is plain text, so it is escaped here.
         SavedForLater::inSession(static fn () => wc_add_notice(esc_html((string) $answer['message']), 200 === $answer['status'] ? 'success' : 'error'));
-        wp_safe_redirect(self::back(sanitize_key(wp_unslash((string) $_POST['mizzey_saved'])), $answer, absint($_POST['mizzey_saved_id'] ?? 0)));
+        wp_safe_redirect(self::back(sanitize_key(wp_unslash((string) $_POST['mizzey_saved'])), $answer, absint($_POST['mizzey_saved_id'] ?? 0), sanitize_key(wp_unslash((string) ($_POST['mizzey_saved_place'] ?? '')))));
         exit;
     }
 
     /**
-     * Where a form action goes back to: the cart page, naming the card when its move was refused for its quantity, so
-     * the card prints a number field to choose a lower one (AC-9 without script).
+     * Where a form action goes back to: the cart page, or the account's own page for a form printed there (FR-013),
+     * naming the card when its move was refused for its quantity, so the card prints a number field to choose a lower
+     * one (AC-9 without script). The place is one known word, never an address, and only a signed-in customer's.
      */
-    public static function back(string $action, array $answer, int $id): string
+    public static function back(string $action, array $answer, int $id, string $place = ''): string
     {
-        $cart = wc_get_cart_url();
+        $cart = 'account' === $place && is_user_logged_in() ? wc_get_account_endpoint_url('saved') : wc_get_cart_url();
 
         return 'cart' === $action && 'quantity' === ($answer['code'] ?? '') && $id > 0 ? add_query_arg('mizzey_fewer', $id, $cart) . '#mizzey-saved-' . $id : $cart;
     }

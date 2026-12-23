@@ -50,6 +50,7 @@ function current_section(): string
         'edit-address' => 'edit-address',
         'edit-account' => 'edit-account',
         'wishlist' => 'wishlist',
+        'saved' => 'saved',
         default => 'dashboard',
     };
 }
@@ -59,7 +60,7 @@ function sections(): array
 {
     return ['dashboard' => __('Overview', 'mizzey-site'), 'orders' => __('Orders', 'mizzey-site'),
         'edit-address' => __('Addresses', 'mizzey-site'), 'wishlist' => _x('Wishlist', 'account section', 'mizzey-site'),
-        'edit-account' => __('Profile', 'mizzey-site')];
+        'saved' => __('Saved for later', 'mizzey-site'), 'edit-account' => __('Profile', 'mizzey-site')];
 }
 
 /** The title of a section's own page: its name, but for Profile (C1-Profile-Reorganised). */
@@ -69,9 +70,9 @@ function page_title(string $section): string
 }
 
 /**
- * How many items the customer has saved for later, for the way back to them beside Wishlist (specs/076, the owner's
- * question of 22 December: where do I find them). They live on the cart page; with none there is no link. One query a
- * customer a request, on their every page; a guest's are never counted here.
+ * How many items the customer has saved for later, for the way to their page beside Wishlist (specs/076, FR-011). The way
+ * always stands; the number stands only while there is one. One query a customer a request, on their every page; a
+ * guest's are never counted here.
  */
 function saved_items(): int
 {
@@ -85,16 +86,16 @@ function saved_items(): int
 }
 
 /**
- * What keeps the way back true as items are saved and moved: its item follows the mini cart's own count
+ * What keeps the number true as items are saved and moved: its item follows the mini cart's own count
  * (state.savedCount), which header-lazy.js keeps in step with every change of the cart, on the cart page too.
  *
- * @return array<string,string|bool>
+ * @return array<string,string>
  */
 function saved_live(): array
 {
     wp_interactivity_state('mizzey/mini-cart', ['savedCount' => saved_items() ?: '']);
 
-    return ['data-saved-way' => '', 'data-wp-interactive' => 'mizzey/mini-cart', 'data-wp-bind--hidden' => '!state.savedCount', 'hidden' => 0 === saved_items()];
+    return ['data-saved-way' => '', 'data-wp-interactive' => 'mizzey/mini-cart'];
 }
 
 /** The number in it, seen and heard; $seen leaves the hearing to saved_words(). */
@@ -113,12 +114,6 @@ function saved_words(): string
     return element('span', ['class' => 'mizzey-visually-hidden', 'data-saved-words' => (string) wp_json_encode(plural_forms($words))], $count > 0 ? esc_html(sprintf($words($count), $count)) : '');
 }
 
-/** The saved list on the cart page, opened. */
-function saved_url(): string
-{
-    return wc_get_cart_url() . '#saved';
-}
-
 function navigation(): string
 {
     if (! is_user_logged_in()) {
@@ -129,19 +124,18 @@ function navigation(): string
 
 /** Every account section, the current one marked. Inner pages and the Overview (owner's ruling, 7 Dec 2026) share it.
     `data-title` is the title of its page, which the head shows as its link is pressed (going.js), or the placeholder
-    where the title stands elsewhere, as the Overview's does (swap.js). The Wishlist's comes with its placeholder.
+    where the title stands elsewhere, as the Overview's does (swap.js). The Wishlist's comes with its placeholder,
+    and Saved for later's too.
     Profile's link says its kind: its title has a size of its own on a phone (account-hub.css). */
 function section_links(string $current): string
 {
     $links = '';
-    $titles = ['dashboard' => greeting(wp_get_current_user()), 'wishlist' => null];
+    $titles = ['dashboard' => greeting(wp_get_current_user()), 'wishlist' => null, 'saved' => null];
     foreach (sections() as $endpoint => $label) {
-        $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
+        $links .= element('li', 'saved' === $endpoint ? saved_live() : [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
             'data-title' => array_key_exists($endpoint, $titles) ? $titles[$endpoint] : page_title($endpoint),
-            'data-navigation-skeleton' => 'edit-account' === $endpoint ? 'profile' : null, 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
-        if ('wishlist' === $endpoint) {
-            $links .= element('li', saved_live(), element('a', ['href' => esc_url(saved_url())], element('span', [], esc_html__('Saved for later', 'mizzey-site') . ' ' . saved_number())));
-        }
+            'data-navigation-skeleton' => 'edit-account' === $endpoint ? 'profile' : null, 'aria-current' => $endpoint === $current ? 'page' : null],
+            'saved' === $endpoint ? element('span', [], esc_html($label) . ' ' . saved_number()) : esc_html($label)));
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
 }
@@ -162,8 +156,8 @@ function inner_head(): string
     $codeStep = $profile && null !== \MizzeySite\Theme\AccountProfile\step();
     return element('header', ['class' => 'mizzey-account__head'],
         element('nav', ['class' => 'mizzey-account__crumbs', 'aria-label' => __('Breadcrumb', 'mizzey-site')], $crumbs)
-        // The Wishlist's banner holds its title (C1-Wishlist), so no second one stands here.
-        . ($codeStep || 'wishlist' === current_section() ? '' : element('h1', ['class' => 'mizzey-account__title'], esc_html($title))));
+        // The Wishlist's banner and the saved list's lid hold their titles (C1-Wishlist, C1-Account-Saved): no second one here.
+        . ($codeStep || in_array(current_section(), ['wishlist', 'saved'], true) ? '' : element('h1', ['class' => 'mizzey-account__title'], esc_html($title))));
 }
 
 /** The hub never accepts an order or customer id from the request. */
@@ -459,6 +453,9 @@ function assets(): void
         wp_enqueue_style('mizzey-page', get_theme_file_uri('assets/css/page.css'), ['mizzey-header'], is_file($page) ? (string) filemtime($page) : null);
         \MizzeySite\Theme\PageTitle\wishlist_script();
     }
+    if ('saved' === current_section()) {
+        \MizzeySite\Theme\CartPage\account_assets();
+    }
     wp_enqueue_script_module('mizzey-theme/account-hub');
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
@@ -472,6 +469,7 @@ function section_modules(): void
 {
     \MizzeySite\Theme\Account\modules();
     \MizzeySite\Theme\PageTitle\wishlist_script(false);
+    \MizzeySite\Theme\CartPage\account_modules();
     foreach (['account-hub', 'account-order', 'account-orders', 'phone'] as $name) {
         $file = get_theme_file_path('assets/js/' . $name . '.js');
         wp_register_script_module('mizzey-theme/' . $name, get_theme_file_uri('assets/js/' . $name . '.js'), [], is_file($file) ? (string) filemtime($file) : false);
@@ -479,5 +477,6 @@ function section_modules(): void
 }
 add_filter('mizzey_navigation_modules', static fn(array $ids): array => ! is_user_logged_in() ? $ids : array_merge(
     $ids,
-    ['mizzey-theme/account', 'mizzey-theme/account-hub', 'mizzey-theme/account-order', 'mizzey-theme/account-orders', 'mizzey-theme/phone', 'mizzey-theme/wishlist-page']
+    ['mizzey-theme/account', 'mizzey-theme/account-hub', 'mizzey-theme/account-order', 'mizzey-theme/account-orders', 'mizzey-theme/phone', 'mizzey-theme/wishlist-page',
+        'mizzey-theme/move-moment', 'mizzey-theme/account-saved', 'mizzey-theme/saved-refusal']
 ));

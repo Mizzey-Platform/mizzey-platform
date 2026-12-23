@@ -33,10 +33,11 @@ OTHERS = [
 # The scenarios whose guard was tied to the first site, and the browser scripts they run.
 SCENARIOS = [
     "t159-cart-page", "t160-cart-changes", "t161-checkout-address", "t164-checkout-shipping",
-    "t165-checkout-payment", "t167-order-received", "t187-save-for-later-page",
+    "t165-checkout-payment", "t167-order-received", "t187-save-for-later-page", "t193-account-saved",
 ]
 SCRIPTS = [
     "cart-changes", "save-for-later", "checkout-address", "checkout-shipping", "checkout-payment", "order-received",
+    "account-saved",
 ]
 
 FIRST_SITE = re.compile(r"mizzey\\*\.local(?![a-z])")

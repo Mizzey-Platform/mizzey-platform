@@ -74,8 +74,11 @@ function assets(): void
 /** The Wishlist page's Move to cart and heart, answered in place (specs/015-wishlist, the C1-Wishlist board). */
 function wishlist_script(bool $load = true): void
 {
+    // A card's picture going to the cart: the account's Saved for later plays the same moment (C1-Motion-Moments 4.8).
+    $moment = get_theme_file_path('assets/js/move-moment.js');
+    wp_register_script_module('mizzey-theme/move-moment', get_theme_file_uri('assets/js/move-moment.js'), [], is_file($moment) ? (string) filemtime($moment) : false);
     $js = get_theme_file_path('assets/js/wishlist-page.js');
-    wp_register_script_module('mizzey-theme/wishlist-page', get_theme_file_uri('assets/js/wishlist-page.js'), [['id' => '@wordpress/interactivity', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']], is_file($js) ? (string) filemtime($js) : false);
+    wp_register_script_module('mizzey-theme/wishlist-page', get_theme_file_uri('assets/js/wishlist-page.js'), ['mizzey-theme/move-moment', ['id' => '@wordpress/interactivity', 'import' => 'dynamic'], ['id' => 'mizzey-theme/toast', 'import' => 'dynamic']], is_file($js) ? (string) filemtime($js) : false);
     if ($load) {
         wp_enqueue_script_module('mizzey-theme/wishlist-page');
     }

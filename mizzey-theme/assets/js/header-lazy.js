@@ -170,20 +170,20 @@ const accountList = ( list ) => {
 	}
 };
 
-/* The ways back to the saved list, in the account menu and My Account's pills (specs/076 FR-010): shown while something
-   is saved, with its number. Every one on the page is written here, for the runtime does not bind what an in-place
+/* The ways back to the saved list, in the account menu and My Account's pills (specs/076 FR-010, FR-011): always
+   there, with a number while something is saved. Every one on the page is written here, for the runtime does not bind what an in-place
    answer puts in (account.js); the number is kept in the mini cart's state too, which those it did bind read. The
    mini cart, the cart page and the product cards tell each change with mizzey-cart-changed, so no motion is needed. */
 function savedWays( root ) {
 	const { state } = store( 'mizzey/mini-cart' );
 	const all = () => document.querySelectorAll( '[data-saved-way]' );
 	let changes = 0;
+	let shown = Number( state.savedCount ) || 0;
 	const paint = ( count ) => {
-		const n = Number( count ) || 0;
+		const n = shown = Number( count ) || 0;
 		changes++;
 		state.savedCount = n || '';
 		all().forEach( ( way ) => {
-			way.hidden = ! n;
 			const number = way.querySelector( 'bdi' );
 			const text = n ? String( n ) : '';
 			if ( number.textContent !== text ) {
@@ -199,34 +199,22 @@ function savedWays( root ) {
 		} );
 	};
 	document.addEventListener( 'mizzey-cart-changed', ( event ) => {
-		// An answer without the saved number (the wishlist page's) leaves it as it stands.
-		const count = event.detail?.cart?.extensions?.[ 'mizzey-saved' ]?.count ?? state.savedCount;
-		undefined === count || paint( count );
+		const count = event.detail?.cart?.extensions?.[ 'mizzey-saved' ]?.count;
+		if ( undefined === count ) {
+			// The mini cart tells its change after its own state has the number; the wishlist page's leaves it as it stands.
+			( Number( state.savedCount ) || 0 ) !== shown && paint( state.savedCount );
+			return;
+		}
+		// A move whose picture is still flying: the number changes as it lands, unless a newer one came first.
+		const before = ++changes;
+		const landing = event.detail.landing || 0;
+		landing > 0 ? setTimeout( () => before === changes && paint( count ), landing ) : paint( count );
 	} );
 	// A menu or pills put in by an in-place answer carry the server's number of now.
 	document.addEventListener( 'mizzey-saved-printed', ( event ) => {
 		const number = event.target.querySelector?.( '[data-saved-way] bdi' );
 		number && paint( number.textContent );
 	} );
-
-	// On the cart page the list is here: opened, and the menu over it closed.
-	const open = ( menu ) => {
-		const list = document.querySelector( '.mizzey-saved' );
-		if ( list ) {
-			list.open = true;
-			menu?.matches( ':popover-open' ) && menu.hidePopover();
-		}
-	};
-	document.addEventListener( 'click', ( event ) => {
-		const link = event.target.closest?.( '[data-saved-way] a' );
-		// A press for a new tab or window is the browser's.
-		if ( link && ! ( event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) ) {
-			open( link.closest( '[popover]' ) );
-		}
-	} );
-	if ( '#saved' === location.hash ) {
-		open( document.getElementById( ACCOUNT ) ); // pressed before this came
-	}
 
 	// A page restored from the back-forward cache shows the number of now, as header.js does for the cart's.
 	addEventListener( 'pageshow', ( event ) => {

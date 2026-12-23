@@ -197,7 +197,7 @@ namespace MizzeySite\Theme\Navigation {
                     $paths[] = (string) wp_parse_url(wc_get_page_permalink($page), PHP_URL_PATH);
                 }
             }
-            $except = function_exists('wc_get_account_endpoint_url') ? [(string) wp_parse_url(wc_get_account_endpoint_url('wishlist'), PHP_URL_PATH)] : [];
+            $except = function_exists('wc_get_account_endpoint_url') ? array_map(static fn(string $own): string => (string) wp_parse_url(wc_get_account_endpoint_url($own), PHP_URL_PATH), ['wishlist', 'saved']) : [];
             $account = [];
             if (is_user_logged_in()) {
                 $except  = array_merge($except, ...array_values(account_routes()));
@@ -284,7 +284,7 @@ namespace MizzeySite\Theme\Navigation {
         }
         $slugs  = WC()->query->get_query_vars();
         $routes = [];
-        foreach (['order' => 'view-order', 'orders' => 'orders', 'addresses' => 'edit-address', 'profile' => 'edit-account', 'wishlist' => 'wishlist'] as $type => $key) {
+        foreach (['order' => 'view-order', 'orders' => 'orders', 'addresses' => 'edit-address', 'profile' => 'edit-account', 'wishlist' => 'wishlist', 'saved' => 'saved'] as $type => $key) {
             $paths = [];
             foreach ([(string) ($slugs[$key] ?? ''), (string) get_option('woocommerce_myaccount_' . str_replace('-', '_', $key) . '_endpoint', ''), $key] as $slug) {
                 if ('' !== $slug) {
@@ -309,7 +309,7 @@ namespace MizzeySite\Theme\Navigation {
     function account_section(): bool
     {
         if (! function_exists('is_account_page') || ! is_account_page() || ! is_user_logged_in()
-            || ! in_array((string) WC()->query->get_current_endpoint(), ['', 'orders', 'view-order', 'edit-address', 'edit-account', 'wishlist'], true)) {
+            || ! in_array((string) WC()->query->get_current_endpoint(), ['', 'orders', 'view-order', 'edit-address', 'edit-account', 'wishlist', 'saved'], true)) {
             return false;
         }
         return ! class_exists(CompleteProfile::class) || ! class_exists(CodeStep::class)
@@ -384,8 +384,8 @@ namespace MizzeySite\Theme\Navigation {
         // They are read from the row the account prints, whatever joins the sections in it.
         $names = \MizzeySite\Theme\AccountHub\sections();
         $links = account_links(\MizzeySite\Theme\AccountHub\section_links(''));
-        $where = ['overview' => 'dashboard', 'orders' => 'orders', 'order' => 'orders', 'addresses' => 'edit-address', 'wishlist' => 'wishlist', 'profile' => 'edit-account'];
-        $pills = static fn(string $type): array => ['pills', ...array_map(static fn(string $name): string => ($name === $names[$where[$type]] ? 'pill current' : 'pill') . '|' . $name, $links)];
+        $where = ['overview' => 'dashboard', 'orders' => 'orders', 'order' => 'orders', 'addresses' => 'edit-address', 'wishlist' => 'wishlist', 'saved' => 'saved', 'profile' => 'edit-account'];
+        $pills = static fn(string $type): array => ['pills', ...array_map(static fn(string $name): string => (trim((string) preg_replace('~\(.*\)$~u', '', $name)) === $names[$where[$type]] ? 'pill current' : 'pill') . '|' . $name, $links)];
         $nav   = static fn(string $type): array => ['account-nav', 'member', $pills($type)];
         $frame = static fn(string $type): array => [$nav($type), ['account-heading', 'crumb', 'account-title|' . \MizzeySite\Theme\AccountHub\page_title($where[$type])]];
         // How many cards a list has, where the server knows: on a page of the account. Then the placeholder is as long
@@ -393,6 +393,8 @@ namespace MizzeySite\Theme\Navigation {
         $on     = function_exists('is_account_page') && is_account_page();
         $orders = $on && function_exists('wc_get_orders') ? (int) wc_get_orders(['limit' => 1, 'return' => 'ids'] + \MizzeySite\Theme\AccountOrders\order_query([]))->total : 0;
         $places = $on ? count(\MizzeySite\Account\AddressBook::all(get_current_user_id())) : 0;
+        $saves  = \MizzeySite\Theme\AccountHub\saved_items();
+        $folded = $saves && $saves >= \MizzeySite\Theme\CartPage\SAVED_FOLD;
         $notes  = count(\MizzeySite\Theme\AccountHub\profile_prompts(wp_get_current_user()));
         $look['shapes'] = array_merge($look['shapes'], [
             'overview'  => [['hub-head', 'member', ['greeting', 'account-title|' . \MizzeySite\Theme\AccountHub\greeting(wp_get_current_user()), 'text']], $pills('overview'), ...($notes ? [['notes', 'note*' . $notes]] : []), ['hub', 'hub-tile wide', 'hub-tile*4', 'hub-tile full']],
@@ -403,14 +405,19 @@ namespace MizzeySite\Theme\Navigation {
             'profile'   => [['profile', ['profile-card', 'card-title', 'text', ['pair', 'field*2'], 'field', 'action'], ['profile-card signin', 'card-title', 'text', 'field*2', 'action'], ['profile-card news', 'card-title', 'text'], ['profile-card short', 'card-title', 'text']]],
             // The blank card stands alone when the page already knows that nothing is saved (navigation.css).
             'wishlist'  => [['wishlist', 'banner', 'banner-title|' . $names['wishlist'], ['grid', ['card*8', 'well', 'name', 'name short', 'meta', ['foot', 'price']]], ['blank', 'picture', 'text', 'text short']]],
+            // The cart's saved box, its lid the page's title, with as many cards as show; the blank card stands alone while
+            // the number beside the section's link is empty (navigation.css), so a list emptied since is not promised.
+            'saved'     => [[$saves ? 'saved known' : 'saved', ['lid', 'picture', 'account-title|' . $names['saved']],
+                [$folded ? 'saved-box folded' : 'saved-box', ['saved-card*' . ($folded ? 4 : max($saves, 1)), 'picture', 'text', 'text short', 'action']],
+                ['blank', 'picture', 'text', 'text short']]],
         ]);
         // From one inner section to another only the panel under the heading and the links changes. The Wishlist's title
         // stands in its panel, so from there the panel shows the next section's title too.
         $look['panel']  = [
             'selector' => '.mizzey-account__head~.woocommerce-MyAccount-content',
             'untitled' => '.mizzey-account__head:not(:has(h1))~.woocommerce-MyAccount-content',
-            'types'    => ['orders', 'addresses', 'profile', 'wishlist'],
-            'frame'    => ['orders' => $frame('orders'), 'addresses' => $frame('addresses'), 'profile' => $frame('profile'), 'wishlist' => $frame('wishlist')],
+            'types'    => ['orders', 'addresses', 'profile', 'wishlist', 'saved'],
+            'frame'    => ['orders' => $frame('orders'), 'addresses' => $frame('addresses'), 'profile' => $frame('profile'), 'wishlist' => $frame('wishlist'), 'saved' => $frame('saved')],
             // The row of links scrolls sideways on a phone: the placeholder's and the page's stand at the same place.
             'row'      => '.mizzey-nav-skeleton__pills, .mizzey-account-nav__links',
             // The Overview and one order have their own places for the member card and the links: those on the screen stay
@@ -428,7 +435,7 @@ namespace MizzeySite\Theme\Navigation {
     {
         preg_match_all('~<li([^>]*)>\s*<a [^>]*>(.*?)</a>~s', $row, $found, PREG_SET_ORDER);
         $shown = array_filter($found, static fn(array $link): bool => ! preg_match('~\shidden(?=[\s=>]|$)~', $link[1]));
-        return array_values(array_map(static fn(array $link): string => trim(html_entity_decode(wp_strip_all_tags((string) preg_replace('~<bdi[^>]*>(.*?)</bdi>~s', '($1)', $link[2])), ENT_QUOTES | ENT_HTML5, 'UTF-8')), $shown));
+        return array_values(array_map(static fn(array $link): string => trim(html_entity_decode(wp_strip_all_tags((string) preg_replace('~<bdi[^>]*>(.+?)</bdi>~s', '($1)', $link[2])), ENT_QUOTES | ENT_HTML5, 'UTF-8')), $shown));
     }
 
     // The checkout, the cart and the account leave in full; the account Wishlist and, signed in, its sections
