@@ -273,10 +273,8 @@ function address(\WC_Order $order): string
     $places = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::locations($saved + ['district' => $district]) : ['city' => []];
     $area = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::district($saved + ['district' => $district]) : $district;
     $parts = array_filter([$area, $places['city'][$saved['city']] ?? $saved['city'], $state]);
-    // As the checkout's done line says it, in the page's language, its area once (specs/071 FR-024); an order without
-    // the parts prints what it has.
-    $words = OrderWords::parts($order, $type);
-    [$street, $area] = null !== $words ? [CheckoutAddress::street($words), CheckoutAddress::area(['district' => '' === $area ? '' : $words['district']] + $words)] : [
+    // As the checkout's done line says it (OrderWords); an order without the parts prints what it has.
+    [$street, $area] = OrderWords::address($order, $type) ?? [
         implode(_x(', ', 'address parts', 'mizzey-site'), array_filter([$saved['address_1'], $saved['address_2']])),
         implode(_x(', ', 'address parts', 'mizzey-site'), $parts),
     ];
