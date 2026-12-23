@@ -7,7 +7,8 @@
  * made while another change loads ends with that loading. The header's controls press on their ground (FR-019), the
  * mini cart's quantity buttons show a quick tap, the tab bar's pictures change with the place, and with reduced motion
  * a press changes the ground and moves nothing. A category link has the row's line and no ground; the header's heart
- * fills and moves as the product card's does, and its cart is filled while the mini cart is open.
+ * fills and moves as the product card's does, and its cart is filled while the mini cart is open. A press is never carried
+ * into a motion that starts from it: the letter of the sign-in link and the page a sign-in opens (specs/068).
  *
  * Run: node mizzey-site/tests/browser/press-unit.cjs
  */
@@ -83,6 +84,63 @@ start( init ); reached( document.querySelector( '.mizzey-header__row' ) );
 document.querySelector( '.mizzey-header' ).addEventListener( 'click', ( event ) => { event.preventDefault(); if ( ! event.target.closest( '.mizzey-header__cart' ) ) document.documentElement.dataset.navigationState = 'loading'; } );
 window.ready = true;
 </script></body></html>`;
+
+// The sign-in card answered in place (specs/068), with the press, going.js and account.js together, as on the site.
+const AUTH = [ 'tokens', 'base', 'components', 'account' ].map( ( name ) => `<style>${ read( `css/${ name }.css` ) }</style>` ).join( '' );
+const authCard = ( body ) => `<div class="woocommerce"><div class="mizzey-auth" data-mizzey-auth data-messages="{}"><div class="mizzey-auth__card">${ body }</div></div></div>`;
+const authForm = ( kind, field ) => authCard( `<form class="mizzey-auth__form" data-mizzey-auth-form="${ kind }" action="/send/" method="post"><input type="text" name="${ field }" value="nour@example.test" aria-label="Email"><button type="submit" class="mizzey-button mizzey-button--primary" id="send"><span class="mizzey-button__label">Send</span></button></form>` );
+const SENT = authCard( '<svg class="mizzey-auth__envelope" viewBox="0 0 200 180"></svg><h1 class="mizzey-auth__title" tabindex="-1" data-mizzey-focus>Check your email</h1>' );
+
+/** A press never goes into the motion it starts: the letter of "Email me a link" (board 4.3) and the page a sign-in opens (4.4c). */
+async function signInMotions( browser, engine ) {
+	let checks = 0;
+	for ( const [ touch, dir ] of [ [ false, 'ltr' ], [ true, 'rtl' ] ] ) {
+		for ( const reducedMotion of [ 'no-preference', 'reduce' ] ) {
+			const still = 'reduce' === reducedMotion;
+			const where = `${ engine } ${ touch ? 'touch' : 'mouse' } ${ dir }${ still ? ' reduced motion' : '' }, the sign-in card`;
+			const context = await browser.newContext( { viewport: { width: touch ? 390 : 1440, height: 900 }, hasTouch: touch, reducedMotion } );
+			await context.route( '**/*', ( route ) => {
+				const url = new URL( route.request().url() ).pathname;
+				const js = { '/wp.js': WP, '/header.js': HEADER, '/js/going.js': read( 'js/going.js' ), '/account.js': read( 'js/account.js' ), '/meter.js': read( 'js/password-meter.js' ), '/policies.js': read( 'js/policies.js' ) }[ url ];
+				if ( js ) return route.fulfill( { contentType: 'text/javascript', body: js } );
+				if ( url.endsWith( '.css' ) ) return route.fulfill( { contentType: 'text/css', body: read( 'css/going.css' ) } );
+				if ( 'POST' === route.request().method() ) {
+					const link = route.request().postData().includes( 'mizzey_link_email' );
+					return route.fulfill( { contentType: 'application/json', body: JSON.stringify( link ? { kind: 'card', html: SENT, focus: '[data-mizzey-focus]', address: '' } : { kind: 'navigate', address: `${ ORIGIN }signed-in/`, member: { name: 'Nour', since: 'Member since 2026' } } ) } );
+				}
+				const body = '/signed-in/' === url ? 'Signed in' : authForm( ...( '/link/' === url ? [ 'link', 'mizzey_link_email' ] : [ 'sign-in', 'username' ] ) );
+				return route.fulfill( { contentType: 'text/html; charset=utf-8', body: `<!doctype html><html dir="${ dir }"><head><meta name="viewport" content="width=device-width">${ AUTH }
+<script type="importmap">{"imports":{"@wordpress/interactivity":"/wp.js","mizzey-theme/password-meter":"/meter.js","mizzey-theme/policies":"/policies.js"}}</script></head><body>${ body }
+<script type="module">import { init } from '/header.js'; import { start } from '/js/going.js'; import '/account.js'; start( init );
+addEventListener( 'click', () => { window.pressedAtClick = !! document.querySelector( '#send.is-pressed' ); }, true );
+new MutationObserver( () => {
+	const [ letter, form ] = [ '.mizzey-letter', '.mizzey-letter__form' ].map( ( of ) => document.querySelector( of ) );
+	if ( ! letter || ! form || window.letter ) return;
+	// Each motion put at 400 ms: the letter is whole there and the form at a quarter, whatever the machine is doing.
+	const at = ( el ) => { el.getAnimations().forEach( ( one ) => { one.pause(); one.currentTime = 400; } ); const s = getComputedStyle( el ); return [ new DOMMatrix( s.transform ).a, s.scale, Number( s.opacity ) ].map( ( value ) => 'number' === typeof value ? Math.round( value * 100 ) / 100 : value ); };
+	window.letter = { pressed: form.querySelectorAll( '.is-pressed' ).length, letter: at( letter ), form: at( form ) };
+} ).observe( document.body, { subtree: true, childList: true } );
+window.ready = true;</script></body></html>` } );
+			} );
+			const tab = await context.newPage();
+			const send = async ( at ) => {
+				await tab.goto( ORIGIN + at );
+				await tab.waitForFunction( () => window.ready && [ ...document.styleSheets ].some( ( sheet ) => sheet.href?.includes( 'going.css' ) ) );
+				await ( touch ? tab.tap( '#send' ) : tab.click( '#send' ) );
+			};
+			await send( 'link/' );
+			await tab.waitForSelector( '.mizzey-auth__title' );
+			await tab.waitForTimeout( 100 );
+			assert.ok( await tab.evaluate( () => window.pressedAtClick ), `${ where }: the button shows its press` );
+			assert.deepEqual( await tab.evaluate( () => window.letter ), still ? undefined : { pressed: 0, letter: [ 1, 'none', 1 ], form: [ 1, 'none', 0.25 ] }, `${ where }: the letter folds as drawn, with nothing pressed in it` );
+			await send( 'sign-in/' );
+			await tab.waitForURL( '**/signed-in/', { timeout: 10000 } );
+			checks += 3;
+			await context.close();
+		}
+	}
+	return checks;
+}
 
 /** The header's words, line, heart and cart, in one engine; the count of the checks made. */
 async function headerChecks( browser, engine ) {
@@ -397,6 +455,7 @@ ${ load } window.ready = true;</script>` } );
 		}
 
 		checks += await headerChecks( browser, engine );
+		checks += await signInMotions( browser, engine );
 
 		// A form of the order received page says it waits as soon as it is sent, and has its words back when Mizzey
 		// cannot be reached (FR-023).
