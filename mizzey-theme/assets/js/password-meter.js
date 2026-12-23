@@ -51,8 +51,8 @@ const inputWords = ( value ) => {
 	return found;
 };
 const emailWords = ( value ) => ( String( value || '' ).includes( '@' ) ? inputWords( value ) : [] );
-// The server scores only the first 32 characters (PasswordRules::JUDGED); so does the meter.
-const JUDGED = 32;
+// The server scores only the first 40 characters (PasswordRules::JUDGED); so does the meter.
+const JUDGED = 40;
 const LEVELS = [ 'weak', 'weak', 'fair', 'good', 'strong' ];
 const level = ( score, value, min ) => ( [ ...value ].length < min ? 'weak' : LEVELS[ Math.max( 0, Math.min( 4, score ) ) ] );
 export const strength = ( box, messages ) => {
@@ -128,7 +128,7 @@ export const strength = ( box, messages ) => {
 			word.textContent = name;
 		}
 		if ( hint ) {
-			// From 32 characters on, more characters change nothing (only the first 32 are judged): no "add characters".
+			// From 40 characters on, more characters change nothing (only the first 40 are judged): no "add characters".
 			const long = 'weak' === now && [ ...value ].length >= JUDGED;
 			hint.textContent = long ? '' : ( messages.hints || {} )[ now ] || '';
 			hint.removeAttribute( 'aria-hidden' );

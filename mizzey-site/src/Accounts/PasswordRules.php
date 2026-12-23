@@ -42,7 +42,7 @@ final class PasswordRules
      * weak start cannot be fixed by adding characters after it, and the meter gives no "add characters" hint from
      * this length on.
      */
-    public const JUDGED = 32;
+    public const JUDGED = 40;
 
     /** Registration posts scored per network address in one window, and the window in seconds. */
     public const ADDRESS_POSTS  = 20;
@@ -96,8 +96,9 @@ final class PasswordRules
     public static function score(string $password, array $inputs = []): int
     {
         require_once dirname(__DIR__, 2) . '/lib/autoload.php';
+        require_once __DIR__ . '/PasswordScorer.php';
         $judged = function_exists('mb_substr') ? mb_substr($password, 0, self::JUDGED) : substr($password, 0, self::JUDGED);
-        $result = (new \ZxcvbnPhp\Zxcvbn())->passwordStrength($judged, self::words($inputs));
+        $result = (new PasswordScorer())->passwordStrength($judged, self::words($inputs));
         return (int) ($result['score'] ?? 0);
     }
 
