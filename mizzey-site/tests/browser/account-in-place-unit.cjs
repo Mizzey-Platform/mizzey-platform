@@ -1120,6 +1120,9 @@ async function overtaken( { pw, launch }, sites ) {
 		[ 'a save, the cart, then Addresses', [ [ 0, '#x-save' ], [ 100, '#x-cart' ], [ 300, 'edit-address' ] ], 'edit-address', false, 'saved' ],
 		[ 'a save, the cart, then the page shown', [ [ 0, '#x-save' ], [ 100, '#x-cart' ], [ 300, 'orders' ] ], 'orders', false, 'saved' ],
 		[ 'a save, a fallback, then Addresses', [ [ 0, '#x-save' ], [ 100, 'edit-account' ], [ 500, 'edit-address' ] ], 'edit-address', false, 'saved' ],
+		// The address form is the addresses page's own view, with an entry of its own: Back from it is the shopper's. In
+		// full where the browser leaves the cart on its way (WebKit), as after any press a script answered; else in place.
+		[ 'a new address, the cart, then Back', [ [ 0, 'edit-address' ], [ 700, '[data-address-nav]' ], [ 1300, '#x-cart' ], [ 1600, 'back' ] ], 'edit-address', null ],
 		[ 'a search, then Addresses', [ [ 0, '#x-search' ], [ 400, 'edit-address' ] ], 'edit-address', false ],
 		[ 'cart, a form sent, then a section whose request fails', [ [ 0, '#x-cart' ], [ 200, '#x-form' ], [ 500, 'edit-account' ] ], '/sent/', false ],
 		[ 'sign out, then the page shown', [ [ 0, '#x-out' ], [ 500, 'orders' ] ], 'orders', false, 'signed out' ],
@@ -1207,7 +1210,7 @@ async function overtaken( { pw, launch }, sites ) {
 			const want = site.pages[ end ]?.path || end;
 			const say = ( text ) => wrong.push( `${ label }: ${ text }` );
 			if ( got.path !== want ) say( `ends on ${ got.path }, not ${ want }` );
-			else if ( ( got.booted === booted ) !== inPlace ) say( inPlace ? 'loaded in full' : 'changed in place' );
+			else if ( null !== inPlace && ( got.booted === booted ) !== inPlace ) say( inPlace ? 'loaded in full' : 'changed in place' );
 			if ( site.pages[ end ] && ( got.busy || got.line || 'ready' !== got.state ) ) say( `not at rest: ${ JSON.stringify( got ) }` );
 			if ( ( 'signed out' === more ) !== got.signedOut ) say( `signed out: ${ got.signedOut }` );
 			const cut = 'webkit' === engine && steps.length > 1 && 'a save, then Addresses' !== what;

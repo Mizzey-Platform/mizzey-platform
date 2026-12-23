@@ -61,7 +61,7 @@ const STUB = 'export const store=()=>({state:{},actions:{}});export const getCon
 
 const page = ( lang, script = true ) => lang === 'typed' ? `<!doctype html><html lang="en"><head><meta charset="utf-8">
 ${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>${ TYPED }
-<script src="/js/address-picker.js" defer></script><script src="/js/account-addresses.js" defer></script></body></html>` : lang === 'account' ? `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<script>window.inPlaceNavigation={push:(add)=>add({register:(name,script)=>document.querySelector(script.selector)&&script.mount(document.body,{first:true})})}</script><script src="/js/address-picker.js" defer></script><script src="/js/account-addresses.js" defer></script></body></html>` : lang === 'account' ? `<!doctype html><html lang="en"><head><meta charset="utf-8">
 ${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>${ ACCOUNT }
 <script src="/js/address-picker.js" defer></script></body></html>` : `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 ${ STYLES.map( ( file ) => `<link rel="stylesheet" href="/css/${ file }">` ).join( '' ) }</head><body>

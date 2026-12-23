@@ -11,7 +11,7 @@ Spec: `specs/071-in-place-navigation` (FR-001 to FR-017). Configuration and enqu
 
 | File | Loaded | What it does |
 |---|---|---|
-| `index.js` (`in-place-navigation`) | every front-end page | The public entry: the configuration, `register`, `go`, the page scripts queued before it |
+| `index.js` (`in-place-navigation`) | every front-end page | The public entry: the configuration, `register`, `go`, `halt`, the page scripts queued before it |
 | `lifecycle.js` | with index | The registry: mounts and unmounts the page scripts |
 | `events.js` | with index | The four events |
 | `progress.js` | on idle or the first change | The loading look: its timing, the line, the skeleton's stylesheet (the theme's `assets/css/navigation.css`) |
@@ -275,7 +275,8 @@ A page on its way in full is not a request of the layer, so the theme tells it (
 `router`. `halt()` is called before a newer change, a move on the page shown and Back: it stops that load, or returns true
 where stopping could cut a save or a sign-out, and the newer page then loads in full. It is not called when the entry
 reached has the key of the page shown: that is a window's own (overlay-motion), on its way out perhaps for the very page
-asked for. `sent()` is true while a form that posts is on its way to its own page: a change that fails then loads
+asked for. A page script with entries of its own under that key (the address form) calls `navigation.halt()` on its own
+Back, and loads the page where it answers true. `sent()` is true while a form that posts is on its way to its own page: a change that fails then loads
 nothing over it. `cancel()` never stops a load: it also runs just after a press that leaves. An entry of an earlier
 load of the page is never stopped either: the Interactivity runtime loads it.
 

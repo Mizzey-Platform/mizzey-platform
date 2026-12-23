@@ -210,6 +210,8 @@ Every press MUST feel answered at once, whether the next page is put in place or
   without it. In the first moments of a page, before going.js has loaded, no load is stopped. A page
   the server drew before it finished signing the shopper out can still show until the next change. Back that only closes a
   window leaves a page on its way in full to come; a window that closes while a change in place loads ends that change.
+  On a phone so slow that a pressed page is asked for more than 100 ms after its press, a second such press while the
+  first page loads can lose its pressed look.
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
   after 300 ms. No invented progress and no skeleton. Safari draws nothing more once the next page starts to load, so
   there the press is drawn first and the page asked for one frame later; Safari's own bar shows the loading. A link to a file (the invoice) leaves no page: neither.

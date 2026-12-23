@@ -52,7 +52,7 @@ const BUTTONS = {
 const RENDER = `namespace MizzeySite\\Accounts { class TrackOrder { const NONCE = 'track'; const NONCE_FIELD = 'track-nonce'; } class CustomerKey { public static function national($v) { return $v; } } }
 namespace MizzeySite\\Account { class AddressBook { const LENGTHS = ['first_name' => 60, 'last_name' => 60, 'phone' => 32, 'state' => 10, 'city' => 80, 'district' => 80, 'place' => 10, 'address_1' => 200, 'building' => 40, 'floor' => 20, 'apartment' => 20, 'landmark' => 120]; public static function all($u) { return []; } }
 	class AddressForm { public static function locations($v) { return ['city' => ['nasr' => 'Nasr City'], 'district' => ['d7' => 'District 7']]; } public static function district($a) { return 'District 7'; } public static function state() { return []; } } }
-namespace MizzeySite\\Address { class AddressDirectory { const UNLISTED = '__unlisted'; public static function names($v) { return ['state' => [], 'city' => [], 'district' => []]; } } }
+namespace MizzeySite\\Address { class AddressDirectory { const UNLISTED = '__unlisted'; public static function names($v) { return ['state' => [], 'city' => [], 'district' => []]; } public static function stateName($v) { return $v; } public static function stateNames() { return []; } } }
 namespace MizzeySite\\Security { class Turnstile { public static function slot($form) { return ""; } } }
 namespace MizzeySite\\Checkout { class EgyptianAddress { public static function line(...$a) { return implode(', ', array_filter($a)); } }
 	class CheckoutAddress { public static function grouped($p) { return $p; } } }

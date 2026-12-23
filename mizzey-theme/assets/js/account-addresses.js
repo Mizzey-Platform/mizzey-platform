@@ -452,7 +452,10 @@
     addEventListener('popstate', () => setTimeout(() => {
         if (signal.aborted || document.documentElement.dataset.navigationState === 'loading') { return; }
         // overlay-motion owns its own history entries; those keep the same URL.
-        if (here() !== viewURL && !root.querySelector('dialog[open]') && !history.state?.mizzeyOverlay) { navigate(location.href, false); }
+        if (here() !== viewURL && !root.querySelector('dialog[open]') && !history.state?.mizzeyOverlay) {
+            // The entry has the key of the page shown, so the page layer took it for a window's and stopped nothing.
+            if (navigation.halt?.()) { location.reload(); } else { navigate(location.href, false); }
+        }
     }), { signal });
     place();
     notices();

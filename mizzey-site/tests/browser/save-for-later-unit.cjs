@@ -375,7 +375,7 @@ const WAYS = `namespace MizzeySite\\Cart { class SavedForLater { static function
 namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';
 function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function _x($t, $c, $d = 'default') { return __($t, $d); }
 function add_action(...$a) {} function add_filter(...$a) {} function get_current_user_id() { return 7; } function wp_interactivity_state(...$a) {}
-function wp_get_current_user() { return (object) ['ID' => 7, 'first_name' => 'Nour', 'user_email' => 'nour@example.test']; }
+class WP_User { public $ID = 7; public $first_name = 'Nour'; public $user_email = 'nour@example.test'; } function wp_get_current_user() { return new WP_User(); }
 function wc_get_cart_url() { return '/cart/'; } function wc_get_account_endpoint_url($e) { return '/account/' . $e . '/'; } function wc_logout_url() { return '/out/'; }
 foreach (['icons', 'components', 'mini-cart', 'account-hub', 'header'] as $file) { require_once $theme . '/inc/' . $file . '.php'; }
 echo json_encode(['menu' => \\MizzeySite\\Theme\\Header\\account_menu(), 'pills' => \\MizzeySite\\Theme\\AccountHub\\section_links('orders')]); }`;
