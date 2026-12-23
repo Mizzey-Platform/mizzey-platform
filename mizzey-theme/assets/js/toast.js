@@ -55,11 +55,7 @@ function lifeOf( notice ) {
 		},
 		hold( why, on ) {
 			const was = holds.size;
-			if ( on ) {
-				holds.add( why );
-			} else {
-				holds.delete( why );
-			}
+			holds[ on ? 'add' : 'delete' ]( why );
 			notice.classList.toggle( 'is-held', holds.has( 'touch' ) || holds.has( 'keyboard' ) || holds.has( 'unseen' ) );
 			if ( ! was && holds.size ) {
 				clearTimeout( timer );
@@ -83,10 +79,7 @@ function place( notice, axis, by ) {
 
 /** Out, the way it is sent; downward by itself. */
 function leave( notice, axis, direction ) {
-	const life = lives.get( notice );
-	if ( life ) {
-		life.end();
-	}
+	lives.get( notice )?.end();
 	if ( ! notice.isConnected || notice.classList.contains( 'is-leaving' ) ) {
 		return;
 	}
@@ -133,7 +126,7 @@ function swipeable( notice, life ) {
 			return;
 		}
 		// Every sample the browser has, the coalesced ones too, each at its own time.
-		const all = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+		const all = e.getCoalescedEvents?.() ?? [];
 		if ( ! axis ) {
 			if ( Math.hypot( e.clientX - start.x, e.clientY - start.y ) < DRAG ) {
 				return;
@@ -195,8 +188,7 @@ const homes = new WeakMap();
 
 /** The sheet or the drawer in front, if a toast may stand in it. */
 function front() {
-	const open = [ ...document.querySelectorAll( 'dialog.mizzey-overlay[open]:not(.is-closing)' ) ];
-	return phone() ? open.pop() || null : null;
+	return phone() && [ ...document.querySelectorAll( 'dialog.mizzey-overlay[open]:not(.is-closing)' ) ].pop();
 }
 
 /** In the sheet in front, over its foot, or back on the page; moved without a jump, its line going on. */
@@ -209,20 +201,17 @@ function stand( region ) {
 	if ( region.parentElement !== where && ( notice || where === home ) ) {
 		if ( notice ) {
 			notice.classList.add( 'is-settled' );
-			const line = notice.querySelector( '.mizzey-notice__life' );
-			if ( line ) {
-				line.style.animationDelay = `${ -lives.get( notice ).spent() }ms`;
-			}
+			notice.querySelector( '.mizzey-notice__life' )?.style.setProperty( 'animation-delay', `${ -lives.get( notice ).spent() }ms` );
 		}
 		where.append( region );
 	}
-	if ( dialog && resized ) {
+	if ( dialog ) {
 		// Its foot comes, goes and grows with what the sheet holds.
 		[ dialog.querySelector( '.mizzey-overlay__panel' ), ...dialog.querySelectorAll( FEET ) ].filter( Boolean ).forEach( ( el ) => resized.observe( el ) );
 	}
-	const foot = dialog && [ ...dialog.querySelectorAll( FEET ) ].find( ( el ) => el.getClientRects().length );
 	const panel = dialog && dialog.querySelector( '.mizzey-overlay__panel' );
-	if ( foot && panel ) {
+	const foot = panel && [ ...panel.querySelectorAll( FEET ) ].find( ( el ) => el.getClientRects().length );
+	if ( foot ) {
 		// By what is laid out, not by where a finger or the way in has the panel now.
 		const block = panel.offsetHeight;
 		let top = foot.offsetTop;
@@ -251,10 +240,8 @@ function wait( region ) {
 	region.classList.toggle( 'is-under-keyboard', keyboard );
 	region.querySelectorAll( '.mizzey-notice' ).forEach( ( notice ) => {
 		const life = lives.get( notice );
-		if ( life ) {
-			life.hold( 'keyboard', keyboard );
-			life.hold( 'overlay', ! front() && !! document.querySelector( 'dialog[open]:not(.is-closing)' ) );
-		}
+		life?.hold( 'keyboard', keyboard );
+		life?.hold( 'overlay', ! front() && !! document.querySelector( 'dialog[open]:not(.is-closing)' ) );
 	} );
 }
 
@@ -267,7 +254,7 @@ function all() {
 	} );
 }
 
-const resized = window.ResizeObserver ? new ResizeObserver( all ) : null;
+const resized = new ResizeObserver( all );
 let watching = false;
 
 function watchPage() {
@@ -277,9 +264,7 @@ function watchPage() {
 	watching = true;
 	new MutationObserver( ( list ) => list.some( ( m ) => m.target instanceof HTMLDialogElement ) && all() ).observe( document.documentElement, { subtree: true, attributes: true, attributeFilter: [ 'open', 'class' ] } );
 	window.addEventListener( 'resize', all );
-	if ( window.visualViewport ) {
-		window.visualViewport.addEventListener( 'resize', all );
-	}
+	window.visualViewport?.addEventListener( 'resize', all );
 }
 
 /** Show one of the page's toasts: `name` is its region's ("card", "buy"), `undo` what its action does, if it does. */
@@ -293,10 +278,7 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 		homes.set( region, region.parentElement );
 	}
 	region.querySelectorAll( ':scope:not(.mizzey-cart-toasts) > .mizzey-notice' ).forEach( ( n ) => {
-		const life = lives.get( n );
-		if ( life ) {
-			life.end();
-		}
+		lives.get( n )?.end();
 		n.remove();
 	} );
 	const notice = template.content.firstElementChild.cloneNode( true );
@@ -304,20 +286,20 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 		notice.style.setProperty( '--mizzey-motion-life-toast', template.dataset.life );
 	}
 	if ( text ) {
-		notice.querySelector( '.mizzey-notice__text' ).textContent = text;
+		// A long name, isolated in its sentence, is a part of its own that takes two lines (components.php's sentence()).
+		notice.querySelector( '.mizzey-notice__text' ).replaceChildren( ...text.split( /([\u2066\u2067][^\u2069]{30,}\u2069\.?)/ ).map( ( part, i ) => {
+			const name = document.createElement( 'span' );
+			name.className = 'mizzey-notice__name';
+			name.textContent = part;
+			return i % 2 ? name : part;
+		} ) );
 	}
-	const close = notice.querySelector( '.mizzey-notice__close' );
-	if ( close ) {
-		close.addEventListener( 'click', () => leave( notice, 'y', 1 ) );
-	}
-	const action = notice.querySelector( '.mizzey-notice__action' );
-	if ( action && undo ) {
-		action.addEventListener( 'click', ( e ) => {
-			e.preventDefault();
-			notice.remove();
-			undo();
-		} );
-	}
+	notice.querySelector( '.mizzey-notice__close' )?.addEventListener( 'click', () => leave( notice, 'y', 1 ) );
+	undo && notice.querySelector( '.mizzey-notice__action' )?.addEventListener( 'click', ( e ) => {
+		e.preventDefault();
+		notice.remove();
+		undo();
+	} );
 	notice.classList.add( 'is-swipeable' );
 	const life = lifeOf( notice );
 	lives.set( notice, life );
@@ -335,17 +317,14 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 	swipeable( notice, life );
 	watchPage();
 	life.run();
-	if ( keep ) {
-		life.hold( 'unseen', true );
-	}
+	life.hold( 'unseen', keep );
 	wait( region );
 }
 
 /* Save and continue's answer, printed by the server on the page it leads to (mizzey-site's CompleteProfile): taken up as
    the toast it is, with its life, its close control and its swipe. */
 document.querySelectorAll( '.mizzey-account-toasts[data-static]' ).forEach( ( region ) => {
-	const printed = region.querySelector( '.mizzey-notice__text' );
-	const text = printed ? printed.textContent : '';
+	const text = region.querySelector( '.mizzey-notice__text' )?.textContent;
 	region.removeAttribute( 'data-static' );
 	region.replaceChildren();
 	if ( text ) {

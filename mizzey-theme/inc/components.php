@@ -483,6 +483,22 @@ function switch_control(array $args): string
 }
 
 /**
+ * A notice's sentence. A long name isolated in it (cart-page.php's isolated()) is a part of its own, which takes two
+ * lines at most (cart-page.css), so the words around it are always seen; all of it stays for a screen reader. A full
+ * stop straight after it goes with it, never alone on a line.
+ */
+function sentence(string $text): string
+{
+    $html = esc_html($text);
+
+    return preg_replace_callback(
+        '/[\x{2066}\x{2067}][^\x{2069}]{30,}\x{2069}\.?/u',
+        static fn (array $name): string => element('span', ['class' => 'mizzey-notice__name'], $name[0]),
+        $html
+    ) ?? $html;
+}
+
+/**
  * A notice: added to cart, success, information, warning or error.
  *
  * @param array{type?: string, title?: string, text: string, action?: array{label: string, url: string}, close?: bool,
@@ -492,7 +508,7 @@ function notice(array $args): string
 {
     $type  = (string) ($args['type'] ?? 'info');
     $icons = ['cart' => 'cart', 'success' => 'check', 'info' => 'info', 'warning' => 'alert', 'error' => 'alert'];
-    $text = esc_html((string) $args['text']);
+    $text = sentence((string) $args['text']);
     if (isset($args['title'])) {
         $text = element('strong', [], esc_html((string) $args['title'])) . ('' === $text ? '' : element('span', [], $text));
     }

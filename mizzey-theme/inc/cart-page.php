@@ -168,8 +168,8 @@ function messages(array $config): string
         $symbol = ['moved' => 'heart', 'saved' => 'bookmark', 'note' => 'info'][$kind] ?? 'trash';
         $html = notice(['text' => $text, 'action' => '' !== $label ? ['label' => $label, 'url' => $href] : null, 'life' => true, 'announce' => false]);
         $html = str_replace(icon('info', ['size' => 20]), icon($symbol, ['size' => 20]), $html);
-        // Only the saved list's notices take its board's type (cart-only.css); the look itself is the shared one.
-        $html = 'removed' !== $kind ? marked($html, 'mizzey-cart-toast') : $html;
+        // The cart's own type for its notices (cart-only.css); the look itself is the shared one.
+        $html = marked($html, 'mizzey-cart-toast' . (in_array($kind, ['saved', 'unsaved'], true) ? ' mizzey-cart-toast--saves' : ''));
         return element('template', ['id' => 'mizzey-cart-toast-' . $kind, 'data-life' => $seconds > 0 ? (1000 * $seconds) . 'ms' : null], $html);
     };
 
@@ -227,7 +227,7 @@ function fragment($response, $handler, \WP_REST_Request $request)
         // own notices stay for the page, which clears them.
         $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
         $first     = first($attention, $cart, [], [], '', false, class_exists(CartAttention::class) ? CartAttention::take('page') : []);
-        $html      = contents($cart, '' !== $first ? element('div', ['class' => 'mizzey-cart__notices'], $first) : '', $attention, $saves);
+        $html      = contents($cart, above($first), $attention, $saves);
         if (class_exists(CartAttention::class)) {
             CartAttention::seen($cart, $attention);
         }
@@ -291,7 +291,7 @@ function page(): string
     $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
     $cart->calculate_totals();
     $notices = notices($attention, $cart);
-    $notices = '' !== $notices ? element('div', ['class' => 'mizzey-cart__notices'], $notices) : '';
+    $notices = above($notices);
 
     $empty = $cart->is_empty();
     $undo = '';
@@ -317,7 +317,8 @@ function page(): string
  * changed since it was added) and the quantities lowered when the carts joined, together in one notice that names them,
  * or the one alone in its own; the carts joined, when nothing else is said; then one of WooCommerce's other notices (the
  * no-script changes) in the site's notice, never a stack: the last error, else an Undo, else, with none of ours above,
- * the last said, else, however many adds, "Added to your cart" as C1-Notices draws it, without its link to this page. The stock findings themselves are said on their lines. All of them cleared once shown.
+ * the last said, else, however many adds, "Added to your cart" as C1-Notices draws it, without its link to this page. The stock findings themselves are said on their lines.
+ * WooCommerce's are cleared once shown; a dropped item is kept apart from them until a page tells it (CartAttention).
  *
  * @param array<string,array{state:string,plus_off:bool,holds:bool,added:?float,now:float}> $attention
  */
@@ -330,22 +331,12 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
     $error   = '';
     $undo    = '';
     $added   = false;
-    $gone    = [];
-    $changed = [];
     $lowered = [];
     $alone   = '';
     foreach (['error' => 'error', 'success' => 'success', 'notice' => 'info'] as $kind => $type) {
         foreach ((array) wc_get_notices($kind) as $said) {
             $data = is_array($said) ? (array) ($said['data'] ?? []) : [];
             if (class_exists(CartStock::class) && isset($data[CartStock::FINDING])) {
-                continue;
-            }
-            if (class_exists(CartAttention::class) && isset($data[CartAttention::GONE])) {
-                $gone[] = (string) $data[CartAttention::GONE];
-                continue;
-            }
-            if (class_exists(CartAttention::class) && isset($data[CartAttention::CHANGED])) {
-                $changed[] = [(string) $data[CartAttention::CHANGED], (string) ($said['notice'] ?? '')];
                 continue;
             }
             if (class_exists(CartMerge::class) && isset($data[CartMerge::LOWERED])) {
@@ -367,6 +358,11 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
                 $url   = html_entity_decode($link[2], ENT_QUOTES, 'UTF-8');
                 $label = $url === wc_get_cart_url() ? '' : trim(html_entity_decode(wp_strip_all_tags($link[3]), ENT_QUOTES, 'UTF-8'));
                 $raw   = str_replace($link[0], '', $raw);
+                // The removal the script says as a toast, in the same words (C1-Notices).
+                if (str_contains($url, 'undo_item=')) {
+                    $label = __('Undo', 'mizzey-site');
+                    $raw   = '' !== ($name = removed_name($url)) ? esc_html(sprintf(__('%s removed.', 'mizzey-site'), isolated($name))) : $raw;
+                }
                 $args += '' === $label ? [] : ['action' => ['url' => $url, 'label' => $label]];
             }
             $text = trim(html_entity_decode(wp_strip_all_tags($raw), ENT_QUOTES, 'UTF-8'));
@@ -387,8 +383,9 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
     // F2 stays until it is said (first() clears it when it draws it), for 24 hours at most.
     $joined = class_exists(CartMerge::class) && CartMerge::together();
 
-    $cut   = class_exists(CartAttention::class) ? CartAttention::take('page') : [];
-    $first = first($attention, $cart, $gone, $lowered, $alone, $joined && '' === $html && ! $added, $cut, $changed);
+    $cut     = class_exists(CartAttention::class) ? CartAttention::take('page') : [];
+    $dropped = class_exists(CartAttention::class) ? CartAttention::dropped() : ['changed' => [], 'gone' => []];
+    $first   = first($attention, $cart, $dropped['gone'], $lowered, $alone, $joined && '' === $html && ! $added, $cut, $dropped['changed']);
     if ($added && '' === $first . $html) {
         return notice(['type' => 'cart', 'text' => __('Added to your cart', 'mizzey-site')]);
     }
@@ -404,7 +401,7 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
  * @param list<string> $gone
  * @param list<array{0:int,1:string}> $lowered Record id and name, the carts joined.
  * @param array<string,string> $cut Line key and name, lowered by a Store API read.
- * @param list<array{0:string,1:string}> $changed Name and sentence, removed because the product changed.
+ * @param list<string> $changed Names, removed because the product changed.
  */
 function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lowered = [], string $alone = '', bool $joined = false, array $cut = [], array $changed = []): string
 {
@@ -417,18 +414,36 @@ function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lower
         // Named as the line is now, in the page's language, as the grouped row names it.
         $product = $cart instanceof \WC_Cart ? ($cart->get_cart()[(string) array_key_first($cut)]['data'] ?? null) : null;
         $name    = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_title()) : (string) reset($cut);
-        $alone   = sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), $name);
+        $alone   = sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), isolated($name));
     }
     $first  = match ($form) {
-        'grouped' => attention($listed, $gone, $lowered, $cart, $cut, array_column($changed, 0)),
+        'grouped' => attention($listed, $gone, $lowered, $cart, $cut, $changed),
         'gone'    => notice(['type' => 'info', 'text' => [] === $changed ? __('An item is no longer sold and was removed from your cart.', 'mizzey-site')
-            : trim(html_entity_decode(wp_strip_all_tags($changed[0][1]), ENT_QUOTES, 'UTF-8'))]),
+            /* translators: %s: a product's name. */
+            : sprintf(__('%s changed since you added it and was removed from your cart.', 'mizzey-site'), isolated($changed[0]))]),
         'lowered' => notice(['type' => 'info', 'text' => trim(html_entity_decode(wp_strip_all_tags($alone), ENT_QUOTES, 'UTF-8'))]),
         // F2: the saved cart and the guest's items together, said only when nothing else is (the icon is the cart).
         default   => $joined ? together() : '',
     };
 
     return '' === $first ? '' : marked($first, 'mizzey-cart__notice');
+}
+
+/** A name in a sentence, isolated in the page's direction: one in the other script reads in its own order. */
+function isolated(string $name): string
+{
+    return (is_rtl() ? "\u{2067}" : "\u{2066}") . $name . "\u{2069}";
+}
+
+/** The product WooCommerce's Undo link brings back, named in the page's language; '' when the cart no longer has it. */
+function removed_name(string $undo): string
+{
+    parse_str((string) wp_parse_url($undo, PHP_URL_QUERY), $asked);
+    $line    = function_exists('WC') && WC()->cart ? (WC()->cart->get_removed_cart_contents()[(string) ($asked['undo_item'] ?? '')] ?? []) : [];
+    $id      = (int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0));
+    $product = $id > 0 ? wc_get_product(same($id)) : null;
+
+    return $product instanceof \WC_Product ? wp_strip_all_tags($product->get_title()) : '';
 }
 
 /** F2, drawn now, so it is not said again. */
@@ -477,9 +492,18 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, 
         }
     }
     // The name and its reason are one run of text, so the reason flows on after the name (U6).
-    $row = static fn (string $name, string $reason, string $key = ''): string => element('li', [], element('span', [],
-        ('' !== $key ? element('a', ['href' => '#mizzey-cart-' . $key], esc_html($name)) : element('span', ['class' => 'mizzey-cart__attention-name'], esc_html($name)))
-        . element('span', ['class' => 'mizzey-cart__attention-why'], esc_html($reason))));
+    // A long name takes two lines at most, as in a sentence; the colon goes with it, so no line begins with one.
+    $row = static function (string $name, string $reason, string $key = ''): string {
+        $class = '' !== $key ? '' : 'mizzey-cart__attention-name';
+        if (mb_strlen($name) > 30) {
+            $class  = trim($class . ' mizzey-notice__name');
+            $name  .= str_starts_with($reason, ':') ? ':' : '';
+            $reason = ' ' . ltrim($reason, ': ');
+        }
+        $named = element('' !== $key ? 'a' : 'span', ['class' => '' !== $class ? $class : null, 'href' => '' !== $key ? '#mizzey-cart-' . $key : null], esc_html($name));
+
+        return element('li', [], element('span', [], $named . element('span', ['class' => 'mizzey-cart__attention-why'], esc_html($reason))));
+    };
     $rows = '';
     foreach ($listed as $key => $one) {
         $rows .= $row($names[$key] ?? '', $reasons[$one['state']] ?? '', (string) $key);
@@ -513,6 +537,15 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, 
 function same(int $record): int
 {
     return $record > 0 ? (int) apply_filters('wpml_object_id', $record, get_post_type($record) ?: 'product', true) : $record;
+}
+
+/**
+ * The place the notices stand in, above the lines; none without one. Their Close is the cart's own (cart-page.js): it
+ * closes the place too, which the shared one (ui.js) would leave as a hole.
+ */
+function above(string $notices): string
+{
+    return '' === $notices ? '' : element('div', ['class' => 'mizzey-cart__notices'], str_replace(' data-wp-on--click="actions.dismiss"', '', $notices));
 }
 
 /**

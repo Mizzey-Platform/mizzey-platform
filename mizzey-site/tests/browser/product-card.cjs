@@ -483,9 +483,16 @@ async function quickAdd( page, where, list, id, { hold = 0 } = {} ) {
 		await page.waitForTimeout( 300 );
 		const list = await page.evaluate( async ( url ) => ( await ( await fetch( url, { credentials: 'same-origin' } ) ).json() ).items.map( ( i ) => i.canonical ), plan.wishlist );
 		check( savedStatus === 201 && ( await heart.getAttribute( 'aria-pressed' ) ) === 'true' && list.includes( ID.sale ), `PLP-05 the heart saves the product to the wishlist (HTTP ${ savedStatus }, ${ JSON.stringify( list ) })` );
-		await page.route( '**/mizzey/v1/wishlist/items/**', ( r ) => r.fulfill( { status: 500, contentType: 'application/json', body: '{"code":"x"}' } ) );
+		// The refusal waits until the heart was read, or a fast one has already filled it again.
+		let refuse;
+		const read = new Promise( ( done ) => { refuse = done; } );
+		await page.route( '**/mizzey/v1/wishlist/items/**', async ( r ) => {
+			await read;
+			await r.fulfill( { status: 500, contentType: 'application/json', body: '{"code":"x"}' } );
+		} );
 		await heart.click();
 		const optimistic = await heart.getAttribute( 'aria-pressed' );
+		refuse();
 		await page.waitForTimeout( 800 );
 		check( optimistic === 'false' && ( await heart.getAttribute( 'aria-pressed' ) ) === 'true', 'PLP-05 a removal the server refuses is rolled back: the heart is filled again' );
 		await page.unroute( '**/mizzey/v1/wishlist/items/**' );

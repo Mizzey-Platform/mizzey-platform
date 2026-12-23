@@ -137,8 +137,10 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   through WooCommerce's Store API or the theme's own endpoint with the same server checks, with a full POST fallback
   without script (the owner's rule of 7 December 2026, no page loads).
 - **FR-003**: Remove MUST be undoable from its toast for as long as the toast shows; several removals each keep their
-  own Undo. "Remove all" (it says "Your cart is empty.", as C1-Notices) with one Undo is the owner's request, not drawn: it sits in the list head beside the item
-  count, away from Checkout (the owner, 8 December 2026), built from the drawn text button and toast.
+  own Undo. "Remove all" (it says "Your cart is empty.", as C1-Notices) with one Undo is the owner's request: it sits in the list head beside the item
+  count, away from Checkout (the owner, 8 December 2026), as the 14 December round draws it (C1-Cart-Phone,
+  C1-Cart-Desktop). After its Undo the keyboard is back on "Remove all". In a toast and in the page's notices a long
+  product name takes at most two lines, whole for a screen reader, so "removed" and Undo are always seen.
 - **FR-004**: The free delivery line MUST read the rule staff set (items or amount) from 018's data, in the drawn forms
   B1 to B4, and nothing when no rule is set (AC-4).
 - **FR-005**: The delivery row and total MUST follow the 1 December ruling: "Worked out at checkout" and "Total before
@@ -162,7 +164,11 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   lowered lines, the cart page does, the owner's ruling of 21 December 2026); a lone line says it on its line only (as C1-Cart-Desktop D7 draws), and a single removed item
   (D4) or lowered quantity (F3) has its own notice. An item WooCommerce removes because its product changed since it
   was added is said the same way: named in the grouped notice, or alone in its own ("Mug changed since you added it and
-  was removed from your cart."), never lost behind another message. WooCommerce's own notices never stack: of several,
+  was removed from your cart."), never lost behind another message. A dropped item is told once, on the cart page or
+  the checkout: it is kept in the shopper's session apart from WooCommerce's notices, so a page fetched ahead, a
+  script's request or another page never uses it up; it goes when the cart is emptied or the item is added again. The
+  mini cart does not say it (its boards have no place for it). Closing a notice leaves the page as a cart without one.
+  WooCommerce's own notices never stack: of several,
   an error is shown first, then an Undo, then the last said; beside any of the notices above only an error or an Undo
   stays.
   An arrival after adding says "Added to your cart" in the Indigo tile with no link, as the shopper is on the cart
@@ -296,7 +302,8 @@ Slices 2 to 5 need 1.
   the underline 3 below the name), inside the D-21 style budget of the term pages. Left: the 19 December failed-picture tile ("Picture not available"), drawn on
   C1-Cart-Desktop for the cart, the mini cart, the order summary and Order confirmed, which no slice yet owns.
 
-1. **"Remove all"** with one Undo: settled by the owner on 8 December 2026, in the list head beside the item count.
+1. **"Remove all"** with one Undo: settled by the owner on 8 December 2026, in the list head beside the item count; drawn in the
+   14 December round.
 2. **Free delivery, items or amount**: settled by the owner on 8 December 2026 for the build: both drawn forms are
    built and the page shows the rule staff set; the local preview and staging use the amount (EGP 1,000, as the
    announcement bar says). The launch rule stays the client's to confirm (OD-04); the register rows count items.

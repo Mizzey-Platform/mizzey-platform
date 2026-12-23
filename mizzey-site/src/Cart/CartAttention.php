@@ -7,9 +7,10 @@
  *   many, out of stock and not confirmed hold Checkout (D8). No stock figure is ever part of a state.
  * - The price when added is new (FR-007): kept on the cart line under PRICE when the line is first added, without
  *   changing the line's key, and filled on view for a line that came before this record.
- * - An item WooCommerce takes out of the cart because it is no longer sold (D4) is said in the board's sentence, with
- *   its name in the notice's data so the cart page can list it; WooCommerce's own longer sentence goes. So is one it
- *   takes out because the product changed since it was added: each is named, however many there are.
+ * - An item WooCommerce takes out of the cart because it is no longer sold (D4), or because the product changed since
+ *   it was added, is said in the site's sentence and WooCommerce's own goes. It is kept in the session apart from
+ *   WooCommerce's one-time notices, which the next page to print them (a product page, one fetched ahead too) uses up,
+ *   until the cart or the checkout says it on a page the shopper sees (dropped()).
  * - The notice above the lines (D7, the closed 14 December round) is one grouped notice whenever a line needs the
  *   shopper; D4 and F3 are notices of their own only when they come alone.
  */
@@ -31,11 +32,11 @@ final class CartAttention
     /** The line's price for one when it was added, in the product's own price (FR-007). */
     public const ADDED = 'mizzey_price';
 
-    /** A notice's data: the name of an item WooCommerce removed because it is no longer sold (D4). */
-    public const GONE = 'mizzey_gone';
-
-    /** A notice's data: the name of an item WooCommerce removed because its product changed since it was added. */
-    public const CHANGED = 'mizzey_changed';
+    /** The items WooCommerce dropped, still to be said, in the session by line key: why, the record and its name. */
+    public const DROPPED = 'mizzey_cart_dropped';
+    /** Why: no longer sold (D4), or its product changed since it was added. */
+    public const GONE = 'gone';
+    public const CHANGED = 'changed';
 
     /** The session's lines a Store API read lowered, by line key and name, still to be said: 'page' and 'mini'. */
     public const CUT = 'mizzey_cart_cut';
@@ -48,6 +49,8 @@ final class CartAttention
         add_action('woocommerce_add_to_cart', [self::class, 'added'], 10, 2);
         add_action('woocommerce_remove_cart_item_from_session', [self::class, 'gone'], 10, 2);
         add_filter('woocommerce_cart_item_removed_because_modified_message', [self::class, 'modified'], 10, 2);
+        add_action('woocommerce_cart_emptied', [self::class, 'forget'], 10, 0);
+        add_action('woocommerce_cart_item_removed', [self::class, 'left'], 10, 0);
         add_filter('rest_request_before_callbacks', [self::class, 'asked'], 10, 3);
         add_action('woocommerce_after_cart_item_quantity_update', [self::class, 'cut'], 10, 3);
     }
@@ -149,6 +152,12 @@ final class CartAttention
     public static function added($key, $productId = 0): void
     {
         $cart = function_exists('WC') ? WC()->cart : null;
+        // Added again, an item dropped before is no longer gone.
+        $kept = function_exists('WC') && WC()->session ? (array) WC()->session->get(self::DROPPED) : [];
+        if (isset($kept[(string) $key])) {
+            unset($kept[(string) $key]);
+            WC()->session->set(self::DROPPED, [] === $kept ? null : $kept);
+        }
         $line = $cart instanceof \WC_Cart ? ($cart->cart_contents[(string) $key] ?? null) : null;
         if (is_array($line) && ! isset($line[self::ADDED]) && ($line['data'] ?? null) instanceof \WC_Product) {
             $cart->cart_contents[(string) $key][self::ADDED] = (float) $line['data']->get_price();
@@ -156,43 +165,79 @@ final class CartAttention
     }
 
     /**
-     * A line WooCommerce dropped while loading the cart. A product deleted or no longer sold is D4; one changed since it
-     * was added is said by modified(). WooCommerce adds its "no longer be purchased" error just before this
-     * action, so that error is the last one and gives way to the board's sentence.
+     * A line WooCommerce dropped while loading the cart: its product is deleted or no longer sold (D4), or it changed
+     * since it was added. WooCommerce adds its "no longer be purchased" error just before this action, so that error is
+     * the last one and gives way to the board's sentence.
      */
     public static function gone($key, $values): void
     {
-        if (! function_exists('wc_add_notice') || ! is_array($values)) {
+        if (! is_array($values) || ! function_exists('WC') || ! WC()->session) {
             return;
         }
         $product = wc_get_product((int) (($values['variation_id'] ?? 0) ?: ($values['product_id'] ?? 0)));
-        if ($product instanceof \WC_Product) {
-            if ($product->is_purchasable()) {
-                return;
-            }
+        $sold    = $product instanceof \WC_Product && $product->is_purchasable();
+        if ($product instanceof \WC_Product && ! $sold) {
             $all = wc_get_notices();
             if (! empty($all['error'])) {
                 array_pop($all['error']);
                 wc_set_notices($all);
             }
         }
-        $name = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : '';
-        wc_add_notice(__('An item is no longer sold and was removed from your cart.', 'mizzey-site'), 'notice', [self::GONE => '' !== $name ? $name : '-']);
+        $kept = (array) WC()->session->get(self::DROPPED);
+        $kept[(string) $key] = [
+            'why'    => $sold ? self::CHANGED : self::GONE,
+            'record' => $product instanceof \WC_Product ? $product->get_id() : 0,
+            'name'   => $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : '-',
+        ];
+        WC()->session->set(self::DROPPED, $kept);
+    }
+
+    /** WooCommerce's sentence for a changed product, never said: gone() keeps the item, and an empty one adds no notice. */
+    public static function modified($message, $product = null): string
+    {
+        return $product instanceof \WC_Product ? '' : (string) $message;
     }
 
     /**
-     * WooCommerce drops a line whose product changed since it was added, and says so once a line. Ours says it with the
-     * item's name in its data, as gone() does, and WooCommerce adds no notice for an empty sentence.
+     * The names of the items dropped and still to be said, in the page's language, now said. Only a page the shopper
+     * sees spends them: not one fetched ahead, a REST or AJAX answer, or any other request a script made, but for the
+     * cart page's own (X-Mizzey-Cart), whose answer it paints.
+     *
+     * @return array{changed:list<string>,gone:list<string>}
      */
-    public static function modified($message, $product = null): string
+    public static function dropped(): array
     {
-        $name = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : '';
-        if ('' === $name || ! function_exists('wc_add_notice')) {
-            return (string) $message;
+        $names  = [self::CHANGED => [], self::GONE => []];
+        $script = (defined('REST_REQUEST') && REST_REQUEST) || wp_doing_ajax()
+            || ('empty' === ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') && ! isset($_SERVER['HTTP_X_IN_PLACE_NAVIGATION']));
+        $unseen = self::ahead() || ($script && '1' !== ($_SERVER['HTTP_X_MIZZEY_CART'] ?? ''));
+        if ($unseen || ! function_exists('WC') || ! WC()->session) {
+            return $names;
         }
-        wc_add_notice(sprintf(__('%s changed since you added it and was removed from your cart.', 'mizzey-site'), $name), 'notice', [self::CHANGED => $name]);
+        foreach ((array) WC()->session->get(self::DROPPED) as $one) {
+            $record  = (int) ($one['record'] ?? 0);
+            $product = $record > 0 ? wc_get_product((int) apply_filters('wpml_object_id', $record, get_post_type($record) ?: 'product', true)) : null;
+            $names[self::CHANGED === ($one['why'] ?? '') ? self::CHANGED : self::GONE][] = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : (string) ($one['name'] ?? '-');
+        }
+        self::forget();
 
-        return '';
+        return $names;
+    }
+
+    /** Nothing dropped is left to say: it was said, or the cart it left is emptied. */
+    public static function forget(): void
+    {
+        if (function_exists('WC') && WC()->session && null !== WC()->session->get(self::DROPPED)) {
+            WC()->session->set(self::DROPPED, null);
+        }
+    }
+
+    /** The shopper removed the last line. */
+    public static function left(): void
+    {
+        if (function_exists('WC') && WC()->cart && WC()->cart->is_empty()) {
+            self::forget();
+        }
     }
 
     /**

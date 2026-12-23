@@ -215,6 +215,8 @@ run(
 					array(
 						array( 'label' => "{$tag} Offers", 'url' => home_url( '/?s=offer' ), 'kind' => 'custom', 'className' => 'is-style-offer' ),
 						array( 'label' => "{$tag} Beauty", 'url' => $link( 'en', $beauty ), 'kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $beauty ),
+						// Staff keep it; the header leaves it out until a shopper can see a product in it.
+						array( 'label' => "{$tag} Unseen", 'url' => $link( 'en', $unseen ), 'kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $unseen ),
 						array( 'label' => "{$tag} Brands", 'url' => home_url( '/brands/' ), 'kind' => 'custom' ),
 					)
 				),
@@ -230,6 +232,7 @@ run(
 					array(
 						array( 'label' => "{$tag} العروض", 'url' => home_url( '/ar/?s=offer' ), 'kind' => 'custom', 'className' => 'is-style-offer' ),
 						array( 'label' => "{$tag} الجمال", 'url' => $link( 'ar', $beauty_ar ), 'kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $beauty_ar ),
+						array( 'label' => "{$tag} مخفي", 'url' => $link( 'ar', $unseen_ar ), 'kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $unseen_ar ),
 						array( 'label' => "{$tag} الماركات", 'url' => home_url( '/ar/brands/' ), 'kind' => 'custom' ),
 					)
 				),
@@ -254,8 +257,10 @@ run(
 		do_action( 'wpml_set_element_language_details', array( 'element_id' => $footer_ar, 'element_type' => 'post_wp_navigation', 'trid' => $ftrid, 'language_code' => 'ar', 'source_language_code' => 'en' ) );
 		foreach ( array( 'en' => array( "{$tag} Offers", "{$tag} Beauty", "{$tag} Brands" ), 'ar' => array( "{$tag} العروض", "{$tag} الجمال", "{$tag} الماركات" ) ) as $lang => $labels ) {
 			$links = array_column( (array) t108_in( $lang, static fn () => \MizzeySite\Storefront\HeaderMenu::links() ), 'label' );
-			$check( $labels === $links, "SSC-07 [{$lang}] a footer menu published after the header's leaves the header's links unchanged (" . wp_json_encode( $links, JSON_UNESCAPED_UNICODE ) . ')' );
+			$check( $labels === $links, "SSC-07 [{$lang}] a footer menu published after the header's leaves the header's links unchanged, and a link to a category with nothing to see is left out (" . wp_json_encode( $links, JSON_UNESCAPED_UNICODE ) . ')' );
 		}
+
+		$check( str_contains( get_post_field( 'post_content', $menu_en ), "{$tag} Unseen" ) && str_contains( get_post_field( 'post_content', $menu_ar ), "{$tag} مخفي" ), 'the saved menus keep the link to the category with nothing to see, in both languages' );
 
 		// ---- A page with WooCommerce's own add to cart button ----------------------------------------------------
 		$page = (int) wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => "{$tag} add", 'post_content' => '[products ids="' . $products[0]->get_id() . '" columns="1"]' . "

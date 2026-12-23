@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 RUN = r"""
 define('ABSPATH', __DIR__); define('HOUR_IN_SECONDS', 3600);
-class WP_Term { public $count = 9; public function __construct(public int $term_id, public int $parent, public string $name) {} }
+class WP_Term { public $count = 9; public $taxonomy = 'product_cat'; public function __construct(public int $term_id, public int $parent, public string $name) {} }
 class WP_Query { public $request = ''; public function __construct($vars = []) { if ($vars) { $this->query($vars); } }
     public function query($vars) { $GLOBALS['vars'][] = $vars; $this->request = 'SELECT p.ID FROM p'; return []; } }
 eval('namespace MizzeySite\\Storefront; final class CategoryImage { public static function id($i) { return 0; } public static function menuId($i) { return 0; } }');
@@ -38,7 +38,7 @@ $GLOBALS['wpdb'] = new class {
 function add_action($hook, $call, $priority = 10, $args = 1) { $GLOBALS['hooks'][$hook][] = [$call, $args]; }
 function add_filter() {} function remove_filter() {}
 function fire($hook, ...$with) { foreach ($GLOBALS['hooks'][$hook] ?? [] as [$call, $args]) { $call(...array_slice($with, 0, $args)); } }
-function apply_filters($hook, $value = null) { return 'wpml_current_language' === $hook ? $GLOBALS['language'] : ('wpml_default_language' === $hook ? '' : $value); }
+function apply_filters($hook, $value = null, $type = '') { if ('wpml_object_id' === $hook && 'product_cat' === $type) { return $value % 10 + ('ar' === $GLOBALS['language'] ? 10 : 0); } return 'wpml_current_language' === $hook ? $GLOBALS['language'] : ('wpml_default_language' === $hook ? '' : $value); }
 function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
 function get_transient($key) { return $GLOBALS['kept'][$key] ?? false; }
 function set_transient($key, $value, $for = 0) { $GLOBALS['kept'][$key] = $value; }
@@ -46,7 +46,7 @@ function delete_transient($key) { unset($GLOBALS['kept'][$key]); }
 function get_terms($args) { $found = [];
     foreach ($GLOBALS['cats'][$GLOBALS['language']] as $id => [$parent]) { if ($parent === $args['parent']) { $found[] = new WP_Term($id, $parent, "c$id"); } }
     return $found; }
-function get_term($id) { return null; } function get_term_meta() { return ''; } function get_term_link($t) { return "/c{$t->term_id}/"; } function is_wp_error($x) { return false; }
+function get_term($id) { $term = new WP_Term($id, 0, "c$id"); 99 === $id && $term->taxonomy = 'product_tag'; return $term; } function wp_get_attachment_image_url() { return ''; } function get_term_meta() { return ''; } function get_term_link($t) { return "/c{$t->term_id}/"; } function is_wp_error($x) { return false; }
 function wc_get_product_visibility_term_ids() { return ['exclude-from-catalog' => 71, 'exclude-from-search' => 72, 'outofstock' => 73]; }
 function get_post_type($post) { return $post->post_type; }
 require $argv[1] . '/mizzey-site/src/Storefront/HeaderData.php';
@@ -129,6 +129,36 @@ class HeaderMenuCategories(unittest.TestCase):
 
     def test_a_failed_read_shows_the_menu_as_it_is_and_is_not_kept(self) -> None:
         self.assertEqual([[1, 2, 3], [1, 3]], run("$GLOBALS['wpdb']->fails = true; $was = tree('en'); page(); $GLOBALS['wpdb']->fails = false; $GLOBALS['wpdb']->last_error = ''; echo json_encode([$was, tree('en')]);"))
+
+    def test_a_menu_link_to_a_category_with_nothing_to_see_is_left_out_and_comes_back_by_itself(self) -> None:
+        # The bar and the phone's chips read staff's own menu (HeaderMenu): the same rule, on what is drawn only.
+        self.assertEqual([["c1", "c3", "c4", "Sale", "Cart", "Tag"], ["c11", "c13", "c14", "Sale", "Cart", "Tag"], ["c1", "c3", "c2", "c4", "Sale", "Cart", "Tag"], True], run(MENU + """
+            $was = $GLOBALS['menus']; $links = [bar('en'), bar('ar')];
+            page(); $GLOBALS['cats']['en'][2][1] = 1; fire('set_object_terms', 5, [2], [2], 'product_cat', false, []);
+            echo json_encode([...$links, bar('en'), $was === $GLOBALS['menus']]);"""))
+
+    def test_a_menu_link_follows_its_category_to_the_pages_language(self) -> None:
+        # One menu for both languages: its links name the English categories.
+        self.assertEqual(["c1", "c3", "c4", "Sale", "Cart", "Tag"], run(MENU + "$GLOBALS['menus']['ar'] = $GLOBALS['menus']['en']; echo json_encode(bar('ar'));"))
+
+    def test_the_menu_stays_whole_when_what_can_be_seen_is_not_known(self) -> None:
+        self.assertEqual(["c1", "c3", "c2", "c4", "Sale", "Cart", "Tag"], run(MENU + "$GLOBALS['wpdb']->fails = true; echo json_encode(bar('en'));"))
+
+
+# Staff's menu, one per language: 1, the empty 2 with 3's child 4 in its submenu, 3, then links of other kinds.
+MENU = r"""
+class WP_Post { public $post_type = 'wp_navigation'; public $post_status = 'publish'; public $post_content = ''; public $ID = 7; }
+function wp_strip_all_tags($t) { return strip_tags($t); }
+function get_posts() { return [new WP_Post()]; } function get_post() { return new WP_Post(); }
+function parse_blocks() { return $GLOBALS['menus'][$GLOBALS['language']]; }
+function item($label, $attrs = [], $inner = []) { return ['blockName' => $inner ? 'core/navigation-submenu' : 'core/navigation-link', 'attrs' => $attrs + ['label' => $label, 'url' => "/$label/"], 'innerBlocks' => $inner]; }
+function cat($id, $inner = []) { return item("c$id", ['kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $id], $inner); }
+foreach (['en' => 0, 'ar' => 10] as $language => $n) {
+    $GLOBALS['menus'][$language] = [cat($n + 1), cat($n + 3), cat($n + 2, [cat($n + 4)]), item('Sale', ['kind' => 'custom']), item('Cart', ['kind' => 'post-type', 'id' => 2]), item('Tag', ['kind' => 'taxonomy', 'type' => 'product_tag', 'id' => 99])];
+}
+require $argv[1] . '/mizzey-site/src/Storefront/HeaderMenu.php';
+function bar($language) { $GLOBALS['language'] = $language; return array_column(\MizzeySite\Storefront\HeaderMenu::links(), 'label'); }
+"""
 
 
 if __name__ == "__main__":

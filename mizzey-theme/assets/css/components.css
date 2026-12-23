@@ -1152,6 +1152,13 @@ span.mizzey-catimg.is-empty {
 	background-color: var(--mizzey-color-indigo-50);
 }
 
+/* Closing needs script: without it the button would do nothing. */
+@media (scripting: none) {
+	.mizzey-notice__close {
+		display: none;
+	}
+}
+
 .mizzey-notice__close:focus-visible,
 .mizzey-notice__action:focus-visible {
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);

@@ -27,6 +27,7 @@ use MizzeySite\Security\Turnstile;
 
 use function MizzeySite\Theme\CartPage\code_field;
 use function MizzeySite\Theme\CartPage\codes;
+use function MizzeySite\Theme\CartPage\isolated;
 use function MizzeySite\Theme\CartPage\line_total;
 use function MizzeySite\Theme\CartPage\money;
 use function MizzeySite\Theme\CartPage\options;
@@ -192,6 +193,7 @@ function render(): string
         $body .= element('div', ['class' => 'mizzey-checkout__steps', 'data-checkout-steps' => $name, 'hidden' => $name !== $step], steps($labels, $i + 1));
     }
     $body .= element('h1', ['class' => 'mizzey-checkout__title'], esc_html_x('Checkout', 'checkout page title', 'mizzey-site'))
+        . left_out()
         . problem('' === $named ? $refused : [])
         . ($page['guest'] ? who() : contact($page))
         . address($page, $open)
@@ -443,7 +445,30 @@ function joined(bool $open = true): string
         /* translators: 1: how many items, 2: their names, as in "A and B" */
         : sprintf(_n('We added the %1$d item from your saved cart: %2$s.', 'We added the %1$d items from your saved cart: %2$s.', $count, 'mizzey-site'), $count, wp_sprintf_l('%l', $names));
 
-    return element('p', ['class' => 'mizzey-checkout__joined', 'role' => 'status'], element('span', ['class' => 'mizzey-checkout__joined-icon', 'aria-hidden' => 'true'], icon('info', ['size' => 16])) . element('span', [], esc_html($text)));
+    return said_quietly($text);
+}
+
+/**
+ * An item WooCommerce dropped, said here when the shopper came to the checkout before the cart (072 D4): the cart
+ * page's sentence in the checkout's own quiet note, above the steps, once for each item.
+ */
+function left_out(): string
+{
+    if (! class_exists(CartAttention::class)) {
+        return '';
+    }
+    $dropped = CartAttention::dropped();
+    /* translators: %s: a product's name. */
+    $said = array_map(static fn (string $name): string => sprintf(__('%s changed since you added it and was removed from your cart.', 'mizzey-site'), isolated($name)), $dropped['changed']);
+    $gone = [] === $dropped['gone'] ? [] : array_fill(0, count($dropped['gone']), __('An item is no longer sold and was removed from your cart.', 'mizzey-site'));
+
+    return implode('', array_map(said_quietly(...), [...$said, ...$gone]));
+}
+
+/** The checkout's quiet note: the 16 info mark and one sentence. */
+function said_quietly(string $text): string
+{
+    return element('p', ['class' => 'mizzey-checkout__joined', 'role' => 'status'], element('span', ['class' => 'mizzey-checkout__joined-icon', 'aria-hidden' => 'true'], icon('info', ['size' => 16])) . element('span', [], \MizzeySite\Theme\Components\sentence($text)));
 }
 
 /** @param array<string,mixed> $page */

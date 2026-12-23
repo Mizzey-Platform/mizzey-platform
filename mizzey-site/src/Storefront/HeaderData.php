@@ -174,6 +174,17 @@ final class HeaderData
     }
 
     /**
+     * Whether a link to this category leads to something: the menu's own rule, for the links staff put in a navigation
+     * menu (HeaderMenu). A menu may name the category in the other language. What can be seen is not known: yes.
+     */
+    public static function shows(int $category): bool
+    {
+        $seen = self::seen();
+
+        return null === $seen || isset($seen[(int) apply_filters('wpml_object_id', $category, 'product_cat', true)]);
+    }
+
+    /**
      * The categories, in the request's language, where the shopper can see a product, in them or in one below: what the
      * shop's own list shows. One query for all of them, kept an hour or until something changes. Null when the database
      * did not answer, or found nothing to see in any category, which is no menu to keep: the menu then goes by

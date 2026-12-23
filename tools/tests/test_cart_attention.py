@@ -31,6 +31,49 @@ echo json_encode($out);
 """
 
 
+# The cart's session, WooCommerce's notices, and a drop said in WC_Cart_Session's order: the filter, the notice, the action.
+DROPS = r"""
+define('ABSPATH', __DIR__);
+function __($t, $d = null) { return $t; }
+function add_action($hook, $call, ...$a) { $GLOBALS['hooks'][$hook] = $call; }
+function add_filter($hook, $call, ...$a) { $GLOBALS['hooks'][$hook] = $call; }
+function apply_filters($hook, $value, ...$a) { return 'wpml_object_id' === $hook ? ($GLOBALS['language'] === 'ar' ? $value % 100 + 100 : $value % 100) : $value; }
+function get_post_type($id) { return 'product'; }
+function wp_strip_all_tags($s) { return trim(strip_tags((string) $s)); }
+function wp_doing_ajax() { return $GLOBALS['ajax'] ?? false; }
+class WP_REST_Request { public function __construct(private string $route) {} public function get_route() { return $this->route; } }
+class WC_Product { public function __construct(private int $id) {}
+    public function get_id() { return $this->id; } public function get_name() { return [1 => 'Mug', 2 => 'Lamp', 101 => 'كوب', 102 => 'مصباح'][$this->id]; }
+    public function is_purchasable() { return 2 !== $this->id % 100; } }
+class WC_Cart { public array $cart_contents = []; public function is_empty() { return [] === $this->cart_contents; } }
+final class Session { public array $all = []; public function get($k, $d = null) { return $this->all[$k] ?? $d; } public function set($k, $v) { $this->all[$k] = $v; } }
+final class Woo { public $session; public $cart; }
+$GLOBALS['woo'] = new Woo(); $GLOBALS['woo']->session = new Session(); $GLOBALS['woo']->cart = new WC_Cart(); $GLOBALS['language'] = 'en';
+function WC() { return $GLOBALS['woo']; }
+function wc_get_product($id) { return $id > 0 ? new WC_Product($id) : false; }
+function wc_get_notices() { return WC()->session->get('wc_notices', []); }
+function wc_set_notices($n) { WC()->session->set('wc_notices', $n); }
+function wc_add_notice($text, $kind = 'success', $data = []) { if ($text) { $all = wc_get_notices(); $all[$kind][] = ['notice' => $text, 'data' => $data]; wc_set_notices($all); } }
+require $argv[1] . '/Cart/CartAttention.php';
+use MizzeySite\Cart\CartAttention as A;
+A::register();
+function changed($key, $id) { $h = $GLOBALS['hooks'];
+    wc_add_notice(($h['woocommerce_cart_item_removed_because_modified_message'])('WooCommerce says so', new WC_Product($id)), 'notice');
+    ($h['woocommerce_remove_cart_item_from_session'])($key, ['product_id' => $id, 'variation_id' => 0]); }
+function unsold($key, $id) { wc_add_notice('can no longer be purchased', 'error'); ($GLOBALS['hooks']['woocommerce_remove_cart_item_from_session'])($key, ['product_id' => $id, 'variation_id' => 0]); }
+"""
+
+
+def drops(work: str):
+    php = shutil.which("php")
+    if php is None:
+        raise unittest.SkipTest("php is not on PATH")
+    done = subprocess.run([php, "-r", DROPS + work, str(SRC)], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode or not done.stdout.startswith(("[", "{")):
+        raise AssertionError(done.stderr or done.stdout)
+    return json.loads(done.stdout)
+
+
 def run(calls: list[list]) -> list:
     php = shutil.which("php")
     if php is None:
@@ -99,6 +142,49 @@ class CartAttentionTest(unittest.TestCase):
             ["form", [1, 1, 0]],
         ])
         self.assertEqual(got, ["", "", "grouped", "gone", "lowered", "grouped", "grouped", "grouped"])
+
+    def test_a_dropped_item_is_kept_apart_from_woocommerces_one_time_notices(self):
+        # A product page prints WooCommerce's notices and clears them (its Store Notices block), one fetched ahead too.
+        said = drops("wc_add_notice('Note', 'notice'); changed('a', 1); unsold('b', 2); $all = wc_get_notices(); wc_set_notices([]); echo json_encode([$all, A::dropped()]);")
+        self.assertEqual({"error": [], "notice": [{"notice": "Note", "data": []}]}, said[0])
+        self.assertEqual({"changed": ["Mug"], "gone": ["Lamp"]}, said[1])
+
+    def test_a_dropped_item_is_told_once(self):
+        self.assertEqual([{"changed": ["Mug"], "gone": []}, {"changed": [], "gone": []}],
+                         drops("changed('a', 1); changed('a', 1); echo json_encode([A::dropped(), A::dropped()]);"))
+
+    def test_a_request_no_shopper_sees_never_spends_a_dropped_item(self):
+        for unseen in ("$_SERVER['HTTP_X_IN_PLACE_NAVIGATION'] = 'prefetch'", "$_SERVER['HTTP_SEC_PURPOSE'] = 'prefetch;prerender'",
+                       "$_SERVER['HTTP_SEC_FETCH_DEST'] = 'empty'", "$GLOBALS['ajax'] = true", "define('REST_REQUEST', true)"):
+            with self.subTest(unseen):
+                got = drops(f"changed('a', 1); {unseen}; echo json_encode([A::dropped(), WC()->session->get(A::DROPPED)]);")
+                self.assertEqual({"changed": [], "gone": []}, got[0])
+                self.assertEqual(["a"], list(got[1]))
+
+    def test_a_page_changed_in_place_is_a_page_the_shopper_sees(self):
+        self.assertEqual({"changed": ["Mug"], "gone": []}, drops("""changed('a', 1); $_SERVER['HTTP_X_IN_PLACE_NAVIGATION'] = 'navigate'; $_SERVER['HTTP_SEC_FETCH_DEST'] = 'empty';
+            echo json_encode(A::dropped());"""))
+
+    def test_the_cart_pages_own_answer_in_place_says_it(self):
+        # The cart page asks with X-Mizzey-Cart and paints the notices the answer brings.
+        self.assertEqual({"changed": ["Mug"], "gone": []}, drops("""changed('a', 1); define('REST_REQUEST', true); $_SERVER['HTTP_SEC_FETCH_DEST'] = 'empty'; $_SERVER['HTTP_X_MIZZEY_CART'] = '1';
+            echo json_encode(A::dropped());"""))
+
+    def test_a_dropped_item_is_named_in_the_pages_language(self):
+        self.assertEqual({"changed": ["كوب"], "gone": ["مصباح"]}, drops("changed('a', 1); unsold('b', 2); $GLOBALS['language'] = 'ar'; echo json_encode(A::dropped());"))
+
+    def test_an_item_the_shopper_added_again_is_not_said_to_be_gone(self):
+        self.assertEqual({"changed": [], "gone": ["Lamp"]}, drops("changed('a', 1); unsold('b', 2); $GLOBALS['hooks']['woocommerce_add_to_cart']('a', 1); echo json_encode(A::dropped());"))
+
+    def test_a_deleted_product_is_still_said(self):
+        self.assertEqual({"changed": [], "gone": ["-"]}, drops("$GLOBALS['hooks']['woocommerce_remove_cart_item_from_session']('a', ['product_id' => 0, 'variation_id' => 0]); echo json_encode(A::dropped());"))
+
+    def test_an_emptied_cart_has_nothing_left_to_say(self):
+        nothing = {"changed": [], "gone": []}
+        self.assertEqual(nothing, drops("changed('a', 1); $GLOBALS['hooks']['woocommerce_cart_emptied'](); echo json_encode(A::dropped());"))
+        # The shopper's own removal of the last line empties it too; of one among others does not.
+        self.assertEqual(nothing, drops("changed('a', 1); $GLOBALS['hooks']['woocommerce_cart_item_removed'](); echo json_encode(A::dropped());"))
+        self.assertEqual({"changed": ["Mug"], "gone": []}, drops("changed('a', 1); WC()->cart->cart_contents['c'] = []; $GLOBALS['hooks']['woocommerce_cart_item_removed'](); echo json_encode(A::dropped());"))
 
 
 if __name__ == "__main__":
