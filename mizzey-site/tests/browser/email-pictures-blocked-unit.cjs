@@ -115,8 +115,8 @@ const words = ( tab ) => tab.evaluate( () => {
 		}
 	}
 	const holds = [ ...document.querySelectorAll( '[style*="white-space:nowrap"]' ) ].filter( ( el ) => el.tagName !== 'IMG' && el.getClientRects().length && el.textContent.trim() && getComputedStyle( el ).display !== 'none' );
-	// The name cell of each review row: the cell before the one holding the Write a review link.
-	const reviews = [ ...document.querySelectorAll( 'a' ) ].filter( ( a ) => /^(Write a review|كتابة تقييم)$/.test( a.textContent.trim() ) ).map( ( a ) => a.closest( 'td' ).previousElementSibling );
+	// The name in each review row, before the Write a review link.
+	const reviews = [ ...document.querySelectorAll( 'a' ) ].filter( ( a ) => /^(Write a review|كتابة تقييم)$/.test( a.textContent.trim() ) ).map( ( a ) => a.previousElementSibling );
 	return {
 		broken,
 		labels,

@@ -138,8 +138,25 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
 
 ### Edge Cases
 
-- Long bilingual names and options wrap. Keep each item together and move the break earlier if needed.
+- On the invoice, long bilingual names and options wrap. Keep each item together and move the break earlier if needed.
   The twelve-item example sets no fixed row limit.
+- In the customer emails a long product name is cut as board Email-Order-Long draws it: at a word, ended with "…", 66
+  characters at most with the ellipsis, about two lines of the 600 email's name column, in both languages, in the order rows and
+  the review rows (`Layout::shortName`). A word longer than half of that is cut where it must be. The plain-text part,
+  the picture texts and the links keep the full name. Options wrap.
+- Departure from the 375 frame of Email-Delivered: on a phone (up to 600) "Write a review" stands under the product's
+  name, not beside it, so the name has the row's full width; the link stays a 44 px target. The frame draws the card 351
+  wide, but the Gmail app adds its own margin and shows it 319 wide, where a name beside the link has too little room. At 600 it
+  stays beside the name, as drawn.
+- A mail program that drops the style block (the Gmail app with an address that is not Google's) shows the phone form:
+  the inline paddings are the phone's and a `min-width: 601px` rule gives a wide screen the 600 ones. The address and
+  payment boxes stand side by side from 440 px of room and stack below it by their own widths, with no media query.
+- A totals label takes one line while its row has room; a long payment value wraps instead. An amount never splits. A
+  long unbroken word in an address breaks inside its box.
+- In the plain text, the quantity and the price of an item each take a line of their own, in both languages.
+- Pictures with dark lines carry their own light ground (white, or the box's Indigo 50), so they read when Gmail darkens
+  the email and ignores our dark rules. The footer logo's file has 8 px of white round the artwork; the logo itself is
+  drawn at the same size and place.
 - An unpaid order gets no number. Cancelled, failed and undelivered orders offer no invoice and keep any number
   already issued. A refunded order retains its invoice and shows refunds and net paid.
 - A missing first name leaves a complete greeting. Missing pictures, addresses or links leave no empty controls.
@@ -158,7 +175,7 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   An amount, also inside a sentence, the order number, the date in the Order confirmed pill (board Email-Delivered splits its own line inside the date at 375, so that
   one follows the board), the six-digit code and a refund
   reference or tracking number of up to 16 characters each stay on one line; a longer code may break anywhere.
-  "Write a review" stays on one line as drawn and may wrap at its space under 375, so the product name keeps its room. The delivery vans are decorative
+  "Write a review" stays on one line as drawn. The delivery vans are decorative
   (empty alt); the footer logo's alt text is set like the band logo's, white on dark and Royal Indigo on light.
 
 ## Native coverage
@@ -582,10 +599,15 @@ Email-Staff closed.
 - Outlook for Windows ignores max-width, max-height and overflow on a picture, so there only its width and height
   attributes hold a blocked picture's size.
 - A mail app that drops the style block gets the code at 32 px (40 as drawn, 34 on a phone, with the block), so the
-  code itself stays on one line inside 320. Without the block the code email still misses 320 by 6 to 10 px (the
-  Arabic WhatsApp help pill, for one, keeps it 326 px wide: its 40 px card padding is the block's to narrow), and
-  Delivered and Order confirmed stay wider than 320 and 375, as on main. With the block they fit.
-- A seven-figure amount (EGP 1,000,000 and up) widens an order email at 320 by up to 18 px: an amount never splits.
+  code itself stays on one line inside 320. Without the block every
+  sample email of the picture check stays inside 375, 360 and 320 in Chromium (23 December 2026).
+- An Arabic order total of seven figures with piastres (1,234,567.89) widens the email by 28 px at 320, and by 4 px in the
+  Gmail app at 360: an amount never splits. In English, and without piastres, it fits.
+- Outlook on a computer ignores media queries and gradients: it shows the phone paddings and "Write a review" under the
+  name at any width, and no line behind the four progress marks. The line passes behind the marks, so drawing it with
+  cells would split the row into twelve cells over several rows. This is reasoned from its known rules, not seen there.
+- A program that drops the style block also shows the phone form on a wide screen. One that does not know `calc()`
+  stacks the address and payment boxes at any width.
 - When a single word is just wider than the name cell at 320, the split can leave one letter on the next line.
 - The delivery vans carry an empty alt (decorative), though the board's markup carries a phrase for them.
 

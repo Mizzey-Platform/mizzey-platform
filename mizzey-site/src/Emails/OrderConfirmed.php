@@ -260,7 +260,8 @@ final class OrderConfirmed
                 $lines[] = (string) $item['options'];
             }
             /* translators: %d: how many of the product were ordered. */
-            $lines[] = sprintf(__('Quantity %d', 'mizzey-site'), (int) $item['quantity']) . ', ' . self::money($f, (float) $item['amount'], false);
+            $lines[] = sprintf(__('Quantity %d', 'mizzey-site'), (int) $item['quantity']);
+            $lines[] = self::money($f, (float) $item['amount'], false);
             $lines[] = '';
         }
         foreach (self::rows($f, false) as [$label, $value]) {
@@ -385,7 +386,7 @@ final class OrderConfirmed
             // The name may split a word only when that word alone is wider than the cell (a 320 screen): the cell gives
             // way, the amount beside it stays whole.
             $out     .= sprintf('<td class="mz-ink mz-bd" style="padding:12px;vertical-align:top;overflow-wrap:anywhere;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">', $border, $font, Layout::INK, $start)
-                . '<span style="font-weight:bold;">' . esc_html((string) $item['name']) . '</span><br>'
+                . '<span style="font-weight:bold;">' . esc_html(Layout::shortName((string) $item['name'])) . '</span><br>'
                 . sprintf('<span class="mz-muted" style="color:%s;">', Layout::MUTED)
                 . ('' !== (string) $item['options'] ? esc_html((string) $item['options']) . '<br>' : '') . esc_html($quantity) . '</span></td>'
                 . sprintf('<td class="mz-amt mz-bd" style="padding:12px 0;vertical-align:top;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;white-space:nowrap;">%s</td>', $border, $font, Layout::INDIGO, $end, self::money($f, (float) $item['amount'], true))
@@ -428,14 +429,14 @@ final class OrderConfirmed
         $language = (string) $f['language'];
         $font     = Layout::font($language);
         [$start, $end] = Layout::rtl($language) ? ['right', 'left'] : ['left', 'right'];
-        $out      = sprintf('<div class="mz-total mz-box" style="margin-top:16px;padding:16px;border-radius:20px;background:%s;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">', Layout::QUIET);
+        $out      = sprintf('<div class="mz-total mz-box" style="margin-top:16px;padding:16px;border-radius:20px;background:%s;">', Layout::QUIET);
         foreach (self::rows($f, true) as [$label, $value, $total]) {
             $size = $total ? 'font-size:18px;line-height:24px;font-weight:bold;' : 'font-size:14px;line-height:24px;';
-            $out .= sprintf('<tr><td class="mz-ink" style="padding:4px 0;font-family:%s;%scolor:%s;text-align:%s;">%s</td>', $font, $size, Layout::INK, $start, esc_html($label))
-                . sprintf('<td class="%s" style="padding:4px 0;font-family:%s;%scolor:%s;text-align:%s;white-space:nowrap;">%s</td></tr>', $total ? 'mz-amt' : 'mz-ink', $font, $size, $total ? Layout::INDIGO : Layout::INK, $end, $value);
+            $out .= Layout::row(sprintf('<td class="mz-ink" style="padding:4px 0;font-family:%s;%scolor:%s;text-align:%s;">%s</td>', $font, $size, Layout::INK, $start, esc_html($label))
+                . sprintf('<td class="%s" style="padding:4px 0;padding-inline-start:12px;font-family:%s;%scolor:%s;text-align:%s;white-space:nowrap;">%s</td>', $total ? 'mz-amt' : 'mz-ink', $font, $size, $total ? Layout::INDIGO : Layout::INK, $end, $value));
         }
 
-        return $out . '</table></div>';
+        return $out . '</div>';
     }
 
     /** @param array<string, mixed> $f @return list<string> Escaped lines. */
@@ -489,7 +490,7 @@ final class OrderConfirmed
     }
 
     /**
-     * The two boxes, Delivery address and Payment, side by side; stacked at 375 (email.css). A box with nothing to say
+     * The two boxes, Delivery address and Payment, side by side; stacked where there is no room. A box with nothing to say
      * is left out: an order with nothing to pay and no method has no Payment box.
      *
      * @param array<string, mixed> $f
@@ -509,20 +510,26 @@ final class OrderConfirmed
         if ([] === $boxes) {
             return '';
         }
-        $rtl     = Layout::rtl($language);
-        $out     = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;border-collapse:separate;"><tr>';
+        $rtl    = Layout::rtl($language);
+        $single = 1 === count($boxes);
+        // Side by side from 440 px of room and one under the other below it, by their own widths: no media query is
+        // needed. A program that does not know calc() stacks them; Outlook on a computer reads the table in comments.
+        $out   = '<div style="margin-top:16px;font-size:0;line-height:0;">';
         foreach ($boxes as $index => [$title, $icon, $lines]) {
-            $single = 1 === count($boxes);
-            $pad    = $single ? 'padding:0' : (0 === $index ? 'padding:0;padding-' . ($rtl ? 'left' : 'right') . ':8px' : 'padding:0;padding-' . ($rtl ? 'right' : 'left') . ':8px');
-            $out   .= sprintf('<td class="mz-col%s" width="%s" style="%s;vertical-align:top;">', 0 === $index ? '' : ' mz-col2', $single ? '100%' : '50%', $pad)
-                . sprintf('<div class="mz-box mz-ink" style="padding:16px;border-radius:16px;background:%s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">', Layout::QUIET, Layout::font($language), Layout::INK, $rtl ? 'right' : 'left')
+            if (! $single) {
+                $out .= 0 === $index ? '<!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="48%" valign="top"><![endif]-->'
+                    : '<!--[if mso]></td><td width="4%"></td><td width="48%" valign="top"><![endif]-->' . '<span style="display:inline-block;width:3.38%;height:12px;vertical-align:top;mso-hide:all;"></span>';
+            }
+            $out .= ($single ? '<div class="mz-col" style="display:block;">'
+                : sprintf('<div class="mz-col%s" style="display:inline-block;width:100%%;width:calc((440px - 100%%) * 1000);min-width:48.3%%;max-width:100%%;vertical-align:top;">', 0 === $index ? '' : ' mz-col2'))
+                . sprintf('<div class="mz-box mz-ink" style="padding:16px;border-radius:16px;background:%s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;overflow-wrap:anywhere;">', Layout::QUIET, Layout::font($language), Layout::INK, $rtl ? 'right' : 'left')
                 . sprintf('<img class="mz-lt" src="%s" width="20" height="20" alt="" style="display:inline-block;width:20px;height:20px;border:0;vertical-align:middle;max-width:20px;max-height:20px;white-space:nowrap;font-size:10px;line-height:20px;">', esc_url(Layout::image($icon)))
                 . sprintf('<img class="mz-dk" src="%s" width="20" height="20" alt="" style="display:none;width:20px;height:20px;border:0;vertical-align:middle;mso-hide:all;max-width:20px;max-height:20px;white-space:nowrap;font-size:10px;line-height:20px;">', esc_url(Layout::image($icon . '-dark')))
                 . ' <span style="font-weight:bold;">' . esc_html($title) . '</span><br>'
-                . sprintf('<span class="mz-muted" style="display:inline-block;margin-top:4px;color:%s;">%s</span></div></td>', Layout::MUTED, implode('<br>', $lines));
+                . sprintf('<span class="mz-muted" style="display:inline-block;margin-top:4px;color:%s;">%s</span></div></div>', Layout::MUTED, implode('<br>', $lines));
         }
 
-        return $out . '</tr></table>';
+        return $out . ($single ? '' : '<!--[if mso]></td></tr></table><![endif]-->') . '</div>';
     }
 
     /**

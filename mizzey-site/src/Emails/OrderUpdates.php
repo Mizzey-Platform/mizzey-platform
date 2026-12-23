@@ -667,18 +667,19 @@ final class OrderUpdates
     {
         $font = Layout::font($language);
         [$start, $end] = Layout::rtl($language) ? ['right', 'left'] : ['left', 'right'];
-        $out  = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">';
+        $out  = '';
         foreach ($rows as $row) {
             [$label, $value, $kind] = $row;
-            $wrap   = empty($row[3]) ? 'white-space:nowrap;' : '';
+            // An amount stays whole and its label may wrap; a long value wraps and its label stays whole.
+            [$whole, $wrap] = empty($row[3]) ? ['', 'white-space:nowrap;'] : ['white-space:nowrap;', 'overflow-wrap:anywhere;'];
             $line   = in_array($kind, ['first', 'ruled'], true) ? sprintf('border-top-style:solid;border-top-width:1px;border-top-color:%s;padding-top:8px;', Layout::LINE) : '';
             $size   = 'net' === $kind ? 'font-size:18px;line-height:24px;font-weight:bold;' : ($summary ? 'font-size:14px;line-height:24px;' . ('bold' === $kind ? 'font-weight:bold;' : '') : 'font-size:14px;line-height:20px;');
             $muted  = ! $summary;
-            $out   .= sprintf('<tr><td class="%s" style="padding:4px 0;%sfont-family:%s;%scolor:%s;text-align:%s;">%s</td>', ($muted ? 'mz-muted' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $muted ? Layout::MUTED : Layout::INK, $start, esc_html($label))
-                . sprintf('<td class="%s" style="padding:4px 0;padding-inline-start:12px;%sfont-family:%s;%s%scolor:%s;text-align:%s;%s">%s</td></tr>', ('net' === $kind ? 'mz-amt' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $summary ? '' : 'font-weight:bold;', 'net' === $kind ? Layout::INDIGO : Layout::INK, $end, $wrap, $value);
+            $out   .= Layout::row(sprintf('<td class="%s" style="padding:4px 0;%sfont-family:%s;%scolor:%s;text-align:%s;%s">%s</td>', ($muted ? 'mz-muted' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $muted ? Layout::MUTED : Layout::INK, $start, $whole, esc_html($label))
+                . sprintf('<td class="%s" style="padding:4px 0;padding-inline-start:12px;%sfont-family:%s;%s%scolor:%s;text-align:%s;%s">%s</td>', ('net' === $kind ? 'mz-amt' : 'mz-ink') . ('' !== $line ? ' mz-bd' : ''), $line, $font, $size, $summary ? '' : 'font-weight:bold;', 'net' === $kind ? Layout::INDIGO : Layout::INK, $end, $wrap, $value));
         }
 
-        return $out . '</table>';
+        return $out;
     }
 
     /** A cash order whose cash was never collected: it was cancelled or lowered, never refunded (OrderSubjects). */
@@ -773,13 +774,13 @@ final class OrderUpdates
         $font = Layout::font($l);
         [$start, $end] = Layout::rtl($l) ? ['right', 'left'] : ['left', 'right'];
 
-        return sprintf('<tr><td class="mz-ink mz-bd" style="padding:4px 0;padding-top:8px;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:24px;color:%s;text-align:%s;">%s</td><td class="mz-ink mz-bd" style="padding:4px 0;padding-top:8px;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:24px;color:%s;text-align:%s;">%s</td></tr>', Layout::LINE, $font, Layout::INK, $start, esc_html__('Payment', 'mizzey-site'), Layout::LINE, $font, Layout::INK, $end, esc_html($text));
+        return Layout::row(sprintf('<td class="mz-ink mz-bd" style="padding:4px 0;padding-top:8px;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:24px;color:%s;text-align:%s;white-space:nowrap;">%s</td><td class="mz-ink mz-bd" style="padding:4px 0;padding-top:8px;padding-inline-start:12px;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:24px;color:%s;text-align:%s;overflow-wrap:anywhere;">%s</td>', Layout::LINE, $font, Layout::INK, $start, esc_html__('Payment', 'mizzey-site'), Layout::LINE, $font, Layout::INK, $end, esc_html($text)));
     }
 
     /** OrderConfirmed::totals() with more rows at its foot. */
     private static function withRows(string $totals, string $rows): string
     {
-        $foot = '</table></div>';
+        $foot = '</div>';
 
         return str_ends_with($totals, $foot) ? substr($totals, 0, -strlen($foot)) . $rows . $foot : $totals;
     }
@@ -798,7 +799,7 @@ final class OrderUpdates
         }
         $l    = (string) $f['language'];
         $font = Layout::font($l);
-        [$start, $end] = Layout::rtl($l) ? ['right', 'left'] : ['left', 'right'];
+        $start = Layout::rtl($l) ? 'right' : 'left';
         $out  = sprintf('<p class="mz-ink" style="margin:0 0 8px;font-family:%s;font-size:16px;line-height:24px;font-weight:bold;color:%s;">%s</p><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">', $font, Layout::INK, esc_html__('How was your order?', 'mizzey-site'));
         foreach (array_values($reviews) as $index => $review) {
             $line   = $index > 0 ? sprintf('border-top-style:solid;border-top-width:1px;border-top-color:%s;', Layout::LINE) : '';
@@ -806,9 +807,10 @@ final class OrderUpdates
             $image  = '' !== (string) $review['image']
                 ? sprintf('<span class="mz-bd" style="display:block;width:46px;height:46px;border-radius:10px;border:1px solid %s;background:%s;text-align:center;max-width:46px;max-height:46px;"><img src="%s" width="40" height="40" alt="" style="display:inline-block;width:40px;height:40px;margin-top:3px;border:0;object-fit:contain;max-width:40px;max-height:40px;white-space:nowrap;font-size:10px;line-height:40px;"></span>', Layout::LINE, Layout::WHITE, esc_url((string) $review['image']))
                 : '&nbsp;';
-            $out .= sprintf('<tr><td class="%s" width="48" style="padding:8px 0;%svertical-align:middle;">%s</td>', trim($bd), $line, $image)
-                . sprintf('<td class="mz-ink%s" style="padding:8px 12px;%svertical-align:middle;overflow-wrap:anywhere;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;">%s</td>', $bd, $line, $font, Layout::INK, $start, esc_html((string) $review['name']))
-                . sprintf('<td class="mz-rv%s" style="padding:12px 0;%svertical-align:middle;text-align:%s;white-space:nowrap;font-size:14px;line-height:20px;"><a class="mz-amt" href="%s" style="font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;">%s</a></td></tr>', $bd, $line, $end, esc_url((string) $review['url']), $font, Layout::INDIGO, esc_html_x('Write a review', 'order email review link', 'mizzey-site'));
+            $out .= sprintf('<tr><td class="%s" width="48" style="padding:8px 0;%svertical-align:top;">%s</td>', trim('mz-rp' . $bd), $line, $image)
+                . sprintf('<td class="mz-rb%s" style="padding:8px 0 0;padding-%s:12px;%svertical-align:top;text-align:%s;font-family:%s;font-size:14px;line-height:20px;"><span class="mz-rc" style="display:block;">', $bd, $start, $line, $start, $font)
+                . sprintf('<span class="mz-rn mz-ink" style="display:block;overflow-wrap:anywhere;color:%s;font-weight:bold;">%s</span>', Layout::INK, esc_html(Layout::shortName((string) $review['name'])))
+                . sprintf('<a class="mz-amt mz-rv" href="%s" style="display:block;padding:12px 0;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;white-space:nowrap;">%s</a></span></td></tr>', esc_url((string) $review['url']), $font, Layout::INDIGO, esc_html_x('Write a review', 'order email review link', 'mizzey-site'));
         }
         $out .= sprintf('</table><p class="mz-muted" style="margin:8px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">%s</p>', $font, Layout::MUTED, esc_html(self::reviewNote()));
 
@@ -825,7 +827,8 @@ final class OrderUpdates
                 $lines[] = (string) $item['options'];
             }
             /* translators: %d: how many of the product were ordered. */
-            $lines[] = sprintf(__('Quantity %d', 'mizzey-site'), (int) $item['quantity']) . ', ' . OrderConfirmed::money($f, (float) $item['amount'], false);
+            $lines[] = sprintf(__('Quantity %d', 'mizzey-site'), (int) $item['quantity']);
+            $lines[] = OrderConfirmed::money($f, (float) $item['amount'], false);
             $lines[] = '';
         }
 

@@ -211,14 +211,14 @@ class OrderConfirmedEmail(unittest.TestCase):
             with self.subTest(language=language):
                 body = html[html.index("<body"):]
                 self.assertRegex(body, r'^<body class="mz-bg" style="margin:0;padding:0;background:#FFFFFF;">')
-                self.assertRegex(body, r'<td class="mz-page" align="center" style="padding:24px 12px;')
+                self.assertRegex(body, r'<td class="mz-page" align="center" style="padding:12px;')
                 self.assertIn('<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:552px;border-collapse:separate;border-spacing:0;"><tr><td class="mz-strip"', body)
                 cells = [(cls, css, body.index(cls)) for cls, css in re.findall(r'<td class="(mz-(?:strip|in|foot)\b[^"]*)"[^>]*?style="([^"]*)"', body)]
                 self.assertEqual(["mz-strip", "mz-in mz-line", "mz-foot mz-line"], [cls for cls, _, _ in cells])
                 strip, inside, foot = (css for _, css, _ in cells)
                 self.assertEqual("padding:24px;border-radius:24px 24px 0 0;background-color:#263B73;background-image:linear-gradient(135deg,#1A2850 0%,#263B73 55%,#3A55A0 100%);text-align:center;", strip)
-                self.assertTrue(inside.startswith("padding:32px 39px 32px;background:#FFFFFF;border-left:1px solid #DCE0E9;border-right:1px solid #DCE0E9;text-align:center;"), inside)
-                self.assertEqual("padding:32px 39px;background:#FFFFFF;border-left:1px solid #DCE0E9;border-right:1px solid #DCE0E9;border-bottom:1px solid #DCE0E9;border-top:1px solid rgba(38,59,115,.12);border-radius:0 0 24px 24px;text-align:center;", foot)
+                self.assertTrue(inside.startswith("padding:24px 23px 32px;background:#FFFFFF;border-left:1px solid #DCE0E9;border-right:1px solid #DCE0E9;text-align:center;"), inside)
+                self.assertEqual("padding:24px 23px 32px;background:#FFFFFF;border-left:1px solid #DCE0E9;border-right:1px solid #DCE0E9;border-bottom:1px solid #DCE0E9;border-top:1px solid rgba(38,59,115,.12);border-radius:0 0 24px 24px;text-align:center;", foot)
                 self.assertIn('<td class="mz-strip" align="center" bgcolor="#263B73"', body, "the flat fill every program keeps")
                 logo = re.search(r'<td class="mz-strip"[^>]*>(<img[^>]*>)</td>', body).group(1)
                 for part in ('width="112" height="38"', f'alt="{name}"', f"font-family:{font};font-size:20px;line-height:38px;font-weight:bold;color:#FFFFFF;text-align:center;"):
@@ -232,9 +232,32 @@ class OrderConfirmedEmail(unittest.TestCase):
             for gone in ("mz-band", "mz-side", "mz-wrap", "margin-top:-", "margin:-", "position:", "overflow:"):
                 self.assertNotIn(gone, source, f"{gone} in {path.name}")
         css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
-        for rule in (".mz-page{padding:12px 12px !important}", ".mz-in{padding:24px 23px 32px !important}", ".mz-foot{padding:32px 23px !important}",
+        # Item 3: the phone paddings are inline, for a program that drops the style block; a wide screen gets the 600 ones back.
+        wide = css[css.index("@media (min-width:601px)"):]
+        for rule in (".mz-page{padding:24px 12px !important}", ".mz-in{padding:32px 39px !important}", ".mz-foot{padding:24px 39px 32px !important}"):
+            self.assertIn(rule, wide)
+        for rule in (
                      ".mz-bg{background:#0F1730 !important}", ".mz-in,.mz-foot,.mz-sin,.mz-sfoot{background:#1B2444 !important}", ".mz-line{border-color:#2A3561 !important}"):
             self.assertIn(rule, css)
+
+    def test_item7_dark_lines_carry_their_own_light_ground_so_they_read_on_a_ground_a_program_darkens(self) -> None:
+        """Gmail's app darkens the grounds itself and ignores our dark rules, so no picture may be dark lines on nothing."""
+        from PIL import Image
+
+        folder = SITE / "assets" / "email"
+        grounds = {"logo-footer": (255, 255, 255), "promise-authentic": (255, 255, 255), "promise-returns": (255, 255, 255), "promise-returns-rtl": (255, 255, 255),
+                   **{name: (238, 241, 250) for name in ("box-address", "box-payment", "check", "help-faq", "help-returns", "help-returns-rtl", "help-whatsapp")}}
+        for name, ground in grounds.items():
+            with self.subTest(picture=name):
+                picture = Image.open(folder / f"{name}.png").convert("RGBA")
+                self.assertEqual((255, 255), picture.getchannel("A").getextrema(), "no clear pixel is left")
+                corners = {picture.getpixel((x, y))[:3] for x in (0, picture.width - 1) for y in (0, picture.height - 1)}
+                self.assertEqual({ground}, corners)
+        with self.subTest(picture="logo-footer, the room round the artwork"):
+            logo = Image.open(folder / "logo-footer.png").convert("L")
+            self.assertEqual((312, 128), logo.size)
+            left, top, right, bottom = logo.point(lambda v: 255 if v < 250 else 0).getbbox()
+            self.assertGreaterEqual(min(left, top, 312 - right, 128 - bottom), 16)
 
     def test_fr001_the_order_parts_at_their_drawn_sizes(self) -> None:
         html, _ = render()

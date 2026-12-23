@@ -106,8 +106,10 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 	// A picture's own box without its padding: the email pads the van itself where the board wraps it in a chip.
 	const inner = ( el ) => {
 		const b = box( el );
+		// The email's footer logo carries 8 px of white round the artwork (item 7 of the design check).
+		const room = el.matches( '.mz-foot img.mz-lt' ) ? 8 : 0;
 		const s = getComputedStyle( el );
-		const [ t, r, d, l ] = [ s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft ].map( parseFloat );
+		const [ t, r, d, l ] = [ s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft ].map( ( v ) => parseFloat( v ) + room );
 		return { x: Math.round( b.x + l ), y: Math.round( b.y + t ), w: Math.round( b.w - l - r ), h: Math.round( b.h - t - d ) };
 	};
 	const outer = ( el ) => {
@@ -348,15 +350,15 @@ async function glyph( browser, body, board, frame = 0 ) {
 
 async function boardOf( browser, board, frame, width ) {
 	const context = await browser.newContext( { viewport: { width: Math.max( 1600, width ), height: 900 } } );
-	// The board's pictures are not beside it: the footer logo stands in for each, so a picture without a drawn height
-	// takes the logo's shape, as the email's does.
-	const stand = fs.readFileSync( path.join( SITE, 'assets', 'email', 'logo-footer.png' ) );
+	// The board's pictures are not beside it: one of the footer logo's shape stands in for each, so a picture without
+	// a drawn height takes that shape, as the email's artwork does.
+	const stand = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="96"/>';
 	await context.route( '**/*', ( route ) => {
 		const url = route.request().url();
 		if ( url === ORIGIN + '/board' ) {
 			return route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync( path.join( BOARDS, board + '.dc.html' ) ) } );
 		}
-		return url.startsWith( ORIGIN + '/_blob/' ) ? route.fulfill( { status: 200, contentType: 'image/png', body: stand } ) : route.fulfill( { status: 404, body: '' } );
+		return url.startsWith( ORIGIN + '/_blob/' ) ? route.fulfill( { status: 200, contentType: 'image/svg+xml', body: stand } ) : route.fulfill( { status: 404, body: '' } );
 	} );
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/board' );

@@ -324,6 +324,56 @@ class CashOrderCancelledBeforeCollection(unittest.TestCase):
             self.assertIn("padding-inline-start:12px", style)
 
 
+LONG_NAMES = [
+    # (the full name, what the emails show of it), as board Email-Order-Long cuts a name.
+    ("Aquaphor Healing Balm Stick with Avocado Oil and Shea Butter for Dry, Chapped Skin, Pack of 2", "Aquaphor Healing Balm Stick with Avocado Oil and Shea Butter for\u2026"),
+    ("Vital Proteins Collagen Peptides Powder, Pasture Raised and Grass-Fed, 24 Ounces", "Vital Proteins Collagen Peptides Powder, Pasture Raised and\u2026"),
+    ("One name whose cut falls right after a comma and then a dash - , words follow it here", "One name whose cut falls right after a comma and then a dash\u2026"),
+    ("\u0643\u0631\u064a\u0645 " * 20 + "\u0643\u0631\u064a\u0645", "\u0643\u0631\u064a\u0645 " * 12 + "\u0643\u0631\u064a\u0645\u2026"),
+    ("W" * 90, "W" * 65 + "\u2026"),
+    ("Pack " + "W" * 90, "Pack " + "W" * 60 + "\u2026"),
+    ("Sixty six characters of a product name that fill two lines whole 6", "Sixty six characters of a product name that fill two lines whole 6"),
+]
+
+
+class LongProductNames(unittest.TestCase):
+    """Item 1: a long name is cut at a word, with an ellipsis, in every customer email; the text part keeps it whole."""
+
+    def test_item1_a_long_name_is_cut_at_a_word_in_the_order_rows_and_the_review_rows(self) -> None:
+        for full, shown in LONG_NAMES:
+            item = {"name": full, "options": "", "quantity": 1, "amount": 100, "image": ""}
+            for kind in ("failed", "delivered", "refunded", "details"):
+                with self.subTest(name=full[:30], kind=kind):
+                    html, plain = render(kind, items=[item], reviews=[{"name": full, "url": "https://store.test/p/", "image": ""}])
+                    drawn = [unescape(name) for name in re.findall(r'<span (?:class="mz-rn mz-ink" )?style="[^"]*font-weight:bold;">([^<]*)</span>', html)]
+                    self.assertEqual(1, drawn.count(shown), drawn)
+                    if shown != full:
+                        self.assertNotIn(full, unescape(html), "the drawn email carries the short name only")
+                    self.assertIn(full, plain, "the text part keeps the whole name")
+
+    def test_item6_the_text_part_puts_the_price_on_a_line_of_its_own(self) -> None:
+        for language, quantity, amount in (("en", "Quantity 12", "EGP 62,400.50"), ("ar", "\u0627\u0644\u0643\u0645\u064a\u0629 12", "62,400.50 \u062c.\u0645")):
+            item = {"name": "A", "options": "", "quantity": 12, "amount": 62400.5, "image": ""}
+            for kind in ("failed", "refunded", "details"):
+                with self.subTest(language=language, kind=kind):
+                    lines = render(kind, language, items=[item], decimals=2, currency="\u062c.\u0645" if language == "ar" else "EGP")[1].split("\n")
+                    at = lines.index(quantity)
+                    self.assertEqual(amount, lines[at + 1].replace("\u00a0", " "))
+
+
+class ReviewRowsOnAPhone(unittest.TestCase):
+    def test_item2_write_a_review_is_under_the_name_inline_and_beside_it_from_601(self) -> None:
+        html, _ = render("delivered", reviews=REVIEWS)
+        links = re.findall(r'<a class="mz-amt mz-rv"[^>]*style="([^"]*)"', html)
+        self.assertEqual(len(REVIEWS), len(links))
+        for css in links:
+            self.assertIn("display:block;padding:12px 0;", css)
+            self.assertIn("line-height:20px;", css)
+        style = html[html.index("<style>"):html.index("</style>")]
+        wide = style[style.index("@media (min-width:601px)"):]
+        self.assertRegex(wide, r"\.mz-rn,\.mz-rv\{display:table-cell !important;")
+
+
 def decide(call: str) -> object:
     """A send rule of OrderUpdates, run by the PHP command line on its own (the rules are pure)."""
     php = shutil.which("php")

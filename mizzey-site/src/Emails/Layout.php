@@ -36,6 +36,8 @@ final class Layout
     public const INDIGO_100 = '#DCE0E9'; // color-indigo-100, the line down the card's sides and under it
     public const INDIGO_200 = '#BAC0D2'; // color-indigo-200, Indigo text lifted in dark mode
     public const QUIET      = '#EEF1FA'; // color-indigo-50, color-role-surface-quiet
+    /** The most characters a product's name takes in the drawn emails. */
+    private const NAME = 66;
     public const INK        = '#1E1E1E'; // color-brand-ink
     public const MUTED      = '#5B6480'; // color-neutral-muted
     public const WHITE      = '#FFFFFF'; // color-brand-white
@@ -59,10 +61,10 @@ final class Layout
         $card = sprintf('<tr><td class="mz-strip" align="center" bgcolor="%1$s" style="padding:24px;border-radius:24px 24px 0 0;background-color:%1$s;background-image:linear-gradient(135deg,%2$s 0%%,%1$s 55%%,%3$s 100%%);text-align:center;">', self::INDIGO, self::INDIGO_700, self::INDIGO_500)
             . sprintf('<img src="%s" width="112" height="38" alt="%s" style="display:block;margin:0 auto;width:112px;max-width:112px;height:38px;border:0;white-space:nowrap;font-family:%s;font-size:20px;line-height:38px;font-weight:bold;color:%s;text-align:center;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), $font, self::WHITE)
             . '</td></tr>'
-            . sprintf('<tr><td class="mz-in mz-line" style="padding:32px 39px 32px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;text-align:center;font-family:%3$s;">', self::WHITE, self::INDIGO_100, $font)
+            . sprintf('<tr><td class="mz-in mz-line" style="padding:24px 23px 32px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;text-align:center;font-family:%3$s;">', self::WHITE, self::INDIGO_100, $font)
             . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . ($trust ? self::rule(24, 0, 16) . self::promises($language) : '')
             . '</td></tr>'
-            . sprintf('<tr><td class="mz-foot mz-line" style="padding:32px 39px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;border-bottom:1px solid %2$s;border-top:1px solid %3$s;border-radius:0 0 24px 24px;text-align:center;">', self::WHITE, self::INDIGO_100, self::HAIRLINE)
+            . sprintf('<tr><td class="mz-foot mz-line" style="padding:24px 23px 32px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;border-bottom:1px solid %2$s;border-top:1px solid %3$s;border-radius:0 0 24px 24px;text-align:center;">', self::WHITE, self::INDIGO_100, self::HAIRLINE)
             . self::footer($language, $reason)
             . '</td></tr>';
 
@@ -84,7 +86,7 @@ final class Layout
             . sprintf('<body class="mz-bg" style="margin:0;padding:0;background:%s;">', self::WHITE)
             . self::preheader($preview)
             . sprintf('<table role="presentation" class="mz-bg" width="100%%" cellpadding="0" cellspacing="0" border="0" dir="%s" style="border-collapse:collapse;background:%s;">', $dir, self::WHITE)
-            . '<tr><td class="mz-page" align="center" style="padding:24px 12px;word-break:normal;overflow-wrap:break-word;">'
+            . '<tr><td class="mz-page" align="center" style="padding:12px;word-break:normal;overflow-wrap:break-word;">'
             . '<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:552px;border-collapse:separate;border-spacing:0;">'
             . $card . '</table>'
             . '</td></tr></table></body></html>';
@@ -232,6 +234,34 @@ final class Layout
         return _x(', ', 'list joiner in emails', 'mizzey-site');
     }
 
+    /**
+     * A product's name as board Email-Order-Long shows it: at most 66 characters, two lines of the 600 email's name
+     * column, cut at a word and ended with an ellipsis; a word longer than half of that is cut where it must be. For
+     * the drawn email only: the text part keeps the name whole.
+     */
+    public static function shortName(string $name): string
+    {
+        $name = trim((string) preg_replace('/\s+/u', ' ', $name));
+        if (mb_strlen($name, 'UTF-8') <= self::NAME) {
+            return $name;
+        }
+        $cut = mb_substr($name, 0, self::NAME - 1, 'UTF-8');
+        if (' ' !== mb_substr($name, self::NAME - 1, 1, 'UTF-8')) {
+            $whole = (string) preg_replace('/\s\S*$/u', '', $cut);
+            $cut   = mb_strlen($whole, 'UTF-8') > self::NAME / 2 ? $whole : $cut;
+        }
+
+        return (string) preg_replace('/[\s,،;:(–-]+$/u', '', $cut) . '…';
+    }
+
+    /**
+     * One label and its value, in a table of their own: a long value or label on one row never narrows the others.
+     */
+    public static function row(string $cells): string
+    {
+        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:0;"><tr>' . $cells . '</tr></table>';
+    }
+
     /** The store's postal address from WooCommerce, General, on one line; empty when no street or city is set. */
     public static function address(string $language = ''): string
     {
@@ -329,9 +359,9 @@ final class Layout
 
         // In dark mode the White logo, straight on the dark footer, as the strip shows it. Both are aligned by their middle,
         // so a blocked logo, whose alt text has another baseline, leaves the lines under it where they are.
-        return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:48px;border:0;vertical-align:middle;max-width:140px;max-height:48px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:48px;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'), self::INK, self::font($language))
-            . sprintf('<img class="mz-dk" src="%s" width="140" height="47" alt="%s" style="display:none;width:140px;height:47px;border:0;vertical-align:middle;margin:0 auto;mso-hide:all;max-width:140px;max-height:47px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:47px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), self::WHITE, self::font($language))
-            . sprintf('<p class="mz-lift" style="margin:20px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
+        return sprintf('<img class="mz-lt" src="%s" width="156" height="64" alt="%s" style="display:inline-block;width:156px;height:64px;border:0;vertical-align:middle;max-width:156px;max-height:64px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:64px;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'), self::INK, self::font($language))
+            . sprintf('<img class="mz-dk" src="%s" width="140" height="47" alt="%s" style="display:none;width:140px;height:47px;border:0;vertical-align:middle;margin:8px 8px 9px;mso-hide:all;max-width:140px;max-height:47px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:47px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), self::WHITE, self::font($language))
+            . sprintf('<p class="mz-lift" style="margin:12px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
             . esc_html('' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site'))
             . ($address !== '' ? '<br>' . esc_html($address) : '') . '</p>';
     }

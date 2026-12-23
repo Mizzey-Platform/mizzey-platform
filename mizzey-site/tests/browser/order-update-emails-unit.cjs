@@ -147,8 +147,10 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 	// A picture's own box without its padding: the email pads the van itself where the board wraps it in a chip.
 	const inner = ( el ) => {
 		const b = box( el );
+		// The email's footer logo carries 8 px of white round the artwork (item 7 of the design check).
+		const room = el.matches( '.mz-foot img.mz-lt' ) ? 8 : 0;
 		const s = getComputedStyle( el );
-		const [ t, r, d, l ] = [ s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft ].map( parseFloat );
+		const [ t, r, d, l ] = [ s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft ].map( ( v ) => parseFloat( v ) + room );
 		return { x: Math.round( b.x + l ), y: Math.round( b.y + t ), w: Math.round( b.w - l - r ), h: Math.round( b.h - t - d ) };
 	};
 	const outer = ( el ) => {
@@ -297,6 +299,49 @@ const KEPT = [ [ 'شكرًا لك يا', 'شكرًا يا' ], [ 'وفّرت من
  */
 const HELP = [ [ 'المحادثة عبر واتساب', 'تحدث عبر واتساب' ] ];
 
+/**
+ * The recorded departure on a phone (spec 077): Write a review is under the product's name, where the 375 frame draws
+ * it beside. The rows are checked here on their own, taken out of both, and the board moved by the panel's new height,
+ * so every other number is still compared.
+ */
+function reviewsUnderTheName( mine, board ) {
+	const LINK = /^(Write a review|كتابة تقييم)$/;
+	const panel = ( m ) => m.runs.find( ( run ) => /^(How was your order\?|ما رأيك في الطلب؟)$/.test( run.text ) ).holder;
+	const [ at, drawn ] = [ { ...panel( mine ) }, { ...panel( board ) } ];
+	const rows = ( m, box ) => m.runs.filter( ( run ) => run.weight === '700' && run.size === '14px' && run.y > box.y + 32 && run.y < box.y + box.h );
+	const own = rows( mine, at );
+	const links = own.filter( ( run ) => LINK.test( run.text ) );
+	const names = own.filter( ( run ) => ! LINK.test( run.text ) );
+	assert.ok( links.length > 1 && links.length === names.length, 'a link for every name' );
+	links.forEach( ( link, i ) => {
+		const gap = link.y - ( names[ i ].y + names[ i ].h );
+		assert.ok( gap >= 11 && gap <= 16, `the link is under its name, ${ gap } px of its own padding between their words` );
+		const edge = ( run ) => ( mine.dir === 'rtl' ? run.x + run.w : run.x );
+		assert.ok( Math.abs( edge( link ) - edge( names[ i ] ) ) <= 1, 'the link starts where the name does' );
+	} );
+	const taller = at.h - drawn.h;
+	const inside = ( box ) => ( item ) => item.y >= box.y && item.y < box.y + box.h;
+	for ( const [ m, box ] of [ [ mine, at ], [ board, drawn ] ] ) {
+		const out = rows( m, box );
+		m.runs = m.runs.filter( ( run ) => ! out.includes( run ) );
+		m.pictures = m.pictures.filter( ( picture ) => ! inside( box )( picture ) );
+	}
+	const below = ( item ) => item.y >= drawn.y + drawn.h;
+	for ( const run of board.runs ) {
+		if ( run.holder && run.holder.y === drawn.y && run.holder.h === drawn.h ) {
+			run.holder.h += taller;
+		} else if ( run.holder && below( run.holder ) ) {
+			run.holder.y += taller;
+		}
+		// The line under the rows moves with them.
+		run.y += below( run ) || /^(Each link opens|يفتح كل رابط)/.test( run.text ) ? taller : 0;
+	}
+	[ ...board.pictures, ...board.buttons ].filter( below ).forEach( ( item ) => ( item.y += taller ) );
+	board.card.h += taller;
+	board.foot.y += taller;
+	board.root.h += taller;
+}
+
 const failures = [];
 async function check( name, run ) {
 	try {
@@ -310,15 +355,15 @@ async function check( name, run ) {
 
 async function boardOf( browser, board, frame, width ) {
 	const context = await browser.newContext( { viewport: { width: Math.max( 1600, width ), height: 900 } } );
-	// The board's pictures are not beside it: the footer logo stands in for each, so a picture without a drawn height
-	// takes the logo's shape, as the email's does.
-	const stand = fs.readFileSync( path.join( SITE, 'assets', 'email', 'logo-footer.png' ) );
+	// The board's pictures are not beside it: one of the footer logo's shape stands in for each, so a picture without
+	// a drawn height takes that shape, as the email's artwork does.
+	const stand = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="96"/>';
 	await context.route( '**/*', ( route ) => {
 		const url = route.request().url();
 		if ( url === ORIGIN + '/board' ) {
 			return route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync( path.join( BOARDS, board + '.dc.html' ) ) } );
 		}
-		return url.startsWith( ORIGIN + '/_blob/' ) ? route.fulfill( { status: 200, contentType: 'image/png', body: stand } ) : route.fulfill( { status: 404, body: '' } );
+		return url.startsWith( ORIGIN + '/_blob/' ) ? route.fulfill( { status: 200, contentType: 'image/svg+xml', body: stand } ) : route.fulfill( { status: 404, body: '' } );
 	} );
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/board' );
@@ -416,6 +461,9 @@ async function headerChecks( browser, engine, email ) {
 					const mine = await measure( tab, null );
 					await context.close();
 					const board = await boardOf( browser, email.board, frame, width );
+					if ( size === 375 && email.changes && [ mine, board ].every( ( m ) => m.runs.some( ( run ) => /^(Write a review|كتابة تقييم)$/.test( run.text ) ) ) ) {
+						reviewsUnderTheName( mine, board );
+					}
 					const accepts = departures( email.board, language, board, scheme === 'dark', engine );
 					const result = compare( mine, board, accepts, email.board === 'Emails-Main' ? HELP : KEPT );
 					if ( DUMP ) {
