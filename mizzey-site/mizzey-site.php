@@ -306,6 +306,7 @@ require_once __DIR__ . '/src/Checkout/CheckoutOnce.php';
 require_once __DIR__ . '/src/Checkout/CheckoutAddress.php';
 require_once __DIR__ . '/src/Checkout/OrderWords.php';
 require_once __DIR__ . '/src/Checkout/CheckoutShipping.php';
+require_once __DIR__ . '/src/Checkout/ReviewMark.php';
 require_once __DIR__ . '/src/Checkout/CheckoutPayment.php';
 require_once __DIR__ . '/src/Checkout/OrderReceived.php';
 require_once __DIR__ . '/src/Wishlist/GuestCookie.php';
