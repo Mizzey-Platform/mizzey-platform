@@ -369,8 +369,10 @@ const moreLook = ( page ) => page.evaluate( () => {
 			const rail = await pp.locator( '.mizzey-account-nav__links a:not([aria-current])' ).evaluateAll( ( all ) => all.map( ( el ) => el.href ) );
 			check( rail.length >= 4, `${ lang } 390 FR-025 the pills name the other sections (${ rail.length })` );
 			for ( const href of rail ) {
-				await pp.locator( `.mizzey-account-nav__links a[href="${ href }"]` ).first().tap();
+				// The Overview draws its own strip and hides the inner pages' one (owner's ruling, 7 Dec 2026): the one shown.
+				await pp.locator( `.mizzey-account-nav__links a[href="${ href }"]:visible` ).first().tap();
 				await pp.waitForFunction( ( place ) => document.querySelector( '.mizzey-account-nav__links [aria-current="page"]' )?.href === place && ! document.querySelector( '.mizzey-nav-skeleton' ), href, { timeout: 20000 } ).catch( () => {} );
+				await ready( pp ); // The focus moves last, once the page's scripts have run.
 				const seen = await pp.evaluate( () => ( { pill: document.querySelector( '.mizzey-account-nav__links [aria-current="page"]' )?.href || '', heading: document.activeElement?.matches( 'main h1' ) } ) );
 				check( seen.pill === href && phone.loads.count === loads, `${ lang } 390 FR-025 ${ pathOf( href ) } opens in place, its pill current (${ phone.loads.count - loads } new documents)` );
 				check( seen.heading, `${ lang } 390 FR-025 ${ pathOf( href ) }: the focus is on the page's heading` );

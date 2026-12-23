@@ -170,7 +170,8 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
 - Any other change still loading `wait` ms (300) after its request started shows the loading state, one timer for
   both parts: `progress.class` on the root element, from which the theme draws its line (Mizzey: 3px of Persimmon on
   the header's bottom edge, `assets/css/base.css`), and the skeletons. An answer inside `wait` shows neither. A change
-  that takes over from one whose loading state shows keeps it at once, with the look of the page now asked for.
+  that takes over from one whose loading state shows keeps it at once, with the look of the page now asked for. Once the
+  new page is in (`navigation:swapped`) neither starts any more, however long its scripts take.
 - An action (`feedback`) always refetches, even for a remembered address: the line, and `navigation:waiting` for the
   page's own skeletons. A private prefetch past its one-use deadline also refetches and shows loading feedback.
 - A change of page: the region gets a skeleton of the page it goes to, and its own children are hidden

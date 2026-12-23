@@ -656,6 +656,38 @@ async function arrival( { pw }, sites ) {
 	console.log( 'ok - webkit: a page is drawn in from its first frame, and stands still where its placeholder stood' );
 }
 
+/** A page that is in takes no placeholder over it, however long its own scripts take, and its heading gets the focus (FR-025). */
+async function late( { pw, launch }, sites ) {
+	const site = sites.en;
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true } );
+		await serve( context, ( pathname, route ) => {
+			const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+			// The Overview here has a script of its own to wait for, as the site's has.
+			const page = name && document_( site, 'en', name );
+			return name ? html_( route, 'dashboard' === name ? page.replace( '</body>', '<script type="module" src="/assets/js/phone.js"></script></body>' ) : page ) : route.fulfill( { status: 404, body: '' } );
+		} );
+		// Its scripts, not its styles, held well past the wait before a placeholder (300 ms), which the answer is inside.
+		await context.route( /(phone|password-meter)\.js$/, async ( route ) => { await new Promise( ( done ) => setTimeout( done, 500 ) ); return route.fallback(); } );
+		const tab = await context.newPage();
+		await tab.goto( ORIGIN + site.pages.orders.path );
+		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+		await tab.waitForTimeout( 500 );
+		for ( const name of [ 'dashboard', 'edit-account' ] ) {
+			await tab.evaluate( ( content ) => {
+				window.over = 0;
+				new MutationObserver( () => { over += document.querySelector( content ) && document.querySelector( '.mizzey-nav-skeleton' ) ? 1 : 0; } ).observe( document.body, { childList: true, subtree: true } );
+			}, CONTENT[ name ] );
+			await tab.locator( `${ PILLS } a[href="${ ORIGIN + site.pages[ name ].path }"]` ).tap();
+			await tab.waitForFunction( ( content ) => document.querySelector( content ) && 'ready' === document.documentElement.dataset.navigationState, CONTENT[ name ], { timeout: 8000 } );
+			assert.deepEqual( await tab.evaluate( () => [ over, document.activeElement.matches( 'main h1' ) ] ), [ 0, true ], `${ engine } ${ name }: no placeholder over the page that is in, and the focus on its heading` );
+		}
+		await browser.close();
+	}
+	console.log( 'ok - a page whose scripts are slow keeps its place on screen, its heading focused' );
+}
+
 /** The built sections against their boards (C1-Account, C1-Profile-Reorganised, C1-Addresses, C1-Wishlist). */
 async function boards( { pw, launch }, sites ) {
 	// Point by point: one helper reads the name, and the Profile crumb is the pill's own word.
@@ -743,8 +775,8 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or refusals, header, parts, taps, arrival, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, refusals, header, parts, taps, arrival, boards, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, late, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, late, boards, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );
