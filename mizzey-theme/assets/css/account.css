@@ -37,9 +37,11 @@
 	--mizzey-type-input-line-height: var(--mizzey-type-latin-input-line-height);
 }
 
-/* WooCommerce's block theme style caps ".woocommerce-account main .woocommerce" at 1000 px; the page has its own widths. */
+/* WooCommerce's block theme style caps ".woocommerce-account main .woocommerce" at 1000 px; the page keeps the content
+   width it has as a plain block, centred on a wide screen. */
 .woocommerce-account main.mizzey-page > .woocommerce {
-	max-inline-size: none;
+	max-inline-size: var(--mizzey-layout-content-width);
+	margin-inline: auto;
 }
 
 /* A field the browser filled in keeps the store's white, not the browser's blue (its own colour cannot be set, only covered). */
