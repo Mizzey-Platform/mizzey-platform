@@ -8,8 +8,9 @@ Live status. First action each session: read this, then continue from **Next**.
   Account's sections in place (#722); every email in the store's design (077, #725); Place order takes only the order the
   shopper reviewed (074, #727); cart notices and dropped items (072, #723); the cart's code box (#718); the checkout's
   footer (#705), the buying screens and their refusals (#716); the magnifier and shared links (#708); turned pictures
-  (#704); signing out (#703); the password rule's cost (068, #726); search and cart repairs (#706, #709, #711 to #714,
-  #721); scenario repairs (#707, #715, #717, #720, #724). Save for later in My Account (076, #719) is change request
+  (#704); signing out (#703); the password rule answers several times faster with the same verdicts (068, #726); the small
+  email icons on soft chips (077, #728); search and cart repairs (#706, #709, #711 to #714,
+  #721); scenario repairs (#707, #715, #717, #720, #724, #729, #730), with every browser unit now run by one suite. Save for later in My Account (076, #719) is change request
   MS-CHG-2026-028, not Stage 3 work. D-49 to D-52 record the rulings.
 - **Left for Stage 3:** the full regression on the joined main, then the staging release.
 - **Staging:** v0.1.52 (19 December). The rest of the Stage 3 work is not on staging yet.

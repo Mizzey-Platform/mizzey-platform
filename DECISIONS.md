@@ -2802,12 +2802,14 @@ development tools name one advisory, in PHPUnit's own tree (random_compat); it i
 | Which emails wear the store's design (spec 077, owner) | Every email a customer gets, and the notices staff act on. About 19 rare WordPress system notices keep their plain look |
 | The emails' header (spec 077, owner) | One calm band with the logo. No curve or arc |
 | How an email is judged (spec 077) | As Gmail shows it on a phone, not only in a browser |
+| Small pictures in an email (spec 077) | Icons and the footer logo carry a light ground with soft corners, so they stay readable when a mail app darkens the email |
 | The verification code (spec 077) | The subject and the first words say it is a code, so a mail program can offer to copy it. An email cannot hold a copy button of its own |
 | WordPress's "Password Changed" notice to staff | Switched off: a customer changing a password is not staff work |
 | Placing an order whose total moved (spec 074 FR-004) | Place order takes only the order the shopper reviewed. When a price, an item, a discount or the delivery cost changed since, nothing is placed, the page says "Your order changed." and shows it, and the next press places that |
 | The delivery address in that check | Left out: WooCommerce rewrites address text, and a shopper who changed nothing would be refused |
 | An item the store dropped from a cart (spec 072) | Said once, on the cart or the checkout, in the language being read. A name is given only while the store still shows the product |
 | Long product names in a message | Two lines, from 60 characters. In Arabic the verb before the name stays on its first line |
+| The password check's speed (spec 068) | The scorer looks each piece of a password up once. The rule and its verdicts did not change |
 
 **Known limits, recorded and not fixed.** In Gmail on a phone some total labels take two or three lines, and Outlook on a computer
 shows the phone's paddings. When the answer that names a dropped item is lost on the way, the next press still says the order
