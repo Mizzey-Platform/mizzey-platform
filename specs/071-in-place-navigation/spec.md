@@ -242,6 +242,19 @@ Every press MUST feel answered at once, whether the next page is put in place or
   A destination whose title stands elsewhere (the Wishlist, the Overview, one order) MUST NOT write it in the old head:
   the words come with the placeholder, where the page lands them, and nothing moves at the press. The Overview's greeting
   and an order's number are known from the page left and the link pressed. Where the words are not known, a bar stands.
+- **FR-025, the card and the links between account pages** (the owner's comment, 23 December 2026): on every change from
+  one account page to another the member card and the row of section links that are on the screen MUST stay, real and
+  where they stand, until the page lands, and are never replaced by grey boxes or faded. Only the part that changes shows
+  the placeholder. The filled link is the pressed one's, also when the press is on a tile or in the header's menu. A
+  placeholder of the card and the links is used only on the way in from a page that has none. This is the first step of
+  the Overview morph: the motion between the two places comes later, with its own decision. On a slow line the
+  placeholder waits for its own stylesheet: shown without it, it would push the real card down.
+  Known limits: the Overview, a section and one order have the card and the links in places of their own, so on such a
+  change they, and the Overview's greeting, take their new place at the landing, at once and without motion. What waits
+  stands under the links of the page left, so from the Overview it can stand off where it lands: a section's first part
+  up to 27 px on a phone and 43 px from 1024, the Wishlist's 65 px and 102 px, one order's 27 px on a phone. Every other
+  change keeps the 4 px of FR-026. The title of a section opened from the Overview or from one order comes with the
+  page. From the Overview's link to one order, no section link is pressed, so Overview stays filled until the landing.
 - **FR-025, leaving My Account in full**: a link from My Account that loads its page in full (the cart, the checkout, sign
   out) MUST keep the store's page transition and leave the console clean, for a shopper and for staff with the toolbar.
   The store's pages opt in to the transition first in the head, before any other style. From base.css the opt-in could
@@ -250,7 +263,7 @@ Every press MUST feel answered at once, whether the next page is put in place or
   with, and not move after the landing. Between the placeholder and the page no frame may show neither, in WebKit as
   in Chromium, no placeholder may start once the page left is fading, and the header has the landed page's form from its
   first frame, also while the placeholder goes.
-- **FR-026, the sizes**: The account placeholders land within 4 px of the page, in English and in Arabic, and draw a
+- **FR-026, the sizes**: The account placeholders land within 4 px of the page (but for the limits above), in English and in Arabic, and draw a
   place for a notice the server knows will show, at 390, 768 and 1440. Orders and Addresses are as long as the shopper's
   own lists. The row of links has the links of the page's own row, "Saved for later" (specs/076) with them, never a fixed
   list.

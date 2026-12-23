@@ -46,7 +46,7 @@ function is_checkout() { return false; } function is_cart() { return false; } fu
 function get_theme_file_path($f) { return $GLOBALS['theme'] . '/' . $f; } function get_theme_file_uri($f) { return 'http://store.test/' . $f; } function add_query_arg($k, $v, $u = null) { return is_array($k) ? $v . '?' . http_build_query($k) : $u . '?' . $k . '=' . $v; }
 function wc_get_page_permalink($p) { return 'myaccount' === $p ? ACCOUNT : 'http://store.test/' . $p . '/'; } function wc_get_account_endpoint_url($e) { return 'dashboard' === $e ? ACCOUNT : ACCOUNT . rawurlencode(SLUGS[$e] ?? $e) . '/'; }
 function wc_get_permalink_structure() { return ['product_rewrite_slug' => 'product']; } function get_current_user_id() { return 7; } function wp_get_current_user() { return new WP_User(); } function get_user_meta($id, $key = '', $one = false) { return $GLOBALS['meta'][$key] ?? '1001234567'; } function wp_create_nonce($a) { return 'nonce'; } function wp_nonce_field(...$a) { return ''; } function wp_date($f, $t = 0) { return date($f, $t); }
-class WP_User { public $ID = 7; public $first_name = 'Mona'; public $last_name = 'Adel'; public $display_name = 'Mona'; public $user_email = 'mona@example.com'; public $user_registered = '2026-01-01 00:00:00'; }
+class WP_User { public $ID = 7; public $first_name = 'Mona | M'; public $last_name = 'Adel'; public $display_name = 'Mona'; public $user_email = 'mona@example.com'; public $user_registered = '2026-01-01 00:00:00'; }
 class WP_Block_Type_Registry { public static function get_instance() { return new self(); } public function get_all_registered() { return []; } }
 class MizzeyQuery { public function get_query_vars() { return SLUGS; } public function get_current_endpoint() { return 'dashboard' === $GLOBALS['on'] ? '' : $GLOBALS['on']; } }
 class MizzeyCountries { public function get_states($c) { return ['C' => 'Cairo']; } }
@@ -103,7 +103,7 @@ $who = wp_get_current_user(); $who->first_name = ''; $asked = [];
 foreach ([['', ''], ['Mona', ''], ['', 'Mona']] as [$own, $billing]) { $who->first_name = $own; $GLOBALS['meta'] = ['billing_first_name' => $billing, 'billing_phone' => '1']; $asked[] = [($hub . 'greeting_name')($who), str_contains(($hub . 'profile_notice')($who), 'account_first_name')]; }
 $GLOBALS['meta']['billing_phone'] = ''; $pages['form']['notice'] = ($hub . 'profile_notice')($who);
 // What the layer is told on an account page, on one of a customer whose phone is missing, and outside the account.
-$who->first_name = 'Mona'; $pages['noted'] = ['path' => '/noted/', 'body' => str_replace('<div class="mizzey-hub__grid">', ($hub . 'profile_notice')($who) . '<div class="mizzey-hub__grid">', $pages['typical']['body'])];
+$who->first_name = 'Mona | M'; $pages['noted'] = ['path' => '/noted/', 'body' => str_replace('<div class="mizzey-hub__grid">', ($hub . 'profile_notice')($who) . '<div class="mizzey-hub__grid">', $pages['typical']['body'])];
 $noted = InPlaceNavigation\\config(); $GLOBALS['meta']['billing_phone'] = '1'; $config = InPlaceNavigation\\config();
 $GLOBALS['in'] = false; $away = InPlaceNavigation\\config(); $GLOBALS['in'] = true; $GLOBALS['bar'] = true;
 echo json_encode(['asked' => $asked, 'order' => ($hub . 'order_title')(new WC_Order()), 'crumbs' => $crumbs, 'pages' => $pages, 'config' => $config, 'noted' => $noted, 'away' => $away, 'staff' => InPlaceNavigation\\config()]); }`;
@@ -314,10 +314,14 @@ async function measure( { pw, launch }, sites ) {
 			if ( ! await tab.waitForSelector( '.mizzey-nav-skeleton', { timeout: 8000, state: 'attached' } ).catch( () => null ) ) { wrong.push( `${ label }: no placeholder` ); await tab.close(); continue; }
 			await tab.waitForTimeout( 300 );
 			const whole = ! await tab.locator( '.mizzey-nav-skeleton--panel' ).count();
+			// Between two account pages the real card and links stay, so only what follows them has bones: all of it as far
+			// from where it lands as its first part, which `kept` measures (FR-026, Known limits).
+			const stays = !! await tab.locator( '.mizzey-nav-skeleton--kept' ).count();
+			if ( stays !== ( whole && ! PLAIN[ from ] && ! PLAIN[ to ] ) ) wrong.push( `${ label }: the real card and links ${ stays ? '' : 'do not ' }stay` );
 			// A whole page holds a bone's place for the Wishlist's title, and the panel its words.
 			const links = await tab.evaluate( ( row ) => [ ...document.querySelectorAll( row + ', .mizzey-nav-skeleton__pills' ) ].filter( ( one ) => one.getClientRects().length ).map( ( one ) => one.querySelectorAll( 'a, i' ).length ), PILLS );
 			if ( links.some( ( count ) => count !== ( 'six' === kind ? 6 : 5 ) ) ) wrong.push( `${ label }: ${ links } links in the row` );
-			const looked = [ ...( whole && ! [ 'dashboard', 'noted', 'product' ].includes( to ) ? nav : whole && 'dashboard' === to ? nav.slice( 2 ) : [] ), ...parts[ to ] ].filter( ( [ name ] ) => 'six' === kind || 'pill 6' !== name ).filter( ( [ , , , how ] ) => ! whole || 'text' !== how );
+			const looked = [ ...( whole && ! [ 'dashboard', 'noted', 'product' ].includes( to ) ? nav : whole && 'dashboard' === to ? nav.slice( 2 ) : [] ), ...parts[ to ] ].filter( ( [ name ] ) => 'six' === kind || 'pill 6' !== name ).filter( ( [ , , , how ] ) => ! whole || 'text' !== how ).filter( ( [ name ] ) => ! stays || ! /^(member|pill|title|greeting)/.test( name ) );
 			const drawn = [];
 			for ( const [ , bone, there, how ] of looked ) drawn.push( await box( tab, bone, 'text' === how ) || ( whole ? null : await box( tab, '.mizzey-account__head h1' ) && there === '.mizzey-account__title' && await box( tab, there ) ) );
 			const cards = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-nav-skeleton__card, .mizzey-nav-skeleton__banner' ) ].filter( ( one ) => one.getClientRects().length ).length );
@@ -336,7 +340,9 @@ async function measure( { pw, launch }, sites ) {
 			}
 			// The end of the page too, where its length is known: a list's cards are counted on the account's own pages.
 			const end = await box( tab, 'footer' );
-			if ( ! ( PLAIN[ from ] && [ 'orders', 'edit-address' ].includes( to ) ) && ! [ 'wishlist', 'empty', 'product' ].includes( to ) && Math.abs( footer.top - end.top ) > 4 ) wrong.push( `${ label }: the footer ${ footer.top }, real ${ end.top }` );
+			const [ one, landed ] = [ stays && drawn[ 0 ], stays && await box( tab, looked[ 0 ][ 2 ] ) ];
+			const shift = one && landed ? one.top - landed.top : 0;
+			if ( ! ( PLAIN[ from ] && [ 'orders', 'edit-address' ].includes( to ) ) && ! [ 'wishlist', 'empty', 'product' ].includes( to ) && Math.abs( footer.top - end.top - shift ) > 4 ) wrong.push( `${ label }: the footer ${ footer.top }, real ${ end.top }` );
 			for ( const [ at, [ name, , there, how = 'box' ] ] of looked.entries() ) {
 				const real = await box( tab, there, 'text' === how );
 				const bone = drawn[ at ];
@@ -344,7 +350,7 @@ async function measure( { pw, launch }, sites ) {
 				const near = 4;
 				const start = 'ar' === lang ? 'right' : 'left';
 				const sides = { lines: [ 'top', 'left', 'width', 'height' ], box: [ 'top', 'left', 'width', 'height' ], place: [ 'top', 'left', 'width' ], start: [ 'top', start ], top: [ 'top' ], height: [ 'height' ], near: [ 'top', 'left', 'width', 'height' ], wide: [ 'left', 'width', 'height' ], words: [ 'top', start, 'height' ], text: [ 'top', start, 'height' ] }[ how ];
-				for ( const side of sides ) if ( Math.abs( bone[ side ] - real[ side ] ) > ( 'wide' === how || [ 'top', 'height' ].includes( side ) ? near : 1 ) ) wrong.push( `${ label }: ${ name } ${ side } ${ bone[ side ] }, real ${ real[ side ] }` );
+				for ( const side of sides ) if ( Math.abs( bone[ side ] - real[ side ] - ( 'top' === side ? shift : 0 ) ) > ( 'wide' === how || [ 'top', 'height' ].includes( side ) ? near : 1 ) ) wrong.push( `${ label }: ${ name } ${ side } ${ bone[ side ] }, real ${ real[ side ] }` );
 			}
 			await tab.close();
 		}
@@ -572,7 +578,7 @@ async function taps( { pw, launch }, sites ) {
 	const HEAD = `<script>${ early }</script><script>window.acted=0;document.documentElement.dataset.mizzeyReady='';let first=0;addEventListener('click',(event)=>{first||=event.timeStamp;},true);addEventListener('pointerdown',(event)=>{window.gap=first&&event.timeStamp-first;},true);</script>`;
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
 		const other = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
-		let slow = 0;
+		let slow = 0, late = 0;
 		const cases = [
 			...[ 'button', 'a', 'early' ].flatMap( ( what ) => [ 80, 150, 250, 900 ].map( ( gap ) => ( { what, gap } ) ) ),
 			...[ 80, 150, 250, 900 ].map( ( gap ) => ( { what: 'early', gap, reducedMotion: 'reduce' } ) ),
@@ -610,7 +616,7 @@ async function taps( { pw, launch }, sites ) {
 				await page.keyboard.press( 'Enter' );
 			} else {
 				await tap();
-				await page.waitForTimeout( gap );
+				await page.waitForTimeout( 900 === gap ? gap : gap - 4 * late );
 				// The later tap is one on the page that landed, however long this machine takes.
 				900 === gap && await landed();
 				await tap( 'below' === what ? 360 : 340 );
@@ -618,14 +624,16 @@ async function taps( { pw, launch }, sites ) {
 			await landed();
 			// Longer than the wait after which haptics.js presses for the finger itself.
 			await page.waitForTimeout( 800 );
-			// A busy machine sent the second tap too late to be a double tap: that pair again, a few times.
+			// A busy machine sent the second tap too late to be a double tap: that pair again, a few times, each a little sooner.
 			const [ real, carried ] = await page.evaluate( () => [ window.gap, !! document.querySelector( '.mizzey-buy__wish > .mizzey-touch-switch' ) ] );
 			assert.equal( carried, order.length > 0, 'the iPhone button carries its switch' );
 			if ( gap < 300 && real >= 300 ) {
 				assert.ok( ++slow < 10, `${ engine }: the test's double taps come in time (${ real } ms)` );
+				late++;
 				await own.close();
 				continue;
 			}
+			late = 0;
 			cases.shift();
 			const wanted = { below: [ 'wishlist', 0 ], key: [ 'edit-address', 1 ] }[ what ] || ( 900 === gap ? [ 'a' === what ? 'wishlist' : 'edit-address', 'a' === what ? 0 : 1 ] : [ 'edit-address', 0 ] );
 			assert.deepEqual( await page.evaluate( () => [ document.title, window.acted ] ), wanted, `${ engine }, motion ${ reducedMotion }: ${ [ what, ...order ].join( ' ' ) } under the second tap, ${ gap } ms (${ Math.round( real ) }) after the first` );
@@ -658,7 +666,7 @@ async function refusals() {
 /** WebKit draws the arrival on the region itself: from the first frame it shows, and nothing moves down after. */
 async function arrival( { pw }, sites ) {
 	const browser = await pw.webkit.launch();
-	for ( const lang of [ 'en', 'ar' ] ) for ( const [ from, wait ] of [ [ 'orders', 0 ], [ 'orders', 120 ], [ 'orders', 180 ], [ 'orders', 240 ], [ 'orders', 900 ], [ 'dashboard', 900 ] ] ) {
+	for ( const lang of [ 'en', 'ar' ] ) for ( const [ from, wait ] of [ [ 'orders', 0 ], [ 'orders', 120 ], [ 'orders', 180 ], [ 'orders', 240 ], [ 'orders', 900 ], [ 'dashboard', 900 ], [ 'shop', 900 ] ] ) {
 		const site = sites[ lang ];
 		const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
 		// A slow phone: the new page's own scripts take longer than a frame (below), and the page itself, the second time,
@@ -702,7 +710,7 @@ async function arrival( { pw }, sites ) {
 		const rows = drawn.filter( ( one ) => one.landed ).map( ( one ) => one.link );
 		assert.ok( rows.every( ( left ) => left === rows.at( -1 ) ), `${ label }: the row of links moves after the landing: ${ JSON.stringify( rows ) }` );
 		assert.ok( drawn.every( ( one ) => null === one.bone || Math.abs( one.bone - rows.at( -1 ) ) <= 1 ), `${ label }: the placeholder's links stand off the real ones: ${ JSON.stringify( [ drawn.map( ( one ) => one.bone ), rows.at( -1 ) ] ) }` );
-		if ( 'dashboard' === from ) assert.ok( drawn.some( ( one ) => null !== one.bone ), `${ label }: the placeholder has the links` );
+		assert.equal( drawn.some( ( one ) => null !== one.bone ), 'shop' === from, `${ label }: the placeholder has links only where the page left has none` );
 		const [ rest ] = frames.at( -1 );
 		assert.ok( stood || wait < 300, `${ label }: a slow page has its placeholder` );
 		// Not lower than that: the first frame that is sampled can come late in it on a busy machine.
@@ -788,11 +796,19 @@ async function late( { pw, launch }, sites ) {
  * and for staff with the toolbar (FR-025). The cart is served as the store prints it: the theme's opt-in first in the
  * head, a style printed inline, then base.css, which arrives late.
  */
+const HEAD = `define('ABSPATH', 'x'); $hooks = [];
+function add_action($name, $run, $at = 10) { if ('wp_head' === $name) { $GLOBALS['hooks'][$at][] = $run; } }
+function add_filter() {} function has_action() { return false; } function get_theme_file_path($file) { return $GLOBALS['argv'][1] . '/' . $file; }
+function wp_print_inline_script_tag($script, $with = []) { echo '<script id="' . $with['id'] . '">' . $script . '</script>'; }
+require $argv[1] . '/inc/performance.php'; ksort($hooks);
+foreach ($hooks as $at => $runs) { foreach ($at <= 0 ? $runs : [] as $run) { $run(); } }`;
 async function leaving( { pw, launch }, sites ) {
 	const site = sites.en;
 	const browser = await pw.chromium.launch( launch );
-	const printed = fs.readFileSync( path.join( THEME, 'inc/performance.php' ), 'utf8' ).match( /const PAGE_TRANSITION = '([^']+)'/ );
-	const early = `${ printed ? `<style>${ printed[ 1 ] }</style>` : '' }<script>${ read( 'js/early-taps.js' ) }</script>`;
+	// What the theme prints first in the head, from its own wp_head callback: the opt-in, before any other style.
+	const early = execFileSync( 'php', [ '-r', HEAD, '--', THEME ], { encoding: 'utf8' } );
+	const [ style, other ] = [ '@view-transition', /<style|rel="?'?stylesheet/g ].map( ( what ) => ( 'string' === typeof what ? early.indexOf( what ) : [ ...early.matchAll( what ) ].map( ( { index } ) => index ) ) );
+	assert.ok( style > 0 && 1 === other.filter( ( at ) => at < style ).length, `the head opens with the page transition's opt-in, before any other style: ${ early.slice( 0, 120 ) }` );
 	const to = '/cart/';
 	for ( const who of [ 'shopper', 'staff' ] ) for ( const first of [ 'orders', 'edit-address' ] ) for ( const wait of [ 0, 450 ] ) {
 		const context = await browser.newContext( { viewport: { width: 1280, height: 900 } } );
@@ -830,6 +846,100 @@ async function leaving( { pw, launch }, sites ) {
 	await browser.close();
 	console.log( 'ok - a link that leaves the account in full keeps the page transition and a clean console, for a shopper and for staff' );
 }
+
+/**
+ * FR-025, the owner's comment of 23 December 2026: between account pages the member card and the links on screen stay
+ * real, where they stand, in every frame until the landing; only what changes shows a placeholder. `kept` reads each frame.
+ */
+async function kept( { pw, launch }, sites ) {
+	const wrong = [];
+	const first = { dashboard: [ 'hub', '.mizzey-hub__grid' ], orders: [ 'order-card', '.mizzey-orders__card' ], 'edit-account': [ 'profile-card', '.mizzey-profile__card' ], 'view-order': [ 'order-panel', '.mizzey-order__panel' ], wishlist: [ 'banner', '.mizzey-wishlist__banner' ] };
+	extra = TYPICAL;
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const width of [ 390, 1440 ] ) {
+			const site = sites[ lang ];
+			const context = await browser.newContext( { viewport: { width, height: 900 } } );
+			let held = null, answer = () => {};
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+				'document' !== route.request().resourceType() && await held;
+				return name ? html_( route, document_( site, lang, 'dashboard' === name ? 'typical' : name ) ).catch( () => {} ) : route.fulfill( { status: 404, body: '' } );
+			} );
+			for ( const [ from, to ] of [ [ 'dashboard', 'orders' ], [ 'orders', 'dashboard' ], [ 'dashboard', 'edit-account' ], [ 'edit-account', 'dashboard' ], [ 'dashboard', 'wishlist' ], [ 'orders', 'view-order' ], [ 'view-order', 'orders' ], [ 'dashboard', 'view-order' ] ] ) {
+				const label = `${ engine } ${ lang } ${ width } ${ from } to ${ to }`;
+				held = null;
+				const tab = await context.newPage();
+				// The loading state's own stylesheet comes late, long after the wait: nothing shows without it.
+				const late = 'orders dashboard' === `${ from } ${ to }`;
+				if ( late ) await tab.route( '**/navigation.css*', async ( route ) => { await new Promise( ( done ) => setTimeout( done, 2000 ) ); await route.fallback(); } );
+				await tab.goto( ORIGIN + site.pages[ from ].path, late ? { waitUntil: 'commit' } : {} );
+				await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+				await tab.waitForTimeout( 300 );
+				held = new Promise( ( done ) => { answer = done; } );
+				await tab.evaluate( ( [ href, title, there ] ) => {
+					window.seen = [];
+					const shown = ( query ) => [ ...document.querySelectorAll( query ) ].filter( ( one ) => one.getClientRects().length );
+					const box = ( el ) => { const b = el.getBoundingClientRect(); return [ b.top + scrollY, b.left, b.width, b.height ].map( Math.round ).join(); };
+					const ink = ( el ) => { let shows = 1; for ( ; el; el = el.parentElement ) shows *= getComputedStyle( el ).opacity; return shows; };
+					const see = () => {
+						const real = shown( '.mizzey-account .mizzey-auth__member, .mizzey-account-nav__links' );
+						const own = ( el ) => el && ( 'none' !== getComputedStyle( el ).viewTransitionName || own( el.parentElement.closest( '.mizzey-account *' ) ) );
+						if ( document.startViewTransition && ! real.every( own ) ) window.unnamed = true;
+						seen.push( { landed: ! window.old.isConnected, bones: !! document.querySelector( '.mizzey-nav-skeleton' ), real: real.map( box ).join( ' ' ), ink: Math.min( ...real.map( ink ) ), count: real.length, fake: shown( '.mizzey-nav-skeleton__member, .mizzey-nav-skeleton__pills' ).length,
+							moved: document.getAnimations().map( ( one ) => one.effect?.pseudoElement || '' ).filter( ( name ) => /mizzey-account/.test( name ) ).length } );
+						requestAnimationFrame( see );
+					};
+					window.old = document.querySelector( '.mizzey-account' );
+					see();
+					const link = Object.assign( document.createElement( 'a' ), { href, textContent: 'go' } );
+					title && ( link.dataset.title = title );
+					document.querySelector( 'header' ).append( link );
+					link.click();
+					link.remove();
+				}, [ site.pages[ to ].path, 'view-order' === to ? site.order : '' ] );
+				await tab.waitForSelector( '.mizzey-nav-skeleton', { timeout: 8000 } );
+				await tab.waitForTimeout( 250 );
+				const top = ( query ) => tab.evaluate( ( q ) => { const el = [ ...document.querySelectorAll( q ) ].find( ( one ) => one.getClientRects().length ); return el ? Math.round( el.getBoundingClientRect().top + scrollY ) : null; }, query );
+				const bone = await top( `.mizzey-nav-skeleton__${ first[ to ][ 0 ] }` );
+				const greets = await tab.evaluate( () => document.querySelector( '.mizzey-nav-skeleton__greeting > :first-child' )?.textContent );
+				const under = await tab.evaluate( () => document.querySelector( '.mizzey-nav-skeleton' ).getBoundingClientRect().top - [ ...document.querySelectorAll( '.mizzey-account-nav__links' ) ].find( ( one ) => one.getClientRects().length )?.getBoundingClientRect().bottom );
+				if ( process.env.SHOTS ) await tab.screenshot( { path: path.join( process.env.SHOTS, label.replaceAll( ' ', '-' ) + '.png' ) } );
+				answer();
+				await tab.waitForFunction( () => ! window.old.isConnected && ! document.querySelector( '.mizzey-nav-skeleton' ) && 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 8000 } );
+				await tab.waitForTimeout( 500 );
+				const real = await top( first[ to ][ 1 ] );
+				const frames = await tab.evaluate( () => seen );
+				if ( 'dashboard' === to && greets !== await tab.evaluate( () => document.querySelector( '.mizzey-hub__title' ).textContent ) ) wrong.push( `${ label }: the placeholder greets with "${ greets }"` );
+				const [ before, after ] = [ frames.filter( ( one ) => ! one.landed ), frames.filter( ( one ) => one.landed ) ];
+				if ( process.argv.includes( '--print' ) ) console.log( `# ${ label }: first part ${ bone }, lands at ${ real } (${ bone - real }); the card and links from ${ before[ 0 ].real } to ${ after.at( -1 ).real }` );
+				if ( ! before.some( ( one ) => one.bones ) ) wrong.push( `${ label }: no placeholder` );
+				if ( frames.some( ( one ) => one.fake ) ) wrong.push( `${ label }: a grey card or grey links are drawn` );
+				if ( frames.some( ( one ) => 2 !== one.count ) ) wrong.push( `${ label }: the real card and links go: ${ [ ...new Set( frames.map( ( one ) => one.count ) ) ] }` );
+				if ( frames.some( ( one ) => 1 !== one.ink || one.moved ) ) wrong.push( `${ label }: the real card and links fade` );
+				for ( const [ when, some ] of [ [ 'before', before ], [ 'after', after ] ] ) if ( some.some( ( one ) => one.real !== some.at( -1 ).real ) ) wrong.push( `${ label }: they move ${ when } the landing: ${ [ ...new Set( some.map( ( one ) => one.real ) ) ].join( ' then ' ) }` );
+				if ( 'chromium' === engine && await tab.evaluate( () => window.unnamed ) ) wrong.push( `${ label }: they fade with the page` );
+				if ( ! ( under >= 0 ) ) wrong.push( `${ label }: the placeholder stands ${ under } under the links` );
+				// Where the page left has its card and links lower or higher than the next one, what follows them does too (spec, Known limits).
+				const most = LANDS[ `${ from } ${ to }` ]?.[ width ] ?? 4;
+				if ( ! ( Math.abs( bone - real ) <= most ) ) wrong.push( `${ label }: the first part stands at ${ bone }, and lands at ${ real }` );
+				await tab.close();
+			}
+			await context.close();
+		}
+		await browser.close();
+	}
+	extra = '';
+	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
+	console.log( 'ok - between account pages the real member card and links stay where they are until the landing, in both engines' );
+}
+/** How far from its placeholder a page may land, where the cards and links that stay are in the way (FR-026, Known limits). */
+const LANDS = {
+	'dashboard orders': { 390: 19, 1440: 35 },
+	'dashboard edit-account': { 390: 27, 1440: 43 },
+	'dashboard wishlist': { 390: 65, 1440: 102 },
+	'dashboard view-order': { 390: 27 },
+};
 
 /** The head names the page on its way, and only that one: after Back during a change, and after a change given up (FR-025). */
 async function words( { pw, launch }, sites ) {
@@ -974,8 +1084,8 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, leaving, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, refusals, header, parts, taps, arrival, late, words, leaving, boards, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, leaving, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, leaving, boards, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );
@@ -1139,23 +1249,25 @@ async function boards( { pw, launch }, sites ) {
 		for ( const side of [ 'top', 'left', 'width' ] ) assert.ok( Math.abs( card[ side ] - landed[ side ] ) <= 1, `${ label }: the first address card lands where its skeleton was (${ side } ${ card[ side ] } and ${ landed[ side ] })` );
 		assert.deepEqual( ( await boxes() ).pills, still.pills, `${ label }: the pills did not move` );
 
-		// To the Overview the whole page shows its own shape.
+		// To the Overview the real card and links stay where they are, and the rest shows its own shape.
+		const row = async () => [ await top( '.mizzey-auth__member' ), await top( '.mizzey-account-nav__links' ) ];
+		let there = await row();
 		await press( pill( 'dashboard' ) );
 		await tab.waitForSelector( '.mizzey-nav-skeleton .mizzey-nav-skeleton__hub', { timeout: 8000 } );
-		const bones = { member: await top( '.mizzey-nav-skeleton__hub-head .mizzey-nav-skeleton__member' ), pills: await top( '.mizzey-nav-skeleton__pills' ), grid: await top( '.mizzey-nav-skeleton__hub' ) };
+		assert.deepEqual( await row(), there, `${ label }: the card and the pills stay while the Overview waits` );
+		const bones = { grid: await top( '.mizzey-nav-skeleton__hub' ) };
 		await settle( 'dashboard' );
-		const now = { member: await top( '.mizzey-hub__head > :first-child' ), pills: await top( PILLS ), grid: await top( '.mizzey-hub__grid' ) };
+		const now = { grid: await top( '.mizzey-hub__grid' ) };
 		console.log( `# ${ label } overview, skeleton ${ JSON.stringify( bones ) } real ${ JSON.stringify( now ) }` );
 		for ( const key of Object.keys( now ) ) assert.ok( Math.abs( bones[ key ].top - now[ key ].top ) <= 2, `${ label }: the Overview's ${ key } lands where its skeleton was (${ bones[ key ].top } and ${ now[ key ].top })` );
 
-		// Back to a section from there: its head, its links and its first card.
+		// Back to a section from there: the card and the links stay again. Its first card waits under them, lower than it lands (LANDS).
+		there = await row();
 		await press( pill( 'edit-address' ) );
 		await tab.waitForSelector( '.mizzey-nav-skeleton .mizzey-nav-skeleton__address-card', { timeout: 8000 } );
-		const frame = { member: await top( '.mizzey-nav-skeleton__member' ), pills: await top( '.mizzey-nav-skeleton__pills' ), card: await top( '.mizzey-nav-skeleton__address-card' ) };
+		assert.deepEqual( await row(), there, `${ label }: the card and the pills stay while a section waits` );
+		assert.ok( ( await top( '.mizzey-nav-skeleton__address-card' ) ).top >= there[ 1 ].top + there[ 1 ].height, `${ label }: its first card waits under the pills` );
 		await settle( 'edit-address' );
-		const section = { member: await top( '.mizzey-account-nav > :first-child' ), pills: await top( '.mizzey-account-nav__links' ), card: await top( '.mizzey-addresses__card' ) };
-		console.log( `# ${ label } section from overview, skeleton ${ JSON.stringify( frame ) } real ${ JSON.stringify( section ) }` );
-		for ( const key of Object.keys( section ) ) assert.ok( Math.abs( frame[ key ].top - section[ key ].top ) <= 2, `${ label }: a section's ${ key } lands where its skeleton was (${ frame[ key ].top } and ${ section[ key ].top })` );
 		await press( pill( 'dashboard' ) );
 		await settle( 'dashboard' );
 

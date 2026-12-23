@@ -126,7 +126,9 @@ function take( link, full ) {
 	letGo(); // the short press of header.js ends here, and this one goes on
 	link.classList.add( 'is-pressed' );
 	held = { link, full, at: performance.now(), timer: full ? setTimeout( stopped, GIVE_UP ) : 0 };
-	choose( link, full );
+	// A link that stands elsewhere (a tile of the Overview, the header's menu) moves the look of the row on the screen too.
+	const twin = [ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].find( ( one ) => one.href === link.href && one.getClientRects().length );
+	choose( link.closest( PLACES ) ? link : twin || link, full );
 	name( full ? null : link );
 }
 

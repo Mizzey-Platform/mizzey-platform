@@ -129,12 +129,12 @@ function typeOf( href, link ) {
  * Build a shape list into an element: each item is "name", "name modifier" or "name*count" (an <i> with the classes
  * `<class>-skeleton__name` and `<class>-skeleton__name--modifier`), or [ item, ...items inside it ]. A shape with
  * nothing inside also takes config.progress.bone (the design system's skeleton), or its own config.progress.parts.
- * "name|Text" holds those words, so that the shape is as wide as they are.
+ * "name|Text" holds those words (all after the first |), so that the shape is as wide as they are.
  */
 function build( items, into ) {
 	items.forEach( ( item ) => {
 		const [ whole, ...inside ] = [].concat( item );
-		const [ spec, text = '' ] = whole.split( '|' );
+		const [ spec, text = '' ] = whole.split( /\|(.*)/s );
 		const [ what, times = 1 ] = spec.split( '*' );
 		const [ part, ...mods ] = what.split( ' ' );
 		for ( let i = 0; i < times; i++ ) {
@@ -194,7 +194,9 @@ function sameLinks( row, links ) {
  * panel when it matches untitled (a selector: the page being left keeps its title in the panel, so the head has none to
  * show). row (a selector) is the row of links, the page's and the placeholder's: it stays scrolled where it was, and
  * the placeholder's has the links the page's has. title (a selector) is the shape's title: it takes the words of the
- * link's data-title, or of the link to the same address in the row.
+ * link's data-title, or of the link to the same address in the row. around (a selector) holds the row and the parts that
+ * stay with it: to a page whose placeholder has a row, and with no panel to change alone, it shows the skeleton
+ * (<class>-skeleton--kept) beside them, and they stay on the screen. fades (a selector) is all in it that does not stay.
  */
 export function skeleton( href = '', link = null ) {
 	const status = document.getElementById( 'navigation-status' );
@@ -210,16 +212,17 @@ export function skeleton( href = '', link = null ) {
 	const type = href && typeOf( href, link );
 	const shared = !! href && ( skin.panel?.types || [] ).includes( type );
 	const panel = shared ? panelOf( document ) : null;
-	const main = panel || mainOf( document );
-	if ( ! main || ! href ) {
+	if ( ! mainOf( document ) || ! href ) {
 		status?.textContent === skin.label && ( status.textContent = '' );
 		return;
 	}
-	covered = main;
-	main.classList.add( skin.class + '-busy' );
-	const bones = Object.assign( document.createElement( 'div' ), { className: bone + ( panel ? ' ' + bone + '--panel' : '' ) } );
+	const bones = document.createElement( 'div' );
 	shared && ( ! panel || ( skin.panel.untitled && panel.matches( skin.panel.untitled ) ) ) && build( skin.panel.frame?.[ type ] || [], bones );
 	build( ( skin.shapes || {} )[ type ] || ( skin.shapes || {} ).page || [], bones );
+	const kept = ! panel && row && bones.querySelector( skin.panel.row ) && row.closest( skin.panel.around );
+	const main = covered = panel || kept || mainOf( document );
+	main.classList.add( skin.class + '-busy' );
+	bones.className = bone + ( panel ? ` ${ bone }--panel` : kept ? ` ${ bone }--kept` : '' );
 	bones.dataset.type = type;
 	bones.setAttribute( 'aria-hidden', 'true' );
 	main.setAttribute( 'aria-busy', 'true' );
@@ -579,14 +582,16 @@ async function transition( update, signal, both, doc ) {
 		moving.ready.then( () => tappable( moving ), () => {} );
 		return moving.updateCallbackDone;
 	}
-	// Between two pages of a panel only the panel moves: the head and links they share stay still.
-	const part = ( doc ) => ( both && panelOf( doc ) ) || mainOf( doc );
+	// Between two pages of a panel only the panel moves: the head and links they share stay still. Between two others
+	// that have the row, all but the row and what stays with it.
+	const near = [ document, doc ].every( ( one ) => skin.panel && mainOf( one )?.querySelector( skin.panel.around ) );
+	const move = ( ...how ) => ( both ? [ panelOf( document ) ] : near ? [ ...mainOf( document ).querySelectorAll( skin.panel.fades ) ] : [ mainOf( document ) ] ).map( ( el ) => el.animate( ...how ) );
 	// The new page's stylesheets first: nothing is on screen from the end of the fade to the new page.
 	await styles( doc );
 	if ( signal?.aborted ) { return; }
 	covered || emit( 'fading', { url: location.href } );
-	const leaving = ! covered && part( document ).animate( { opacity: [ getComputedStyle( part( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
-	const stop = () => leaving && leaving.cancel();
+	const leaving = covered ? [] : move( { opacity: 0 }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
+	const stop = () => leaving.forEach( ( one ) => one.cancel() );
 	signal?.addEventListener( 'abort', stop, { once: true } );
 	// Drawn in from the first frame the new page has: its scripts still take their time, and a page seen at rest would hop.
 	// Where a placeholder stood nothing rises either: the page takes its place, under it while it goes.
@@ -594,7 +599,7 @@ async function transition( update, signal, both, doc ) {
 		const bones = covered?.querySelector( ':scope > .' + bone );
 		const fade = bones && lift( bones );
 		return () => {
-			part( document ).animate(
+			move(
 				{ opacity: [ 0, 1 ], ...( bones ? {} : { transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] } ) },
 				{ duration: ms( look.enter ), delay: bones ? ms( look.enterDelay ) : 0, easing: read( look.enterEasing ), fill: 'backwards' }
 			);
@@ -602,7 +607,7 @@ async function transition( update, signal, both, doc ) {
 		};
 	};
 	try {
-		await leaving.finished?.catch( () => null );
+		await Promise.all( leaving.map( ( one ) => one.finished ) ).catch( () => null );
 		await update( arrive );
 	} finally {
 		signal?.removeEventListener( 'abort', stop );

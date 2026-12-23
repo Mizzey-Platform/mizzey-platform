@@ -413,6 +413,10 @@ namespace MizzeySite\Theme\Navigation {
             'frame'    => ['orders' => $frame('orders'), 'addresses' => $frame('addresses'), 'profile' => $frame('profile'), 'wishlist' => $frame('wishlist')],
             // The row of links scrolls sideways on a phone: the placeholder's and the page's stand at the same place.
             'row'      => '.mizzey-nav-skeleton__pills, .mizzey-account-nav__links',
+            // The Overview and one order have their own places for the member card and the links: those on the screen stay
+            // where they are until the page lands, and all the rest gives way to the placeholder.
+            'around'   => '.mizzey-hub, .mizzey-account:has(.mizzey-account-nav__links)',
+            'fades'    => '.mizzey-account > :not(.mizzey-account-nav, :has(.mizzey-hub)), .mizzey-hub > :not(.mizzey-hub__head, .mizzey-account-nav__links), .mizzey-hub__greeting',
             // One order's number is known from the link to it.
             'title'    => '.mizzey-nav-skeleton__account-title',
         ];

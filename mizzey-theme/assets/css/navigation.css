@@ -7,8 +7,9 @@
    three times, then still, no shimmer); this file only places and sizes them, with the drawn tokens, every side
    logical. */
 
-/* The region's own children hide while the skeleton shows, even one that sets its display inline. */
-.mizzey-nav-busy[aria-busy="true"] > :not(.mizzey-nav-skeleton) {
+/* The region's own children hide while the skeleton shows, even one that sets its display inline. Between account pages
+   the member card and the links on the screen stay (--kept), with the greeting or the way back that holds their place. */
+.mizzey-nav-busy[aria-busy="true"] > :not(.mizzey-nav-skeleton, .mizzey-hub__head, .mizzey-account-nav, .mizzey-account-nav__links, .mizzey-order__back--phone) {
 	display: none !important;
 }
 
@@ -1184,5 +1185,87 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 @media (min-width: 1440px) {
 	.mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__grid {
 		gap: var(--mizzey-space-5);
+	}
+}
+
+/* Between the Overview, a section and one order (FR-025): the real card and links stay where the page left has them, so
+   the placeholder has none, stands under them, and keeps the space that puts its parts where the next page has them. */
+.mizzey-nav-skeleton.mizzey-nav-skeleton--kept.mizzey-nav-skeleton--kept {
+	order: 3;
+	max-inline-size: none;
+	min-block-size: 0;
+	padding: 0;
+}
+
+.mizzey-nav-skeleton--kept > :is(.mizzey-nav-skeleton__account-nav, .mizzey-nav-skeleton__pills),
+.mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__hub-head > .mizzey-nav-skeleton__member {
+	display: none;
+}
+
+.mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__hub-head {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* It goes over the page that landed, whose links stand where the greeting was. */
+body > .mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__hub-head {
+	visibility: hidden;
+}
+
+@media (max-width: 1023px) {
+	/* An order's own page has its links a little higher than a section's. */
+	.mizzey-account > .mizzey-nav-skeleton--kept {
+		margin-block-start: var(--mizzey-space-2);
+	}
+
+	/* The Overview keeps a little less space over the footer than the other pages do. */
+	.mizzey-nav-skeleton--kept[data-type="overview"] {
+		margin-block: calc(var(--mizzey-space-1) * -1) calc(var(--mizzey-space-2) * -1);
+	}
+
+	/* The title comes with the page: the links it left stand lower than the next ones, and it would push the rest down. */
+	.mizzey-nav-skeleton--kept:not([data-type="order"]) > .mizzey-nav-skeleton__account-heading {
+		display: none;
+	}
+
+	.mizzey-account > .mizzey-nav-skeleton--kept[data-type="order"] {
+		margin-block-start: calc(var(--mizzey-space-2) * -1);
+	}
+
+	/* The way back stands over the card on an order: here it is only its space. */
+	.mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__back {
+		visibility: hidden;
+	}
+
+	.mizzey-hub > .mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__back {
+		display: none;
+	}
+
+	/* The Overview's links stand lower than a section's: as near under them as a section's own. */
+	.mizzey-hub > .mizzey-nav-skeleton--kept {
+		margin-block: calc(var(--mizzey-space-3) - var(--mizzey-space-account-head)) var(--mizzey-space-2);
+	}
+}
+
+@media (min-width: 1024px) {
+	.mizzey-nav-skeleton--kept > .mizzey-nav-skeleton__hub-head {
+		align-items: start;
+		min-block-size: calc(var(--mizzey-control-account-member-block) - var(--mizzey-control-target-min) - var(--mizzey-space-4));
+	}
+
+	.mizzey-account > .mizzey-nav-skeleton--kept {
+		margin-block-start: var(--mizzey-space-4);
+	}
+
+	.mizzey-hub > .mizzey-nav-skeleton--kept[data-type="order"][data-type] {
+		margin-block-start: var(--mizzey-space-2);
+	}
+
+	.mizzey-nav-skeleton--kept:is([data-type="overview"], [data-type="order"]),
+	.mizzey-hub > .mizzey-nav-skeleton--kept {
+		margin-block-start: calc(var(--mizzey-space-4) - var(--mizzey-space-6));
+	}
+
+	.mizzey-hub > .mizzey-nav-skeleton--kept > :is(.mizzey-nav-skeleton__crumb, .mizzey-nav-skeleton__account-heading) {
+		display: none;
 	}
 }

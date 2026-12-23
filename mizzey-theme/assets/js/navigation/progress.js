@@ -9,7 +9,8 @@
  * - An action (filters, sort, paging) keeps its page: the line, and navigation:waiting { url } for the page's own
  *   skeletons. A change of page: the line, and the region gets a skeleton of the page it goes to, built by swap.js
  *   (skeleton), which loads after the page or as the change starts, so the shapes are not in the first load.
- * - The stylesheet config.progress.style is linked on idle or before the first change starts its request.
+ * - The stylesheet config.progress.style is linked on idle or before the first change starts its request. Until it is
+ *   here nothing shows: a skeleton without it would push the page about.
  * - The new page is in (navigation:swapped): a wait that has not shown by then never does, however long the page's own
  *   scripts take. Drawn over the page it would hide it again, and its heading from the focus. The same from the moment
  *   the page left starts to fade (navigation:fading): built in it, the skeleton would fade with it and then show again.
@@ -34,7 +35,10 @@ if ( look.style && ! document.getElementById( name + '-style' ) ) {
 	document.head.append( Object.assign( document.createElement( 'link' ), { id: name + '-style', rel: 'stylesheet', href: look.style } ) );
 }
 
-[ 'fading', 'swapped' ].forEach( ( at ) => document.addEventListener( 'navigation:' + at, () => clearTimeout( waiting ) ) );
+[ 'fading', 'swapped' ].forEach( ( at ) => document.addEventListener( 'navigation:' + at, () => {
+	clearTimeout( waiting );
+	waiting = 0;
+} ) );
 
 export const progress = {
 	start( href = location.href, link = null, action = false ) {
@@ -49,6 +53,12 @@ export const progress = {
 		}
 		const mine = active;
 		const show = () => {
+			const own = waiting;
+			const sheet = document.getElementById( name + '-style' );
+			if ( null === sheet?.sheet ) {
+				sheet.addEventListener( 'load', () => mine === active && own === waiting && show(), { once: true } );
+				return;
+			}
 			html.classList.remove( name + '-done' );
 			html.classList.add( name );
 			skeleton( ! action && href, link );

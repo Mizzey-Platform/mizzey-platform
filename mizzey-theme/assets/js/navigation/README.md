@@ -179,10 +179,11 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
 - A change of page: the region gets a skeleton of the page it goes to, and its own children are hidden
   (`<class>-busy`), never dimmed. The region takes `aria-busy="true"`, and `progress.label` is said once in the polite
   live region the new title is said in.
+- Until the stylesheet `progress.style` is here nothing of this shows: a skeleton without it would push the page about.
 - `done()` takes the skeleton, the busy class and `aria-busy` away, and the root takes `<class>-done` for the
   durations in `progress.fade`, added up, then neither class.
 
-`progress.panel` (optional, `{ selector, types, frame, untitled, row, title }`) is for pages that share a head and links: from a page with
+`progress.panel` (optional, `{ selector, types, frame, untitled, row, title, around, fades }`) is for pages that share a head and links: from a page with
 the panel to one of its `types` only the panel shows the skeleton (`<class>-skeleton--panel`) and moves; from any other
 page the shape is `frame[ type ]`, then the type's own. A panel that matches `untitled` (its page's title stands in it, not in
 the head) takes `frame` too, and the site's stylesheet hides what the page still shows of it. `row` (a selector) names the row of
@@ -190,6 +191,10 @@ links, the page's and the skeleton's: one that scrolls sideways stays where it w
 link shows whole, and the skeleton's row takes the links the page left has on screen (their words, widths and number).
 `title` (a selector in the shape) is filled with the pressed link's `data-title`, or that of the row's link to the same
 address; without one it stays a bar.
+`around` (a selector) is the element that holds the row and what stays beside it. To a page whose shape has a row, but
+where no panel can change alone, the skeleton is built in it as `<class>-skeleton--kept`: the row on screen stays real
+until the landing, and the stylesheet hides the shape's own. `fades` (a selector) is every part of such a page that
+goes; the rest never fades. In a browser with view transitions the parts that stay need a `view-transition-name`.
 
 The header that shows over a skeleton is drawn in the form the next page gives it (`form`; `navigation.css`), so the
 content under it does not move when the page lands. The exception is a page with the chips row (the home page, a drawn
@@ -212,7 +217,7 @@ The page type is, in this order: the tapped link's (or an ancestor's) `data-navi
 `progress.shapes` maps each type to a recipe of shapes, built as `<i>` elements inside
 `<div class="<class>-skeleton" data-type="<type>" aria-hidden="true">`. An item is `"name"`, `"name modifier"` or
 `"name*count"`, giving `<class>-skeleton__name` (and `--modifier`), or `[ item, ...items inside it ]`. `"name|Text"`
-holds those words, so the shape is as wide as they are in the page's language. The shapes are read again from each page
+holds those words (all after the first `|`), so the shape is as wide as they are in the page's language. The shapes are read again from each page
 that lands: a count in them (a list's cards) is as new as that page. A shape with
 nothing inside it also takes the classes in `progress.bone` (Mizzey: the design system's `mizzey-skeleton`, Glow top,
 the soft pulse three times, then still, no shimmer), or those `progress.parts` names for it (the block radius for the

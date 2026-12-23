@@ -277,7 +277,10 @@
    in the page transition, shown at once, as base.css does with the header and the tab bar. */
 .mizzey-account:not(:has(.mizzey-hub)) > .mizzey-account__head { view-transition-name: mizzey-account-head; }
 .mizzey-account:not(:has(.mizzey-hub)) > .mizzey-account-nav { view-transition-name: mizzey-account-nav; }
-::view-transition-group(mizzey-account-head), ::view-transition-group(mizzey-account-nav),
-::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav),
-::view-transition-new(mizzey-account-head), ::view-transition-new(mizzey-account-nav) { animation: none; }
-::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav) { display: none; }
+/* The Overview's own card and links, in places of their own: never drawn half gone at a landing either. */
+.mizzey-hub__head > .mizzey-auth__member { view-transition-name: mizzey-account-member; }
+.mizzey-hub > .mizzey-account-nav__links { view-transition-name: mizzey-account-links; }
+::view-transition-group(mizzey-account-head), ::view-transition-group(mizzey-account-nav), ::view-transition-group(mizzey-account-member), ::view-transition-group(mizzey-account-links),
+::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav), ::view-transition-old(mizzey-account-member), ::view-transition-old(mizzey-account-links),
+::view-transition-new(mizzey-account-head), ::view-transition-new(mizzey-account-nav), ::view-transition-new(mizzey-account-member), ::view-transition-new(mizzey-account-links) { animation: none; }
+::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav), ::view-transition-old(mizzey-account-member), ::view-transition-old(mizzey-account-links) { display: none; }

@@ -1103,6 +1103,47 @@ test( 'a change that starts long after a press another script answered is not th
 	}
 } );
 
+test( 'a skeleton whose wait ends while the page left fades is never built (progress.js, FR-025)', () => {
+	for ( const at of [ '', 'fading', 'swapped' ] ) {
+		const on = {}, timers = new Map(), built = [];
+		let id = 0;
+		const sandbox = {
+			config: { wait: 300, progress: { class: 'x' } }, read: ( value ) => value, router: {}, emit() {}, skeleton: ( href ) => href && built.push( href ),
+			document: { getElementById: () => null, documentElement: { classList: { add() {}, remove() {}, contains: () => false } }, addEventListener: ( name, callback ) => { on[ name ] = callback; } },
+			setTimeout: ( callback ) => { timers.set( ++id, callback ); return id; }, clearTimeout: ( n ) => timers.delete( n ),
+		};
+		const source = fs.readFileSync( path.join( directory, 'progress.js' ), 'utf8' ).replace( /^import .*$/gm, '' ).replace( 'export const progress', 'this.progress' );
+		vm.runInNewContext( source, sandbox );
+		sandbox.progress.start( 'https://store.test/orders/' );
+		assert.equal( timers.size, 1, 'the wait runs' );
+		at && on[ 'navigation:' + at ]?.();
+		[ ...timers.values() ].forEach( ( callback ) => callback() );
+		assert.deepEqual( built, at ? [] : [ 'https://store.test/orders/' ], at || 'no event' );
+	}
+} );
+
+test( 'nothing of the loading state shows before its stylesheet is here (progress.js, FR-014)', () => {
+	for ( const at of [ '', 'fading', 'done' ] ) {
+		const on = {}, timers = new Map(), built = [], classes = new Set();
+		let id = 0;
+		const link = { sheet: null, addEventListener: ( name, callback ) => { on[ name ] = callback; } };
+		const sandbox = {
+			config: { wait: 300, progress: { class: 'x', style: '/navigation.css' } }, read: ( value ) => value, router: {}, emit() {}, skeleton: ( href ) => href && built.push( href ),
+			document: { getElementById: () => link, documentElement: { classList: { add: ( name ) => classes.add( name ), remove() {}, contains: ( name ) => classes.has( name ) } }, addEventListener: ( name, callback ) => { on[ name ] = callback; } },
+			setTimeout: ( callback ) => { timers.set( ++id, callback ); return id; }, clearTimeout: ( n ) => timers.delete( n ),
+		};
+		const source = fs.readFileSync( path.join( directory, 'progress.js' ), 'utf8' ).replace( /^import .*$/gm, '' ).replace( 'export const progress', 'this.progress' );
+		vm.runInNewContext( source, sandbox );
+		sandbox.progress.start( 'https://store.test/orders/' );
+		[ ...timers.values() ].forEach( ( callback ) => callback() );
+		assert.deepEqual( [ built, [ ...classes ] ], [ [], [] ], 'the stylesheet is still on its way' );
+		'done' === at ? sandbox.progress.done() : on[ 'navigation:' + at ]?.();
+		link.sheet = {};
+		on.load();
+		assert.deepEqual( built, at ? [] : [ 'https://store.test/orders/' ], at || 'the stylesheet is here' );
+	}
+} );
+
 test( 'leaving within 300 ms of the press ends the wait for the loading line, so the page shown again has none (early-taps.js)', () => {
 	const load = ( file, ...events ) => {
 		const on = {}, classes = new Set(), timers = new Map();
