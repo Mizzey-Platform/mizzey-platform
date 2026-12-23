@@ -60,9 +60,7 @@ final class LetterMail
     /** Sends a letter of one kind to one address, HTML with its plain text part (the sign-in link). */
     public static function send(string $to, string $subject, string $kind, array $facts, string $language): bool
     {
-        [$html, $plain] = self::both($kind, $facts, $language);
-
-        return (bool) wp_mail($to, $subject, self::remember($html, $plain), [self::HTML]);
+        return (bool) SafeSend::attempt(static fn (): bool => (bool) wp_mail($to, $subject, self::body($kind, $facts, $language), [self::HTML]), false);
     }
 
     /**
@@ -212,7 +210,7 @@ final class LetterMail
         $language = self::requestLanguage($request);
         $reader   = get_user_by('email', (string) $request->email);
 
-        return self::body($kind, ['url' => PrivateDoor::letterLink($url, $reader instanceof \WP_User ? $reader : null, $language)], $language);
+        return SafeSend::attempt(static fn (): string => self::body($kind, ['url' => PrivateDoor::letterLink($url, $reader instanceof \WP_User ? $reader : null, $language)], $language), $content);
     }
 
     /**
@@ -230,7 +228,7 @@ final class LetterMail
         $lifetime = (int) ($data['expiration'] ?? 0); // WordPress passes how long the file lives, in seconds.
         $when     = static fn (): string => $lifetime > 0 ? (string) date_i18n(_x('j F Y', 'order email date format, PHP date letters', 'mizzey-site'), time() + $lifetime) : (string) ($data['expiration_date'] ?? '');
 
-        return self::body('export-ready', ['url' => $url, 'expires' => $when], self::requestLanguage($request));
+        return SafeSend::attempt(static fn (): string => self::body('export-ready', ['url' => $url, 'expires' => $when], self::requestLanguage($request)), $content);
     }
 
     /**
@@ -242,7 +240,8 @@ final class LetterMail
     {
         $request = $data['request'] ?? null;
 
-        return $request instanceof \WP_User_Request && 'remove_personal_data' === $request->action_name ? self::body('erased', [], self::requestLanguage($request)) : $content;
+        return $request instanceof \WP_User_Request && 'remove_personal_data' === $request->action_name
+            ? SafeSend::attempt(static fn (): string => self::body('erased', [], self::requestLanguage($request)), $content) : $content;
     }
 
     /**
@@ -365,20 +364,24 @@ final class LetterMail
     }
 
     /**
+     * Ours in place of WordPress's; WordPress's own stays when ours cannot be drawn, so the link in it still arrives.
+     *
      * @param array<string, mixed> $email
      * @param array<string, mixed> $facts
      * @return array<string, mixed>
      */
     private static function take(array $email, string $kind, array $facts, int $userId, bool $formatted): array
     {
-        $language         = self::language($userId);
-        $subject          = self::subject($kind, $language);
-        $email['message'] = self::body($kind, $facts, $language);
-        $email['headers'] = self::withHtml($email['headers'] ?? '');
-        // WordPress runs sprintf over these subjects after the filter, so a % in the words is doubled.
-        $email['subject'] = $formatted ? str_replace('%', '%%', $subject) : $subject;
+        return SafeSend::attempt(static function () use ($email, $kind, $facts, $userId, $formatted): array {
+            $language         = self::language($userId);
+            $subject          = self::subject($kind, $language);
+            $email['message'] = self::body($kind, $facts, $language);
+            $email['headers'] = self::withHtml($email['headers'] ?? '');
+            // WordPress runs sprintf over these subjects after the filter, so a % in the words is doubled.
+            $email['subject'] = $formatted ? str_replace('%', '%%', $subject) : $subject;
 
-        return $email;
+            return $email;
+        }, $email);
     }
 
     /** @param array<string, mixed> $facts */

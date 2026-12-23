@@ -34,6 +34,7 @@ final class AccountWelcome
     public static function register(): void
     {
         add_filter('wc_get_template', [self::class, 'template'], 20, 2);
+        add_filter('woocommerce_email_subject_' . self::ID, [self::class, 'subject'], 10, 3);
         add_filter('woocommerce_mail_style_inline_callback', [self::class, 'inline'], 10, 3);
         add_filter('woocommerce_email_get_option', [self::class, 'option'], 10, 4);
         add_filter('woocommerce_transactional_emails_for_block_editor', [self::class, 'blockEditor']);
@@ -77,12 +78,33 @@ final class AccountWelcome
         return is_array($ids) ? array_values(array_filter($ids, static fn ($id): bool => self::ID !== $id)) : $ids;
     }
 
+    /**
+     * The subject in the customer's language; one staff wrote in WooCommerce's settings stays.
+     *
+     * @param mixed $subject
+     * @param mixed $user
+     * @param mixed $email
+     * @return mixed
+     */
+    public static function subject($subject, $user = null, $email = null)
+    {
+        $written = self::ours($email) ? trim((string) $email->get_option('subject', '')) : '';
+        if (! self::ours($email) || ! $user instanceof \WP_User || ('' !== $written && $written !== trim((string) $email->get_default_subject()))) {
+            return $subject;
+        }
+
+        return Welcome::during(self::language($user), static fn (): string => _x('Welcome to Mizzey', 'email subject', 'mizzey-site'));
+    }
+
+    private static function language(\WP_User $user): string
+    {
+        return LanguagePreference::valid(get_user_meta($user->ID, LanguagePreference::META, true)) ?? LanguagePreference::current();
+    }
+
     /** The email for an account in the customer's language; $setPassword is WooCommerce's link when it made the password. */
     public static function render(\WP_User $user, string $setPassword, bool $plain): string
     {
-        $language = LanguagePreference::valid(get_user_meta($user->ID, LanguagePreference::META, true)) ?? LanguagePreference::current();
-
-        return Welcome::during($language, static function () use ($user, $setPassword, $plain): string {
+        return Welcome::during(self::language($user), static function () use ($user, $setPassword, $plain): string {
             $facts = self::facts($user, $setPassword);
 
             return $plain ? self::plain($facts) : self::html($facts);
@@ -197,8 +219,8 @@ final class AccountWelcome
         $rows     = '';
         foreach (self::terms($f, $gift, true) as $term) {
             $rows .= '<tr><td width="20" style="width:20px;padding:4px 0;vertical-align:top;line-height:0;">'
-                . sprintf('<img class="mz-lt" src="%s" width="16" height="16" alt="" style="display:inline-block;width:16px;height:16px;margin-top:5px;border:0;max-width:16px;max-height:16px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:16px;">', esc_url(Layout::image('check')))
-                . sprintf('<img class="mz-dk" src="%s" width="16" height="16" alt="" style="display:none;width:16px;height:16px;margin-top:5px;border:0;mso-hide:all;max-width:16px;max-height:16px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:16px;">', esc_url(Layout::image('check-dark')))
+                . sprintf('<img class="mz-lt" src="%s" width="16" height="16" alt="" style="display:inline-block;width:16px;height:16px;margin-top:5px;border:0;max-width:16px;max-height:16px;white-space:nowrap;font-size:10px;line-height:16px;">', esc_url(Layout::image('check')))
+                . sprintf('<img class="mz-dk" src="%s" width="16" height="16" alt="" style="display:none;width:16px;height:16px;margin-top:5px;border:0;mso-hide:all;max-width:16px;max-height:16px;white-space:nowrap;font-size:10px;line-height:16px;">', esc_url(Layout::image('check-dark')))
                 . sprintf('</td><td class="mz-muted" style="padding:4px 0;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">%s</td></tr>', $font, Layout::MUTED, $align, $term);
         }
 

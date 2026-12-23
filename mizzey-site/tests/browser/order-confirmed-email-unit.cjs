@@ -71,7 +71,7 @@ const measure = ( tab ) => tab.evaluate( () => {
 		return { x: Math.round( r.left ), y: Math.round( r.top ), w: Math.round( r.width ), h: Math.round( r.height ), right: Math.round( r.right ), bottom: Math.round( r.bottom ) };
 	};
 	const style = ( el ) => getComputedStyle( el );
-	const card = document.querySelector( '.mz-card' );
+	const card = document.querySelector( '.mz-in' );
 	const h1 = document.querySelector( 'h1' );
 	const button = document.querySelector( '.mz-btn' );
 	const boxes = [ ...document.querySelectorAll( '.mz-col > div, .mz-col2 > div' ) ];
@@ -84,10 +84,10 @@ const measure = ( tab ) => tab.evaluate( () => {
 	const footLogo = [ ...document.querySelectorAll( '.mz-foot img' ) ].find( shown );
 	const chips = [ ...document.querySelectorAll( '.mz-chip' ) ];
 	const van = document.querySelector( '.mz-track img' );
-	const bandLogo = document.querySelector( '.mz-band img' );
+	const stripLogo = document.querySelector( '.mz-strip img' );
 	return {
 		scroll: document.documentElement.scrollWidth,
-		band: box( document.querySelector( '.mz-band' ) ),
+		strip: box( document.querySelector( '.mz-strip' ) ), foot: box( document.querySelector( '.mz-foot' ) ),
 		card: box( card ), cardBg: style( card ).backgroundColor,
 		inner: style( document.querySelector( '.mz-in' ) ).padding,
 		h1: { ...box( h1 ), size: style( h1 ).fontSize, line: style( h1 ).lineHeight, colour: style( h1 ).color, lines: h1.querySelectorAll( 'br' ).length + 1 },
@@ -105,7 +105,7 @@ const measure = ( tab ) => tab.evaluate( () => {
 		promiseImages: [ ...document.querySelectorAll( '.mz-in > table:last-child img' ) ].filter( shown ).map( ( el ) => ( { src: el.getAttribute( 'src' ).split( '/' ).pop(), bg: style( el ).backgroundColor } ) ),
 		amounts: [ ...document.querySelectorAll( '.mz-amt' ) ].map( ( el ) => style( el ).color ),
 		van: van ? box( van ) : null,
-		bandLogo: bandLogo ? { ...box( bandLogo ), colour: style( bandLogo ).color, font: style( bandLogo ).fontFamily } : null,
+		stripLogo: stripLogo ? { ...box( stripLogo ), colour: style( stripLogo ).color, font: style( stripLogo ).fontFamily } : null,
 		pictures: cells.length ? box( cells[ 0 ].firstElementChild ) : null, pictureTop: cells.length ? Math.round( cells[ 0 ].firstElementChild.getBoundingClientRect().top - cells[ 0 ].getBoundingClientRect().top ) : null, amount: cells.length ? box( cells[ cells.length - 1 ] ) : null,
 		broken: [ ...document.images ].filter( ( img ) => ! img.complete || img.naturalWidth === 0 ).map( ( img ) => img.src ),
 		dir: document.documentElement.dir,
@@ -140,15 +140,16 @@ async function check( name, run ) {
 			continue;
 		}
 		for ( const language of [ 'en', 'ar' ] ) {
-			await check( `${ engine } ${ language } 600: band 200, card 552 rising 72 over it, heading 30/38 on two lines, the boxes side by side`, async () => {
+			await check( `${ engine } ${ language } 600: the strip 86 high, the body right under it, the footer under that, all 552, heading 30/38 on two lines, the boxes side by side`, async () => {
 				const { context, tab } = await open( browser, html[ language ], 648 );
 				const m = await measure( tab );
 				await context.close();
 				assert.equal( m.dir, language === 'ar' ? 'rtl' : 'ltr' );
 				assert.equal( m.scroll, 648 );
-				assert.deepEqual( [ m.band.w, m.band.h, m.band.x ], [ 600, 200, 24 ] );
-				assert.deepEqual( [ m.card.w, m.card.x, m.card.y - m.band.y ], [ 552, 48, 128 ] );
-				assert.equal( m.inner, '32px 40px 0px' );
+				assert.deepEqual( [ m.strip.x, m.strip.y, m.strip.w, m.strip.h ], [ 48, 24, 552, 86 ] );
+				assert.deepEqual( [ m.card.x, m.card.w, m.card.y - m.strip.bottom ], [ 48, 552, 0 ] );
+				assert.deepEqual( [ m.foot.x, m.foot.w, m.foot.y - m.card.bottom ], [ 48, 552, 0 ] );
+				assert.equal( m.inner, '32px 39px' );
 				assert.deepEqual( [ m.h1.size, m.h1.line, m.h1.lines, m.h1.h ], [ '30px', '38px', 2, 76 ] );
 				assert.deepEqual( [ m.button.padding, m.button.size, m.button.h ], [ '14px 24px', '16px', 52 ] );
 				assert.equal( m.boxes.length, 2 );
@@ -177,14 +178,15 @@ async function check( name, run ) {
 				}
 				assert.deepEqual( m.broken, [] );
 			} );
-			await check( `${ engine } ${ language } 375: band 160, card 351 rising 56, padding 24, heading 25/32, the boxes stacked 12 apart`, async () => {
+			await check( `${ engine } ${ language } 375: the strip 86 high, the body and the footer under it, all 351, padding 23, heading 25/32, the boxes stacked 12 apart`, async () => {
 				const { context, tab } = await open( browser, html[ language ], 375 );
 				const m = await measure( tab );
 				await context.close();
 				assert.equal( m.scroll, 375, 'nothing wider than the screen' );
-				assert.deepEqual( [ m.band.w, m.band.h ], [ 375, 160 ] );
-				assert.deepEqual( [ m.card.w, m.card.x, m.card.y - m.band.y ], [ 351, 12, 104 ] );
-				assert.equal( m.inner, '24px 24px 0px' );
+				assert.deepEqual( [ m.strip.x, m.strip.w, m.strip.h ], [ 12, 351, 86 ] );
+				assert.deepEqual( [ m.card.x, m.card.w, m.card.y - m.strip.bottom ], [ 12, 351, 0 ] );
+				assert.deepEqual( [ m.foot.x, m.foot.w, m.foot.y - m.card.bottom ], [ 12, 351, 0 ] );
+				assert.equal( m.inner, '24px 23px 32px' );
 				assert.deepEqual( [ m.h1.size, m.h1.line ], [ '25px', '32px' ] );
 				assert.equal( m.boxes.length, 2 );
 				assert.equal( m.boxes[ 1 ].y - m.boxes[ 0 ].bottom, 12 );
@@ -212,8 +214,8 @@ async function check( name, run ) {
 			const m = await measure( tab );
 			await context.close();
 			assert.deepEqual( [ m.van.w, m.van.h ], [ 48, 23 ] );
-			assert.equal( m.bandLogo.colour, 'rgb(255, 255, 255)' );
-			assert.match( m.bandLogo.font, /^Inter/ );
+			assert.equal( m.stripLogo.colour, 'rgb(255, 255, 255)' );
+			assert.match( m.stripLogo.font, /^Inter/ );
 			assert.equal( m.track.h, 75, 'the row keeps its height' );
 		} );
 		await browser.close();

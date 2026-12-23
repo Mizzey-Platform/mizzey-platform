@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 namespace MizzeySite\Reviews;
 
+use MizzeySite\Emails\OrderSubjects;
 use MizzeySite\Emails\OrderUpdates;
+use MizzeySite\Emails\SafeSend;
 
 defined('ABSPATH') || exit;
 
@@ -38,7 +40,7 @@ final class ReviewInvitationEmail extends \WC_Email
 
     public function get_default_subject(): string
     {
-        return __('How was your order #{order_number}?', 'mizzey-site');
+        return OrderSubjects::line('delivered', '{order_number}');
     }
 
     public function get_default_heading(): string
@@ -53,11 +55,9 @@ final class ReviewInvitationEmail extends \WC_Email
     public function get_subject()
     {
         // Without the review ask (opted out, the invitation off, or nothing published to review) it is the Delivered
-        // email alone, so its subject is Delivered's, not the invitation's question.
-        if ($this->object instanceof \WC_Order && [] === OrderUpdates::reviews($this->object)) {
-            return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string(__('Your order #{order_number} was delivered', 'mizzey-site')), $this->object, $this);
-        }
-        $own = $this->ownWords('subject');
+        // email alone, so the words staff wrote for the invitation do not head it.
+        $asks = ! $this->object instanceof \WC_Order || [] !== OrderUpdates::reviews($this->object);
+        $own  = $asks ? $this->ownWords('subject') : null;
         if ($own !== null) {
             return $own;
         }
@@ -103,12 +103,19 @@ final class ReviewInvitationEmail extends \WC_Email
     /** The invitation is the Delivered email with its review ask, as Email-Delivered draws it (specs/077 slice 2). */
     public function get_content_html(): string
     {
-        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, 'delivered', false) : '';
+        return $this->body(false);
     }
 
     public function get_content_plain(): string
     {
-        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, 'delivered', true) : '';
+        return $this->body(true);
+    }
+
+    private function body(bool $plain): string
+    {
+        $order = $this->object;
+
+        return $order instanceof \WC_Order ? SafeSend::draw(static fn (): string => OrderUpdates::render($order, 'delivered', $plain), $this) : '';
     }
 
     /**

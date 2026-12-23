@@ -11,10 +11,11 @@
 declare(strict_types=1);
 
 use MizzeySite\Emails\LetterMail;
+use MizzeySite\Emails\SafeSend;
 
 defined('ABSPATH') || exit;
 
 if (isset($email, $reset_key, $user_login) && $email instanceof \WC_Email && $email->object instanceof \WP_User) {
     // Escaped as it is built: Layout and AccountLetters escape every value they print.
-    echo LetterMail::renderReset($email->object, (string) $reset_key, (string) $user_login, ! empty($plain_text)); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    echo SafeSend::draw(static fn (): string => LetterMail::renderReset($email->object, (string) $reset_key, (string) $user_login, ! empty($plain_text)), $email); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }

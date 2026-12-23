@@ -203,10 +203,41 @@ class OrderConfirmedEmail(unittest.TestCase):
         self.assertIn('href="https://store.test/my-account/view-order/77/"', html)
         self.assertLess(words.index("Track your order"), words.index("View order details"))
 
-    def test_fr001_the_e1_layout_band_card_and_order_parts_at_their_drawn_sizes(self) -> None:
+    def test_s6_1_the_header_is_a_strip_the_body_and_the_footer_in_one_552_table(self) -> None:
+        """Board Email-Header: three rows of one table, so the header keeps its shape in a program that drops the style
+        block, margins, positioning or background pictures."""
+        for language, name, font in (("en", "Mizzey", "Inter,Arial,Helvetica,sans-serif"), ("ar", "ميزي", "Tajawal,Inter,Tahoma,Arial,sans-serif")):
+            html, _ = render(language)
+            with self.subTest(language=language):
+                body = html[html.index("<body"):]
+                self.assertRegex(body, r'^<body class="mz-bg" style="margin:0;padding:0;background:#FFFFFF;">')
+                self.assertRegex(body, r'<td class="mz-page" align="center" style="padding:24px 12px;')
+                self.assertIn('<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:552px;border-collapse:separate;border-spacing:0;"><tr><td class="mz-strip"', body)
+                cells = [(cls, css, body.index(cls)) for cls, css in re.findall(r'<td class="(mz-(?:strip|in|foot)\b[^"]*)"[^>]*?style="([^"]*)"', body)]
+                self.assertEqual(["mz-strip", "mz-in mz-line", "mz-foot mz-line"], [cls for cls, _, _ in cells])
+                strip, inside, foot = (css for _, css, _ in cells)
+                self.assertEqual("padding:24px;border-radius:24px 24px 0 0;background-color:#263B73;background-image:linear-gradient(135deg,#1A2850 0%,#263B73 55%,#3A55A0 100%);text-align:center;", strip)
+                self.assertTrue(inside.startswith("padding:32px 39px 32px;background:#FFFFFF;border-left:1px solid #DCE0E9;border-right:1px solid #DCE0E9;text-align:center;"), inside)
+                self.assertEqual("padding:32px 39px;background:#FFFFFF;border-left:1px solid #DCE0E9;border-right:1px solid #DCE0E9;border-bottom:1px solid #DCE0E9;border-top:1px solid rgba(38,59,115,.12);border-radius:0 0 24px 24px;text-align:center;", foot)
+                self.assertIn('<td class="mz-strip" align="center" bgcolor="#263B73"', body, "the flat fill every program keeps")
+                logo = re.search(r'<td class="mz-strip"[^>]*>(<img[^>]*>)</td>', body).group(1)
+                for part in ('width="112" height="38"', f'alt="{name}"', f"font-family:{font};font-size:20px;line-height:38px;font-weight:bold;color:#FFFFFF;text-align:center;"):
+                    self.assertIn(part, logo)
+                glyph = re.search(r'<img[^>]*status-[^>]*>', body).group(0)
+                self.assertNotRegex(glyph, r'height="|[";]height:(?!auto)', "a blocked status picture takes no room, so the mark is a plain disc")
+
+    def test_s6_1_nothing_of_the_old_band_is_left_in_the_layout_or_the_style_file(self) -> None:
+        for path in (SRC / "Emails" / "Layout.php", SITE / "assets" / "email" / "email.css"):
+            source = path.read_text(encoding="utf-8")
+            for gone in ("mz-band", "mz-side", "mz-wrap", "margin-top:-", "margin:-", "position:", "overflow:"):
+                self.assertNotIn(gone, source, f"{gone} in {path.name}")
+        css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
+        for rule in (".mz-page{padding:12px 12px !important}", ".mz-in{padding:24px 23px 32px !important}", ".mz-foot{padding:32px 23px !important}",
+                     ".mz-bg{background:#0F1730 !important}", ".mz-in,.mz-foot{background:#1B2444 !important}", ".mz-line{border-color:#2A3561 !important}"):
+            self.assertIn(rule, css)
+
+    def test_fr001_the_order_parts_at_their_drawn_sizes(self) -> None:
         html, _ = render()
-        self.assertIn('max-width:600px', html)
-        self.assertIn('max-width:552px;margin:-72px auto 0', html)
         self.assertIn("border-radius:999px;background:#EEF1FA", html)  # the order pill
         self.assertRegex(html, r'class="mz-total[^"]*"[^>]*style="[^"]*padding:16px;border-radius:20px;background:#EEF1FA')
         self.assertRegex(html, r'style="display:inline-block;padding:14px 24px;border-radius:999px;background:#263B73;[^"]*font-size:16px;line-height:24px;font-weight:500;color:#FFFFFF')
@@ -358,10 +389,13 @@ class OrderConfirmedEmail(unittest.TestCase):
     def test_fr003_with_images_off_the_van_and_logo_alt_text_stay_inside_their_boxes(self) -> None:
         html, _ = render()
         van = re.search(r'<img class="mz-chip-s"[^>]*>', html).group(0)
-        self.assertIn("overflow:hidden;white-space:nowrap;line-height:23px;font-size:10px;", van)
-        logo = re.search(r'<img[^>]*logo-white\.png"[^>]*alt="Mizzey"[^>]*>', html).group(0)
-        self.assertIn("color:#FFFFFF;", logo)
-        self.assertIn("font-family:Inter,Arial,Helvetica,sans-serif;", logo)
+        self.assertIn("white-space:nowrap;line-height:23px;font-size:10px;", van)
+        for language, font in (("en", "Inter,Arial,Helvetica,sans-serif"), ("ar", "Tajawal,Inter,Tahoma,Arial,sans-serif")):
+            foot = render(language)[0]
+            foot = foot[foot.index('class="mz-foot'):]
+            for kind, colour in (("mz-lt", "#1E1E1E"), ("mz-dk", "#FFFFFF")):
+                logo = re.search(r'<img class="' + kind + r'" src="[^"]*logo-[a-z]+\.png"[^>]*>', foot).group(0)
+                self.assertIn(f"color:{colour};font-family:{font};", logo, "the email's own font, Ink on the white footer")
 
     def test_fr005_arabic_bold_uses_tajawal_500_never_black(self) -> None:
         face = lambda weight: {"fontFamily": "Tajawal", "fontWeight": weight, "src": [f"file:./assets/fonts/tajawal-{weight}.woff2"]}
@@ -375,7 +409,7 @@ class OrderConfirmedEmail(unittest.TestCase):
 
     def test_fr002_dark_mode_footer_white_logo_plain_promises_and_the_van_on_a_small_chip(self) -> None:
         html, _ = render()
-        footer = html[html.index('class="mz-foot"'):]
+        footer = html[html.index('class="mz-foot'):]
         self.assertRegex(footer, r'<img class="mz-dk" src="[^"]*logo-white\.png" width="140"[^>]*display:none;width:140px;height:47px;')
         self.assertRegex(footer, r'<img class="mz-lt" src="[^"]*logo-footer\.png"')
         for icon in ("promise-authentic", "promise-returns"):

@@ -4651,10 +4651,6 @@ msgid "Sent when a customer creates an account or changes their email: the six-d
 msgstr ""
 
 #: mizzey-site/src/Emails/CodeEmail.php
-msgid "Confirm your email for Mizzey"
-msgstr ""
-
-#: mizzey-site/src/Emails/CodeEmail.php
 msgid "Your Mizzey code"
 msgstr ""
 
@@ -8000,10 +7996,6 @@ msgstr ""
 msgid "Refund reference"
 msgstr ""
 
-#: mizzey-site/src/Reviews/ReviewInvitationEmail.php
-msgid "Your order #{order_number} was delivered"
-msgstr ""
-
 #: mizzey-site/src/Emails/AccountWelcome.php
 #, php-format
 msgid "Welcome to Mizzey, %s."
@@ -8106,16 +8098,6 @@ msgstr ""
 
 #: mizzey-site/src/Emails/OrderUpdates.php
 msgid "To pay on delivery"
-msgstr ""
-
-#: mizzey-site/src/Emails/OrderUpdates.php
-#, php-format
-msgid "Your Mizzey order %s was updated"
-msgstr ""
-
-#: mizzey-site/src/Emails/OrderUpdates.php
-#, php-format
-msgid "Your Mizzey order %s is cancelled"
 msgstr ""
 
 #: mizzey-site/src/Emails/AccountWelcome.php
@@ -8328,16 +8310,6 @@ msgstr ""
 #: mizzey-site/src/Emails/AccountLetters.php
 msgctxt "email preview line"
 msgid "The password of your Mizzey account was changed."
-msgstr ""
-
-#: mizzey-site/src/Emails/CodeEmail.php
-msgctxt "email preview line"
-msgid "Your code to start using this address."
-msgstr ""
-
-#: mizzey-site/src/Emails/CodeEmail.php
-msgctxt "email preview line"
-msgid "Your code to confirm this email address."
 msgstr ""
 
 #: mizzey-site/src/Emails/LetterMail.php
@@ -8839,4 +8811,140 @@ msgstr ""
 
 #: mizzey-theme/inc/checkout-page.php
 msgid "Choose from the list"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderNote.php
+msgctxt "email picture label"
+msgid "Note"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderNote.php
+msgid "A note about your order."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgctxt "email picture label"
+msgid "Order details"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Your order details."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgctxt "email preview line"
+msgid "Here are the details of your order."
+msgstr ""
+
+#. translators: %s: the day the order was placed, as in "22 November 2026".
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Here are the details of your order placed on %s."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "An order has been created for you. You can pay for it when you are ready."
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Pay for this order"
+msgstr ""
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Not paid yet"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s is confirmed"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "We have your order %s"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Payment for order %s did not go through"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s has shipped"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Tracking details for order %s"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s was delivered"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s has been refunded"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Part of order %s has been refunded"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s was updated"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s is cancelled"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "A note about order %s"
+msgstr ""
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Details of order %s"
+msgstr ""
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgctxt "email subject"
+msgid "Welcome to Mizzey"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email subject"
+msgid "Your Mizzey verification code"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Your verification code is:"
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Use this code to confirm your email address."
+msgstr ""
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Use this code to start using this address."
 msgstr ""

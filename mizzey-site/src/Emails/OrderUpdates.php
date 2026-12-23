@@ -20,15 +20,16 @@ defined('ABSPATH') || exit;
 /**
  * The order update emails in the shared E1 layout, as the boards draw them: Payment failed (Emails-Main), payment being
  * confirmed (Email-Order-Other, frame 1.5), On its way and the tracking follow-up (Email-Shipped), Delivered with the
- * review ask (Email-Delivered) and the refund, partial or full (Email-Refund).
+ * review ask (Email-Delivered) and the refund, partial or full (Email-Refund). The note staff write and the Order
+ * details they send (Email-Order-Other) are read here too and drawn by OrderNote and OrderDetails.
  *
- * WooCommerce's own failed, on-hold, completed and refunded emails stay WooCommerce's (event, recipient, settings, one
+ * WooCommerce's own failed, on-hold, completed, refunded, note and invoice emails stay WooCommerce's (event, recipient, settings, one
  * send per event); only their templates are swapped for templates/emails/order-update.php, as OrderConfirmed does. The
  * store's Shipped email and review invitation draw their content here too, so no second mailer exists.
  *
  * facts() reads the order once; html() and plain() draw those facts, so the drawing needs no WooCommerce.
  *
- * Register ids: NOTF-03, NOTF-04, NOTF-06, NOTF-08, NOTF-12. See specs/077-emails-invoice-as-drawn, slice 2.
+ * Register ids: NOTF-03, NOTF-04, NOTF-06, NOTF-08, NOTF-11, NOTF-12. See specs/077-emails-invoice-as-drawn, slices 2 and 6.
  */
 final class OrderUpdates
 {
@@ -39,12 +40,16 @@ final class OrderUpdates
         'customer_completed_order'         => 'delivered',
         'customer_refunded_order'          => 'refunded',
         'customer_partially_refunded_order' => 'refunded',
+        'customer_note'                    => 'note',
+        'customer_invoice'                 => 'details',
     ];
     private const TEMPLATES = [
         'emails/customer-failed-order.php', 'emails/plain/customer-failed-order.php',
         'emails/customer-on-hold-order.php', 'emails/plain/customer-on-hold-order.php',
         'emails/customer-completed-order.php', 'emails/plain/customer-completed-order.php',
         'emails/customer-refunded-order.php', 'emails/plain/customer-refunded-order.php',
+        'emails/customer-note.php', 'emails/plain/customer-note.php',
+        'emails/customer-invoice.php', 'emails/plain/customer-invoice.php',
     ];
 
     /** When the Delivered email went for the order, so a status event sends it once (the completed email or the invitation). */
@@ -71,7 +76,8 @@ final class OrderUpdates
         add_filter('woocommerce_transactional_emails_for_block_editor', [self::class, 'blockEditor']);
         add_filter('woocommerce_email_enabled_customer_completed_order', [self::class, 'completedOnce'], 20, 3);
         add_action('woocommerce_email_sent', [self::class, 'delivered'], 10, 3);
-        add_filter('woocommerce_email_subject_customer_refunded_order', [self::class, 'refundSubject'], 10, 3);
+        // The Order details email has no switch in WooCommerce's settings and reads as off: staff send it, so it is on.
+        add_filter('woocommerce_email_enabled_customer_invoice', '__return_true', 20);
     }
 
     /**
@@ -148,7 +154,7 @@ final class OrderUpdates
         return $done ? $done->getTimestamp() : time();
     }
 
-    /** True for an email this class draws: WooCommerce's four above and the store's Shipped and review emails. */
+    /** True for an email this class draws: WooCommerce's emails above and the store's Shipped and review emails. */
     public static function ours($email): bool
     {
         return $email instanceof \WC_Email && (isset(self::KINDS[$email->id]) || in_array($email->id, [self::SHIPPED, self::REVIEW], true));
@@ -187,10 +193,10 @@ final class OrderUpdates
     }
 
     /** The email for an order in the order's language; $kind as in KINDS, or 'shipped' and 'tracking'. */
-    public static function render(\WC_Order $order, string $kind, bool $plain, bool $partial = false, bool $invite = true, ?\WC_Order_Refund $refund = null): string
+    public static function render(\WC_Order $order, string $kind, bool $plain, bool $partial = false, bool $invite = true, ?\WC_Order_Refund $refund = null, string $note = ''): string
     {
-        return OrderLanguage::during($order, static function () use ($order, $kind, $plain, $partial, $invite, $refund): string {
-            $facts = self::facts($order, $kind, $partial, $invite, $refund);
+        return OrderLanguage::during($order, static function () use ($order, $kind, $plain, $partial, $invite, $refund, $note): string {
+            $facts = self::facts($order, $kind, $partial, $invite, $refund, $note);
 
             return $plain ? self::plain($facts) : self::html($facts);
         });
@@ -201,7 +207,7 @@ final class OrderUpdates
      *
      * @return array<string, mixed>
      */
-    public static function facts(\WC_Order $order, string $kind, bool $partial = false, bool $invite = true, ?\WC_Order_Refund $refund = null): array
+    public static function facts(\WC_Order $order, string $kind, bool $partial = false, bool $invite = true, ?\WC_Order_Refund $refund = null, string $note = ''): array
     {
         $f         = OrderConfirmed::facts($order);
         $f['kind'] = $kind;
@@ -226,6 +232,15 @@ final class OrderUpdates
             case 'delivered':
                 $f['delivered_date'] = (string) wp_date($format, self::deliveredTime($order));
                 $f['reviews']        = $invite ? self::reviews($order) : [];
+                break;
+            case 'note':
+                $f['note'] = $note;
+                break;
+            case 'details':
+                $f['pay'] = $order->needs_payment() ? (string) $order->get_checkout_payment_url() : '';
+                if ('' !== $f['pay']) {
+                    $f['payment'] = 'unpaid';
+                }
                 break;
             case 'refunded':
                 $refunds = array_reverse($order->get_refunds());
@@ -348,6 +363,14 @@ final class OrderUpdates
                     . self::withRows(OrderConfirmed::totals($f), self::payRow($f))
                     . ('' !== $view ? Layout::button($l, __('View your order', 'mizzey-site'), $view) : '');
                 break;
+            case 'note':
+                $title = OrderNote::title();
+                $body  = OrderNote::html($f);
+                break;
+            case 'details':
+                $title = OrderDetails::title();
+                $body  = OrderDetails::html($f);
+                break;
             default:
                 $title = self::refundTitle($f);
                 // The arrow turns back, so it is mirrored in Arabic, as the footer's Returns icon is (Layout::links).
@@ -371,7 +394,10 @@ final class OrderUpdates
             'on-hold'   => _x('We are confirming your payment.', 'email preview line', 'mizzey-site'),
             'shipped'   => _x('Your order is on its way.', 'email preview line', 'mizzey-site'),
             'tracking'  => _x('Here is your tracking number.', 'email preview line', 'mizzey-site'),
-            'delivered' => _x('Tell us what you think of it.', 'email preview line', 'mizzey-site'),
+            // Only with the review block it speaks of.
+            'delivered' => ! empty($f['reviews']) ? _x('Tell us what you think of it.', 'email preview line', 'mizzey-site') : '',
+            'note'      => OrderNote::preview((string) ($f['note'] ?? '')),
+            'details'   => OrderDetails::preview(),
             default     => ! empty($f['unpaid']) ? '' : _x('The refund is recorded on your order.', 'email preview line', 'mizzey-site'),
         };
     }
@@ -431,11 +457,17 @@ final class OrderUpdates
                 $lines   = array_merge($lines, self::rowsPlain(OrderConfirmed::rows($f, false)));
                 array_splice($lines, -1, 0, [__('Payment', 'mizzey-site') . ': ' . self::payText($f)]);
                 break;
+            case 'note':
+                $lines = OrderNote::plain($f);
+                break;
+            case 'details':
+                $lines = OrderDetails::plain($f);
+                break;
             default:
                 $lines = [self::refundTitle($f), '', self::refundLead($f, false), OrderConfirmed::orderLine($f, false), ''];
                 $lines = array_merge($lines, self::itemsPlain($f), self::rowsPlain(self::refundRows($f, false)));
         }
-        if ('' !== $view && ! in_array((string) $f['kind'], ['failed'], true)) {
+        if ('' !== $view && ! in_array((string) $f['kind'], ['failed', 'details'], true)) {
             $lines[] = Layout::plainLink(__('View your order', 'mizzey-site'), $view);
         }
 
@@ -471,7 +503,7 @@ final class OrderUpdates
     }
 
     /** The pill without the date, as Email-Shipped draws it. @param array<string, mixed> $f */
-    private static function pillLine(array $f, bool $html = true): string
+    public static function pillLine(array $f, bool $html = true): string
     {
         $number = $html ? '<span dir="ltr" style="white-space:nowrap;">' . esc_html((string) $f['number']) . '</span>' : (string) $f['number'];
 
@@ -496,7 +528,7 @@ final class OrderUpdates
     }
 
     /** The quiet panel the boards draw for the steps, the shipment, the review ask and the refund. */
-    private static function panel(string $language, string $inner, int $top = 24, int $radius = 16): string
+    public static function panel(string $language, string $inner, int $top = 24, int $radius = 16): string
     {
         return sprintf('<div class="mz-box" style="margin-top:%dpx;padding:16px;border-radius:%dpx;background:%s;text-align:%s;">%s</div>', $top, $radius, Layout::QUIET, Layout::rtl($language) ? 'right' : 'left', $inner);
     }
@@ -596,25 +628,10 @@ final class OrderUpdates
         return $out . '</table>';
     }
 
-    /** WooCommerce's refunded subject, kept unless the order is a cash order whose cash was never collected. */
-    public static function refundSubject($subject, $order, $email = null): string
+    /** A cash order whose cash was never collected: it was cancelled or lowered, never refunded (OrderSubjects). */
+    public static function uncollected(\WC_Order $order): bool
     {
-        return self::subject((string) $subject, $order, is_object($email) && ! empty($email->partial_refund));
-    }
-
-    /** An unpaid cash order was cancelled or lowered, never refunded, so its subject says so (slice 2 follow-up). */
-    public static function subject(string $subject, $order, bool $partial): string
-    {
-        if (! $order instanceof \WC_Order || 'cod' !== (string) $order->get_payment_method() || null !== self::collectedAt($order)) {
-            return $subject;
-        }
-        $number = (string) $order->get_order_number();
-
-        return $partial
-            /* translators: %s: the order number, as in "MZ-10482". */
-            ? sprintf(__('Your Mizzey order %s was updated', 'mizzey-site'), $number)
-            /* translators: %s: the order number, as in "MZ-10482". */
-            : sprintf(__('Your Mizzey order %s is cancelled', 'mizzey-site'), $number);
+        return 'cod' === (string) $order->get_payment_method() && null === self::collectedAt($order);
     }
 
     /**
@@ -734,7 +751,7 @@ final class OrderUpdates
             $line   = $index > 0 ? sprintf('border-top-style:solid;border-top-width:1px;border-top-color:%s;', Layout::LINE) : '';
             $bd     = $index > 0 ? ' mz-bd' : '';
             $image  = '' !== (string) $review['image']
-                ? sprintf('<span class="mz-bd" style="display:block;width:46px;height:46px;border-radius:10px;border:1px solid %s;background:%s;text-align:center;max-width:46px;max-height:46px;overflow:hidden;"><img src="%s" width="40" height="40" alt="" style="display:inline-block;width:40px;height:40px;margin-top:3px;border:0;object-fit:contain;max-width:40px;max-height:40px;overflow:hidden;white-space:nowrap;font-size:10px;line-height:40px;"></span>', Layout::LINE, Layout::WHITE, esc_url((string) $review['image']))
+                ? sprintf('<span class="mz-bd" style="display:block;width:46px;height:46px;border-radius:10px;border:1px solid %s;background:%s;text-align:center;max-width:46px;max-height:46px;"><img src="%s" width="40" height="40" alt="" style="display:inline-block;width:40px;height:40px;margin-top:3px;border:0;object-fit:contain;max-width:40px;max-height:40px;white-space:nowrap;font-size:10px;line-height:40px;"></span>', Layout::LINE, Layout::WHITE, esc_url((string) $review['image']))
                 : '&nbsp;';
             $out .= sprintf('<tr><td class="%s" width="48" style="padding:8px 0;%svertical-align:middle;">%s</td>', trim($bd), $line, $image)
                 . sprintf('<td class="mz-ink%s" style="padding:8px 12px;%svertical-align:middle;overflow-wrap:anywhere;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;">%s</td>', $bd, $line, $font, Layout::INK, $start, esc_html((string) $review['name']))
@@ -746,7 +763,7 @@ final class OrderUpdates
     }
 
     /** @param array<string, mixed> $f @return list<string> */
-    private static function itemsPlain(array $f): array
+    public static function itemsPlain(array $f): array
     {
         $lines = [];
         foreach ((array) $f['items'] as $item) {
@@ -763,7 +780,7 @@ final class OrderUpdates
     }
 
     /** @param list<array{0:string,1:string}> $rows @return list<string> */
-    private static function rowsPlain(array $rows): array
+    public static function rowsPlain(array $rows): array
     {
         $lines = array_map(static fn (array $row): string => $row[0] . ': ' . $row[1], $rows);
         $lines[] = '';

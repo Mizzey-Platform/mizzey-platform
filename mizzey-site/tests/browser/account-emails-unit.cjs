@@ -18,7 +18,7 @@ const { loadPlaywright, REPO } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
 const SITE = path.join( REPO, 'mizzey-site' );
-const BOARD_DIR = path.join( 'design', 'working-briefs', '2026-12-14-final-design', 'returns', 'clay-1797697657-738d' );
+const BOARD_DIR = path.join( 'design', 'working-briefs', '2026-12-23-email-header', 'returns' );
 const BOARDS = process.env.MIZZEY_BOARDS || [ path.join( REPO, '..', BOARD_DIR ), path.join( REPO, '..', '..', BOARD_DIR ) ].find( ( dir ) => fs.existsSync( dir ) ) || '';
 const DUMP = process.argv.includes( '--dump' );
 
@@ -38,7 +38,7 @@ class WC_Email { public $id = ''; } }
 namespace MizzeySite\\Storefront { final class ContactLinks { public static function whatsappUrl(string $l): string { return 'https://wa.me/201000000000'; } } final class ProductPage { public const RETURNS_PAGE = 'x'; } }
 namespace { require $site . '/src/Emails/Layout.php'; require $site . '/src/Emails/OrderConfirmed.php'; require $site . '/src/Emails/AccountWelcome.php'; require $site . '/src/Emails/LanguageWords.php'; require $site . '/src/Emails/CodeEmail.php';
 $f = json_decode($argv[3], true);
-echo 'code' === $f['email'] ? \\MizzeySite\\Emails\\CodeEmail::html($f['language'], __('Your Mizzey code', 'mizzey-site'), __('Confirm your email for Mizzey', 'mizzey-site'), $f['code'], $f['seconds'], $f['purpose']) : \\MizzeySite\\Emails\\AccountWelcome::html($f); }`;
+echo 'code' === $f['email'] ? \\MizzeySite\\Emails\\CodeEmail::html($f['language'], __('Your Mizzey code', 'mizzey-site'), _x('Your Mizzey verification code', 'email subject', 'mizzey-site'), $f['code'], $f['seconds'], $f['purpose']) : \\MizzeySite\\Emails\\AccountWelcome::html($f); }`;
 
 /** The boards' sample: Mariam, the WELCOME10 gift (10% off, one use, orders over 500, 30 days), the code 493817 for 10 minutes. */
 const GIFT = { type: 'percent', amount: 10, code: 'WELCOME10', minimum: 500, days: 30 };
@@ -82,19 +82,21 @@ async function open( browser, body, width, colorScheme = 'light', images = true 
 }
 
 /**
- * The email measured from its outer grey page (the board frame's root, or the email's .mz-page): words, their boxes,
+ * The email measured from its outer page (the board frame's root, or the email's .mz-page): words, their boxes,
  * pictures. `frame` picks the n-th drawn email on a board page; null measures the email itself.
  */
 const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
-	const bands = index === null ? [ document.querySelector( '.mz-band' ) ] : [ ...document.querySelectorAll( 'div' ) ].filter( ( d ) => /gradient/.test( d.style.background + d.style.backgroundImage ) && [ 200, 160 ].includes( Math.round( d.getBoundingClientRect().height ) ) );
-	const band = bands[ index === null ? 0 : index ];
-	const root = index === null ? document.querySelector( '.mz-page' ) : band.parentElement;
-	const card = index === null ? document.querySelector( '.mz-card' ) : band.nextElementSibling;
+	// The one-piece header: a strip 86 high, the body right under it, the footer right under that, in one column.
+	const strips = index === null ? [ document.querySelector( '.mz-strip' ) ] : [ ...document.querySelectorAll( 'div' ) ].filter( ( d ) => /gradient/.test( d.style.background + d.style.backgroundImage ) && Math.round( d.getBoundingClientRect().height ) === 86 );
+	const strip = strips[ index === null ? 0 : index ];
+	const root = index === null ? document.querySelector( '.mz-page' ) : strip.parentElement.parentElement;
+	const card = index === null ? document.querySelector( '.mz-in' ) : strip.nextElementSibling;
+	const foot = index === null ? document.querySelector( '.mz-foot' ) : card.nextElementSibling;
 	if ( index !== null ) {
 		// The board's sample tags are not part of the email.
 		[ ...root.querySelectorAll( '*' ) ].filter( ( el ) => /^\((Sample|مثال)\)$/.test( el.textContent.trim() ) ).forEach( ( el ) => el.remove() );
 	}
-	// The band and the card from the grey page; everything else from the card, so one shift is reported once.
+	// The strip, the body and the footer from the page; everything else from the body, so one shift is reported once.
 	const page = root.getBoundingClientRect();
 	let o = card.getBoundingClientRect();
 	const box = ( el ) => {
@@ -161,7 +163,8 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 	const pictures = [ ...root.querySelectorAll( 'img, svg, [role="img"]' ) ].filter( ( el ) => ! el.parentElement.closest( 'svg, [role="img"]' ) && shown( el ) && el.getBoundingClientRect().width > 0 ).map( ( el ) => ( { ...inner( el ), src: el.tagName === 'IMG' ? ( el.getAttribute( 'src' ) || '' ).split( '/' ).pop() : el.tagName.toLowerCase(), sized: el.tagName !== 'IMG' || /height/.test( el.getAttribute( 'style' ) || '' ) || el.hasAttribute( 'height' ) } ) );
 	const buttons = [ ...root.querySelectorAll( 'a' ) ].filter( ( a ) => ! clear( cs( a ).backgroundColor ) ).map( ( a ) => ( { ...box( a ), bg: cs( a ).backgroundColor, radius: cs( a ).borderTopLeftRadius, padding: cs( a ).padding, size: cs( a ).fontSize, text: a.textContent.trim() } ) );
 	return {
-		root: outer( root ), band: outer( band ), card: { ...outer( card ), bg: cardBg, radius: cs( card ).borderTopLeftRadius },
+		root: outer( root ), strip: { ...outer( strip ), radius: cs( strip ).borderTopLeftRadius + ' ' + cs( strip ).borderBottomLeftRadius },
+		card: { ...outer( card ), bg: cardBg, line: cs( card ).borderLeftWidth + ' ' + cs( card ).borderLeftColor }, foot: { ...outer( foot ), bg: cs( foot ).backgroundColor, radius: cs( foot ).borderTopLeftRadius + ' ' + cs( foot ).borderBottomLeftRadius, line: cs( foot ).borderLeftWidth + ' ' + cs( foot ).borderLeftColor },
 		scroll: document.documentElement.scrollWidth, runs, pictures, buttons,
 		broken: index === null ? [ ...document.images ].filter( ( img ) => ! img.complete || img.naturalWidth === 0 ).map( ( img ) => img.src.split( '/' ).pop() ) : [],
 		dir: index === null ? document.documentElement.dir : '',
@@ -179,8 +182,9 @@ function compare( mine, board, accepted = () => false, kept = [] ) {
 			}
 		}
 	};
-	geometry( 'band', mine.band, board.band, [ 'x', 'w', 'h' ] );
-	geometry( 'card', mine.card, board.card, [ 'x', 'y', 'w', 'bg', 'radius' ] );
+	geometry( 'strip', mine.strip, board.strip, [ 'x', 'y', 'w', 'h', 'radius' ] );
+	geometry( 'body', mine.card, board.card, [ 'x', 'y', 'w', 'h', 'bg', 'line' ] );
+	geometry( 'footer', mine.foot, board.foot, [ 'x', 'y', 'w', 'h', 'bg', 'radius', 'line' ] );
 	const left = [ ...board.runs ];
 	const unpaired = [];
 	let paired = 0;
@@ -216,10 +220,44 @@ function compare( mine, board, accepted = () => false, kept = [] ) {
 
 
 /**
+ * Slice 6 puts one sentence right above the code ("Your verification code is:", 18 px and 8 below it), which Email-Address does
+ * not draw, and centres the digits with a pad of their own letter spacing where the board pulls a margin. Checked here
+ * to the pixel, then taken out, so everything else is still held to the board.
+ */
+function withoutSentence( mine ) {
+	const digits = mine.runs.find( ( run ) => run.text === '493817' );
+	const at = mine.runs.findIndex( ( run ) => /^(Your verification code is|رمز التحقق هو):$/.test( run.text ) );
+	assert.ok( at >= 0 && digits, `the sentence and the code: ${ JSON.stringify( mine.runs.map( ( run ) => run.text ) ) }` );
+	const [ sentence ] = mine.runs.splice( at, 1 );
+	const top = digits.holder.y;
+	const rise = 18 + 8;
+	assert.equal( mine.runs.indexOf( digits ), at, 'nothing stands between the sentence and the code' );
+	assert.ok( Math.abs( top - rise - sentence.y ) <= 2, `the sentence sits 8 px above the box: ${ sentence.y }, ${ top }` );
+	const lift = ( box ) => {
+		box.y -= box.y >= top ? rise : 0;
+	};
+	mine.runs.forEach( ( run ) => {
+		lift( run );
+		if ( run.holder ) {
+			lift( run.holder );
+		}
+	} );
+	[ ...mine.pictures, ...mine.buttons ].forEach( lift );
+	mine.card.h -= rise;
+	mine.foot.y -= rise;
+	mine.root.h -= rise;
+	const pad = Math.round( 0.3 * parseFloat( digits.size ) );
+	digits.x += pad;
+	digits.w -= pad;
+}
+
+/** The rule over the footer's words: the header's SPEC.md writes the emails' hairline and says its boards draw #E3E7F0. */
+const rule = ( key, mine, theirs ) => key === 'line' && mine === '1px rgba(38, 59, 115, 0.12)' && theirs === '1px rgb(227, 231, 240)';
+
+/**
  * Where an older board differs from the boards drawn after it, the later ones and the spec govern, as slices 1 and 2
- * measured: Emails-Main draws the Arabic card under the band (no 72 rise), Arabic body text in Tahoma and its Arabic
- * button 16/40 padded and bold, while Email-Welcome-States, Email-Address and the spec's type line raise the card, set
- * Tajawal and draw the shared 14/24 button.
+ * measured: Emails-Main draws Arabic body text in Tahoma and its Arabic button 16/40 padded and bold, while
+ * Email-Welcome-States, Email-Address and the spec's type line set Tajawal and draw the shared 14/24 button.
  */
 const departures = ( board, language, drawn, dark = false, engine = 'chromium', narrow = false ) => {
 	const older = language === 'ar' && board === 'Emails-Main';
@@ -233,9 +271,8 @@ const departures = ( board, language, drawn, dark = false, engine = 'chromium', 
 	const terms = engine === 'webkit' && term ? term.y - 8 : Infinity;
 	const help = drawn.runs.find( ( run ) => /WhatsApp|واتساب/.test( run.text ) );
 	const row = help && help.holder ? [ help.holder.y - 4, help.holder.y + 2 * ( help.holder.h + 8 ) ] : [ 0, -1 ];
-	const fits = ( label, key, mine, theirs, at ) => ( key === 'y' && theirs >= terms && Math.abs( mine - theirs ) <= ( /^picture \d+ \(check/.test( label ) ? 4 : 3 ) )
-		|| ( Number.isFinite( terms ) && key === 'h' && / box$/.test( label ) && mine - theirs === 3 && at && at.y < terms ) || ( pretty && [ 'x', 'w' ].includes( key ) && /^"/.test( label ) ) || ( older && ( ( label === 'card' && key === 'y' ) || ( key === 'family' && mine === 'Tajawal' && theirs === 'Tahoma' )
-		|| ( key === 'y' && /^picture 1 \(logo/.test( label ) ) || ( [ 'x', 'w' ].includes( key ) && /^"(تصلك|منتجات أصلية)/.test( label ) )
+	const fits = ( label, key, mine, theirs, at ) => rule( key, mine, theirs ) || ( Number.isFinite( terms ) && ( label === 'body' ? key === 'h' : label === 'footer' && key === 'y' ) && Math.abs( mine - theirs ) <= 3 ) || ( key === 'y' && theirs >= terms && Math.abs( mine - theirs ) <= ( /^picture \d+ \(check/.test( label ) ? 4 : 3 ) )
+		|| ( Number.isFinite( terms ) && key === 'h' && / box$/.test( label ) && mine - theirs === 3 && at && at.y < terms ) || ( pretty && [ 'x', 'w' ].includes( key ) && /^"/.test( label ) ) || ( older && ( ( key === 'family' && mine === 'Tajawal' && theirs === 'Tahoma' ) || ( [ 'x', 'w' ].includes( key ) && /^"(تصلك|منتجات أصلية)/.test( label ) )
 		// Emails-Main's Arabic Welcome leaves the gift code to the page's Tahoma; Email-Welcome-States, drawn after it,
 		// sets the code in Inter as the English frames do, and the email follows it.
 		|| /^"WELCOME10"/.test( label )
@@ -358,6 +395,9 @@ async function boardOf( browser, board, frame, width ) {
 					await context.close();
 					const board = await boardOf( browser, email.board, frame, width );
 					const accepts = departures( email.board, language, board, false, engine, size === 375 );
+					if ( /^code /.test( email.name ) ) {
+						withoutSentence( mine );
+					}
 					const result = compare( mine, board, accepts, email.board === 'Emails-Main' ? KEPT : [] );
 					if ( DUMP ) {
 						console.log( `  paired ${ result.paired }, heights ${ result.heights.join( ' / ' ) }\n  email only: ${ JSON.stringify( result.unpaired ) }\n  board only: ${ JSON.stringify( result.boardOnly ) }\n  ${ result.diffs.join( '\n  ' ) }` );
@@ -367,8 +407,7 @@ async function boardOf( browser, board, frame, width ) {
 					assert.deepEqual( mine.broken, [] );
 					assert.deepEqual( result.diffs, [], 'every paired number matches the board' );
 					assert.deepEqual( [ result.unpaired, result.boardOnly ], [ [], [] ], 'the same words as the board' );
-					const lower = email.board === 'Emails-Main' && language === 'ar' ? ( size === 600 ? 72 : 56 ) : 0;
-					assert.ok( Math.abs( result.heights[ 0 ] + lower - result.heights[ 1 ] ) <= 1 + accepts.slack, `the email is as tall as the frame: ${ result.heights.join( ' / ' ) }` );
+					assert.ok( Math.abs( result.heights[ 0 ] - result.heights[ 1 ] ) <= 1 + accepts.slack, `the email is as tall as the frame: ${ result.heights.join( ' / ' ) }` );
 				} );
 			}
 		}
@@ -378,7 +417,7 @@ async function boardOf( browser, board, frame, width ) {
 				const mine = await measure( tab, null );
 				await context.close();
 				assert.equal( mine.scroll, 648 );
-				assert.deepEqual( [ mine.band.w, mine.band.h, mine.card.w ], [ 600, 200, 552 ] );
+				assert.deepEqual( [ mine.strip.w, mine.strip.h, mine.card.w, mine.foot.w ], [ 552, 86, 552, 552 ] );
 			} );
 		}
 		// No board draws these emails dark: in dark mode they take the email-dark colours of the shared layout, the gift's
@@ -391,7 +430,7 @@ async function boardOf( browser, board, frame, width ) {
 					const tick = document.querySelector( 'img.mz-dk' );
 					const chip = document.querySelector( '.mz-box span[dir="ltr"]' );
 					const digits = document.querySelector( '.mz-code' );
-					return { card: cs( document.querySelector( '.mz-card' ) ).backgroundColor, box: cs( document.querySelector( '.mz-box' ) ).backgroundColor,
+					return { card: cs( document.querySelector( '.mz-in' ) ).backgroundColor, box: cs( document.querySelector( '.mz-box' ) ).backgroundColor,
 						tick: tick ? cs( tick ).display : '', chip: chip ? [ cs( chip ).color, cs( chip ).backgroundColor, cs( chip ).borderTopColor ] : [], digits: digits ? cs( digits ).color : '', scroll: document.documentElement.scrollWidth };
 				} );
 				await context.close();

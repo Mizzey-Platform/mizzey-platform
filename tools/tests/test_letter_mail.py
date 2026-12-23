@@ -64,6 +64,7 @@ final class Welcome {
 }
 }
 namespace {
+require $argv[1] . '/src/Emails/SafeSend.php';
 require $argv[1] . '/src/Emails/Layout.php';
 require $argv[1] . '/src/Emails/AccountLetters.php';
 require $argv[1] . '/src/Emails/LetterMail.php';

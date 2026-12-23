@@ -40,7 +40,7 @@ final class ShippedEmail extends \WC_Email
 
     public function get_default_subject(): string
     {
-        return __('Your order #{order_number} is on its way', 'mizzey-site');
+        return OrderSubjects::line('shipped', '{order_number}');
     }
 
     public function get_default_heading(): string
@@ -52,7 +52,7 @@ final class ShippedEmail extends \WC_Email
     public function get_subject()
     {
         if ($this->followUp) {
-            return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string(__('Tracking details for your order #{order_number}', 'mizzey-site')), $this->object, $this);
+            return apply_filters('woocommerce_email_subject_' . $this->id, $this->format_string(OrderSubjects::line('tracking', '{order_number}')), $this->object, $this);
         }
         $own = $this->ownWords('subject');
         if ($own !== null) {
@@ -98,11 +98,18 @@ final class ShippedEmail extends \WC_Email
     /** The message as Email-Shipped draws it: On its way, or the follow-up with the tracking details (specs/077 slice 2). */
     public function get_content_html(): string
     {
-        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, $this->followUp ? 'tracking' : 'shipped', false) : '';
+        return $this->body(false);
     }
 
     public function get_content_plain(): string
     {
-        return $this->object instanceof \WC_Order ? OrderUpdates::render($this->object, $this->followUp ? 'tracking' : 'shipped', true) : '';
+        return $this->body(true);
+    }
+
+    private function body(bool $plain): string
+    {
+        $order = $this->object;
+
+        return $order instanceof \WC_Order ? SafeSend::draw(fn (): string => OrderUpdates::render($order, $this->followUp ? 'tracking' : 'shipped', $plain), $this) : '';
     }
 }

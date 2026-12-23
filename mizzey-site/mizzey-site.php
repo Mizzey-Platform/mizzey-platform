@@ -320,6 +320,9 @@ require_once __DIR__ . '/src/Performance/PageCacheRequest.php';
 require_once __DIR__ . '/src/Performance/PageCache.php';
 require_once __DIR__ . '/src/Performance/PageCachePurge.php';
 require_once __DIR__ . '/src/Emails/OrderLanguage.php';
+require_once __DIR__ . '/src/Emails/SafeSend.php';
+require_once __DIR__ . '/src/Emails/HeldOffEmails.php';
+require_once __DIR__ . '/src/Emails/OrderSubjects.php';
 require_once __DIR__ . '/src/Emails/LanguageWords.php';
 require_once __DIR__ . '/src/Emails/Shipped.php';
 require_once __DIR__ . '/src/Emails/Transport.php';
@@ -327,6 +330,8 @@ require_once __DIR__ . '/src/Emails/Layout.php';
 require_once __DIR__ . '/src/Emails/CodeMail.php';
 require_once __DIR__ . '/src/Emails/OrderConfirmed.php';
 require_once __DIR__ . '/src/Emails/OrderUpdates.php';
+require_once __DIR__ . '/src/Emails/OrderNote.php';
+require_once __DIR__ . '/src/Emails/OrderDetails.php';
 require_once __DIR__ . '/src/Emails/AccountLetters.php';
 require_once __DIR__ . '/src/Emails/AccountWelcome.php';
 require_once __DIR__ . '/src/Emails/LetterMail.php';
@@ -670,12 +675,17 @@ MizzeySite\Reviews\ReviewPhotos::register();
 // Customer emails: the Shipped email and the mail transport. NOTF-01 to NOTF-13, specs/021-emails.
 MizzeySite\Emails\Shipped::register();
 MizzeySite\Emails\Transport::register();
+// An email that fails never stops the order it is about, the emails the store does not use, and the subjects of the
+// order emails. NOTF-02 to NOTF-13, specs/077 slice 6.
+MizzeySite\Emails\SafeSend::register();
+MizzeySite\Emails\HeldOffEmails::register();
+MizzeySite\Emails\OrderSubjects::register();
 // The code that confirms an email address, in the shared email layout. AUTH-05, AUTH-08, ACCT-02, specs/068 slice 2.
 MizzeySite\Emails\CodeMail::register();
 // The Order confirmed email, WooCommerce's processing-order email drawn in the shared layout. NOTF-02, specs/077 slice 1.
 MizzeySite\Emails\OrderConfirmed::register();
 // Payment failed, payment being confirmed, On its way, Delivered and Refund, drawn in the same layout. NOTF-03, NOTF-04,
-// NOTF-06, NOTF-08, NOTF-12, specs/077 slice 2.
+// NOTF-06, NOTF-08, NOTF-12, specs/077 slice 2; the note and the Order details, NOTF-11, slice 6.
 MizzeySite\Emails\OrderUpdates::register();
 // The Welcome email, WooCommerce's new-account email drawn in the same layout with the first-order gift. NOTF-01,
 // specs/077 slice 3.

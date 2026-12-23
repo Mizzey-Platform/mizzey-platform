@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Reviews;
 
 use MizzeySite\Emails\OrderUpdates;
+use MizzeySite\Emails\SafeSend;
 use MizzeySite\Orders\StatusModel;
 
 defined('ABSPATH') || exit;
@@ -64,6 +65,8 @@ final class ReviewInvitation
         }
         try {
             self::send($id);
+        } catch (\Throwable $why) {
+            SafeSend::record($why); // The order goes on (specs/077 slice 6).
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         }

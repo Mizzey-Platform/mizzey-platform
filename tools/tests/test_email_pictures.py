@@ -5,7 +5,9 @@ Each email is drawn by the PHP command line through the same harnesses as its ow
 Every <img> must carry its drawn width and height as attributes and as matching inline sizes, a max-width, an alt text
 (empty for a decorative icon), no lazy loading and no srcset or sizes; a picture with words in its alt keeps them small
 and inside its box. The boxes that hold a picture (the round status mark, the step mark, the product and review
-picture boxes) have a fixed size and hide what spills out, so an alt text or a broken-picture icon cannot widen them.
+picture boxes) have a fixed size. Nothing is clipped: slice 6 allows no overflow in an email, so an alt text must fit by
+itself. The glyph in the status mark is the one picture without a height: blocked, it takes no room and the mark shows
+its plain disc (board Email-Header, section 3).
 """
 
 from __future__ import annotations
@@ -43,6 +45,8 @@ def every_email() -> list[tuple[str, str]]:
         out.append((f"tracking {language}", updates.render("tracking", language, **updates.SHIPMENT)[0]))
         out.append((f"delivered {language}", updates.render("delivered", language, delivered_date="27 November 2026", reviews=updates.REVIEWS, payment="cod")[0]))
         out.append((f"delivered long names {language}", updates.render("delivered", language, delivered_date="27 November 2026", reviews=LONG_REVIEWS, payment="cod")[0]))
+        out.append((f"note {language}", updates.render("note", language, note="We updated your delivery address as you asked.")[0]))
+        out.append((f"details {language}", updates.render("details", language)[0]))
         out.append((f"refunded {language}", updates.render("refunded", language, partial=False, refunded=10540, refunds=[{"date": "2 December 2026", "amount": 10540}], net=0, reference="RF-7Q2K9M41")[0]))
     return out
 
@@ -70,6 +74,11 @@ class EmailPictures(unittest.TestCase):
             for img in pictures:
                 with self.subTest(email=name, img=img[:120]):
                     width, height = attribute(img, "width"), attribute(img, "height")
+                    if "/status-" in img:
+                        css = style_of(img)
+                        self.assertEqual(["56", None, ""], [width, height, attribute(img, "alt")])
+                        self.assertEqual(["block", "56px", "auto", "0", "0", "#263B73"], [css.get(k) for k in ("display", "width", "height", "border", "font-size", "color")])
+                        continue
                     self.assertRegex(width or "", r"^[1-9]\d*$", "a width attribute in pixels")
                     self.assertRegex(height or "", r"^[1-9]\d*$", "a height attribute in pixels")
                     self.assertIsNotNone(attribute(img, "alt"), "an alt text, empty for a decorative icon")
@@ -80,10 +89,10 @@ class EmailPictures(unittest.TestCase):
                     self.assertEqual(css.get("height"), f"{height}px", "the drawn height, never auto")
                     self.assertEqual(css.get("max-width"), f"{width}px")
                     self.assertEqual(css.get("border"), "0")
-                    self.assertEqual(css.get("overflow"), "hidden", "an alt text or a broken-picture icon stays in the box")
+                    self.assertIsNone(css.get("overflow"), "nothing is clipped (slice 6)")
                     size = re.fullmatch(r"(\d+)px", css.get("font-size", ""))
                     self.assertIsNotNone(size, "the alt text has its own small size")
-                    self.assertLessEqual(int(size.group(1)), 16)
+                    self.assertLessEqual(int(size.group(1)), 20 if attribute(img, "width") == "112" else 16)
                     if attribute(img, "alt"):
                         self.assertEqual(css.get("white-space"), "nowrap", "an alt text never wraps to a taller box")
 
@@ -98,18 +107,18 @@ class EmailPictures(unittest.TestCase):
                     self.assertRegex(css.get("height", ""), r"^\d+px$")
                     self.assertEqual(css.get("max-width"), css.get("width"))
                     self.assertEqual(css.get("max-height"), css.get("height"))
-                    self.assertEqual(css.get("overflow"), "hidden")
+                    self.assertIsNone(css.get("overflow"))
         self.assertGreater(seen, 0)
 
-    def test_fr003_owner_2026_12_21_the_status_circle_is_56_round_and_clips(self) -> None:
+    def test_fr003_owner_2026_12_21_the_status_circle_is_56_and_round(self) -> None:
         for name, html in self.emails:
             mark = re.search(r'<span role="img"[^>]*>', html)
             if mark is None:
                 continue
             css = style_of(mark.group(0))
             with self.subTest(email=name):
-                self.assertEqual([css.get(k) for k in ("width", "height", "max-width", "max-height", "overflow", "border-radius")],
-                                 ["56px", "56px", "56px", "56px", "hidden", "999px"])
+                self.assertEqual([css.get(k) for k in ("width", "height", "max-width", "max-height", "border-radius")],
+                                 ["56px", "56px", "56px", "56px", "999px"])
 
     def test_owner_2026_12_21_text_breaks_at_spaces_first_and_a_word_only_when_it_is_wider_than_its_cell(self) -> None:
         """Fix round 2: the page cell breaks at spaces first (word-break normal) and splits a word only when that word alone
@@ -163,20 +172,20 @@ class EmailPictures(unittest.TestCase):
                 for css in cells:
                     self.assertIn("overflow-wrap:anywhere;", css)
 
-    def test_owner_2026_12_21_the_vans_are_decorative_and_the_footer_logo_alt_is_styled_like_the_band_logo(self) -> None:
+    def test_owner_2026_12_21_the_vans_are_decorative_and_the_footer_logo_alt_is_in_the_emails_own_font(self) -> None:
         for name, html in self.emails:
             with self.subTest(email=name):
                 for van in re.findall(r'<img[^>]*(?:promise-van|van)[^>]*\.png"[^>]*>', html):
                     self.assertEqual("", attribute(van, "alt"), van)
                 for chip in re.findall(r'<img class="mz-chip-s"[^>]*>', html):
                     self.assertEqual("", attribute(chip, "alt"), chip)
-                foot = html[html.index('class="mz-foot"'):]
-                for cls, colour in (("mz-lt", "#263B73"), ("mz-dk", "#FFFFFF")):
+                foot = html[html.index('class="mz-foot'):]
+                for cls, colour in (("mz-lt", "#1E1E1E"), ("mz-dk", "#FFFFFF")):
                     logo = re.search(r'<img class="' + cls + r'" src="[^"]*logo-[a-z]+\.png"[^>]*>', foot).group(0)
                     css = style_of(logo)
                     self.assertTrue(attribute(logo, "alt"), logo)
                     self.assertEqual(colour, css.get("color"), logo)
-                    self.assertEqual("Inter,Arial,Helvetica,sans-serif", css.get("font-family"), logo)
+                    self.assertEqual("Tajawal,Inter,Tahoma,Arial,sans-serif" if 'dir="rtl"' in html[:80] else "Inter,Arial,Helvetica,sans-serif", css.get("font-family"), logo)
                     self.assertGreaterEqual(int(css.get("font-size", "0px")[:-2]), 14, "legible")
                     self.assertLessEqual(int(css.get("font-size", "99px")[:-2]), int(css["height"][:-2]), "inside its box")
 

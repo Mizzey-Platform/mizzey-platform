@@ -1,0 +1,1895 @@
+{
+ "about": "Every email this store can send (specs/077-emails-invoice-as-drawn, slice 6, S6-9): the one list tools/tests/test_email_inventory.py and the integration scenario t191 read. A row names its senders, the state expected (on, off, setting, cannot send, left) and its board or reason. A row with 'draw' is drawn in both languages by the check: a value {en, ar} is read in the email's language, {lang} is that language, 'use' starts from a shared set of facts and {n} is the order number. 'due' marks a row that is not built yet: take it away when its draw cases are written.",
+ "facts": {
+  "order": {
+   "first_name": {
+    "en": "Mariam",
+    "ar": "مريم"
+   },
+   "number": "MZ-10482",
+   "date": {
+    "en": "22 November 2026",
+    "ar": "22 نوفمبر 2026"
+   },
+   "currency": {
+    "en": "EGP",
+    "ar": "ج.م"
+   },
+   "decimals": 0,
+   "subtotal": 10770,
+   "saved": 230,
+   "delivery": 0,
+   "fees": [],
+   "total": 10540,
+   "payment": "cod",
+   "method_title": {
+    "en": "Cash on delivery",
+    "ar": "الدفع عند الاستلام"
+   },
+   "delivery_lines": [
+    {
+     "en": "Standard delivery, 2 to 4 days",
+     "ar": "توصيل عادي، من 2 إلى 4 أيام"
+    }
+   ],
+   "track": "https://store.test/track-your-order/",
+   "view": "https://store.test/my-account/view-order/77/",
+   "language": "{lang}",
+   "items": [
+    {
+     "name": {
+      "en": "Peach Perfect Creatine Monohydrate Powder",
+      "ar": "بودرة كرياتين بطعم الخوخ"
+     },
+     "options": {
+      "en": "24 oz, Unflavoured",
+      "ar": "24 أونصة، بدون نكهة"
+     },
+     "quantity": 1,
+     "amount": 5640,
+     "image": "https://store.test/a.png"
+    },
+    {
+     "name": {
+      "en": "MySweetSmile Toothpaste",
+      "ar": "معجون أسنان"
+     },
+     "options": {
+      "en": "72 strips",
+      "ar": "72 شريحة"
+     },
+     "quantity": 2,
+     "amount": 3500,
+     "image": "https://store.test/b.png"
+    }
+   ],
+   "address": {
+    "name": {
+     "en": "Mariam Hassan",
+     "ar": "مريم حسن"
+    },
+    "lines": [
+     {
+      "en": "12 Sample Street, floor 3, apartment 8",
+      "ar": "12 شارع تجريبي، الدور 3، شقة 8"
+     },
+     {
+      "en": "Sheikh Zayed, Giza",
+      "ar": "الشيخ زايد، الجيزة"
+     }
+    ],
+    "phone": "+20 100 000 0000"
+   }
+  }
+ },
+ "emails": [
+  {
+   "id": "C1",
+   "name": "Order confirmed",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_processing_order"
+   },
+   "state": "on",
+   "note": "C1-Email",
+   "draw": [
+    {
+     "case": "Order confirmed",
+     "html": [
+      "MizzeySite\\Emails\\OrderConfirmed::html",
+      {
+       "use": "order"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderConfirmed::plain",
+      {
+       "use": "order"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "confirmed",
+       "MZ-10482"
+      ],
+      "en": "Order {n} is confirmed",
+      "ar": "تم تأكيد الطلب {n}"
+     },
+     "preview": {
+      "en": "We are getting it ready.",
+      "ar": "نجهّز طلبك الآن."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "name": "Payment being confirmed",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_on_hold_order"
+   },
+   "state": "on",
+   "note": "Email-Order-Other",
+   "draw": [
+    {
+     "case": "Order received",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "on-hold"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "on-hold"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "received",
+       "MZ-10482"
+      ],
+      "en": "We have your order {n}",
+      "ar": "وصلنا الطلب {n}"
+     },
+     "preview": {
+      "en": "We are confirming your payment.",
+      "ar": "نؤكد الدفع الآن."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "name": "Payment failed",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_failed_order"
+   },
+   "state": "on",
+   "note": "Email-Order-Other",
+   "draw": [
+    {
+     "case": "Payment failed",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "failed",
+       "pay": "https://store.test/checkout/order-pay/77/?pay_for_order=true&key=wc_order_abc",
+       "other_ways": true
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "failed",
+       "pay": "https://store.test/checkout/order-pay/77/?pay_for_order=true&key=wc_order_abc",
+       "other_ways": true
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "failed",
+       "MZ-10482"
+      ],
+      "en": "Payment for order {n} did not go through",
+      "ar": "لم يكتمل دفع الطلب {n}"
+     },
+     "preview": null
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "name": "Shipped",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "mizzey_customer_shipped"
+   },
+   "state": "on",
+   "note": "Email-Shipped",
+   "draw": [
+    {
+     "case": "Shipped",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "shipped",
+       "carrier": {
+        "en": "Bosta",
+        "ar": "بوسطة"
+       },
+       "tracking": "48213907",
+       "carrier_url": "https://bosta.co/tracking-shipments?shipment-number=48213907"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "shipped",
+       "carrier": {
+        "en": "Bosta",
+        "ar": "بوسطة"
+       },
+       "tracking": "48213907",
+       "carrier_url": "https://bosta.co/tracking-shipments?shipment-number=48213907"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "shipped",
+       "MZ-10482"
+      ],
+      "en": "Order {n} has shipped",
+      "ar": "تم شحن الطلب {n}"
+     },
+     "preview": {
+      "en": "Your order is on its way.",
+      "ar": "طلبك في الطريق إليك."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "name": "Tracking details",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "mizzey_customer_shipped"
+   },
+   "state": "on",
+   "note": "Email-Shipped",
+   "draw": [
+    {
+     "case": "Tracking details",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "tracking",
+       "carrier": {
+        "en": "Bosta",
+        "ar": "بوسطة"
+       },
+       "tracking": "48213907",
+       "carrier_url": "https://bosta.co/tracking-shipments?shipment-number=48213907"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "tracking",
+       "carrier": {
+        "en": "Bosta",
+        "ar": "بوسطة"
+       },
+       "tracking": "48213907",
+       "carrier_url": "https://bosta.co/tracking-shipments?shipment-number=48213907"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "tracking",
+       "MZ-10482"
+      ],
+      "en": "Tracking details for order {n}",
+      "ar": "تفاصيل تتبّع الطلب {n}"
+     },
+     "preview": {
+      "en": "Here is your tracking number.",
+      "ar": "إليك رقم التتبّع."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C6",
+   "name": "Delivered",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_completed_order"
+   },
+   "state": "on",
+   "note": "Email-Delivered",
+   "draw": [
+    {
+     "case": "Delivered",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "delivered",
+       "reviews": [
+        {
+         "name": {
+          "en": "MySweetSmile Toothpaste",
+          "ar": "معجون أسنان"
+         },
+         "url": "https://store.test/product/smile/#reviews",
+         "image": ""
+        }
+       ],
+       "delivered_date": {
+        "en": "27 November 2026",
+        "ar": "27 نوفمبر 2026"
+       }
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "delivered",
+       "reviews": [
+        {
+         "name": {
+          "en": "MySweetSmile Toothpaste",
+          "ar": "معجون أسنان"
+         },
+         "url": "https://store.test/product/smile/#reviews",
+         "image": ""
+        }
+       ],
+       "delivered_date": {
+        "en": "27 November 2026",
+        "ar": "27 نوفمبر 2026"
+       }
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "delivered",
+       "MZ-10482"
+      ],
+      "en": "Order {n} was delivered",
+      "ar": "تم توصيل الطلب {n}"
+     },
+     "preview": {
+      "en": "Tell us what you think of it.",
+      "ar": "يسعدنا أن نعرف رأيك."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C7",
+   "name": "Delivered, cash collected",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "mizzey_review_invitation"
+   },
+   "state": "on",
+   "note": "Email-Delivered",
+   "draw": [
+    {
+     "case": "Delivered, cash collected",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "delivered",
+       "reviews": [
+        {
+         "name": {
+          "en": "MySweetSmile Toothpaste",
+          "ar": "معجون أسنان"
+         },
+         "url": "https://store.test/product/smile/#reviews",
+         "image": ""
+        }
+       ],
+       "delivered_date": {
+        "en": "27 November 2026",
+        "ar": "27 نوفمبر 2026"
+       }
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "delivered",
+       "reviews": [
+        {
+         "name": {
+          "en": "MySweetSmile Toothpaste",
+          "ar": "معجون أسنان"
+         },
+         "url": "https://store.test/product/smile/#reviews",
+         "image": ""
+        }
+       ],
+       "delivered_date": {
+        "en": "27 November 2026",
+        "ar": "27 نوفمبر 2026"
+       }
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "delivered",
+       "MZ-10482"
+      ],
+      "en": "Order {n} was delivered",
+      "ar": "تم توصيل الطلب {n}"
+     },
+     "preview": {
+      "en": "Tell us what you think of it.",
+      "ar": "يسعدنا أن نعرف رأيك."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C8",
+   "name": "Refund, whole order",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_refunded_order"
+   },
+   "state": "on",
+   "note": "Email-Refund",
+   "draw": [
+    {
+     "case": "Refund, whole order",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "refunded",
+       "payment": "paid",
+       "unpaid": false,
+       "partial": false,
+       "refunded": 10540,
+       "net": 0,
+       "reference": "RF-1",
+       "refunds": [
+        {
+         "date": {
+          "en": "2 December 2026",
+          "ar": "2 ديسمبر 2026"
+         },
+         "amount": 10540
+        }
+       ]
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "refunded",
+       "payment": "paid",
+       "unpaid": false,
+       "partial": false,
+       "refunded": 10540,
+       "net": 0,
+       "reference": "RF-1",
+       "refunds": [
+        {
+         "date": {
+          "en": "2 December 2026",
+          "ar": "2 ديسمبر 2026"
+         },
+         "amount": 10540
+        }
+       ]
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "refunded",
+       "MZ-10482"
+      ],
+      "en": "Order {n} has been refunded",
+      "ar": "تم استرداد قيمة الطلب {n}"
+     },
+     "preview": {
+      "en": "The refund is recorded on your order.",
+      "ar": "الاسترداد مسجّل على الطلب."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C9",
+   "name": "Refund, part",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_refunded_order"
+   },
+   "state": "on",
+   "note": "Email-Refund",
+   "draw": [
+    {
+     "case": "Refund, part",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "refunded",
+       "payment": "paid",
+       "unpaid": false,
+       "partial": true,
+       "refunded": 500,
+       "net": 10040,
+       "reference": "",
+       "refunds": [
+        {
+         "date": {
+          "en": "2 December 2026",
+          "ar": "2 ديسمبر 2026"
+         },
+         "amount": 500
+        }
+       ]
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "refunded",
+       "payment": "paid",
+       "unpaid": false,
+       "partial": true,
+       "refunded": 500,
+       "net": 10040,
+       "reference": "",
+       "refunds": [
+        {
+         "date": {
+          "en": "2 December 2026",
+          "ar": "2 ديسمبر 2026"
+         },
+         "amount": 500
+        }
+       ]
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "part",
+       "MZ-10482"
+      ],
+      "en": "Part of order {n} has been refunded",
+      "ar": "تم استرداد جزء من قيمة الطلب {n}"
+     },
+     "preview": {
+      "en": "The refund is recorded on your order.",
+      "ar": "الاسترداد مسجّل على الطلب."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C10",
+   "name": "Cash order lowered before delivery",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_refunded_order"
+   },
+   "state": "on",
+   "note": "Email-Refund",
+   "draw": [
+    {
+     "case": "Cash order updated",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "refunded",
+       "unpaid": true,
+       "partial": true,
+       "refunded": 940,
+       "net": null,
+       "owed": 9600,
+       "reference": "",
+       "refunds": [
+        {
+         "date": {
+          "en": "2 December 2026",
+          "ar": "2 ديسمبر 2026"
+         },
+         "amount": 940
+        }
+       ]
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "refunded",
+       "unpaid": true,
+       "partial": true,
+       "refunded": 940,
+       "net": null,
+       "owed": 9600,
+       "reference": "",
+       "refunds": [
+        {
+         "date": {
+          "en": "2 December 2026",
+          "ar": "2 ديسمبر 2026"
+         },
+         "amount": 940
+        }
+       ]
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "updated",
+       "MZ-10482"
+      ],
+      "en": "Order {n} was updated",
+      "ar": "تم تعديل الطلب {n}"
+     },
+     "preview": null
+    }
+   ]
+  },
+  {
+   "id": "C11",
+   "name": "Cash order cancelled before delivery",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_refunded_order"
+   },
+   "state": "on",
+   "note": "Email-Refund",
+   "draw": [
+    {
+     "case": "Cash order cancelled",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "refunded",
+       "unpaid": true,
+       "partial": false,
+       "refunded": 10540,
+       "net": null,
+       "reference": "",
+       "refunds": [
+        {
+         "date": {
+          "en": "2 December 2026",
+          "ar": "2 ديسمبر 2026"
+         },
+         "amount": 10540
+        }
+       ]
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "refunded",
+       "unpaid": true,
+       "partial": false,
+       "refunded": 10540,
+       "net": null,
+       "reference": "",
+       "refunds": [
+        {
+         "date": {
+          "en": "2 December 2026",
+          "ar": "2 ديسمبر 2026"
+         },
+         "amount": 10540
+        }
+       ]
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "cancelled",
+       "MZ-10482"
+      ],
+      "en": "Order {n} is cancelled",
+      "ar": "تم إلغاء الطلب {n}"
+     },
+     "preview": null
+    }
+   ]
+  },
+  {
+   "id": "C12",
+   "name": "Note about the order",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_note"
+   },
+   "state": "on",
+   "note": "Email-Order-Other",
+   "draw": [
+    {
+     "case": "Note",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "note",
+       "note": {
+        "en": "We updated your delivery address as you asked.",
+        "ar": "حدّثنا عنوان التوصيل كما طلبت."
+       }
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "note",
+       "note": {
+        "en": "We updated your delivery address as you asked.",
+        "ar": "حدّثنا عنوان التوصيل كما طلبت."
+       }
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "note",
+       "MZ-10482"
+      ],
+      "en": "A note about order {n}",
+      "ar": "ملاحظة بخصوص الطلب {n}"
+     },
+     "preview": {
+      "en": "We updated your delivery address as you asked.",
+      "ar": "حدّثنا عنوان التوصيل كما طلبت."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C13",
+   "name": "Order details",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_invoice"
+   },
+   "state": "on",
+   "note": "Email-Order-Other",
+   "draw": [
+    {
+     "case": "Order details",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "details"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "details"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "details",
+       "MZ-10482"
+      ],
+      "en": "Details of order {n}",
+      "ar": "تفاصيل الطلب {n}"
+     },
+     "preview": {
+      "en": "Here are the details of your order.",
+      "ar": "إليك تفاصيل الطلب."
+     }
+    },
+    {
+     "case": "Order details, to be paid",
+     "html": [
+      "MizzeySite\\Emails\\OrderUpdates::html",
+      {
+       "use": "order",
+       "kind": "details",
+       "pay": "https://store.test/checkout/order-pay/77/?pay_for_order=true&key=wc_order_abc",
+       "payment": "card"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\OrderUpdates::plain",
+      {
+       "use": "order",
+       "kind": "details",
+       "pay": "https://store.test/checkout/order-pay/77/?pay_for_order=true&key=wc_order_abc",
+       "payment": "card"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\OrderSubjects::line",
+       "details",
+       "MZ-10482"
+      ],
+      "en": "Details of order {n}",
+      "ar": "تفاصيل الطلب {n}"
+     },
+     "preview": {
+      "en": "Here are the details of your order.",
+      "ar": "إليك تفاصيل الطلب."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C14",
+   "name": "Welcome",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_new_account"
+   },
+   "state": "on",
+   "note": "Email-Welcome-States",
+   "draw": [
+    {
+     "case": "Welcome",
+     "html": [
+      "MizzeySite\\Emails\\AccountWelcome::html",
+      {
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "account": "https://store.test/my-account/",
+       "gift": {
+        "type": "percent",
+        "amount": 10,
+        "code": "WELCOME10",
+        "minimum": 500,
+        "days": 30
+       },
+       "password_url": "",
+       "currency": {
+        "en": "EGP",
+        "ar": "ج.م"
+       },
+       "decimals": 2,
+       "language": "{lang}"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountWelcome::plain",
+      {
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "account": "https://store.test/my-account/",
+       "gift": {
+        "type": "percent",
+        "amount": 10,
+        "code": "WELCOME10",
+        "minimum": 500,
+        "days": 30
+       },
+       "password_url": "",
+       "currency": {
+        "en": "EGP",
+        "ar": "ج.م"
+       },
+       "decimals": 2,
+       "language": "{lang}"
+      }
+     ],
+     "subject": {
+      "in": "src/Emails/AccountWelcome.php",
+      "en": "Welcome to Mizzey",
+      "ar": "أهلًا بك في ميزي"
+     },
+     "preview": {
+      "en": "Your account is ready.",
+      "ar": "حسابك جاهز."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C15",
+   "name": "Code, new account",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "mizzey_email_code"
+   },
+   "state": "on",
+   "note": "Email-Address",
+   "draw": [
+    {
+     "case": "Code, new account",
+     "html": [
+      "MizzeySite\\Emails\\CodeEmail::html",
+      "{lang}",
+      {
+       "en": "Your Mizzey code",
+       "ar": "رمز التأكيد من ميزي"
+      },
+      "",
+      "493817",
+      600,
+      "registration"
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\CodeEmail::plain",
+      "{lang}",
+      {
+       "en": "Your Mizzey code",
+       "ar": "رمز التأكيد من ميزي"
+      },
+      "493817",
+      600,
+      "registration"
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\CodeEmail->get_default_subject"
+      ],
+      "en": "Your Mizzey verification code",
+      "ar": "رمز التحقق من ميزي"
+     },
+     "preview": {
+      "en": "Use this code to confirm your email address.",
+      "ar": "استخدم هذا الرمز لتأكيد بريدك الإلكتروني."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C16",
+   "name": "Code, new email address",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "mizzey_email_code"
+   },
+   "state": "on",
+   "note": "Email-Address",
+   "draw": [
+    {
+     "case": "Code, new email address",
+     "html": [
+      "MizzeySite\\Emails\\CodeEmail::html",
+      "{lang}",
+      {
+       "en": "Your Mizzey code",
+       "ar": "رمز التأكيد من ميزي"
+      },
+      "",
+      "493817",
+      600,
+      "email_change"
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\CodeEmail::plain",
+      "{lang}",
+      {
+       "en": "Your Mizzey code",
+       "ar": "رمز التأكيد من ميزي"
+      },
+      "493817",
+      600,
+      "email_change"
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\CodeEmail->get_default_subject"
+      ],
+      "en": "Your Mizzey verification code",
+      "ar": "رمز التحقق من ميزي"
+     },
+     "preview": {
+      "en": "Use this code to start using this address.",
+      "ar": "استخدم هذا الرمز لبدء استخدام هذا العنوان."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C17",
+   "name": "Sign-in link",
+   "audience": "customer",
+   "sender": {
+    "call": "src/Emails/LetterMail.php"
+   },
+   "state": "on",
+   "note": "Email-Letters",
+   "draw": [
+    {
+     "case": "sign-in",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "sign-in",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9",
+       "minutes": 15
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "sign-in",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9",
+       "minutes": 15
+      }
+     ],
+     "subject": {
+      "in": "src/Accounts/SignInLink.php",
+      "en": "Your sign-in link",
+      "ar": "رابط تسجيل الدخول"
+     },
+     "preview": {
+      "en": "Sign in without a password.",
+      "ar": "تسجيل الدخول دون كلمة مرور."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C18",
+   "name": "Reset your password",
+   "audience": "customer",
+   "sender": [
+    {
+     "wc_email": "customer_reset_password"
+    },
+    {
+     "wordpress": "retrieve_password_notification_email"
+    }
+   ],
+   "state": "on",
+   "note": "Email-Letters",
+   "draw": [
+    {
+     "case": "reset",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "reset",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "reset",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\LetterMail::subject",
+       "reset",
+       "{lang}"
+      ],
+      "en": "Reset your password",
+      "ar": "إعادة تعيين كلمة المرور"
+     },
+     "preview": {
+      "en": "Use this link to choose a new password.",
+      "ar": "رابط لاختيار كلمة مرور جديدة."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C19",
+   "name": "Set your password",
+   "audience": "customer",
+   "sender": {
+    "wordpress": "wp_new_user_notification_email",
+    "switch": "wp_send_new_user_notification_to_user"
+   },
+   "state": "on",
+   "note": "Email-Letters",
+   "draw": [
+    {
+     "case": "set-password",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "set-password",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "set-password",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\LetterMail::subject",
+       "set-password",
+       "{lang}"
+      ],
+      "en": "Set your password",
+      "ar": "تعيين كلمة المرور"
+     },
+     "preview": {
+      "en": "Your Mizzey account is ready.",
+      "ar": "حسابك في ميزي جاهز."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C20",
+   "name": "Password changed",
+   "audience": "customer",
+   "sender": {
+    "wordpress": "password_change_email",
+    "switch": "send_password_change_email"
+   },
+   "state": "on",
+   "note": "Email-Letters",
+   "draw": [
+    {
+     "case": "password-changed",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "password-changed",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       }
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "password-changed",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       }
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\LetterMail::subject",
+       "password-changed",
+       "{lang}"
+      ],
+      "en": "Your password was changed",
+      "ar": "تم تغيير كلمة المرور"
+     },
+     "preview": {
+      "en": "The password of your Mizzey account was changed.",
+      "ar": "تم تغيير كلمة مرور حسابك في ميزي."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C21",
+   "name": "Email address changed",
+   "audience": "customer",
+   "sender": {
+    "wordpress": "email_change_email",
+    "switch": "send_email_change_email"
+   },
+   "state": "on",
+   "note": "Email-Letters",
+   "draw": [
+    {
+     "case": "email-changed",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "email-changed",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       }
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "email-changed",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       }
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\LetterMail::subject",
+       "email-changed",
+       "{lang}"
+      ],
+      "en": "Your email address was changed",
+      "ar": "تم تغيير البريد الإلكتروني"
+     },
+     "preview": {
+      "en": "The email address of your Mizzey account was changed.",
+      "ar": "تم تغيير بريد حسابك في ميزي."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C22",
+   "name": "Confirm a data request",
+   "audience": "customer",
+   "sender": {
+    "wordpress": "user_request_action_email_content"
+   },
+   "state": "on",
+   "note": "Email-Letters",
+   "draw": [
+    {
+     "case": "confirm-export",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "confirm-export",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "confirm-export",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\LetterMail::subject",
+       "confirm",
+       "{lang}"
+      ],
+      "en": "Confirm your request",
+      "ar": "تأكيد الطلب"
+     },
+     "preview": {
+      "en": "We received a request for a copy of the personal data of this email address.",
+      "ar": "وصلنا طلب بنسخة من البيانات الشخصية لهذا البريد الإلكتروني."
+     }
+    },
+    {
+     "case": "confirm-erase",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "confirm-erase",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "confirm-erase",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\LetterMail::subject",
+       "confirm",
+       "{lang}"
+      ],
+      "en": "Confirm your request",
+      "ar": "تأكيد الطلب"
+     },
+     "preview": {
+      "en": "We received a request to erase the personal data of this email address.",
+      "ar": "وصلنا طلب بحذف البيانات الشخصية لهذا البريد الإلكتروني."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C23",
+   "name": "Your data is ready",
+   "audience": "customer",
+   "sender": {
+    "wordpress": "wp_privacy_personal_data_email_content"
+   },
+   "state": "on",
+   "note": "Email-Letters",
+   "draw": [
+    {
+     "case": "export-ready",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "export-ready",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9",
+       "expires": {
+        "en": "5 December 2026",
+        "ar": "5 ديسمبر 2026"
+       }
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "export-ready",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9",
+       "expires": {
+        "en": "5 December 2026",
+        "ar": "5 ديسمبر 2026"
+       }
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\LetterMail::subject",
+       "export-ready",
+       "{lang}"
+      ],
+      "en": "Your data is ready",
+      "ar": "بياناتك جاهزة"
+     },
+     "preview": {
+      "en": "You can download a copy of your personal data.",
+      "ar": "يمكن تنزيل نسخة من بياناتك الشخصية."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C24",
+   "name": "Data request complete",
+   "audience": "customer",
+   "sender": {
+    "wordpress": "user_erasure_fulfillment_email_content"
+   },
+   "state": "on",
+   "note": "Email-Letters",
+   "draw": [
+    {
+     "case": "erased",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "erased",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       }
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "erased",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       }
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\LetterMail::subject",
+       "erased",
+       "{lang}"
+      ],
+      "en": "Your request is complete",
+      "ar": "اكتمل الطلب"
+     },
+     "preview": {
+      "en": "The personal data of this email address has been erased.",
+      "ar": "تم حذف البيانات الشخصية لهذا البريد الإلكتروني."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C25",
+   "name": "Stay in touch",
+   "audience": "customer",
+   "sender": [
+    {
+     "wc_email": "mizzey_signup_welcome"
+    },
+    {
+     "call": "src/Signups/Welcome.php"
+    }
+   ],
+   "state": "on",
+   "note": "Email-Stay-In-Touch",
+   "draw": [
+    {
+     "case": "list",
+     "html": [
+      "MizzeySite\\Emails\\AccountLetters::html",
+      {
+       "kind": "list",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9",
+       "email": "mariam@example.com",
+       "consent": true
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\AccountLetters::plain",
+      {
+       "kind": "list",
+       "language": "{lang}",
+       "first_name": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "url": "https://store.test/my-account/?key=Ab3xK9",
+       "email": "mariam@example.com",
+       "consent": true
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Signups\\WelcomeEmail->get_default_subject"
+      ],
+      "en": "You are on the Mizzey list",
+      "ar": "تم تسجيلك في قائمة ميزي"
+     },
+     "preview": {
+      "en": "This confirms your sign-up.",
+      "ar": "تأكيد الاشتراك."
+     }
+    }
+   ]
+  },
+  {
+   "id": "C26",
+   "name": "Cancelled order, to the customer",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_cancelled_order"
+   },
+   "state": "off",
+   "note": "No frame. The refund email or the store's own cash order email tells the customer."
+  },
+  {
+   "id": "C27",
+   "name": "Point of sale, completed and refunded",
+   "audience": "customer",
+   "sender": [
+    {
+     "wc_email": "customer_pos_completed_order"
+    },
+    {
+     "wc_email": "customer_pos_refunded_order"
+    }
+   ],
+   "state": "off",
+   "note": "The store has no point of sale."
+  },
+  {
+   "id": "C28",
+   "name": "Confirm email address, WooCommerce's link",
+   "audience": "customer",
+   "sender": {
+    "wc_email": "customer_verify_email"
+   },
+   "state": "off",
+   "note": "The code email is the only confirmation (068)."
+  },
+  {
+   "id": "C29",
+   "name": "WooCommerce features this store does not use",
+   "audience": "customer",
+   "sender": [
+    {
+     "wc_email": "customer_partially_refunded_order"
+    },
+    {
+     "wc_email": "customer_fulfillment_created"
+    },
+    {
+     "wc_email": "customer_fulfillment_updated"
+    },
+    {
+     "wc_email": "customer_fulfillment_deleted"
+    },
+    {
+     "wc_email": "customer_review_request"
+    },
+    {
+     "wc_email": "customer_abandoned_cart_recovery"
+    },
+    {
+     "wc_email": "customer_stock_notification"
+    },
+    {
+     "wc_email": "customer_stock_notification_verified"
+    },
+    {
+     "wc_email": "customer_stock_notification_verify"
+    }
+   ],
+   "state": "cannot send",
+   "note": "Draw a frame first, then change this row."
+  },
+  {
+   "id": "C30",
+   "name": "Withdrawal request received",
+   "audience": "customer",
+   "sender": {
+    "feature": "order_withdrawal"
+   },
+   "state": "cannot send",
+   "note": "The withdrawal form is off."
+  },
+  {
+   "id": "S1",
+   "name": "New order",
+   "audience": "staff",
+   "sender": {
+    "wc_email": "new_order"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S2",
+   "name": "Cancelled order",
+   "audience": "staff",
+   "sender": {
+    "wc_email": "cancelled_order"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S3",
+   "name": "Failed order",
+   "audience": "staff",
+   "sender": {
+    "wc_email": "failed_order"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S4",
+   "name": "Payment method switched on",
+   "audience": "staff",
+   "sender": {
+    "wc_email": "admin_payment_gateway_enabled"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S5",
+   "name": "Low stock",
+   "audience": "staff",
+   "sender": {
+    "option": "woocommerce_notify_low_stock"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S6",
+   "name": "Out of stock",
+   "audience": "staff",
+   "sender": {
+    "option": "woocommerce_notify_no_stock"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S7",
+   "name": "Product on backorder",
+   "audience": "staff",
+   "sender": {
+    "option": "woocommerce_notify_backorder"
+   },
+   "state": "setting",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S8",
+   "name": "A review waits for approval",
+   "audience": "staff",
+   "sender": {
+    "wordpress": "comment_moderation_text",
+    "switch": "notify_moderator"
+   },
+   "state": "setting",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S9",
+   "name": "ERP: changes waiting",
+   "audience": "staff",
+   "sender": {
+    "call": "src/Stock/Erp/ErpAlert.php"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S10",
+   "name": "ERP: changes refused",
+   "audience": "staff",
+   "sender": {
+    "call": "src/Stock/Erp/ErpAlert.php"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S11",
+   "name": "ERP: working again",
+   "audience": "staff",
+   "sender": {
+    "call": "src/Stock/Erp/ErpAlert.php"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S12",
+   "name": "ERP: comparison found differences",
+   "audience": "staff",
+   "sender": {
+    "call": "src/Stock/Erp/ErpComparison.php"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S13",
+   "name": "ERP: comparison failed",
+   "audience": "staff",
+   "sender": {
+    "call": "src/Stock/Erp/ErpComparison.php"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S14",
+   "name": "Security: many requests refused",
+   "audience": "staff",
+   "sender": {
+    "call": "src/Security/SecurityAlerts.php"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S15",
+   "name": "Security: daily summary",
+   "audience": "staff",
+   "sender": {
+    "call": "src/Security/SecurityAlerts.php"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S16",
+   "name": "Email delivery test",
+   "audience": "staff",
+   "sender": {
+    "call": "src/Emails/Transport.php"
+   },
+   "state": "on",
+   "note": "Email-Staff",
+   "due": "6b"
+  },
+  {
+   "id": "S17",
+   "name": "New user, to the site address",
+   "audience": "staff",
+   "sender": {
+    "wordpress": "wp_new_user_notification_email_admin",
+    "switch": "wp_send_new_user_notification_to_admin"
+   },
+   "state": "on",
+   "note": "Email-Staff, general frame",
+   "due": "6b"
+  },
+  {
+   "id": "S18",
+   "name": "Data request confirmed",
+   "audience": "staff",
+   "sender": {
+    "wordpress": "user_request_confirmed_email_content"
+   },
+   "state": "on",
+   "note": "Email-Staff, general frame",
+   "due": "6b"
+  },
+  {
+   "id": "S19",
+   "name": "Password changed, to the site address",
+   "audience": "staff",
+   "sender": {
+    "wordpress": "wp_password_change_notification_email"
+   },
+   "state": "off",
+   "note": "Noise at shop scale; the shopper gets C20.",
+   "due": "6b"
+  },
+  {
+   "id": "S20",
+   "name": "New review on your product",
+   "audience": "staff",
+   "sender": {
+    "wordpress": "comment_notification_text",
+    "switch": "notify_post_author"
+   },
+   "state": "off",
+   "note": "S8 already tells staff.",
+   "due": "6b"
+  },
+  {
+   "id": "S21",
+   "name": "Report export ready",
+   "audience": "staff",
+   "sender": {
+    "wc_email": "admin_report_export_download"
+   },
+   "state": "on",
+   "note": "Email-Staff, general frame",
+   "due": "6b"
+  },
+  {
+   "id": "S22",
+   "name": "Rare platform notices",
+   "audience": "staff",
+   "sender": {
+    "platform": [
+     "site address changed (two)",
+     "staff member's own email change request",
+     "application password created",
+     "mention in an editor note",
+     "recovery mode",
+     "automatic update results (three)",
+     "WP 2FA: backup codes, account locked and unlocked, setup",
+     "WPML translation job notices",
+     "WooCommerce log alert, merchant notes and mobile app sign-in notice",
+     "withdrawal request, to the store"
+    ]
+   },
+   "state": "left",
+   "note": "Left as the platform writes them."
+  }
+ ]
+}

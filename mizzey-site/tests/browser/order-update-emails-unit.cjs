@@ -1,14 +1,14 @@
 /**
- * Database-free checks of the order update emails against their boards (specs/077-emails-invoice-as-drawn, slice 2):
- * Payment failed (Emails-Main), payment being confirmed (Email-Order-Other 1.5), Shipped with and without tracking and
+ * Database-free checks of the order update emails against their boards (specs/077-emails-invoice-as-drawn, slices 2 and 6):
+ * Payment failed (Emails-Main), payment being confirmed, order details and the note (Email-Order-Other), Shipped with and without tracking and
  * the tracking follow-up (Email-Shipped), Delivered with the review ask (Email-Delivered), and the full and partial
  * refund (Email-Refund), each in English and Arabic at 600 and 375, and Shipped dark at 600, in Chromium and WebKit.
  *
  * MizzeySite\Emails\OrderUpdates draws the board's sample order through the PHP command line (WordPress functions
  * stubbed, the plugin's Arabic translations loaded). The email and the board frame are then opened in the same browser
- * and measured by the same code from the outer grey page: every line of words found in both (position, width, type,
- * colour), the box each line sits in (size, fill, radius, padding, line), the pictures (size, place), the band and the
- * card, and the page's scroll width. A last case blocks the pictures. Board pictures are not served, so both sides
+ * and measured by the same code from the outer page: every line of words found in both (position, width, type,
+ * colour), the box each line sits in (size, fill, radius, padding, line), the pictures (size, place), the strip, the
+ * body and the footer, and the page's scroll width. A last case blocks the pictures. Board pictures are not served, so both sides
  * measure the sizes they declare.
  * Run: node mizzey-site/tests/browser/order-update-emails-unit.cjs   (add --dump to print what did not pair)
  */
@@ -20,7 +20,7 @@ const { loadPlaywright, REPO } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
 const SITE = path.join( REPO, 'mizzey-site' );
-const BOARD_DIR = path.join( 'design', 'working-briefs', '2026-12-14-final-design', 'returns', 'clay-1797697657-738d' );
+const BOARD_DIR = path.join( 'design', 'working-briefs', '2026-12-23-email-header', 'returns' );
 const BOARDS = process.env.MIZZEY_BOARDS || [ path.join( REPO, '..', BOARD_DIR ), path.join( REPO, '..', '..', BOARD_DIR ) ].find( ( dir ) => fs.existsSync( dir ) ) || '';
 const DUMP = process.argv.includes( '--dump' );
 
@@ -34,9 +34,10 @@ function plugins_url($p) { return 'http://store.test/plugins/' . $p; }
 function get_option($k, $d = false) { return ['woocommerce_store_address' => '12 Sample Street', 'woocommerce_store_city' => 'Sheikh Zayed, Giza, Egypt', 'x' => 12][$k] ?? $d; }
 if (($argv[4] ?? '') === 'fonts') { function wp_get_global_settings($p) { return json_decode(file_get_contents(dirname($GLOBALS['site']) . '/mizzey-theme/theme.json'), true)['settings']['typography']['fontFamilies']; } function get_theme_file_uri($p) { return 'http://store.test/theme/' . $p; } }
 class WP_Post { public $ID = 11; } function get_page_by_path($p) { return new WP_Post(); } function get_post_status($id) { return 'publish'; } function get_permalink($id) { return 'http://store.test/p/' . $id; }
-function apply_filters($h, $v, ...$a) { return $h === 'wpml_translate_single_string' && ($a[2] ?? '') === 'ar' ? (['woocommerce_store_address' => '12 شارع تجريبي', 'woocommerce_store_city' => 'الشيخ زايد، الجيزة، مصر'][$a[1]] ?? $v) : $v; } function add_filter(...$a) {} function add_action(...$a) {} function wp_strip_all_tags($t) { return strip_tags((string) $t); } }
+function apply_filters($h, $v, ...$a) { return $h === 'wpml_translate_single_string' && ($a[2] ?? '') === 'ar' ? (['woocommerce_store_address' => '12 شارع تجريبي', 'woocommerce_store_city' => 'الشيخ زايد، الجيزة، مصر'][$a[1]] ?? $v) : $v; } function add_filter(...$a) {} function add_action(...$a) {} function wp_strip_all_tags($t) { return strip_tags((string) $t); }
+function make_clickable($t) { return $t; } function wpautop($t) { return '<p>' . $t . '</p>'; } function wp_kses($t, $a) { return $t; } }
 namespace MizzeySite\\Storefront { final class ContactLinks { public static function whatsappUrl(string $l): string { return 'https://wa.me/201000000000'; } } final class ProductPage { public const RETURNS_PAGE = 'x'; } }
-namespace { require $site . '/src/Emails/Layout.php'; require $site . '/src/Emails/OrderConfirmed.php'; require $site . '/src/Emails/OrderUpdates.php';
+namespace { require $site . '/src/Emails/Layout.php'; require $site . '/src/Emails/OrderConfirmed.php'; require $site . '/src/Emails/OrderUpdates.php'; require $site . '/src/Emails/OrderNote.php'; require $site . '/src/Emails/OrderDetails.php';
 echo \\MizzeySite\\Emails\\OrderUpdates::html(json_decode($argv[3], true)); }`;
 
 const picture = 'http://store.test/plugins/mizzey-site/assets/email/logo-footer.png';
@@ -74,6 +75,12 @@ const REFUND = ( l ) => ( { refunded: 7640, net: 0, partial: false, refunds: [ {
 const PARTIAL = ( l ) => ( { ...REFUND( l ), partial: true, refunded: 940, net: 6700, reference: '', refunds: [ { date: l === 'ar' ? '1 ديسمبر 2026' : '1 December 2026', amount: 500 }, { date: l === 'ar' ? '2 ديسمبر 2026' : '2 December 2026', amount: 440 } ] } );
 const DELIVERED = ( l ) => ( l === 'ar' ? '27 نوفمبر 2026' : '27 November 2026' );
 
+/** Staff's notes, as Email-Order-Other writes them: one line, and a long one with a link. */
+const NOTE = ( l ) => ( { note: l === 'ar' ? 'تم تحديث عنوان التوصيل حسب الطلب.' : 'We updated your delivery address as you asked.' } );
+const LONG_NOTE = ( l ) => ( { note: l === 'ar'
+	? 'مرحبًا مريم. أحد منتجات الطلب، ليسترين بوكت باكس بنكهة النعناع المنعش، أصبح يصل من الشركة المصنّعة في عبوة جديدة. الشرائح والنكهة وعددها كما هي دون تغيير، والاختلاف في شكل العلبة الخارجية فقط. نخبرك بذلك حتى لا تكون العلبة الجديدة مفاجأة عند وصول الطلب. وعند عدم الرغبة في استلام المنتج بالعبوة الجديدة، يمكن الرد على هذه الرسالة أو التواصل معنا، وسنحذفه من الطلب ونعدّل الإجمالي. ولا يتغير أي شيء آخر في الطلب، ويبقى سعر المنتج كما هو دون أي زيادة، وتبقى باقي منتجات الطلب كما اخترتها تمامًا دون تعديل. ونشكر لك تفهّمك وثقتك في ميزي. ويمكن معرفة طريقة تعاملنا مع تغيير العبوات من <a href="http://store.test/help/">صفحة المساعدة</a>.'
+	: 'Hello Mariam. One item in your order, the Listerine Pocketpaks in Cool Mint, now comes from the brand in a new pack. The strips, the flavour and the number of strips are the same as before; only the outer box looks different. We are telling you so that the new box does not surprise you when your order arrives. If you would rather not receive the item in the new pack, reply to this email or contact us, and we will remove it from your order and update your total. Nothing else in your order changes, and the price of the item stays the same. You can read how we handle pack changes on our <a href="http://store.test/help/">help page</a>.' } );
+
 /** Each email and the board frames that draw it: [board, frame index] per language and width. */
 const EMAILS = [
 	{ name: 'payment failed', kind: 'failed', changes: { pay: PAY, other_ways: true }, board: 'Emails-Main', frames: { en600: 13, ar600: 14, en375: 15, ar375: 16 } },
@@ -85,6 +92,10 @@ const EMAILS = [
 	{ name: 'tracking follow-up', kind: 'tracking', changes: ( l ) => ( { ...SHIPMENT, address: LONG_ADDRESS[ l ] } ), board: 'Email-Shipped', frames: { en600: 9, ar600: 10, en375: 11, ar375: 12 } },
 	{ name: 'delivered with the review ask', kind: 'delivered', changes: ( l ) => ( { delivered_date: DELIVERED( l ), reviews: REVIEWS( l ) } ), board: 'Email-Delivered', frames: { en600: 0, ar600: 1, en375: 2, ar375: 3 } },
 	{ name: 'delivered without the review ask', kind: 'delivered', changes: ( l ) => ( { delivered_date: DELIVERED( l ), reviews: [] } ), board: 'Email-Delivered', frames: { en600: 4, ar375: 5 } },
+	{ name: 'order details', kind: 'details', changes: {}, board: 'Email-Order-Other', frames: { en600: 4, ar600: 5, en375: 6, ar375: 7 } },
+	{ name: 'order details to be paid', kind: 'details', changes: { pay: PAY, payment: 'unpaid' }, board: 'Email-Order-Other', frames: { en600: 8, ar375: 9 } },
+	{ name: 'note of one line', kind: 'note', changes: NOTE, board: 'Email-Order-Other', frames: { en600: 10, ar600: 11, en375: 12, ar375: 13 } },
+	{ name: 'long note', kind: 'note', changes: LONG_NOTE, board: 'Email-Order-Other', frames: { en600: 14, ar375: 15 } },
 	{ name: 'full refund', kind: 'refunded', changes: REFUND, board: 'Email-Refund', frames: { en600: 0, ar600: 1, en375: 2, ar375: 3 } },
 	{ name: 'partial refund', kind: 'refunded', changes: PARTIAL, board: 'Email-Refund', frames: { en600: 5, ar375: 6 } },
 ];
@@ -112,19 +123,21 @@ async function open( browser, body, width, colorScheme = 'light', images = true 
 }
 
 /**
- * The email measured from its outer grey page (the board frame's root, or the email's .mz-page): words, their boxes,
+ * The email measured from its outer page (the board frame's root, or the email's .mz-page): words, their boxes,
  * pictures. `frame` picks the n-th drawn email on a board page; null measures the email itself.
  */
 const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
-	const bands = index === null ? [ document.querySelector( '.mz-band' ) ] : [ ...document.querySelectorAll( 'div' ) ].filter( ( d ) => /gradient/.test( d.style.background + d.style.backgroundImage ) && [ 200, 160 ].includes( Math.round( d.getBoundingClientRect().height ) ) );
-	const band = bands[ index === null ? 0 : index ];
-	const root = index === null ? document.querySelector( '.mz-page' ) : band.parentElement;
-	const card = index === null ? document.querySelector( '.mz-card' ) : band.nextElementSibling;
+	// The one-piece header: a strip 86 high, the body right under it, the footer right under that, in one column.
+	const strips = index === null ? [ document.querySelector( '.mz-strip' ) ] : [ ...document.querySelectorAll( 'div' ) ].filter( ( d ) => /gradient/.test( d.style.background + d.style.backgroundImage ) && Math.round( d.getBoundingClientRect().height ) === 86 );
+	const strip = strips[ index === null ? 0 : index ];
+	const root = index === null ? document.querySelector( '.mz-page' ) : strip.parentElement.parentElement;
+	const card = index === null ? document.querySelector( '.mz-in' ) : strip.nextElementSibling;
+	const foot = index === null ? document.querySelector( '.mz-foot' ) : card.nextElementSibling;
 	if ( index !== null ) {
 		// The board's sample tags are not part of the email.
 		[ ...root.querySelectorAll( '*' ) ].filter( ( el ) => /^\((Sample|مثال)\)$/.test( el.textContent.trim() ) ).forEach( ( el ) => el.remove() );
 	}
-	// The band and the card from the grey page; everything else from the card, so one shift is reported once.
+	// The strip, the body and the footer from the page; everything else from the body, so one shift is reported once.
 	const page = root.getBoundingClientRect();
 	let o = card.getBoundingClientRect();
 	const box = ( el ) => {
@@ -191,7 +204,8 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 	const pictures = [ ...root.querySelectorAll( 'img, svg, [role="img"]' ) ].filter( ( el ) => ! el.parentElement.closest( 'svg, [role="img"]' ) && shown( el ) && el.getBoundingClientRect().width > 0 ).map( ( el ) => ( { ...inner( el ), src: el.tagName === 'IMG' ? ( el.getAttribute( 'src' ) || '' ).split( '/' ).pop() : el.tagName.toLowerCase(), sized: el.tagName !== 'IMG' || /height/.test( el.getAttribute( 'style' ) || '' ) || el.hasAttribute( 'height' ) } ) );
 	const buttons = [ ...root.querySelectorAll( 'a' ) ].filter( ( a ) => ! clear( cs( a ).backgroundColor ) ).map( ( a ) => ( { ...box( a ), bg: cs( a ).backgroundColor, radius: cs( a ).borderTopLeftRadius, padding: cs( a ).padding, size: cs( a ).fontSize, text: a.textContent.trim() } ) );
 	return {
-		root: outer( root ), band: outer( band ), card: { ...outer( card ), bg: cardBg, radius: cs( card ).borderTopLeftRadius },
+		root: outer( root ), strip: { ...outer( strip ), radius: cs( strip ).borderTopLeftRadius + ' ' + cs( strip ).borderBottomLeftRadius },
+		card: { ...outer( card ), bg: cardBg, line: cs( card ).borderLeftWidth + ' ' + cs( card ).borderLeftColor }, foot: { ...outer( foot ), bg: cs( foot ).backgroundColor, radius: cs( foot ).borderTopLeftRadius + ' ' + cs( foot ).borderBottomLeftRadius, line: cs( foot ).borderLeftWidth + ' ' + cs( foot ).borderLeftColor },
 		scroll: document.documentElement.scrollWidth, runs, pictures, buttons,
 		broken: index === null ? [ ...document.images ].filter( ( img ) => ! img.complete || img.naturalWidth === 0 ).map( ( img ) => img.src.split( '/' ).pop() ) : [],
 		dir: index === null ? document.documentElement.dir : '',
@@ -209,8 +223,9 @@ function compare( mine, board, accepted = () => false, kept = [] ) {
 			}
 		}
 	};
-	geometry( 'band', mine.band, board.band, [ 'x', 'w', 'h' ] );
-	geometry( 'card', mine.card, board.card, [ 'x', 'y', 'w', 'bg', 'radius' ] );
+	geometry( 'strip', mine.strip, board.strip, [ 'x', 'y', 'w', 'h', 'radius' ] );
+	geometry( 'body', mine.card, board.card, [ 'x', 'y', 'w', 'h', 'bg', 'line' ] );
+	geometry( 'footer', mine.foot, board.foot, [ 'x', 'y', 'w', 'h', 'bg', 'radius', 'line' ] );
 	const left = [ ...board.runs ];
 	const unpaired = [];
 	let paired = 0;
@@ -244,10 +259,13 @@ function compare( mine, board, accepted = () => false, kept = [] ) {
 	return { diffs, paired, unpaired, boardOnly: left.map( ( b ) => b.text ), heights: [ mine.root.h, board.root.h ] };
 }
 
+/** The rule over the footer's words: the header's SPEC.md writes the emails' hairline and says its boards draw #E3E7F0. */
+const rule = ( key, mine, theirs ) => key === 'line' && mine === '1px rgba(38, 59, 115, 0.12)' && theirs === '1px rgb(227, 231, 240)';
+
 /**
  * Where an older board differs from the boards drawn after it, the later ones and the spec govern, as slice 1 measured:
- * Emails-Main and C1-Email draw the Arabic card under the band (no 72 rise) and Arabic body text in Tahoma, while
- * Email-Order-Other, Email-Shipped, Email-Delivered and Email-Refund and the spec's type line raise it and set Tajawal.
+ * Emails-Main and C1-Email draw Arabic body text in Tahoma, while Email-Order-Other, Email-Shipped, Email-Delivered
+ * and Email-Refund and the spec's type line set Tajawal.
  */
 const departures = ( board, language, drawn, dark = false, engine = 'chromium' ) => {
 	const older = language === 'ar' && board === 'Emails-Main';
@@ -261,8 +279,7 @@ const departures = ( board, language, drawn, dark = false, engine = 'chromium' )
 	// The help row: its first link's top and the height of two rows of links.
 	const help = drawn.runs.find( ( run ) => /WhatsApp|واتساب/.test( run.text ) );
 	const row = help && help.holder ? [ help.holder.y - 4, help.holder.y + 2 * ( help.holder.h + 8 ) ] : [ 0, -1 ];
-	const fits = ( label, key, mine, theirs, at ) => ( key === 'y' && theirs >= under - 30 && Math.abs( mine - theirs ) <= 3 ) || ( pretty && [ 'x', 'w' ].includes( key ) && /^"/.test( label ) ) || ( older && ( ( label === 'card' && key === 'y' ) || ( key === 'family' && mine === 'Tajawal' && theirs === 'Tahoma' )
-		|| ( key === 'y' && /^picture 1 \(logo/.test( label ) ) || ( [ 'x', 'w' ].includes( key ) && /^"تصلك/.test( label ) )
+	const fits = ( label, key, mine, theirs, at ) => rule( key, mine, theirs ) || ( Number.isFinite( under ) && ( label === 'body' ? key === 'h' : label === 'footer' && key === 'y' ) && Math.abs( mine - theirs ) <= 3 ) || ( key === 'y' && theirs >= under - 30 && Math.abs( mine - theirs ) <= 3 ) || ( pretty && [ 'x', 'w' ].includes( key ) && /^"/.test( label ) ) || ( older && ( ( key === 'family' && mine === 'Tajawal' && theirs === 'Tahoma' ) || ( [ 'x', 'w' ].includes( key ) && /^"تصلك/.test( label ) )
 		// Emails-Main draws its one Arabic button 16/40 padded and bold; every later board draws the shared 14/24 button.
 		|| ( /^("حاول مجددًا"|button 1)/.test( label ) && [ 'x', 'w', 'line', 'weight', 'padding' ].includes( key ) ) ) )
 		// A line in the kept Emails-Main words is as wide as those words.
@@ -273,7 +290,7 @@ const departures = ( board, language, drawn, dark = false, engine = 'chromium' )
 	return fits;
 };
 /** The Arabic words Emails-Main draws, kept where a later board words them differently (slice 1, the coordinator's word). */
-const KEPT = [ [ 'شكرًا لك يا', 'شكرًا يا' ], [ 'وفّرت من العروض', 'التوفير من العروض' ] ];
+const KEPT = [ [ 'شكرًا لك يا', 'شكرًا يا' ], [ 'وفّرت من العروض', 'التوفير من العروض' ], [ 'ادفع ', 'يُدفع ' ] ];
 /**
  * The emails' Arabic WhatsApp label follows the later boards, Emails-Main words it differently (slice 3, the
  * coordinator's ruling): [the email's words, Emails-Main's].
@@ -310,6 +327,63 @@ async function boardOf( browser, board, frame, width ) {
 	return m;
 }
 
+/** What Gmail and other programs drop: the style block, and inline position, overflow, negative margins and gradients. */
+const DROPPED = /^(position|top|left|right|bottom|overflow|z-index|transform|float|flex[a-z-]*|grid[a-z-]*|background-image)\s*:/i;
+const stripped = ( html ) => html.replace( /<style[\s\S]*?<\/style>/gi, '' ).replace( / style="([^"]*)"/g, ( all, css ) => ` style="${ css.split( ';' ).filter( ( rule ) => ! DROPPED.test( rule.trim() ) && ! /gradient\(/.test( rule ) && ! /^margin[a-z-]*\s*:.*-\d/i.test( rule.trim() ) ).join( ';' ) }"` );
+
+/** The one-piece header (S6-1) on a real email: as sent and stripped, at each width, dark, and with pictures blocked. */
+async function headerChecks( browser, engine, email ) {
+	const parts = ( m ) => [ m.strip, m.card, m.foot ].map( ( { x, w } ) => [ x, w ] );
+	for ( const language of [ 'en', 'ar' ] ) {
+		const sent = render( language, email.kind, email.changes );
+		for ( const [ width, x, w ] of [ [ 648, 48, 552 ], [ 375, 12, 351 ], [ 320, 12, 296 ] ] ) {
+			for ( const [ how, body ] of [ [ 'as sent', sent ], [ 'stripped', stripped( sent ) ] ] ) {
+				await check( `${ engine } header, ${ email.name } ${ language } ${ width } ${ how }: strip, body and footer are one column`, async () => {
+					const { context, tab } = await open( browser, body, width );
+					const m = await measure( tab, null );
+					await context.close();
+					assert.equal( m.scroll, width, 'nothing scrolls sideways' );
+					assert.deepEqual( parts( m ), [ [ x, w ], [ x, w ], [ x, w ] ], 'one left edge and one width' );
+					assert.equal( m.strip.h, 86 );
+					assert.deepEqual( [ m.card.y, m.foot.y ], [ m.strip.y + 86, m.card.y + m.card.h ], 'no gap and no overlap between them' );
+					assert.deepEqual( [ m.strip.radius, m.foot.radius ], [ '24px 0px', '0px 24px' ] );
+				} );
+			}
+		}
+		for ( const scheme of [ 'light', 'dark' ] ) {
+			await check( `${ engine } header, ${ email.name } ${ language } 375 ${ scheme }, pictures blocked: the name on the strip, a plain disc, the footer's name in the email's type`, async () => {
+				const { context, tab } = await open( browser, sent, 375, scheme, false );
+				const m = await measure( tab, null );
+				const seen = await tab.evaluate( () => {
+					const cs = ( el ) => getComputedStyle( el );
+					const logo = document.querySelector( '.mz-strip img' );
+					const foot = [ ...document.querySelectorAll( '.mz-foot img[alt="Mizzey"], .mz-foot img[alt="ميزي"]' ) ].find( ( img ) => cs( img ).display !== 'none' );
+					const mark = [ ...document.querySelectorAll( '.mz-in img[src*="status-"]' ) ].map( ( img ) => {
+						const disc = img.parentElement.getBoundingClientRect();
+						return { alt: img.alt, border: cs( img ).borderTopWidth, disc: [ Math.round( disc.width ), Math.round( disc.height ) ], fill: cs( img.parentElement ).backgroundColor, radius: cs( img.parentElement ).borderTopLeftRadius };
+					} );
+					return { logo: [ logo.alt, cs( logo ).color, cs( document.querySelector( '.mz-strip' ) ).backgroundColor ], foot: [ foot.alt, cs( foot ).color, cs( foot ).fontFamily.replace( /"/g, '' ) ], mark };
+				} );
+				if ( process.env.MIZZEY_SHOTS ) {
+					await tab.screenshot( { path: path.join( process.env.MIZZEY_SHOTS, `${ engine }-${ email.kind }-${ language }-${ scheme }-blocked.png` ) } );
+				}
+				await context.close();
+				assert.equal( m.scroll, 375, 'nothing scrolls sideways' );
+				assert.deepEqual( [ m.strip.h, parts( m ) ], [ 86, [ [ 12, 351 ], [ 12, 351 ], [ 12, 351 ] ] ] );
+				assert.deepEqual( seen.logo, [ language === 'ar' ? 'ميزي' : 'Mizzey', 'rgb(255, 255, 255)', 'rgb(38, 59, 115)' ] );
+				assert.equal( seen.foot[ 0 ], seen.logo[ 0 ] );
+				assert.equal( seen.foot[ 1 ], scheme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(30, 30, 30)' );
+				assert.match( seen.foot[ 2 ], language === 'ar' ? /^Tajawal, .*Arial, sans-serif$/ : /^Inter, .*sans-serif$/ );
+				assert.deepEqual( seen.mark, [ { alt: '', border: '0px', disc: [ 56, 56 ], fill: 'rgb(38, 59, 115)', radius: seen.mark[ 0 ].radius } ] );
+				if ( scheme === 'dark' ) {
+					assert.deepEqual( [ m.card.bg, m.foot.bg ], [ 'rgb(27, 36, 68)', 'rgb(27, 36, 68)' ] );
+				}
+			} );
+		}
+		await check( `${ engine } header, ${ email.name } ${ language }: no position, overflow, flex, grid or negative margin`, () => assert.ok( ! /position\s*:|overflow\s*:|display\s*:\s*(flex|grid|inline-flex)|margin[a-z-]*\s*:[^;"]*-\d/i.test( sent.replace( /overflow-wrap/g, '' ) ), 'nothing a mail program drops holds the layout' ) );
+	}
+}
+
 ( async () => {
 	const loaded = loadPlaywright();
 	if ( ! loaded ) {
@@ -329,7 +403,7 @@ async function boardOf( browser, board, frame, width ) {
 			console.log( `not ok - ${ engine } launch\n  ${ error.message.split( '\n' )[ 0 ] }` );
 			continue;
 		}
-		for ( const email of EMAILS ) {
+		for ( const email of EMAILS.filter( ( e ) => ! process.env.MIZZEY_ONLY || e.name === process.env.MIZZEY_ONLY ) ) {
 			const html = { en: render( 'en', email.kind, email.changes ), ar: render( 'ar', email.kind, email.changes ) };
 			const shots = Object.entries( email.frames ).map( ( [ key, frame ] ) => [ key.slice( 0, 2 ), Number( key.slice( 2 ) ), frame, 'light' ] );
 			if ( email.dark !== undefined ) {
@@ -352,8 +426,7 @@ async function boardOf( browser, board, frame, width ) {
 					assert.deepEqual( mine.broken, [] );
 					assert.deepEqual( result.diffs, [], 'every paired number matches the board' );
 					assert.deepEqual( [ result.unpaired, result.boardOnly ], [ [], [] ], 'the same words as the board' );
-					const lower = email.board === 'Emails-Main' && language === 'ar' ? ( size === 600 ? 72 : 56 ) : 0;
-					assert.ok( Math.abs( result.heights[ 0 ] + lower - result.heights[ 1 ] ) <= 1 + accepts.slack, `the email is as tall as the frame: ${ result.heights.join( ' / ' ) }` );
+					assert.ok( Math.abs( result.heights[ 0 ] - result.heights[ 1 ] ) <= 1 + accepts.slack, `the email is as tall as the frame: ${ result.heights.join( ' / ' ) }` );
 				} );
 			}
 		}
@@ -362,8 +435,11 @@ async function boardOf( browser, board, frame, width ) {
 			const mine = await measure( tab, null );
 			await context.close();
 			assert.equal( mine.scroll, 648 );
-			assert.deepEqual( [ mine.band.w, mine.band.h, mine.card.w ], [ 600, 200, 552 ] );
+			assert.deepEqual( [ mine.strip.w, mine.strip.h, mine.card.w, mine.foot.w ], [ 552, 86, 552, 552 ] );
 		} );
+		for ( const name of [ 'shipped with tracking', 'order details', 'long note' ] ) {
+			await headerChecks( browser, engine, EMAILS.find( ( email ) => email.name === name ) );
+		}
 		// The theme's own Inter and Tajawal, as a mail program that loads web fonts shows them (FR-002): the email names
 		// the theme's files, they load, and with them the layout still holds at 600 and 375.
 		for ( const [ language, family, weight ] of [ [ 'en', 'Inter', 'bold' ], [ 'ar', 'Tajawal', '900' ] ] ) {
