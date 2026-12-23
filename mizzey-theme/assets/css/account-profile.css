@@ -11,6 +11,8 @@
 .mizzey-profile__names, .mizzey-profile__fields { display: grid; gap: var(--mizzey-space-1); min-inline-size: 0; }
 .mizzey-profile .mizzey-field__label { margin: 0; }
 .mizzey-profile .mizzey-field__message:empty, .mizzey-profile .mizzey-field__helper:empty { min-block-size: 1lh; }
+/* Sign-in details: Save 20 below the phone; the phone's message takes its line only when it says something. */
+.mizzey-profile [data-mizzey-profile-card="signin"] .mizzey-profile-step__phone .mizzey-field__message:empty { min-block-size: 0; margin-block-start: calc(var(--mizzey-space-1) * -1); }
 /* "Optional" at the label's inline end; the display name's note "Shown with your reviews" 8 after the label. */
 .mizzey-profile .mizzey-field__label:has(> .mizzey-profile__optional) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--mizzey-space-2); }
 .mizzey-profile .mizzey-field__label--note:has(> .mizzey-profile__optional) .mizzey-field__note { flex-basis: 100%; order: 3; }
@@ -80,8 +82,10 @@
 
 @media (max-width: 1023px) {
     .mizzey-account:has(.mizzey-profile) > .mizzey-account__head { margin-block-end: 0; }
-    /* The phone title 25/33 900 (C1-Profile-Reorganised); Arabic keeps its own scale. */
-    .mizzey-account:has(.mizzey-profile):not(:lang(ar)) .mizzey-account__title { font: var(--mizzey-type-latin-account-heading-phone); letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing); }
+    /* The phone title 25/33 900 (C1-Profile-Reorganised); Arabic keeps its own scale. On the way to another
+       section the title is that one's (going.js); on the way here, account-hub.css has this size. */
+    .mizzey-account:has(.mizzey-profile):not(:lang(ar)) .mizzey-account__title:not([data-for="section"]) { font: var(--mizzey-type-latin-account-heading-phone); letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing); }
+    .mizzey-account:has(.mizzey-profile):not(:lang(ar)) .mizzey-account__title[data-for="section"] { line-height: calc(var(--mizzey-type-latin-account-heading-phone-font-size) * var(--mizzey-type-latin-account-heading-phone-line-height)); }
     .mizzey-profile__password-row { flex-direction: column; }
 }
 @media (min-width: 1024px) {

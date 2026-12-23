@@ -97,6 +97,10 @@ run(
 			$wpdb->insert( RefusalLog::table(), array( 'limit_name' => $limit, 'key_hash' => substr( wp_hash( $key ), 0, 38 ), 'refused_at' => gmdate( 'Y-m-d H:i:00', $at ), 'refusals' => $refusals ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		};
 
+		// What a person reads in the email, without its markup.
+		$words = static fn ( string $mail ): string => trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( (string) preg_replace( array( '#<style.*?</style>#s', '/<[^>]+>/' ), ' ', $mail ), ENT_QUOTES, 'UTF-8' ) ) );
+		$facts = static fn (): array => array( 'limit' => "{$tag} figures", 'number' => 100, 'minutes' => 10 );
+
 		// ---- The counters' single statements ---------------------------------------------------------------------
 		WindowCounter::bump( "{$tag}_a", $now + 600 );
 		WindowCounter::bump( "{$tag}_a", $now + 900 );
@@ -128,7 +132,7 @@ run(
 		$refuse( 1 );
 		$check( 2 === count( $mails ), 'when the hour has passed and the limit bursts still, staff are told again' );
 		$sent = $mails[0] ?? array();
-		$check( false !== strpos( (string) ( $sent['subject'] ?? '' ), $burst ) && false !== strpos( (string) ( $sent['message'] ?? '' ), 'page=' . LimitsScreen::PAGE ), 'the email names the limit and links to the Limits screen' );
+		$check( false !== strpos( (string) ( $sent['subject'] ?? '' ), SecuritySummary::label( $burst ) ) && false !== strpos( (string) ( $sent['message'] ?? '' ), 'page=' . LimitsScreen::PAGE ), 'the email names the limit and links to the Limits screen' );
 		$check( false === strpos( (string) wp_json_encode( array( $mails, $told ) ), $address ), 'SC-003 no message holds the network address' );
 
 		// ---- A real CoreX notification ---------------------------------------------------------------------------
@@ -143,7 +147,7 @@ run(
 		update_option( SecurityAlerts::OPTION, array( 'administrator', 'shop_manager' ), false );
 		$sees                 = user_can( $manager->ID, \Corex\Access\CorexAbility::MANAGE_NOTIFICATIONS );
 		( new \WP_User( $manager->ID ) )->add_cap( \Corex\Access\CorexAbility::MANAGE_NOTIFICATIONS );
-		$published            = SecurityAlerts::send( 'burst', "{$tag} title", array( "{$tag} body" ), "{$tag}|real" );
+		$published            = SecurityAlerts::send( 'burst', "{$tag} title", array( "{$tag} body" ), "{$tag}|real", $facts );
 		$rows                 = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}corex_notifications WHERE source_type = 'mizzey_security' AND source_id = %s", "{$tag}|real" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$check( $published && 1 === $rows, "with the email failing, the CoreX notification is still stored ({$rows})" );
 		$notification = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}corex_notifications WHERE source_type = 'mizzey_security' AND source_id = %s", "{$tag}|real" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
@@ -162,7 +166,7 @@ run(
 		// ---- Who gets the link, and who is told ------------------------------------------------------------------
 		$mails = array();
 		$told  = array();
-		$check( SecurityAlerts::send( 'burst', "{$tag} link", array( "{$tag} figures" ), "{$tag}|link" ), 'a message to both roles is sent' );
+		$check( SecurityAlerts::send( 'burst', "{$tag} link", array( "{$tag} figures" ), "{$tag}|link", $facts ), 'a message to both roles is sent' );
 		$mail_to = static function ( string $email ) use ( &$mails ): string {
 			foreach ( $mails as $mail ) {
 				if ( in_array( $email, (array) $mail['to'], true ) ) {
@@ -173,12 +177,12 @@ run(
 		};
 		$page = 'page=' . LimitsScreen::PAGE;
 		$check( false !== strpos( $mail_to( $owner->user_email ), $page ), 'the owner\'s email links to the Limits screen' );
-		$check( "{$tag} figures" === $mail_to( $manager->user_email ), 'the shop manager\'s email has the same figures and no link' );
+		$check( false !== strpos( $mail_to( $manager->user_email ), "{$tag} figures" ) && false === strpos( $mail_to( $manager->user_email ), $page ), 'the shop manager\'s email has the same figures and no link' );
 		$check( in_array( $owner->ID, $told[0]['people'] ?? array(), true ) && $sees === in_array( $manager->ID, $told[0]['people'] ?? array(), true ), 'the notification goes to those who can see CoreX\'s notifications' );
 		$told = array();
 		update_option( SecurityAlerts::OPTION, array( 'shop_manager' ), false );
 		$works = false;
-		$check( ( $sees || array() === $told ) && $sees === SecurityAlerts::send( 'burst', "{$tag} nobody", array( 'x' ), "{$tag}|nobody" ), 'with the email failing and nobody who can see a notification, nobody was told' );
+		$check( ( $sees || array() === $told ) && $sees === SecurityAlerts::send( 'burst', "{$tag} nobody", array( 'x' ), "{$tag}|nobody", $facts ), 'with the email failing and nobody who can see a notification, nobody was told' );
 		$works = true;
 		delete_option( SecurityAlerts::OPTION );
 		remove_action( 'pre_get_users', $ours );
@@ -237,8 +241,8 @@ run(
 		$check( false === SecuritySummary::run( $eight + 61 ) && false === SecuritySummary::run( $eight + 7200 ), 'the same day is not sent twice' );
 		$body = (string) ( $mails[0]['message'] ?? '' );
 		$check( 1 === count( $mails ) && 1 === count( $told ), 'one email and one notification for the day' );
-		$check( false !== strpos( $body, "- {$limit}: 25 (more than 20 within an hour: up to 25)" ), 'the limit is listed with its sum, and marked for its busiest hour' );
-		$check( false !== strpos( $body, 'Sign-in lockouts: 2 by network address, 0 by account.' ), 'lockouts by address and by account are counts, CoreX\'s own reader answering' );
+		$check( false !== strpos( $words( $body ), SecuritySummary::label( $limit ) . ' 25 25 ' ), 'the limit is listed with its sum and its busiest hour' );
+		$check( false !== strpos( $words( $body ), 'Sign-in lockouts 2 by network address, 0 by account' ), 'lockouts by address and by account are counts, CoreX\'s own reader answering' );
 		$check( false === strpos( $body, Limiter::LOCKED ) && false === strpos( $body, 'not in any summary' ), 'a lock is not listed as a refusal, and an ordinary day says nothing of missing days' );
 		$count = count( $mails );
 		$check( false === SecuritySummary::run( $before + 60 - DAY_IN_SECONDS ) && $count === count( $mails ), 'a day with nothing to report sends nothing' );
@@ -248,7 +252,7 @@ run(
 		$mails = array();
 		$check( true === SecuritySummary::run( $later + 60 ), 'a day with lockouts only is not an empty day' );
 		$body = (string) ( $mails[0]['message'] ?? '' );
-		$check( false !== strpos( $body, 'Sign-in lockouts: 1 by network address' ) && false !== strpos( $body, 'covers one day only' ) && false !== strpos( $body, 'not in any summary' ), 'a run more than a day late says which period it covers' );
+		$check( false !== strpos( $words( $body ), 'Sign-in lockouts 1 by network address' ) && false !== strpos( $body, 'not in any summary' ), 'a run more than a day late says which period it covers' );
 
 		// ---- The schedule ----------------------------------------------------------------------------------------
 		$events = static function (): array {

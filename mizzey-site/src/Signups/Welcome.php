@@ -338,22 +338,6 @@ final class Welcome
      */
     public static function during(string $language, callable $work)
     {
-        $locale = (string) (((array) apply_filters('wpml_active_languages', null, ['skip_missing' => 0]))[$language]['default_locale'] ?? '');
-        if ($language !== '') {
-            do_action('wpml_switch_language', $language);
-        }
-        $switched = $locale !== '' && switch_to_locale($locale);
-        \MizzeySite\Emails\OrderLanguage::calendar();
-        try {
-            return $work();
-        } finally {
-            if ($switched) {
-                restore_previous_locale();
-            }
-            if ($language !== '') {
-                // Null gives our switch back, as Emails\OrderLanguage says why; naming the language found adds another.
-                do_action('wpml_switch_language', null);
-            }
-        }
+        return \MizzeySite\Emails\OrderLanguage::in($language, $work);
     }
 }

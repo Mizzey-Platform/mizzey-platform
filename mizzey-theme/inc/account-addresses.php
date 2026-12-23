@@ -109,7 +109,7 @@ function book(string $message = '', string $savedId = ''): string
         $dialogs .= delete_dialog($address);
     }
     return $html . button(['label' => __('Add an address', 'mizzey-site'), 'url' => url('add'), 'variant' => 'secondary',
-        'leading_icon' => 'plus', 'attrs' => ['data-address-nav' => true]])
+        'leading_icon' => 'plus', 'attrs' => ['data-address-nav' => true, 'data-navigation' => 'off']])
         . element('ul', ['class' => 'mizzey-addresses__list', 'role' => 'list'], $cards) . $dialogs;
 }
 
@@ -118,7 +118,7 @@ function empty_book(): string
     return element('section', ['class' => 'mizzey-addresses__empty'], element('span', ['class' => 'mizzey-addresses__empty-icon', 'aria-hidden' => 'true'], icon('pin', ['size' => 40]))
         . element('h2', [], esc_html__('You have no saved addresses', 'mizzey-site'))
         . element('p', [], esc_html__('Add an address, and it’s offered at checkout next time.', 'mizzey-site'))
-        . button(['label' => __('Add an address', 'mizzey-site'), 'url' => url('add'), 'attrs' => ['data-address-nav' => true]]));
+        . button(['label' => __('Add an address', 'mizzey-site'), 'url' => url('add'), 'attrs' => ['data-address-nav' => true, 'data-navigation' => 'off']]));
 }
 
 /** All customer input is escaped here, including records written before validation existed. */
@@ -162,8 +162,8 @@ function card(array $a, bool $saved = false): string
     return element('article', ['class' => 'mizzey-addresses__card', 'data-address-saved' => $saved],
         element('div', ['class' => 'mizzey-addresses__card-head'], element('div', ['class' => 'mizzey-addresses__text'], address_text($a)) . element('span', ['class' => 'mizzey-addresses__tags'], $tag))
         . element('div', ['class' => 'mizzey-addresses__actions'],
-            element('a', ['href' => esc_url(url('edit', $a['id'])), 'data-address-nav' => true], esc_html__('Edit', 'mizzey-site'))
-            . element('a', ['href' => esc_url(url('delete', $a['id'])), 'data-address-delete' => $a['id'],
+            element('a', ['href' => esc_url(url('edit', $a['id'])), 'data-address-nav' => true, 'data-navigation' => 'off'], esc_html__('Edit', 'mizzey-site'))
+            . element('a', ['href' => esc_url(url('delete', $a['id'])), 'data-address-delete' => $a['id'], 'data-navigation' => 'off',
                 'aria-haspopup' => 'dialog', 'aria-controls' => 'mizzey-delete-' . $a['id']], esc_html__('Delete', 'mizzey-site'))));
 }
 
@@ -185,7 +185,7 @@ function confirmation(array $a): string
     return element('form', ['method' => 'post', 'action' => esc_url(url()), 'data-address-form' => true, 'class' => 'mizzey-addresses__delete-form'],
         hidden_fields('delete', $a['id']) . $body . element('p', ['class' => 'mizzey-addresses__request-error', 'role' => 'alert', 'hidden' => true])
         . element('div', ['class' => 'mizzey-addresses__delete-actions'],
-            button(['label' => __('Keep address', 'mizzey-site'), 'url' => url(), 'variant' => 'secondary', 'attrs' => ['data-address-keep' => true]])
+            button(['label' => __('Keep address', 'mizzey-site'), 'url' => url(), 'variant' => 'secondary', 'attrs' => ['data-address-keep' => true, 'data-navigation' => 'off']])
             . button(['label' => __('Delete address', 'mizzey-site'), 'type' => 'submit', 'attrs' => ['data-mizzey-busy' => __('Working', 'mizzey-site')]])));
 }
 
@@ -230,7 +230,7 @@ function address_form(array $state): string
         . element('div', ['class' => 'mizzey-addresses__fields'], $fields) . element('div', [], $check)
         . element('p', ['class' => 'mizzey-addresses__request-error', 'role' => 'alert', 'hidden' => true])
         . element('div', ['class' => 'mizzey-addresses__form-actions'], button(['label' => __('Save address', 'mizzey-site'), 'type' => 'submit', 'attrs' => ['data-mizzey-busy' => __('Saving', 'mizzey-site')]])
-            . button(['label' => __('Cancel', 'mizzey-site'), 'url' => url(), 'variant' => 'secondary', 'attrs' => ['data-address-nav' => true]]))
+            . button(['label' => __('Cancel', 'mizzey-site'), 'url' => url(), 'variant' => 'secondary', 'attrs' => ['data-address-nav' => true, 'data-navigation' => 'off']]))
         . element('noscript', [], element('button', ['type' => 'submit', 'name' => 'mizzey_address_refresh', 'value' => '1'], esc_html__('Update city and district choices', 'mizzey-site'))));
 }
 
@@ -311,12 +311,14 @@ function form_field(string $key, string $label, array $state): string
         . element('span', ['class' => 'mizzey-field__box'], $control . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true']) . ('' === $error ? '' : element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert'))))
         . element('span', ['id' => $id . '-message', 'class' => '' === $error ? 'mizzey-field__helper' : 'mizzey-field__message',
             'data-parent-hint' => 'district' === $key ? __('Choose a city first.', 'mizzey-site') : null,
+            // The helper comes back once the field is put right (account-addresses.js).
+            'data-helper' => '' === $error || '' === $helper ? null : $helper,
             'role' => '' === $error ? null : 'alert'], ('' === $error ? '' : icon('alert', ['size' => 16])) . esc_html('' === $error ? $helper : $error)));
 }
 
 function assets(): void
 {
-    if (! is_account_page() || ! is_wc_endpoint_url('edit-address') || ! is_user_logged_in()) { return; }
+    if (! is_account_page() || ! on_addresses() || ! is_user_logged_in()) { return; }
     $css = 'assets/css/account-addresses.css';
     $js = 'assets/js/account-addresses.js';
     // The governorate, city and district picker, shared with the checkout's Address step.

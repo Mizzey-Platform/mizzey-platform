@@ -98,7 +98,7 @@ run(
 		$code1 = $issued ? $issued[ count( $issued ) - 1 ]['code'] : '';
 		$m1    = $mails[0] ?? array();
 		$body1 = (string) ( $m1['message'] ?? '' );
-		$check( is_string( $t1 ) && 1 === count( $mails ) && $e1 === ( is_array( $m1['to'] ?? '' ) ? implode( ',', $m1['to'] ) : (string) ( $m1['to'] ?? '' ) ) && 'Confirm your email for Mizzey' === (string) ( $m1['subject'] ?? '' ), 'FR-005 a held registration sends exactly one mail through wp_mail, to its address, subject "Confirm your email for Mizzey" (' . count( $mails ) . ' mails)' );
+		$check( is_string( $t1 ) && 1 === count( $mails ) && $e1 === ( is_array( $m1['to'] ?? '' ) ? implode( ',', $m1['to'] ) : (string) ( $m1['to'] ?? '' ) ) && 'Your Mizzey verification code' === (string) ( $m1['subject'] ?? '' ), 'FR-005 a held registration sends exactly one mail through wp_mail, to its address, subject "Your Mizzey verification code" (' . count( $mails ) . ' mails)' );
 		$check( 1 === preg_match( '/^[0-9]{6}$/', $code1 ) && false !== strpos( $body1, $code1 ) && false === strpos( (string) $m1['subject'], $code1 ) && false === strpos( $headers( $m1 ), $code1 ), 'FR-005, FR-003 the code is in the body, and in neither the subject nor any header' );
 		$words = array( 'Your Mizzey code', 'Enter this code to confirm your email address.', "It works for {$minutes} minutes.", 'If you did not ask for this code, you can ignore this email.', 'Need help?', 'Fast delivery', 'Easy returns', 'You get this email because a confirmation was requested for the email address of an account at Mizzey.' );
 		$miss  = array_values( array_filter( $words, static fn ( $w ) => false === strpos( $body1, esc_html( $w ) ) ) );
@@ -133,7 +133,7 @@ run(
 		$code2 = $issued ? $issued[ count( $issued ) - 1 ]['code'] : '';
 		$m2    = $mails[1] ?? array();
 		$body2 = (string) ( $m2['message'] ?? '' );
-		$check( is_string( $t2 ) && 2 === count( $mails ) && 'تأكيد بريدك في ميزي' === (string) ( $m2['subject'] ?? '' ), 'FR-005, FR-010 an Arabic registration is sent the Arabic subject "تأكيد بريدك في ميزي" (' . (string) ( $m2['subject'] ?? '' ) . ')' );
+		$check( is_string( $t2 ) && 2 === count( $mails ) && 'رمز التحقق من ميزي' === (string) ( $m2['subject'] ?? '' ), 'FR-005, FR-010 an Arabic registration is sent the Arabic subject "رمز التحقق من ميزي" (' . (string) ( $m2['subject'] ?? '' ) . ')' );
 		$ar   = array( 'رمز التأكيد من ميزي', 'أدخل هذا الرمز لتأكيد بريدك الإلكتروني.', "يعمل الرمز لمدة {$minutes} دقائق.", 'إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة.', 'تحتاج مساعدة؟', 'تصلك هذه الرسالة لأن تأكيدًا طُلب لبريد حساب في ميزي.' );
 		$miss = array_values( array_filter( $ar, static fn ( $w ) => false === strpos( $body2, esc_html( $w ) ) ) );
 		$check( array() === $miss && false !== strpos( $body2, 'dir="rtl"' ) && false !== strpos( $body2, 'lang="ar"' ) && 1 === preg_match( '/dir="ltr"[^>]*>\s*<span[^>]*>\s*' . preg_quote( $code2, '/' ) . '</', $body2 ), 'FR-005, K-2 the Arabic email is right to left with lang="ar", carries the drawn Arabic words, and keeps the six digits left to right (missing: ' . wp_json_encode( $miss ) . ')' );
@@ -172,7 +172,7 @@ run(
 		$asked  = $owner ? EmailChange::request( $owner, $new ) : false;
 		$m4     = $mails[ $before ] ?? array();
 		$code4  = $issued ? $issued[ count( $issued ) - 1 ]['code'] : '';
-		$check( true === $asked && count( $mails ) === $before + 1 && $new === ( is_array( $m4['to'] ?? '' ) ? implode( ',', $m4['to'] ) : (string) ( $m4['to'] ?? '' ) ) && 'Confirm your email for Mizzey' === (string) ( $m4['subject'] ?? '' ) && false !== strpos( (string) $m4['message'], $code4 ) && false === strpos( $headers( $m4 ), $code4 ), 'FR-005 an email change sends exactly one mail, the same email, to the new address, with its code in the body only' );
+		$check( true === $asked && count( $mails ) === $before + 1 && $new === ( is_array( $m4['to'] ?? '' ) ? implode( ',', $m4['to'] ) : (string) ( $m4['to'] ?? '' ) ) && 'Your Mizzey verification code' === (string) ( $m4['subject'] ?? '' ) && false !== strpos( (string) $m4['message'], $code4 ) && false === strpos( $headers( $m4 ), $code4 ), 'FR-005 an email change sends exactly one mail, the same email, to the new address, with its code in the body only' );
 
 		// Switched off in its settings: no mail, and the code flow answers the same.
 		add_filter( 'woocommerce_email_enabled_' . CodeEmail::ID, $off );

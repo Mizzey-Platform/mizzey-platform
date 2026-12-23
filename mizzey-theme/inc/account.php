@@ -1227,26 +1227,33 @@ function password_assets(): void
     wp_register_script_module('mizzey-theme/password-meter', get_theme_file_uri('assets/js/password-meter.js'), [], is_file($js) ? (string) filemtime($js) : false);
 }
 
+/** The account script and the modules it imports, registered only (also named for a page reached in place, specs/071). */
+function modules(): void
+{
+    password_assets();
+    foreach (['policies' => [], 'account' => ['mizzey-theme/password-meter', 'mizzey-theme/policies', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])]] as $name => $deps) {
+        $js = get_theme_file_path('assets/js/' . $name . '.js');
+        wp_register_script_module('mizzey-theme/' . $name, get_theme_file_uri('assets/js/' . $name . '.js'), $deps, is_file($js) ? (string) filemtime($js) : false);
+    }
+}
+
 /** The card's style and script, on the account page: the sign-in screens signed out, sy-sign-in-required signed in. */
 function assets(): void
 {
     if (! function_exists('is_account_page') || ! is_account_page()) {
         return;
     }
-    password_assets();
-    $css = get_theme_file_path('assets/css/account.css');
-    wp_enqueue_style('mizzey-account', get_theme_file_uri('assets/css/account.css'), ['mizzey-header', 'mizzey-password-meter'], is_file($css) ? (string) filemtime($css) : null);
-    $js = get_theme_file_path('assets/js/account.js');
     // The terms popup's style comes after the card's, so its press and motion rules win where both style a button.
     policies_assets(['mizzey-account']);
+    modules();
+    $css = get_theme_file_path('assets/css/account.css');
+    wp_enqueue_style('mizzey-account', get_theme_file_uri('assets/css/account.css'), ['mizzey-header', 'mizzey-password-meter'], is_file($css) ? (string) filemtime($css) : null);
     wp_enqueue_style('mizzey-policies');
-    wp_register_script_module('mizzey-theme/account', get_theme_file_uri('assets/js/account.js'), ['mizzey-theme/password-meter', 'mizzey-theme/policies', ...(class_exists(Turnstile::class) ? Turnstile::imports() : [])], is_file($js) ? (string) filemtime($js) : false);
     // The Complete your profile step's +20 phone field groups the number as typed (phone.js): where the step shows,
     // and signed out, since the code step answers in place and can bring the step in without a page load.
     $step = ! is_user_logged_in() || (class_exists(CompleteProfile::class) && class_exists(CodeStep::class)
         && (null !== CompleteProfile::refused() || null !== CodeStep::confirmed()));
-    // Not on the signed-in Wishlist, which has no card or profile form: a script module the page before does not name
-    // in its import map would make the Wishlist load in full instead of in place (specs/069 FR-014).
+    // Not on the signed-in Wishlist, which has no card or profile form (specs/069 FR-014).
     if ($step || ! is_wc_endpoint_url('wishlist')) {
         wp_enqueue_script_module('mizzey-theme/account');
     }

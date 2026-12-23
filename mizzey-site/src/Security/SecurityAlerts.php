@@ -8,12 +8,14 @@ declare(strict_types=1);
 
 namespace MizzeySite\Security;
 
+use MizzeySite\Emails\StaffMail;
+
 defined('ABSPATH') || exit;
 
 /**
  * Who hears of the store's limits, and how (spec 070, FR-014): the people holding the roles Mizzey names on the Limits
- * screen, never a developer. Each message goes out as a CoreX notification and one plain email, in the manner of the
- * store's other staff alerts (ErpAlert). A message holds limit names and counts only (SC-003).
+ * screen, never a developer. Each message goes out as a CoreX notification and one staff email (StaffMail), in the manner
+ * of the store's other staff alerts (ErpAlert). A message holds limit names and counts only (SC-003).
  *
  * A role that runs the store may be named and still not open the Limits screen, so the link to it goes only to people who
  * can; the others get the same figures without it. A notification goes only to people who can see CoreX's notifications,
@@ -22,7 +24,8 @@ defined('ABSPATH') || exit;
  * Only roles that run the store or its settings may be named, so a shopper's role never hears of an attack. With no
  * valid role kept, the owner's role (Administrator, ROLE-08) is told.
  *
- * Staff text, English only (ADM-159). Register ids: NFR-05, NFR-10. See specs/070-launch-security, slice 6.
+ * The notification is staff text, English only (ADM-159); the email is in its reader's language (NOTF-13). Register ids:
+ * NFR-05, NFR-10. See specs/070-launch-security, slice 6, and specs/077-emails-invoice-as-drawn, slice 6 (S6-7).
  */
 final class SecurityAlerts
 {
@@ -89,10 +92,11 @@ final class SecurityAlerts
      * fails here is thrown: the caller learns that nobody was told and may try again.
      *
      * @param list<string> $lines The message, a paragraph each; the notification shows the first.
+     * @param callable(): array<string, mixed> $facts The same for the email, asked in each reader's language (StaffWords).
      * @param string $key What this message is about; the same key is one notification.
      * @return bool whether at least one channel took it
      */
-    public static function send(string $kind, string $title, array $lines, string $key): bool
+    public static function send(string $kind, string $title, array $lines, string $key, callable $facts): bool
     {
         $told  = false;
         $email = 'not sent';
@@ -103,7 +107,7 @@ final class SecurityAlerts
             } catch (\Throwable $e) {
                 unset($e);
             }
-            $email = self::email($people, $title, $lines);
+            $email = self::email($people, $kind, $facts);
         } catch (\Throwable $e) {
             unset($e);
         }
@@ -119,13 +123,13 @@ final class SecurityAlerts
     }
 
     /**
-     * One plain email to the people who can open the Limits screen, with its link, and one without it to the others.
+     * One email to the people who can open the Limits screen, with its link, and one without it to the others.
      *
      * @param list<object> $people
-     * @param list<string> $lines
+     * @param callable(): array<string, mixed> $facts
      * @return string 'sent', 'sent to some' or 'not sent'
      */
-    private static function email(array $people, string $title, array $lines): string
+    private static function email(array $people, string $kind, callable $facts): string
     {
         $people = array_filter($people, static fn (object $user): bool => (bool) is_email((string) $user->user_email));
         $site   = (string) get_option('admin_email', '');
@@ -137,15 +141,10 @@ final class SecurityAlerts
         foreach ($people as $user) {
             $groups[user_can((int) $user->ID, LimitsScreen::CAP) ? 'link' : 'plain'][] = (string) $user->user_email;
         }
-        /* translators: %s: link to the Limits screen. */
-        $details = sprintf(__('Details: %s', 'mizzey-site'), self::screen());
-        $sent    = [];
+        $sent = [];
         foreach (array_filter($groups) as $group => $to) {
-            try {
-                $sent[] = (bool) wp_mail(array_values(array_unique($to)), $title, implode("\n\n", $group === 'link' ? [...$lines, $details] : $lines));
-            } catch (\Throwable $e) {
-                $sent[] = false;
-            }
+            $url  = $group === 'link' ? self::screen() : '';
+            $sent = [...$sent, ...StaffMail::deliver(array_values(array_unique($to)), $kind, static fn (): array => ['url' => $url] + $facts())];
         }
         if (! in_array(true, $sent, true)) {
             return 'not sent';

@@ -95,7 +95,8 @@ page by a normal load. 2. Given a page that must load in full (Classification of
   and its page items (Edit Product, Edit Category) follow the page shown. A page whose toolbar state differs from the
   one shown (signed in or out in another tab) loads in full.
 - A page whose scripts or styles differ from the current one: its assets load before it shows, once.
-- A session that expired while browsing: the next request answers as a page load would (sign-in required).
+- A session that expired while browsing: the next request answers as a page load would (sign-in required). In My Account the
+  answer is the sign-in card, so the address loads in full: never the card under a signed-in header (FR-025).
 - The server answers an error or a redirect to another site: a normal load of that address.
 - Two quick taps: the last one wins; the first request is abandoned.
 
@@ -192,8 +193,25 @@ Every press MUST feel answered at once, whether the next page is put in place or
   that motion once, unfilled. The cart's picture gives the same small motion and is filled while the mini cart is open.
 - **FR-020 Places**: Pressing an account section, a header category or a tab bar item MUST move the current look to it
   at once. `aria-current` changes only with the page. Never for a modified press, a new tab or the current place.
-- **FR-021 Return**: The look MUST return when the change fails, is cancelled or the page is shown again from the
-  browser's cache. Of two quick presses the last one wins.
+- **FR-021 Return**: The look MUST return when the change is cancelled or given up, or the page is shown again from the
+  browser's cache. Of two quick presses the last one wins. A change that fails and loads its address in full (FR-010)
+  keeps the look, the title and the loading state of the place it goes to until that page is here. They go back only
+  when it will not come: Escape, a newer press, or about 15 seconds.
+  A newer move on the page (a press on a link that opens in place, on the page shown, or Back within this visit) MUST
+  stop a page still on its way in full, by its link or by a change that failed, so that page never lands over the newer
+  one. About 15 seconds end the look only: a slower page can still be stopped after them. A search is such a page too. A
+  window (a menu, a panel) that takes its own entry out of the history is no newer move: the page pressed in it, or
+  just after it closed, comes with its press. Two things are never stopped. A form that posts, on its way to its own
+  page: its answer is the page that opens, unless it is stopped with Escape or the browser's own Stop. And a
+  request the page may still be saving with: for 15 seconds after any press on a control that is not a link, any field
+  changed or any form sent, nothing is stopped, and the newer page loads in full and takes the first one's place. After
+  a press on Sign out it is the same with no time limit, also for the page shown, which may be private.
+  Known limits: WebKit itself cuts a page's requests the moment another page is asked for in full, with this layer or
+  without it. In the first moments of a page, before going.js has loaded, no load is stopped. A page
+  the server drew before it finished signing the shopper out can still show until the next change. Back that only closes a
+  window leaves a page on its way in full to come; a window that closes while a change in place loads ends that change.
+  On a phone so slow that a pressed page is asked for more than 100 ms after its press, a second such press while the
+  first page loads can lose its pressed look.
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
   after 300 ms. No invented progress and no skeleton. Safari draws nothing more once the next page starts to load, so
   there the press is drawn first and the page asked for one frame later; Safari's own bar shows the loading. A link to a file (the invoice) leaves no page: neither.
@@ -202,6 +220,85 @@ Every press MUST feel answered at once, whether the next page is put in place or
 - **FR-024 Address card**: The account's address card has even space on its sides (24, and 32 from 1024), measured to
   the words. An address names an area once when the street line is the area itself: on the card, on the Overview and on
   an order's page. Stored addresses do not change.
+- **FR-025 My Account in place**: For a signed-in shopper the Overview, Orders with its pages, one order, Addresses,
+  Profile and Wishlist MUST open in place from each other, the header's menu and the tab bar, in English and Arabic.
+  Each section shows its own skeleton when the answer takes longer than 300 ms, with its first content where the real
+  one lands; between Orders, Addresses, Profile and Wishlist the head and the links stay still and only the panel under
+  them changes. The account's pages stay `no-store`: never kept in memory, fetched ahead or stored, and Back asks the
+  server again. Signing in or out, a new account, a password reset, guest tracking, checkout, payment and any address
+  with a key or a nonce still load in full (FR-006).
+- **FR-026 The header's form**: The header stays through a change and MUST take the form the next page is drawn with
+  (the home page's chips, the search row, a product's search control), also over the skeleton, so the content does not
+  move on landing. The tab bar, the page's offset under the header and the skeleton's own frame MUST follow the page
+  that lands too, whatever page printed the first header, and with WordPress's toolbar shown to staff as without it. A skeleton's parts stand at most 8 px from the landed ones,
+  and nothing moves after the landing, in every engine. The home page's and a drawn 404's chips come with the page, so
+  its content lands lower than its skeleton (36 px at 390 for the home page). A header printed without the search
+  control MUST keep the search row on a product, without the chips.
+- **FR-027 A refused address save**: An address form asked for in place MUST answer a save with fields to put right
+  with status 200, `ok` false and the errors in its body, as Profile does, so the browser reports no failed request.
+  Any other refusal keeps its own status.
+- **FR-028 A corrected field**: A field put right MUST drop its error at once, without a save. A form being filled MUST keep
+  its typing through a link to a part of its own page (the skip link), Back and Forward.
+
+### Added on 23 December 2026 from review
+
+- **FR-029 A tap around a landing**: The second tap of a double tap on a link MUST press nothing on the page it opened,
+  also where a script presses for the finger. Before that page shows, a tap on another link still wins (FR-021). A tap
+  while the browser still draws a landing, once the old page has faded, MUST reach the link under it once, and never a
+  button: there it only ends the drawing; a mouse press on a button then is treated the same. This is the one exception to
+  FR-018, during the landing only (about 400 ms).
+  Known limits: with the iPhone press script loaded after this layer, a touch or key within 350 ms of a double tap can
+  press the control under the double tap; and an Enter on a button within a second of a double tap can be lost. Both
+  need a double tap on a link that lands within about 200 ms, so they are recorded rather than fixed.
+- **FR-025, the head's words**: "The head stays still" means its place, not its words. In every change between two
+  sections, the Wishlist included, the head names the new one at the press, where it stands: the H1 has the destination
+  page's own title ("Profile and password"); the breadcrumb, the section's name ("Profile"). A title that takes a second
+  line (Profile's in Arabic on a phone) takes it at the press. Where the page left keeps its title in its own section
+  (the Wishlist), the title shows with the placeholder. A change that is given up puts the old words back, and Back or
+  Forward during a change names the section it goes to.
+  A destination whose title stands elsewhere (the Wishlist, the Overview, one order) MUST NOT write it in the old head:
+  the words come with the placeholder, where the page lands them, and nothing moves at the press. The Overview's greeting
+  and an order's number are known from the page left and the link pressed. Where the words are not known, a bar stands.
+  Words stand only between account pages, beside the real card and links. From a page outside My Account the whole
+  placeholder is grey, its title too: a bar in the landed title's place and of its size. Profile's title has a smaller
+  size on a phone, and the head takes it at the press.
+- **FR-025, the card and the links between account pages** (the owner's comment, 23 December 2026): on every change from
+  one account page to another the member card and the row of section links that are on the screen MUST stay, real and
+  where they stand, until the page lands, and are never replaced by grey boxes or faded. Only the part that changes shows
+  the placeholder. The filled link is the pressed one's, also when the press is on a tile, in the header's menu or on the
+  tab bar, where the tab bar's own look moves too. A press on the row of section links or on a tile does not move the tab
+  bar until the landing. A placeholder of the card and the links is used only on the way in
+  from a page that has none. This is the first step of the Overview morph: the motion between the two places comes
+  later, with its own decision. On a slow line the
+  placeholder waits for its own stylesheet: shown without it, it would push the real card down. The loading line and its
+  words come after 300 ms all the same, and if that stylesheet fails to load, no placeholder is drawn.
+  Known limits: the Overview, a section and one order have the card and the links in places of their own, so on such a
+  change they, and the Overview's greeting, take their new place at the landing, at once and without motion. What waits
+  stands under the links of the page left, so from the Overview it can stand off where it lands: a section's first part
+  up to 27 px on a phone and 43 px from 1024, the Wishlist's 65 px and 102 px, one order's 27 px on a phone. Every other
+  change keeps the 4 px of FR-026. The title of a section opened from the Overview or from one order comes with the
+  page. From the Overview's link to one order, no section link is pressed, so Overview stays filled until the landing.
+  Four moves are left for the later motion slice: the greeting's own, from a section to the Overview (64 px on a phone;
+  372 px across and 66 px up at 1440); from one order to the Overview on a phone, the tiles (40 px); the "All orders"
+  way back, which stays above the card during that change; and the links with the card, up to 212 px at 1440. During
+  the short fade WebKit draws on a phone, from the Overview to one order, the title can show twice, up to 27 px apart.
+- **FR-025, leaving My Account in full**: a link from My Account that loads its page in full (the cart, the checkout, sign
+  out) MUST keep the store's page transition and leave the console clean, for a shopper and for staff with the toolbar.
+  The store's pages opt in to the transition first in the head, before any other style. From base.css the opt-in could
+  come after the browser's first reading of the page's styles, and Chromium then ended the transition with an error.
+- **FR-025 and FR-026, the landing on a phone**: The row of section links MUST wait at the scroll the real row lands
+  with, and not move after the landing. Between the placeholder and the page no frame may show neither, in WebKit as
+  in Chromium, no placeholder may start once the page left is fading, and the header has the landed page's form from its
+  first frame, also while the placeholder goes.
+- **FR-026, the sizes**: The account placeholders land within 4 px of the page (but for the limits above), in English and in Arabic, and draw a
+  place for a notice the server knows will show, at 390, 768 and 1440. Orders and Addresses are as long as the shopper's
+  own lists. The row of links has the links of the page's own row, "Saved for later" (specs/076) with them, never a fixed
+  list.
+  Known limit: where the length is not known, the placeholder keeps the height of the screen, so on a short page the
+  footer comes up at the landing. That is a change from a page outside My Account, an empty list, and the Wishlist.
+  Known limits: a card whose height follows its data can differ (an address with more lines, 24 to 48 px; the footer then
+  16 to 71 px), and the text bars in a card stand up to 24 px from the nearest line. From a page outside My Account the
+  row is the one the server printed with that page, so a saved item added or removed since then shows at the landing.
 
 ## Delivery stage
 
@@ -229,6 +326,7 @@ built on this layer and in place from the start.
 | 1 | The navigation core: the router on the storefront, the persistent parts, the transition everywhere, history and scroll, focus, the full-load list, the fallback, analytics page views, loading feedback and the current page in the menu; then the module structure and its public interface (FR-013) and the speed practices (FR-014). Proven on home, category, product and Back | FR-001 to FR-006, FR-009, FR-010, FR-012 to FR-014 |
 | 2 | Every Stage 2 page through it, and each of its scripts starting and stopping cleanly; prefetch | FR-005, FR-011 |
 | 3 | Actions in place: filters, sorting, pagination with the address kept; product options; wishlist | FR-007 |
+| 4 | The signed-in My Account sections open in place, each with its skeleton and its scripts starting and stopping cleanly | FR-005, FR-011, FR-025 to FR-029 |
 
 The sign-in card and the code step are made in-place inside 068 slice 4 (run C), and joined to this layer in slice 1.
 
@@ -245,8 +343,9 @@ slice is the scripts on each page.
 | Brands index | Yes | brands.js (find a brand) | Ran once a document, its scroll listener kept | Page script with an unmount |
 | Product | Yes | product details, buy box, gallery, quantity stepper (ui.js loads stepper.js and toast.js), Quick Look opener, product cards | Details and opener registered; the buy box's init left its scroll, resize, back-forward cache and screen listeners, its name observer and the bar's mark on the body; the stepper's script loaded only when the first page loaded in full had a stepper | The buy box's init returns its cleanup; ui.js registers a page script that loads the stepper's and the toasts' scripts on a page with a stepper reached in place (a page loaded in full keeps the after-load timing, D-21) |
 | Text and policy pages, 404 | Yes | reveal.js only | Registered | Unchanged |
-| Wishlist | Yes (the one account page in place) | wishlist-page.js, product cards | Registered; cards as home | Cards as home |
-| Other My Account sections, cart, checkout, order pay, order received | No, full load by design (FR-006) | account, cart and checkout scripts | Out of this slice | Unchanged |
+| Wishlist | Yes (the one account page in place until slice 4) | wishlist-page.js, product cards | Registered; cards as home | Cards as home |
+| Other My Account sections | No in this slice; signed in, yes since slice 4 (FR-025) | account scripts | Out of this slice | Slice 4: page scripts with an unmount |
+| Cart, checkout, order pay, order received | No, full load by design (FR-006) | cart and checkout scripts | Out of this slice | Unchanged |
 
 The scripts that stay as they are: header.js, header-lazy.js, mini-cart.js, search.js, search-panel.js, site-parts.js,
 ui.js (apart from the stepper loader above), toast.js, stepper.js, overlay-motion.js, haptics.js, early-taps.js, after-load.js and Quick Look's look.js act on the
@@ -260,9 +359,9 @@ count: Back may show a page the browser kept from before the first add. A card t
 starts with it on the new one (header-lazy.js), so the quiet refresh after Back does not blink it. The hero's focus listeners are on its stop signal too: a focused arrow taken
 away with the page fires focusout after the hero has stopped, which restarted its timer on a hero no longer shown.
 
-Prefetch (FR-011) is slice 1's prefetch.js: it asks only for links that change in place, so the cart, checkout, the
-account pages and sign-out are never prefetched. The Wishlist changes in place but is private, so the theme names it
-in `prefetch.exclude` (the account's Wishlist of `fullLoad.except`, and the storefront Wishlist page in the language
+Prefetch (FR-011) is slice 1's prefetch.js: it asks only for links that change in place, so the cart, checkout
+and sign-out are never prefetched. The account's sections change in place but are private, so the theme names them
+in `prefetch.exclude` (those of `fullLoad.except`, and the storefront Wishlist page in the language
 shown), checked for every intent (hover, touch, press, idle); unit tests prove both, and t147 checks the theme's values
 for a guest and signed in. The speculation rules exclude the full-load paths and are off for a signed-in visitor. A change to
 the wishlist (the card's heart, the buy box's, the Wishlist page) says `mizzey-wishlist-changed`, one of the events

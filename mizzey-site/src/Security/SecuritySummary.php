@@ -125,7 +125,7 @@ final class SecuritySummary
             array_splice($lines, 1, 0, [self::late($last, $summary['from'], $summary['to'])]);
         }
         /* translators: %s: date. */
-        if (SecurityAlerts::send('summary', sprintf(__('Store limits: daily summary, %s', 'mizzey-site'), $day), $lines, $day)) {
+        if (SecurityAlerts::send('summary', sprintf(__('Store limits: daily summary, %s', 'mizzey-site'), $day), $lines, $day, static fn (): array => self::facts($summary, $missed ? $last : 0))) {
             self::keepLast($summary['to']);
 
             return true;
@@ -266,6 +266,25 @@ final class SecuritySummary
         $lines[] = sprintf(__('Turnstile: %1$d failed checks, %2$d forms let through because the check could not run.', 'mizzey-site'), $failed, $open);
 
         return $lines;
+    }
+
+    /**
+     * The same figures for the email (StaffWords), its limits named in the language of the moment.
+     *
+     * @param array<string,mixed> $summary
+     * @param int $last The end of the last summary sent, when days after it were left out; else 0.
+     * @return array<string,mixed>
+     */
+    private static function facts(array $summary, int $last): array
+    {
+        $failed = $summary['limits'][self::TURNSTILE]['refusals'] ?? 0;
+        $open   = $summary['limits'][self::TURNSTILE_OPEN]['refusals'] ?? 0;
+        $limits = [];
+        foreach (array_diff_key($summary['limits'], [self::TURNSTILE_OPEN => 0]) as $name => $limit) {
+            $limits[] = ['label' => self::label((string) $name)] + $limit;
+        }
+
+        return ['limits' => $limits, 'failed' => $failed, 'open' => $open, 'last' => $last] + $summary;
     }
 
     /** The words beside a limit reached more than 20 times within an hour. */

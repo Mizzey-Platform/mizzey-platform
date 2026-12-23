@@ -533,7 +533,7 @@ run(
 		$check( str_contains( $body, 'data-received="confirmed"' ) && str_contains( $body, 'mizzey-received is-first' ) && 1 === substr_count( $body, '"purchase-' . $card->get_id() . '"' ), 'B-1 the GET after it shows the order, its first view and one purchase' );
 		$someone = $make( CheckoutPayment::COD, 'processing' );
 		[ , $body ] = $fetch( $someone->get_checkout_order_received_url(), $signed );
-		$check( str_contains( $body, 'data-received="confirmed"' ) && ! storefront_shows( $body, 'This order is saved in your account.' ) && ! str_contains( $body, 'view-order' ), 'a guest\'s order seen while signed in: not said to be in this account, and Track is not its account page' );
+		$check( str_contains( $body, 'data-received="confirmed"' ) && ! storefront_shows( $body, 'This order is saved in your account.' ) && ! preg_match( '~href="[^"]*view-order~', $body ), 'a guest\'s order seen while signed in: not said to be in this account, and Track is not its account page' );
 
 		$late = $make( CheckoutPayment::COD, 'processing' );
 		$late->set_date_created( time() - HOUR_IN_SECONDS );

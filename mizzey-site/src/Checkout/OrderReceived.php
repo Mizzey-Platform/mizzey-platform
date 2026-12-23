@@ -20,6 +20,7 @@ use Corex\Boot;
 use Corex\Http\ClientAddress;
 use MizzeySite\Accounts\InPlace;
 use MizzeySite\Accounts\PasswordRules;
+use MizzeySite\Emails\NoticeAddresses;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Security\SignupRoutes;
 use MizzeySite\Security\WindowCounter;
@@ -232,7 +233,8 @@ final class OrderReceived
 
     /**
      * The offer of an account after the order (US6.4): 'offer' for a guest's order whose email has no account, '' when
-     * there is nothing to offer (an email with an account included: the page says nothing about it).
+     * there is nothing to offer (an email with an account included: the page says nothing about it). An address the
+     * store writes to its own team at gets no offer: SignupRoutes::guard() would refuse the account.
      */
     public static function offer(\WC_Order $order): string
     {
@@ -240,7 +242,7 @@ final class OrderReceived
             return '';
         }
 
-        return email_exists($order->get_billing_email()) ? '' : 'offer';
+        return email_exists($order->get_billing_email()) || NoticeAddresses::has($order->get_billing_email()) ? '' : 'offer';
     }
 
     /**

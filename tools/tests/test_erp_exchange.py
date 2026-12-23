@@ -23,6 +23,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tools.tests.staff_mail_php import REAL_STAFF_MAIL
+
 ROOT = Path(__file__).resolve().parents[2]
 ERP = ROOT / "mizzey-site" / "src" / "Stock" / "Erp"
 
@@ -79,7 +81,7 @@ function admin_url($path = '') { return 'https://shop.test/wp-admin/' . $path; }
 function add_query_arg($args, $url) { return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query($args); }
 function wp_nonce_url($url, $action) { return $url . '&_wpnonce=nonce-' . $action; }
 function is_email($e) { return filter_var($e, FILTER_VALIDATE_EMAIL) !== false ? $e : false; }
-function wp_mail($to, $subject, $body, $headers = '') { $GLOBALS['mail'][] = ['to' => $to, 'subject' => $subject, 'body' => $body]; return empty($GLOBALS['mail_fails']); }
+function wp_mail($to, $subject, $body, $headers = '') { $GLOBALS['mail'][] = ['to' => $to, 'subject' => $subject, 'body' => mz_plain($body), 'html' => $body]; return empty($GLOBALS['mail_fails']); }
 function wp_timezone() { return new DateTimeZone($GLOBALS['tz'] ?? 'UTC'); }
 function wp_date($format, $t = null) { return gmdate($format, $t ?? time()); }
 function number_format_i18n($n) { return (string) $n; }
@@ -172,6 +174,7 @@ require $argv[1] . '/../StockSourceUnavailable.php';
 foreach (['ErpChange', 'ErpAnswer', 'ErpSnapshot', 'ErpAdapter', 'ErpQueue', 'OutgoingPlan', 'ErpSender', 'StandInErp', 'HttpErpAdapter', 'ErpKey', 'ErpOutbox', 'ErpExchange', 'ErpAlert', 'ErpSettings', 'ErpComparison'] as $class) {
     require $argv[1] . '/' . $class . '.php';
 }
+REAL_STAFF_MAIL
 use MizzeySite\Stock\Erp\{ErpAlert, ErpComparison, ErpAnswer, ErpChange, ErpExchange, ErpOutbox, ErpQueue, ErpSender, ErpSettings, HttpErpAdapter, OutgoingPlan, StandInErp, ErpKey};
 use MizzeySite\Stock\{StockItem, StockSourceUnavailable};
 
@@ -909,7 +912,7 @@ case 'compare-screen':
     break;
 }
 echo json_encode($out);
-"""
+""".replace("REAL_STAFF_MAIL", REAL_STAFF_MAIL)
 
 
 def wp_roots() -> list[Path]:
@@ -1606,9 +1609,9 @@ class ComparisonTest(unittest.TestCase):
 
     def test_us4_the_email_names_each_product_with_its_sku(self) -> None:
         body = self.got["ac"]["mail"][0]["body"]
-        self.assertIn("C (Lamp)", body)
-        self.assertIn("D (Shirt - Red)", body)
-        self.assertNotIn("<i>", body)
+        self.assertIn("Lamp | C", body)
+        self.assertIn("Shirt - Red | D", body)
+        self.assertNotIn("<i>", body + self.got["ac"]["mail"][0]["html"])
 
     def test_fr005_stock_that_moves_during_the_run_is_not_a_difference_and_is_counted_apart(self) -> None:
         moving = self.got["moving"]
@@ -1723,7 +1726,7 @@ class ComparisonScreenTest(unittest.TestCase):
     def test_fr005_one_email_for_sixty_differences(self) -> None:
         self.assertEqual(1, len(self.got["mail"]))
         body = self.got["mail"][0]["body"]
-        self.assertEqual(20, body.count(": store 1, ERP 2"))
+        self.assertEqual(20, body.count("Store: 1 | ERP: 2"))
         self.assertIn("and 40 more", body)
 
     def test_fr005_every_difference_is_stored(self) -> None:

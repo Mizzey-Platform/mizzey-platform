@@ -1,7 +1,7 @@
 /*
  * The style block of every Mizzey email (board C1-Email). Layout::style() prints it into the email's <style>, without
- * comments or line breaks. Everything a mail program must show is inline; this only narrows the layout at 375 and
- * turns the email dark in dark mode, so a program that drops it still shows the email whole.
+ * comments or line breaks. Everything a mail program must show is inline, in its phone form; this only gives a wide
+ * screen the 600 layout and turns the email dark in dark mode, so a program that drops it still reads well at 375.
  * Colours are tokens (design/tokens/tokens.json): #1E1E1E color-brand-ink, #1A2850 color-indigo-700, #263B73
  * color-brand-royal-indigo, #EEF1FA color-indigo-50, #DCE0E9 color-indigo-100, #BAC0D2 color-indigo-200, #3A55A0
  * color-indigo-500, #FFFFFF color-brand-white; dark mode uses the email-dark tokens the boards draw it with: #0F1730
@@ -10,38 +10,44 @@
  */
 /* The code is 32 px inline so a program that drops this block still fits it in 320; with the block it is 40 as drawn (34 on a phone). */
 .mz-code{font-size:40px !important;line-height:48px !important}
+/* The 600 email. The footer's logo picture carries 8 px of white round the artwork, so its paddings are 8 px less. */
+@media (min-width:601px){
+.mz-page{padding:24px 12px !important}
+.mz-in{padding:32px 39px !important}
+.mz-h1{font-size:30px !important;line-height:38px !important}
+.mz-foot{padding:24px 39px 32px !important}
+/* Write a review beside the product's name, as drawn at 600; on a phone it is under the name (spec 077). */
+.mz-rp,.mz-rb{vertical-align:middle !important}
+.mz-rb{padding-bottom:8px !important}
+.mz-rc{display:table !important;width:100% !important}
+.mz-rn,.mz-rv{display:table-cell !important;vertical-align:middle !important}
+.mz-rv{padding-inline-start:12px !important;text-align:end !important}
+}
 @media (max-width:600px){
-.mz-page{padding:0 0 12px !important}
-.mz-band{height:160px !important;border-radius:0 !important}
-.mz-side{padding:0 12px !important}
-.mz-card{margin-top:-56px !important}
-.mz-in{padding:24px 24px 0 !important}
-.mz-foot{padding:32px 24px !important}
-.mz-h1{font-size:25px !important;line-height:32px !important}
+.mz-sin{padding:20px 19px 24px !important}
+.mz-sfoot{padding:12px 19px !important}
 .mz-code{font-size:34px !important;line-height:42px !important}
 .mz-gift{padding:8px 12px !important;font-size:16px !important}
-.mz-col,.mz-col2{display:block !important;width:100% !important;padding:0 !important}
-.mz-col2{padding-top:12px !important}
+.mz-col,.mz-col2{width:100% !important}
 }
 /* Under the boards' narrowest frame (375) the real gift code, welcome- and ten letters, needs a smaller type to stay on
    one line down to a 320 screen. */
 @media (max-width:374px){
 .mz-gift{font-size:14px !important;letter-spacing:0 !important}
-/* Write a review stays one line as drawn; under 375 it may wrap at its space so the product name keeps its room. */
-.mz-rv{white-space:normal !important}
 }
-/* Gmail's apps darken the email themselves and mark the body with data-ogsc and data-ogsb; there the White logo and the
-   light icons on their chips swap in as in dark mode. Gmail keeps its own colours for the rest (a limit, spec 077). */
+/* Outlook's phone apps and web darken the email themselves and mark it with data-ogsc and data-ogsb; there the White
+   logo and the light icons on their chips swap in as in dark mode. Gmail's apps darken it and mark nothing (spec 077). */
 [data-ogsc] .mz-lt,[data-ogsb] .mz-lt{display:none !important}
 [data-ogsc] .mz-dk,[data-ogsb] .mz-dk{display:inline-block !important}
 [data-ogsc] .mz-chip,[data-ogsb] .mz-chip{background:#FFFFFF !important;border-radius:6px !important;padding:1px 4px !important}
 [data-ogsc] .mz-chip-s,[data-ogsb] .mz-chip-s{background:#FFFFFF !important;border-radius:8px !important;padding:2px 4px 7px !important}
-/* Dark mode, as the board draws it (Emails-Main): a dark page and card, the White logo on the band and in the footer,
+/* Dark mode, as the board draws it (Emails-Main): a dark page and card, the White logo in the strip and in the footer,
    only the van picture on a small light chip, and every text lifted to read at 4.5:1 or better on its dark ground. */
 @media (prefers-color-scheme:dark){
 .mz-bg{background:#0F1730 !important}
-.mz-card,.mz-foot{background:#1B2444 !important}
-.mz-foot{border-top-color:#2A3561 !important}
+.mz-in,.mz-foot,.mz-sin,.mz-sfoot{background:#1B2444 !important}
+.mz-line{border-color:#2A3561 !important}
+.mz-sfoot{border-top:1px solid #2A3561 !important}
 .mz-rule{background:#33406B !important}
 .mz-ink,.mz-code{color:#EEF1FA !important}
 .mz-muted{color:#B9C2DC !important}

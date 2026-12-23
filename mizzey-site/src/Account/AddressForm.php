@@ -125,7 +125,12 @@ final class AddressForm
     private static function respond(true|string|\WP_Error $result, string $refresh): void
     {
         if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
-            $status = is_wp_error($result) ? (int) ($result->get_error_data()['status'] ?? 400) : 200;
+            $data   = is_wp_error($result) ? (array) $result->get_error_data() : [];
+            $status = is_wp_error($result) ? (int) ($data['status'] ?? 400) : 200;
+            // Fields to put right are an answer, not a failed request, which a browser would print in its console
+            // (as Profile's refused Save): the page reads them from the answer's body.
+            // Any other refusal (an unknown action, an error without a status) keeps its own.
+            $status = 400 === $status && ! empty($data['fields']) ? 200 : $status;
             wp_send_json(apply_filters('mizzey_address_response', ['ok' => ! is_wp_error($result) && '' === $refresh,
                 'missing' => is_wp_error($result) && 'mizzey_address_missing' === $result->get_error_code(),
                 'url' => wc_get_account_endpoint_url('edit-address')]), $status);

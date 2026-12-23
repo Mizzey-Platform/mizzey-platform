@@ -387,10 +387,6 @@ msgid "Review not accepted"
 msgstr "لم يُقبل التقييم"
 
 #: mizzey-site/src/Reviews/ReviewInvitationEmail.php
-msgid "How was your order #{order_number}?"
-msgstr "ما رأيك في طلبك رقم {order_number}؟"
-
-#: mizzey-site/src/Reviews/ReviewInvitationEmail.php
 msgid "Tell us what you think"
 msgstr "شاركنا رأيك"
 
@@ -491,20 +487,12 @@ msgid "%s%% off"
 msgstr "خصم %s%%"
 
 #: mizzey-site/src/Emails/ShippedEmail.php
-msgid "Your order #{order_number} is on its way"
-msgstr "طلبك رقم {order_number} في الطريق إليك"
-
-#: mizzey-site/src/Emails/ShippedEmail.php
 msgid "Your order has shipped"
 msgstr "تم شحن طلبك"
 
 #: mizzey-site/src/Emails/ShippedEmail.php
 msgid "Your order has been handed to the carrier."
 msgstr "تم تسليم طلبك إلى شركة الشحن."
-
-#: mizzey-site/src/Emails/ShippedEmail.php
-msgid "Tracking details for your order #{order_number}"
-msgstr "تفاصيل تتبع طلبك رقم #{order_number}"
 
 #: mizzey-site/src/Emails/ShippedEmail.php
 msgid "Your tracking details"
@@ -5071,10 +5059,6 @@ msgid "Sent when a customer creates an account or changes their email: the six-d
 msgstr "تُرسل عندما ينشئ العميل حسابًا أو يغيّر بريده الإلكتروني: الرمز المكوّن من ستة أرقام الذي يؤكد العنوان، بلغته."
 
 #: mizzey-site/src/Emails/CodeEmail.php
-msgid "Confirm your email for Mizzey"
-msgstr "تأكيد بريدك في ميزي"
-
-#: mizzey-site/src/Emails/CodeEmail.php
 msgid "Your Mizzey code"
 msgstr "رمز التأكيد من ميزي"
 
@@ -8217,10 +8201,6 @@ msgstr "استرداد، %s"
 msgid "Refund reference"
 msgstr "مرجع الاسترداد"
 
-#: mizzey-site/src/Reviews/ReviewInvitationEmail.php
-msgid "Your order #{order_number} was delivered"
-msgstr "تم توصيل طلبك رقم {order_number}"
-
 #: mizzey-site/src/Emails/AccountWelcome.php
 #, php-format
 msgid "Welcome to Mizzey, %s."
@@ -8323,16 +8303,6 @@ msgstr "خصم، %s"
 #: mizzey-site/src/Emails/OrderUpdates.php
 msgid "To pay on delivery"
 msgstr "المطلوب عند الاستلام"
-
-#: mizzey-site/src/Emails/OrderUpdates.php
-#, php-format
-msgid "Your Mizzey order %s was updated"
-msgstr "تم تعديل طلب ميزي رقم %s"
-
-#: mizzey-site/src/Emails/OrderUpdates.php
-#, php-format
-msgid "Your Mizzey order %s is cancelled"
-msgstr "تم إلغاء طلب ميزي رقم %s"
 
 #: mizzey-site/src/Emails/AccountWelcome.php
 #, php-format
@@ -8590,16 +8560,6 @@ msgstr "تأكيد الاشتراك."
 msgctxt "email preview line"
 msgid "Your account is ready."
 msgstr "حسابك جاهز."
-
-#: mizzey-site/src/Emails/CodeEmail.php
-msgctxt "email preview line"
-msgid "Your code to confirm this email address."
-msgstr "رمز تأكيد هذا البريد الإلكتروني."
-
-#: mizzey-site/src/Emails/CodeEmail.php
-msgctxt "email preview line"
-msgid "Your code to start using this address."
-msgstr "رمز بدء استخدام هذا العنوان."
 
 #: mizzey-site/src/Emails/OrderConfirmed.php
 msgctxt "email preview line"
@@ -9036,3 +8996,984 @@ msgstr "اكتب الحي أو المنطقة"
 #: mizzey-theme/inc/checkout-page.php
 msgid "Choose from the list"
 msgstr "اختر من القائمة"
+
+#: mizzey-site/src/Emails/OrderNote.php
+msgctxt "email picture label"
+msgid "Note"
+msgstr "ملاحظة"
+
+#: mizzey-site/src/Emails/OrderNote.php
+msgid "A note about your order."
+msgstr "ملاحظة بخصوص الطلب."
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgctxt "email picture label"
+msgid "Order details"
+msgstr "تفاصيل الطلب"
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Your order details."
+msgstr "تفاصيل الطلب."
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgctxt "email preview line"
+msgid "Here are the details of your order."
+msgstr "إليك تفاصيل الطلب."
+
+#. translators: %s: the day the order was placed, as in "22 November 2026".
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Here are the details of your order placed on %s."
+msgstr "إليك تفاصيل الطلب المسجّل بتاريخ %s."
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "An order has been created for you. You can pay for it when you are ready."
+msgstr "تم إنشاء طلب باسمك. ويمكن دفع قيمته في الوقت المناسب لك."
+
+#: mizzey-site/src/Emails/OrderDetails.php
+msgid "Pay for this order"
+msgstr "دفع قيمة الطلب"
+
+#: mizzey-site/src/Emails/OrderConfirmed.php
+msgid "Not paid yet"
+msgstr "لم يُدفع بعد"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s is confirmed"
+msgstr "تم تأكيد الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "We have your order %s"
+msgstr "وصلنا الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Payment for order %s did not go through"
+msgstr "لم يكتمل دفع الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s has shipped"
+msgstr "تم شحن الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Tracking details for order %s"
+msgstr "تفاصيل تتبّع الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s was delivered"
+msgstr "تم توصيل الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s has been refunded"
+msgstr "تم استرداد قيمة الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Part of order %s has been refunded"
+msgstr "تم استرداد جزء من قيمة الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s was updated"
+msgstr "تم تعديل الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Order %s is cancelled"
+msgstr "تم إلغاء الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "A note about order %s"
+msgstr "ملاحظة بخصوص الطلب %s"
+
+#. translators: %s: the order number, as in "MZ-10482".
+#: mizzey-site/src/Emails/OrderSubjects.php
+msgctxt "email subject"
+msgid "Details of order %s"
+msgstr "تفاصيل الطلب %s"
+
+#: mizzey-site/src/Emails/AccountWelcome.php
+msgctxt "email subject"
+msgid "Welcome to Mizzey"
+msgstr "أهلًا بك في ميزي"
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email subject"
+msgid "Your Mizzey verification code"
+msgstr "رمز التحقق من ميزي"
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgid "Your verification code is:"
+msgstr "رمز التحقق هو:"
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Use this code to confirm your email address."
+msgstr "استخدم هذا الرمز لتأكيد بريدك الإلكتروني."
+
+#: mizzey-site/src/Emails/CodeEmail.php
+msgctxt "email preview line"
+msgid "Use this code to start using this address."
+msgstr "استخدم هذا الرمز لبدء استخدام هذا العنوان."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A customer"
+msgstr "أحد العملاء"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Card"
+msgstr "بطاقة"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Not paid"
+msgstr "لم يتم الدفع"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Cash on delivery"
+msgstr "الدفع عند الاستلام"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "To collect: %s"
+msgstr "المبلغ المطلوب تحصيله: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email, inside a sentence"
+msgid "cash on delivery"
+msgstr "الدفع عند الاستلام"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email, inside a sentence"
+msgid "card"
+msgstr "بطاقة"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Subtotal"
+msgstr "المجموع الفرعي"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Delivery"
+msgstr "التوصيل"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Free"
+msgstr "مجاني"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Total"
+msgstr "الإجمالي"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Customer"
+msgstr "العميل"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payment"
+msgstr "الدفع"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Placed"
+msgstr "وقت الطلب"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Customer note"
+msgstr "ملاحظة العميل"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Item"
+msgstr "المنتج"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Qty"
+msgstr "الكمية"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the order"
+msgstr "فتح الطلب"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order %s was cancelled"
+msgstr "تم إلغاء الطلب %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order cancelled"
+msgstr "طلب ملغي"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Do not pack or ship it."
+msgstr "يُرجى عدم تجهيزه أو شحنه."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "This order from %1$s, %2$s, was cancelled. Do not pack or ship it."
+msgstr "تم إلغاء هذا الطلب من %1$s بقيمة %2$s. يُرجى عدم تجهيزه أو شحنه."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payment failed for order %s"
+msgstr "فشل الدفع للطلب %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payment failed"
+msgstr "فشل الدفع"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Do not pack or ship it until it is paid."
+msgstr "يُرجى عدم تجهيزه أو شحنه قبل إتمام الدفع."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The payment of %1$s from %2$s did not go through. Do not pack or ship the order until it is paid."
+msgstr "لم تتم عملية الدفع بقيمة %1$s من %2$s. يُرجى عدم تجهيز الطلب أو شحنه قبل إتمام الدفع."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The card payment of %1$s from %2$s did not go through. Do not pack or ship the order until it is paid."
+msgstr "لم تتم عملية الدفع بالبطاقة بقيمة %1$s من %2$s. يُرجى عدم تجهيز الطلب أو شحنه قبل إتمام الدفع."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "New order"
+msgstr "طلب جديد"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "New order %1$s, %2$s"
+msgstr "طلب جديد %1$s بقيمة %2$s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s, %2$s, %3$s."
+msgstr "%1$s، %2$s، %3$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s, %2$s."
+msgstr "%1$s، %2$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order %1$s, %2$s"
+msgstr "الطلب %1$s بقيمة %2$s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s ordered %2$s. Payment: %3$s."
+msgstr "طلب جديد من %1$s: %2$s. طريقة الدفع: %3$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s ordered %2$s."
+msgstr "طلب جديد من %1$s: %2$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payments"
+msgstr "الدفع"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A payment method was switched on: %s"
+msgstr "تم تفعيل طريقة دفع: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Shoppers can now choose it at checkout."
+msgstr "أصبحت متاحة للعملاء عند إتمام الطلب."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s was switched on"
+msgstr "تم تفعيل %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Shoppers can now choose it at checkout. If nobody on the team did this, switch it off and change the admin passwords."
+msgstr "أصبحت متاحة للعملاء عند إتمام الطلب. إذا لم يقم أحد من الفريق بذلك، يُرجى إيقافها وتغيير كلمات مرور حسابات الإدارة."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open payment settings"
+msgstr "فتح إعدادات الدفع"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Payment method"
+msgstr "طريقة الدفع"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Switched on"
+msgstr "وقت التفعيل"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "SKU"
+msgstr "رمز المنتج"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the product"
+msgstr "فتح المنتج"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "This product has reached its low stock level."
+msgstr "وصل هذا المنتج إلى حد المخزون المنخفض."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "In stock"
+msgstr "المتوفر"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Low stock"
+msgstr "مخزون منخفض"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Low stock: %1$s, %2$s left"
+msgstr "مخزون منخفض: %1$s، المتبقي %2$s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s left: %2$s"
+msgstr "المتبقي %1$s: %2$s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Out of stock: %s"
+msgstr "نفد المخزون: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Out of stock"
+msgstr "نفد المخزون"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email preview line"
+msgid "Shoppers cannot order it until new stock is recorded."
+msgstr "لا يمكن طلبه حتى يُسجَّل مخزون جديد."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Shoppers cannot order it until new stock is recorded."
+msgstr "لا يمكن للعملاء طلبه حتى يُسجَّل مخزون جديد."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order"
+msgstr "الطلب"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "On backorder"
+msgstr "الكمية المطلوبة مسبقًا"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Backorder"
+msgstr "طلب مسبق"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "On backorder: %1$s, %2$s in order %3$s"
+msgstr "طلب مسبق: %1$s، الكمية %2$s في الطلب %3$s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Ship them when the stock arrives."
+msgstr "تُشحن عند وصول المخزون."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s on backorder: %2$s"
+msgstr "طلب مسبق بكمية %1$s: %2$s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Order %1$s includes %2$s that are not in stock yet. Ship them when the stock arrives."
+msgstr "يتضمن الطلب %1$s كمية %2$s غير متوفرة في المخزون حاليًا. تُشحن عند وصول المخزون."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s, %2$d of 5 stars"
+msgstr "%1$s، %2$d من 5 نجوم"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Review"
+msgstr "تقييم"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A review is waiting for approval: %s"
+msgstr "تقييم بانتظار الموافقة: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "It does not show in the store until it is approved."
+msgstr "لن يظهر في المتجر قبل الموافقة عليه."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A review is waiting for approval"
+msgstr "تقييم بانتظار الموافقة"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s reviewed %2$s. It does not show in the store until it is approved."
+msgstr "تقييم من %1$s للمنتج «%2$s». لن يظهر في المتجر قبل الموافقة عليه."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the waiting reviews"
+msgstr "فتح التقييمات المنتظرة"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "ERP"
+msgstr "نظام ERP"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The store keeps selling and sends them as soon as the ERP answers."
+msgstr "يستمر المتجر في البيع ويرسلها فور استجابة نظام ERP."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The oldest was made on %1$s at %2$s."
+msgstr "أقدمها بتاريخ %1$s، %2$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The ERP did not answer. The store tries again on %s."
+msgstr "لم يستجب نظام ERP. يحاول المتجر من جديد في %s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Stock changes are waiting to reach the ERP"
+msgstr "تغييرات مخزون بانتظار الوصول إلى نظام ERP"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The ERP refused stock changes"
+msgstr "رفض نظام ERP تغييرات في المخزون"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "They are kept aside for the team to check."
+msgstr "تم حفظها جانبًا لمراجعة الفريق."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "They are kept aside. Check them, then choose %1$s or %2$s on the ERP settings screen."
+msgstr "تم حفظها جانبًا. يُرجى مراجعتها ثم اختيار «%1$s» أو «%2$s» من شاشة إعدادات ERP."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Nothing is waiting now."
+msgstr "لا يوجد شيء في الانتظار الآن."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Stock changes are reaching the ERP again"
+msgstr "تغييرات المخزون تصل إلى نظام ERP من جديد"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Every waiting stock change has reached the ERP."
+msgstr "وصلت كل تغييرات المخزون المنتظرة إلى نظام ERP."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Store"
+msgstr "المتجر"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email table header"
+msgid "ERP"
+msgstr "ERP"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Waiting"
+msgstr "بالانتظار"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "and %s more"
+msgstr "وغيرها: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s store SKUs are not in the ERP, and %2$s ERP SKUs are not in the store."
+msgstr "رموز في المتجر غير موجودة في نظام ERP: %1$s. رموز في نظام ERP غير موجودة في المتجر: %2$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Nothing was changed. The figures are for the team to check."
+msgstr "لم يتغير شيء. الأرقام للمراجعة فقط."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The nightly stock comparison with the ERP failed"
+msgstr "فشلت مقارنة المخزون الليلية مع نظام ERP"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Nothing was changed. It runs again tomorrow night."
+msgstr "لم يتغير شيء. تُعاد المقارنة في الليلة التالية."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The nightly stock comparison could not be completed"
+msgstr "تعذّر إكمال مقارنة المخزون الليلية"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Nothing was changed. The comparison runs again on %1$s at %2$s."
+msgstr "لم يتغير شيء. تُعاد المقارنة يوم %1$s الساعة %2$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Security"
+msgstr "الأمان"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Many requests refused: %s"
+msgstr "محاولات كثيرة مرفوضة: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The store keeps refusing them while they go on."
+msgstr "يستمر المتجر في رفضها ما دامت مستمرة."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$d or more requests refused in %2$d minutes"
+msgstr "رفض %1$d محاولة أو أكثر خلال %2$d دقائق"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Limit: %s. The store keeps refusing them while they go on. If this limit bursts again, the next alert comes an hour from now at the earliest."
+msgstr "الحد: %s. يستمر المتجر في رفضها ما دامت مستمرة. إذا تكرر تجاوز هذا الحد، يصل التنبيه التالي بعد ساعة على الأقل."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the store limits"
+msgstr "فتح حدود المتجر"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s by network address; by account: not available, as the sign-in records could not be read"
+msgstr "%s حسب عنوان الشبكة، وحسب الحساب: غير متاح لتعذّر قراءة سجلات تسجيل الدخول"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s by network address, %2$s or more by account"
+msgstr "%1$s حسب عنوان الشبكة، %2$s أو أكثر حسب الحساب"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s by network address, %2$s by account"
+msgstr "%1$s حسب عنوان الشبكة، %2$s حسب الحساب"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Sign-in lockouts"
+msgstr "إيقاف تسجيل الدخول"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Turnstile"
+msgstr "فحص Turnstile"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%1$s failed checks, %2$s forms let through because the check could not run"
+msgstr "الفحوص الفاشلة: %1$s. نماذج قُبلت لتعذّر إجراء الفحص: %2$s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "From %1$s to %2$s."
+msgstr "من %1$s إلى %2$s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The time from %1$s to %2$s is not in any summary: the daily task ran late, or the message reached nobody."
+msgstr "الفترة من %1$s إلى %2$s غير موجودة في أي ملخص: تأخرت المهمة اليومية، أو لم تصل الرسالة إلى أحد."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Store limits: daily summary, %s"
+msgstr "حدود المتجر: الملخص اليومي، %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Limit"
+msgstr "الحد"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Refused"
+msgstr "المرفوض"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Most in an hour"
+msgstr "الأعلى في ساعة"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Email"
+msgstr "البريد"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Mizzey: email delivery test"
+msgstr "ميزي: اختبار إرسال البريد"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Email is working."
+msgstr "البريد يعمل."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Email is working"
+msgstr "البريد يعمل"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "This test was sent from the store's email settings. If you can read it, the store's emails are being delivered."
+msgstr "أُرسل هذا الاختبار من إعدادات البريد في المتجر. وصوله يعني أن رسائل المتجر تُسلَّم بنجاح."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open email settings"
+msgstr "فتح إعدادات البريد"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Accounts"
+msgstr "الحسابات"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A new account was made: %s"
+msgstr "تم إنشاء حساب جديد: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "An account was added to the store."
+msgstr "أُضيف حساب إلى المتجر."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A new account was made"
+msgstr "تم إنشاء حساب جديد"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "An account was added to the store. If nobody on the team expected it, open the user and check it."
+msgstr "أُضيف حساب إلى المتجر. إذا لم يكن متوقعًا من الفريق، يُرجى فتح المستخدم ومراجعته."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the user"
+msgstr "فتح المستخدم"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Username"
+msgstr "اسم المستخدم"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email label"
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "A customer confirmed a personal data request"
+msgstr "أكّد أحد العملاء طلبًا يخص بياناته الشخصية"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Privacy"
+msgstr "الخصوصية"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "It is waiting for the team to complete it."
+msgstr "الطلب بانتظار إتمامه من الفريق."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The request is waiting for the team to complete it on the privacy requests screen."
+msgstr "الطلب بانتظار إتمامه من الفريق في شاشة طلبات الخصوصية."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open privacy requests"
+msgstr "فتح طلبات الخصوصية"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Request"
+msgstr "الطلب"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Reports"
+msgstr "التقارير"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Your report is ready to download: %s"
+msgstr "تقريرك جاهز للتنزيل: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The export you asked for is ready."
+msgstr "التصدير المطلوب جاهز."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Your %s report is ready"
+msgstr "تقرير %s جاهز"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The export you asked for is ready to download."
+msgstr "التصدير المطلوب جاهز للتنزيل."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Download the report"
+msgstr "تنزيل التقرير"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "Open the ERP settings"
+msgstr "فتح إعدادات ERP"
+
+#: mizzey-site/src/Emails/StaffMail.php
+msgctxt "staff email"
+msgid "Staff notice"
+msgstr "إشعار للفريق"
+
+#: mizzey-site/src/Emails/StaffMail.php
+msgctxt "staff email"
+msgid "Mizzey sent this to its team. You get it because your address is on the store's notice list."
+msgstr "أرسل متجر ميزي هذه الرسالة إلى فريقه. تصلك لأن بريدك ضمن قائمة إشعارات المتجر."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] "%d منتج"
+msgstr[1] "منتج واحد"
+msgstr[2] "منتجان"
+msgstr[3] "%d منتجات"
+msgstr[4] "%d منتجًا"
+msgstr[5] "%d منتج"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%d review is waiting in total."
+msgid_plural "%d reviews are waiting in total."
+msgstr[0] "إجمالي التقييمات المنتظرة: %d"
+msgstr[1] "إجمالي التقييمات المنتظرة: %d"
+msgstr[2] "إجمالي التقييمات المنتظرة: %d"
+msgstr[3] "إجمالي التقييمات المنتظرة: %d"
+msgstr[4] "إجمالي التقييمات المنتظرة: %d"
+msgstr[5] "إجمالي التقييمات المنتظرة: %d"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s stock change is waiting to reach the ERP"
+msgid_plural "%s stock changes are waiting to reach the ERP"
+msgstr[0] "تغييرات مخزون بانتظار الوصول إلى نظام ERP: %s"
+msgstr[1] "تغييرات مخزون بانتظار الوصول إلى نظام ERP: %s"
+msgstr[2] "تغييرات مخزون بانتظار الوصول إلى نظام ERP: %s"
+msgstr[3] "تغييرات مخزون بانتظار الوصول إلى نظام ERP: %s"
+msgstr[4] "تغييرات مخزون بانتظار الوصول إلى نظام ERP: %s"
+msgstr[5] "تغييرات مخزون بانتظار الوصول إلى نظام ERP: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The ERP refused %s stock change"
+msgid_plural "The ERP refused %s stock changes"
+msgstr[0] "تغييرات مخزون رفضها نظام ERP: %s"
+msgstr[1] "تغييرات مخزون رفضها نظام ERP: %s"
+msgstr[2] "تغييرات مخزون رفضها نظام ERP: %s"
+msgstr[3] "تغييرات مخزون رفضها نظام ERP: %s"
+msgstr[4] "تغييرات مخزون رفضها نظام ERP: %s"
+msgstr[5] "تغييرات مخزون رفضها نظام ERP: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s recent change is still on its way."
+msgid_plural "%s recent changes are still on their way."
+msgstr[0] "تغييرات حديثة ما زالت في الطريق: %s."
+msgstr[1] "تغييرات حديثة ما زالت في الطريق: %s."
+msgstr[2] "تغييرات حديثة ما زالت في الطريق: %s."
+msgstr[3] "تغييرات حديثة ما زالت في الطريق: %s."
+msgstr[4] "تغييرات حديثة ما زالت في الطريق: %s."
+msgstr[5] "تغييرات حديثة ما زالت في الطريق: %s."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "The nightly stock comparison found %s difference with the ERP"
+msgid_plural "The nightly stock comparison found %s differences with the ERP"
+msgstr[0] "فروق في مقارنة المخزون الليلية مع نظام ERP: %s"
+msgstr[1] "فروق في مقارنة المخزون الليلية مع نظام ERP: %s"
+msgstr[2] "فروق في مقارنة المخزون الليلية مع نظام ERP: %s"
+msgstr[3] "فروق في مقارنة المخزون الليلية مع نظام ERP: %s"
+msgstr[4] "فروق في مقارنة المخزون الليلية مع نظام ERP: %s"
+msgstr[5] "فروق في مقارنة المخزون الليلية مع نظام ERP: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s difference in the nightly stock comparison"
+msgid_plural "%s differences in the nightly stock comparison"
+msgstr[0] "فروق في مقارنة المخزون الليلية: %s"
+msgstr[1] "فروق في مقارنة المخزون الليلية: %s"
+msgstr[2] "فروق في مقارنة المخزون الليلية: %s"
+msgstr[3] "فروق في مقارنة المخزون الليلية: %s"
+msgstr[4] "فروق في مقارنة المخزون الليلية: %s"
+msgstr[5] "فروق في مقارنة المخزون الليلية: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s item was compared. Nothing was changed: the figures below are for the team to check."
+msgid_plural "%s items were compared. Nothing was changed: the figures below are for the team to check."
+msgstr[0] "تمت مقارنة %s منتج. لم يتغير شيء، والأرقام التالية للمراجعة فقط."
+msgstr[1] "تمت مقارنة منتج واحد. لم يتغير شيء، والأرقام التالية للمراجعة فقط."
+msgstr[2] "تمت مقارنة منتجين. لم يتغير شيء، والأرقام التالية للمراجعة فقط."
+msgstr[3] "تمت مقارنة %s منتجات. لم يتغير شيء، والأرقام التالية للمراجعة فقط."
+msgstr[4] "تمت مقارنة %s منتجًا. لم يتغير شيء، والأرقام التالية للمراجعة فقط."
+msgstr[5] "تمت مقارنة %s منتج. لم يتغير شيء، والأرقام التالية للمراجعة فقط."
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email"
+msgid "%s request refused in the last day"
+msgid_plural "%s requests refused in the last day"
+msgstr[0] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[1] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[2] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[3] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[4] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[5] "المحاولات المرفوضة خلال آخر يوم: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgctxt "staff email preview line"
+msgid "%s request refused in the last day."
+msgid_plural "%s requests refused in the last day."
+msgstr[0] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[1] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[2] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[3] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[4] "المحاولات المرفوضة خلال آخر يوم: %s"
+msgstr[5] "المحاولات المرفوضة خلال آخر يوم: %s"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgid "Retry parked"
+msgstr "إعادة إرسال المحفوظة"
+
+#: mizzey-site/src/Emails/StaffWords.php
+msgid "Discard (never sent)"
+msgstr "تجاهل (لا تُرسل)"
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Open cash on delivery orders that stop another one in cash"
+msgstr "طلبات الدفع عند الاستلام المفتوحة التي توقف طلبًا نقديًا آخر"
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Failed deliveries that stop cash on delivery"
+msgstr "محاولات التوصيل الفاشلة التي توقف الدفع عند الاستلام"
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Cancellations by the customer, more than the number stops new orders"
+msgstr "إلغاءات العميل، وتجاوز العدد يوقف الطلبات الجديدة"
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Failed sign-ins from one network"
+msgstr "محاولات تسجيل الدخول الفاشلة من شبكة واحدة"
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Sign-in links and email change codes sent by the store"
+msgstr "روابط تسجيل الدخول ورموز تغيير البريد التي يرسلها المتجر"
+
+#: mizzey-site/src/Security/LimitSettings.php
+msgid "Sign-up codes sent by the store"
+msgstr "رموز إنشاء الحساب التي يرسلها المتجر"
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "The store's figures could not be read."
+msgstr "تعذّرت قراءة أرقام المتجر."
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "The comparison did not finish within %d seconds."
+msgstr "لم تكتمل المقارنة خلال %d ثانية."
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "The ERP did not finish its list of figures."
+msgstr "لم يُكمل نظام ERP قائمة أرقامه."
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "The queue could not be read."
+msgstr "تعذّرت قراءة قائمة الانتظار."
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "listed twice"
+msgstr "مكرر"
+
+#: mizzey-site/src/Stock/Erp/ErpComparison.php
+msgid "no figure"
+msgstr "بلا رقم"
+
+#: mizzey-site/src/Security/SecuritySummary.php
+msgid "Turnstile check failed"
+msgstr "فشل فحص Turnstile"

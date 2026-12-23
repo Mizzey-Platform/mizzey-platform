@@ -1,7 +1,10 @@
 /** ac-order-detail 4.10: clipboard, one-second tick and Copied tooltip. No script leaves selectable text. */
-const copy = document.querySelector( '[data-mizzey-copy-order]' );
-const announcement = document.querySelector( '[data-mizzey-copy-announcement]' );
-if ( copy && announcement && window.isSecureContext && navigator.clipboard?.writeText ) {
+const mount = () => {
+    const copy = document.querySelector( '[data-mizzey-copy-order]' );
+    const announcement = document.querySelector( '[data-mizzey-copy-announcement]' );
+    if ( ! copy || ! announcement || ! window.isSecureContext || ! navigator.clipboard?.writeText ) {
+        return undefined;
+    }
     copy.hidden = false;
     let reset = 0;
     copy.addEventListener( 'click', async () => {
@@ -23,4 +26,6 @@ if ( copy && announcement && window.isSecureContext && navigator.clipboard?.writ
             announcement.textContent = '';
         }, parseFloat( duration ) * ( duration.endsWith( 'ms' ) ? 1 : 1000 ) );
     } );
-}
+    return () => clearTimeout( reset );
+};
+( window.inPlaceNavigation = window.inPlaceNavigation || [] ).push( ( navigation ) => navigation.register( 'account-order', { selector: '[data-mizzey-copy-order]', mount } ) );

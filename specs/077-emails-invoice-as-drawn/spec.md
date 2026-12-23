@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-12
 
-**Status**: In build, slices 1, 2 and 3 built with their review fixes; slice 4 in build on its own branch; slice 5 built, with its review fixes (uncommitted, 21 December 2026)
+**Status**: In build, slices 1, 2 and 3 built with their review fixes; slice 4 built; slice 5 built, with its review fixes (21 December 2026); slice 6 built, with its review fixes (23 December 2026)
 
 **Work type**: requirement
 
@@ -138,8 +138,25 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
 
 ### Edge Cases
 
-- Long bilingual names and options wrap. Keep each item together and move the break earlier if needed.
+- On the invoice, long bilingual names and options wrap. Keep each item together and move the break earlier if needed.
   The twelve-item example sets no fixed row limit.
+- In the customer emails a long product name is cut as board Email-Order-Long draws it: at a word, ended with "…", 66
+  characters at most with the ellipsis, about two lines of the 600 email's name column, in both languages, in the order rows and
+  the review rows (`Layout::shortName`). A word longer than half of that is cut where it must be. The plain-text part,
+  the picture texts and the links keep the full name. Options wrap.
+- Departure from the 375 frame of Email-Delivered: on a phone (up to 600) "Write a review" stands under the product's
+  name, not beside it, so the name has the row's full width; the link stays a 44 px target. The frame draws the card 351
+  wide, but the Gmail app adds its own margin and shows it 319 wide, where a name beside the link has too little room. At 600 it
+  stays beside the name, as drawn.
+- A mail program that drops the style block (the Gmail app with an address that is not Google's) shows the phone form:
+  the inline paddings are the phone's and a `min-width: 601px` rule gives a wide screen the 600 ones. The address and
+  payment boxes stand side by side from 440 px of room and stack below it by their own widths, with no media query.
+- A totals label takes one line while its row has room; a long payment value wraps instead. An amount never splits. A
+  long unbroken word in an address breaks inside its box.
+- In the plain text, the quantity and the price of an item each take a line of their own, in both languages.
+- Pictures with dark lines carry their own light ground (white, or the box's Indigo 50), so they read when Gmail darkens
+  the email and ignores our dark rules. The footer logo's file has 8 px of white round the artwork; the logo itself is
+  drawn at the same size and place.
 - An unpaid order gets no number. Cancelled, failed and undelivered orders offer no invoice and keep any number
   already issued. A refunded order retains its invoice and shows refunds and net paid.
 - A missing first name leaves a complete greeting. Missing pictures, addresses or links leave no empty controls.
@@ -158,7 +175,7 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   An amount, also inside a sentence, the order number, the date in the Order confirmed pill (board Email-Delivered splits its own line inside the date at 375, so that
   one follows the board), the six-digit code and a refund
   reference or tracking number of up to 16 characters each stay on one line; a longer code may break anywhere.
-  "Write a review" stays on one line as drawn and may wrap at its space under 375, so the product name keeps its room. The delivery vans are decorative
+  "Write a review" stays on one line as drawn. The delivery vans are decorative
   (empty alt); the footer logo's alt text is set like the band logo's, white on dark and Royal Indigo on light.
 
 ## Native coverage
@@ -178,6 +195,7 @@ MS-UAT-2026-027. Record workflow completion, technical verification and contract
   logo. At 600 px maximum the 552 px card overlaps by 72 px. At 375 px the 351 px card overlaps by 56 px in
   one column. Keep the rounded corners, centred status and heading, quiet panels and one primary Indigo pill
   where an action is drawn. Use solid #263B73 when gradients fail and square button corners in Outlook.
+  Slice 6 replaces the overlap: the header follows board Email-Header and nothing depends on a negative margin.
 - **FR-002**: Layout MUST use presentation tables and inline styles. Gmail, Outlook and Apple Mail MUST retain
   the message and actions without a style sheet or web fonts. Use Inter, Arial Black, Arial, sans-serif for
   English headings, Inter, Arial, Helvetica, sans-serif for body text and Tajawal, Inter, Tahoma, Arial,
@@ -263,8 +281,9 @@ Contractual stage: S1, delivered with Stage 3 (D-22). Engineering timing: Decemb
 | 3 | Account welcome and verification | C1-Email Welcome and Confirm your email, the code, each EN and AR at 600 and 375 | #285 |
 | 4 | Printable receipt and download | C1-Invoice ac-invoice default three items A4 EN and AR, payment status strip, one item, with a discount, twelve items pages 1 and 2 A4 EN | #280, #308 |
 | 5 | Sign-in link, passwords, letters and Stay in touch | Email-Sign-In, Email-Password, Email-Letters, Email-Stay-In-Touch (Email-Address and Emails-Main govern where frames differ) | #285 |
+| 6 | Every remaining email, and one header that holds in Gmail (6a customer, 6b staff) | Email-Header, Email-Order-Other (Note, Order details), Email-Staff; the brief of 1 December 2026 for subjects | #285 |
 
-Slices 2 and 3 need 1. Slice 4 can proceed independently. Both languages are checked in each slice.
+Slices 2 and 3 need 1. Slice 4 can proceed independently. Slice 6 needs 1 to 5 and the Email-Header and Email-Staff boards; 6b needs 6a. Both languages are checked in each slice.
 
 Slice 1 built: `MizzeySite\Emails\OrderConfirmed` draws WooCommerce's own processing-order email (its event,
 recipient, settings and subject kept) in the shared layout, through one template, `templates/emails/order-confirmed.php`,
@@ -332,6 +351,222 @@ pictures served and blocked, light and, at 375 and 320, dark; the code with and 
 and 320); Delivered also with long review names, one 66 characters whose first word is wider than its cell). A review
 name, like an item name, may split a word only when it alone is wider than its cell (re-check, 22 December).
 
+### Slice 6: every remaining email, and one header that holds in Gmail
+
+**Why.** Slices 1 to 5 drew the customer emails that had frames and kept WooCommerce's subjects. The owner's ruling
+of 23 December 2026: every email the store can send is finished in Stage 3, in the Mizzey design, in both languages.
+This slice closes the list below. Nothing in it adds an event, a recipient or a channel.
+
+**Register trace.** Customer emails: NOTF-01, NOTF-02, NOTF-03, NOTF-04, NOTF-06, NOTF-08, NOTF-11, NOTF-12, NOTF-13,
+and AUTH-05 for the code. Staff emails present what other rows already send: REV-03 (a review waits, 020), NFR-10
+(security alerts, 070), INT-16 and ERP-10 (the ERP alerts, 079 S-2), ADM-90 and ORD-02 (cancelled and failed
+orders). Context only, nothing owed here: ADM-75 (P1-E, low and out-of-stock alerts as a capability, behind PRE-09),
+NOTF-14 (P1-L S2, admin-editable templates), NOTF-10 (P2, abandoned cart), INT-05 (the mail service, 045). The
+customer note and Order details emails are WooCommerce's own behaviour with no register row of their own; they are
+drawn (brief of 1 December 2026, 1.6 and 1.7) and are presented here, not added. PBI #285.
+
+**The inventory.** Built from the code on 23 December 2026 (WooCommerce 11.1.3's `WC_Emails::init` and its direct
+`wp_mail` and `wc_mail` calls, every `wp_mail` call in WordPress core, in `mizzey-site` and `mizzey-theme`, and in
+the installed third-party plugins). "State" is the store's setting on that day where it was seen, else the code's
+default; the automatic check of S6-9 reads the real state. "Look" is WC (WooCommerce's template), text (plain
+text), own (the sender's own HTML) or drawn (the shared layout). {n} is the order number.
+
+Customer emails:
+
+| # | Email (id) | Trigger | State | Language | Look | Subject today (EN) | This slice |
+|---|---|---|---|---|---|---|---|
+| C1 | Order confirmed (`customer_processing_order`) | Order reaches processing | on | order's | drawn (s1) | Your Mizzey order has been received! | 6a: subject |
+| C2 | Payment being confirmed (`customer_on_hold_order`) | Order on hold | on | order's | drawn (s2) | Your Mizzey order has been received! | 6a: subject |
+| C3 | Payment failed (`customer_failed_order`) | Order failed | on | order's | drawn (s2) | Your order at Mizzey was unsuccessful | 6a: subject |
+| C4 | Shipped (`mizzey_customer_shipped`) | Order shipped | on | order's | drawn (s2) | Your order #{n} is on its way | 6a: subject |
+| C5 | Tracking details (same class, follow-up) | Tracking arrives after Shipped | on | order's | drawn (s2) | Tracking details for your order #{n} | 6a: subject |
+| C6 | Delivered (`customer_completed_order`) | Order completed | on | order's | drawn (s2) | Your order from Mizzey is on its way! (wrong) | 6a: subject |
+| C7 | Delivered, cash collected (`mizzey_review_invitation`) | Cash collected | on | order's | drawn (s2) | Your order #{n} was delivered | 6a: subject |
+| C8 | Refund, whole order (`customer_refunded_order`) | Full refund | on | order's | drawn (s2) | Your Mizzey order #{n} has been refunded | 6a: subject |
+| C9 | Refund, part (same class) | Partial refund | on | order's | drawn (s2) | Your Mizzey order #{n} has been partially refunded | 6a: subject |
+| C10 | Cash order lowered before delivery (same class) | Partial refund of uncollected cash | on | order's | drawn (s2) | Your Mizzey order {n} was updated | 6a: subject |
+| C11 | Cash order cancelled before delivery (same class) | Full refund of uncollected cash | on | order's | drawn (s2) | Your Mizzey order {n} is cancelled | 6a: subject |
+| C12 | Note about the order (`customer_note`) | Staff add a note to the customer | on | site's, so Arabic orders get English parts | WC | A note has been added to your order from Mizzey | 6a: build to Email-Order-Other, Note |
+| C13 | Order details (`customer_invoice`) | Staff order action, also for an order waiting for payment | off in settings | site's | WC | (WooCommerce's) | 6a: build to Email-Order-Other, Order details, both variants |
+| C14 | Welcome (`customer_new_account`) | Account created | on | shopper's | drawn (s3) | Your Mizzey account has been created! (also in Arabic) | 6a: subject |
+| C15 | Code, new account (`mizzey_email_code`) | Registration | on | shopper's | drawn (s3), HTML only | Confirm your email for Mizzey | 6a: copy-code wording, plain part |
+| C16 | Code, new email address (same class) | Email change | on | shopper's | drawn (s3), HTML only | Confirm your email for Mizzey | 6a: as C15 |
+| C17 | Sign-in link (`LetterMail::send`) | Shopper asks for a link | on | shopper's | drawn (s5) | Your sign-in link | done |
+| C18 | Reset your password (`customer_reset_password` and WordPress's) | Forgotten password | on | shopper's | drawn (s5) | Reset your password | done |
+| C19 | Set your password (WordPress new user, to the user) | Account made by the store | on | shopper's | drawn (s5) | Set your password | done |
+| C20 | Password changed (WordPress, to the user) | Password changed | on | shopper's | drawn (s5) | Your password was changed | done |
+| C21 | Email address changed (WordPress, to the old address) | Email changed | on | shopper's | drawn (s5) | Your email address was changed | done |
+| C22 | Confirm a data request (WordPress) | Export or erasure asked | on | shopper's | drawn (s5) | Confirm your request | done |
+| C23 | Your data is ready (WordPress) | Export built | on | shopper's | drawn (s5) | Your data is ready | done |
+| C24 | Data request complete (WordPress) | Erasure done | on | shopper's | drawn (s5) | Your request is complete | done |
+| C25 | Stay in touch (`mizzey_signup_welcome`) | Home page sign-up | on | form's | drawn (s5) | You are on the Mizzey list | done |
+| C26 | Cancelled order, to the customer (`customer_cancelled_order`) | Order cancelled | off | site's | WC | (WooCommerce's) | Stays off: no frame (O-4) |
+| C27 | POS completed, POS refunded (`customer_pos_*`, two) | Point of sale order | off | site's | WC | (WooCommerce's) | Stay off: the store has no point of sale |
+| C28 | Confirm email address, WooCommerce's link (`customer_verify_email`) | A signed-in request carrying a nonce that only WooCommerce's prompt on its own orders template prints; the theme's orders template does not print it | on, unreachable from our screens | site's | WC | Confirm your email address for Mizzey | 6a: switched off and held off; the code email is the only confirmation (068) |
+| C29 | Partially refunded (block editor), fulfilment created, updated, deleted, review request, abandoned cart, back-in-stock (three) | WooCommerce features | features off, classes not registered | n/a | WC | n/a | Left: cannot send. The check fails if one becomes registered and enabled |
+| C30 | Withdrawal request received (WooCommerce order withdrawal, `wc_mail`) | Withdrawal form | feature off | site's | WC | We received your withdrawal request | Left: cannot send; same check |
+
+Staff emails:
+
+| # | Email | To | Trigger | State | Look | Subject today | This slice |
+|---|---|---|---|---|---|---|---|
+| S1 | New order (`new_order`) | WooCommerce recipient setting | Order placed | on | WC | [Mizzey]: You've got a new order: #{n} | 6b |
+| S2 | Cancelled order (`cancelled_order`) | same | Order cancelled | on | WC | [Mizzey]: Order #{n} has been cancelled | 6b |
+| S3 | Failed order (`failed_order`) | same | Order failed | on | WC | [Mizzey]: Order #{n} has failed | 6b |
+| S4 | Payment method switched on (`admin_payment_gateway_enabled`) | Site address | A gateway is enabled | on | WC | [Mizzey] Payment gateway "..." enabled | 6b |
+| S5 | Low stock | Stock recipient setting | Stock at the low threshold | on | text | [Mizzey] Product low in stock | 6b (O-5) |
+| S6 | Out of stock | same | Stock at the out threshold | on | text | [Mizzey] Product out of stock | 6b (O-5) |
+| S7 | Product on backorder | same | A backordered sale, only if backorders with notice are allowed | setting | text | [Mizzey] Product backorder | 6b, same frame as S5 |
+| S8 | A review waits for approval (WordPress `wp_notify_moderator`) | Site address and moderators | Review held | on | text | [Mizzey] Please moderate: "..." | 6b |
+| S9 to S11 | ERP: changes waiting, changes refused, working again (`ErpAlert`) | ERP alert recipients, else stock recipient, else site address | Queue state (079) | on | text | Stock changes are waiting to reach the ERP, and two more | 6b |
+| S12, S13 | ERP: nightly comparison found differences, failed (`ErpComparison`) | same | Nightly run (079) | on | text | The nightly stock comparison found N differences with the ERP, and one more | 6b |
+| S14, S15 | Security: many requests refused, daily summary (`SecurityAlerts`) | Holders of the alert role, else site address | Limits (070) | on | text | Many requests refused: ..., Store limits: daily summary, date | 6b |
+| S16 | Email delivery test (`Transport`) | The staff member who presses the button | Settings test | on | text | Mizzey: email delivery test | 6b |
+| S17 | New user, to the site address (WordPress) | Site address | Staff add a user in the admin | on | text | [Mizzey] New User Registration | 6b |
+| S18 | Data request confirmed (WordPress) | Site address | A shopper confirms an export or erasure | on | text | [Mizzey] Action Confirmed | 6b |
+| S19 | Password changed, to the site address (WordPress) | Site address | Any user resets a password, shoppers included | on | text | [Mizzey] Password Changed | Switched off (O-6) |
+| S20 | New review on your product (WordPress `wp_notify_postauthor`) | The product's author | Review published | setting | text | [Mizzey] Comment: "..." | Switched off (O-6): S8 already tells staff |
+| S21 | Report export ready (WooCommerce `ReportCSVEmail`) | The staff member | A large analytics export | on | WC | (WooCommerce's) | 6b, general staff frame |
+| S22 | Left as the platform writes them: site address change (two), a staff member's own email change request, application password created, mention in an editor note, recovery mode, automatic update results (three), WP 2FA's own notices (backup codes, account locked and unlocked, setup; its email code method is off), WPML translation job notices, WooCommerce's log alert, merchant notes and mobile app sign-in notice (off or unused), withdrawal request to the store (feature off) | Site address or the staff member concerned | Rare admin events | as shipped | text or own | The platform's | Left (O-7) |
+
+Not applicable: WordPress's multisite and installation emails (single site, installed). No sender of their own:
+WCML (it translates WooCommerce's emails), the Bosta plugin, the PayTabs code (ours, in `Payments/PayTabs`), and
+the CoreX packages in use (the forms package can send, and no form on this store uses it).
+
+Totals: 39 customer emails, of which 23 are drawn (14 change here, 9 are already right), 2 are built here (C12,
+C13), 4 stay or are switched off (C26, C27 twice, C28) and 10 cannot send (C29, C30). Staff: 19 are built to
+Email-Staff (S1 to S18, S21), 2 are switched off (S19, S20) and about 19 rare platform notices are left (S22). Found
+beyond the list that started this slice: S7, S17 to S22, C29, C30, the missing plain-text part of the code email,
+and subjects that differ from the brief on C4, C5 and C7 to C11.
+
+**Behaviour.**
+
+- **S6-1, the header.** Every email, customer and staff, uses the header of board **Email-Header**
+  (`design/working-briefs/2026-12-23-email-header/SPEC.md` holds its sizes at 600 and 375, both languages, light and
+  dark). `Layout::html()` loses its negative margin and its `position`: no part of any email may depend on a
+  negative margin, on `position`, on overlap, on a background image, on flex or on grid, in the inline styles and in
+  the style block alike. This replaces the overlap of FR-001 and of the brief's E1 table. The rest of E1 stays.
+- **S6-2, the note (C12).** Board Email-Order-Other, frames "Note" and "ملاحظة": the mark, the heading, the order
+  pill, the note in a tint panel at 16/24 exactly as staff wrote it (links kept, cleaned as WooCommerce cleans a
+  note), View your order, Need help, the trust row and the footer. No items, no totals, no address, no payment
+  text: the English parts of today's Arabic note go with them. Written in the order's language through
+  `OrderLanguage`. The preview is the note's first words, tags removed, cut at a word at 90 characters. View your
+  order follows slice 1's authorised links and is left out when there is none. Event, recipient and the on and off
+  setting are WooCommerce's.
+- **S6-3, Order details (C13).** Same board, frames "Order details" and "Order details, to be paid": heading, the
+  line with the order's date, items, totals, the two small cards, one button. An order that still needs payment
+  gets the to-be-paid line and "Pay for this order", linked to its own pay page; any other gets "View your order".
+  Sent by the staff order action, in the order's language. The store's setting for it is switched on by this slice,
+  because it is now drawn.
+  **What the Payment box says (review of slice 6a).** It never asks for money that is not owed. Cash already collected
+  reads "Cash on delivery, paid", as the Delivered email says it. An order that is cancelled, or has nothing left to
+  pay, names its method only and has no pay button; a card payment that was taken and not returned still reads as paid.
+  An order with refunds shows them in the summary with the refund email's own rows (Refund or Taken off, Net paid or To
+  pay on delivery, the reference), so a card order refunded in full never reads as simply paid, and cash lowered
+  before delivery asks for what is left. No new wording.
+- **S6-4, subjects and previews.** The table below replaces WooCommerce's defaults and our own earlier ones, in the
+  email's language. This departs from the Assumption above that WooCommerce's own subjects stay. A subject staff
+  have written in WooCommerce's settings still wins, as in slice 5 (NOTF-14 is not built here). The order number is
+  written as the store shows it, without "#", left to right in Arabic. No subject carries a code, an amount or the
+  shopper's name.
+- **S6-5, the code email and Gmail's Copy code (C15, C16; the owner's request of 23 December 2026).** Gmail's phone
+  apps offer a Copy code button on some code emails. Google publishes no rule for it, so no wording here is
+  promised to bring it. What the store controls: the subject names a verification code; the line right above the
+  code says "Your verification code is:" / "رمز التحقق هو:", followed by the six digits as one unbroken number (one
+  text run, no spaces, no markup between digits); the plain-text part carries the same sentence with the code set
+  apart from the words around it. The final wording is fixed by the test of four wordings in the Gmail app, and the
+  table's row is the default until then. The code never appears in the subject or a header (068, and this spec).
+  The preview does not carry it either, unless the test shows only that brings the button: see O-1. Today the email goes as HTML only:
+  `CodeEmail` is not in the list that makes the others multipart. It MUST go as HTML with a plain-text part
+  (FR-003). Lifetime, tries, limits and one send per code are unchanged.
+- **S6-6, staff emails (S1 to S18, S21).** Board **Email-Staff** gives each its subject, preview and text in both
+  languages; this spec does not restate them. Each keeps its event, its recipients and its facts (order, product,
+  SKU, counts, the link to the admin screen), and goes as HTML with a plain-text part holding the same facts and
+  links. No Need help row, no trust row, no marketing line. A staff email with no frame of its own (S17, S18, S21)
+  uses the board's general staff frame. A stock figure may appear in a staff email only (S5 to S7, S12).
+- **S6-7, staff email language.** An address that belongs to a staff account gets the email in that account's
+  language (its WordPress profile language). Any other address, and the settings' recipient lists, get the store's
+  default language. Recipients in different languages get separate sends, each sent once. See O-3.
+- **S6-8, switched-off emails.** C26, C27, C28, S19 and S20 are off and are held off in code, not only in settings,
+  so a settings change or an update cannot bring back an undrawn email. C29, C30 and the off features in S22 are
+  not touched; the check of S6-9 fails when one of them can send. Switching one on later needs a frame first.
+- **S6-9, the inventory in the repository.** The tables above live as one data file beside the tests (id, audience,
+  state expected, board or reason). It is the single list the automatic check reads.
+- **S6-10, kept from slices 1 to 5 for every new email.** A plain-text part with the same facts and usable links;
+  dark mode as FR-002 and the Known limits say (Gmail chooses its own dark colours); pictures optional, each with
+  its drawn size as attributes and inline, per the Edge Cases; fits 375 and 320 without web fonts; no orange text,
+  no smile or arc; no stock figure to a shopper; one send per event.
+- **S6-11, failures.** A send that fails or throws never stops what caused it: placing an order, a payment
+  callback, a status change, adding a note, a stock write, the nightly comparison, a sign-up. The failure is
+  recorded as 045 records it, masked. Staff emails are never sent to a shopper's address, and a shopper's email
+  never carries an admin link. An account counts as a shopper's only once its owner confirmed the address: until then
+  the address is treated as one without an account, so an account made by somebody else silences no notice. No account
+  is made from an order for the site's own address or one on a notice list.
+
+**Subjects and previews (customer).**
+
+| # | English subject | Arabic subject | English preview | Arabic preview | Source |
+|---|---|---|---|---|---|
+| C1 | Order {n} is confirmed | تم تأكيد الطلب {n} | We are getting it ready. | as built | not drawn (O-2) |
+| C2 | We have your order {n} | وصلنا الطلب {n} | We are confirming your payment. | نؤكد الدفع الآن. | brief 1.5 |
+| C3 | Payment for order {n} did not go through | لم يكتمل دفع الطلب {n} | none | none | not drawn (O-2) |
+| C4 | Order {n} has shipped | تم شحن الطلب {n} | Your order is on its way. | طلبك في الطريق إليك. | brief 1.1 |
+| C5 | Tracking details for order {n} | تفاصيل تتبّع الطلب {n} | Here is your tracking number. | إليك رقم التتبّع. | brief 1.2 |
+| C6, C7 | Order {n} was delivered | تم توصيل الطلب {n} | Tell us what you think of it. (only with the review block) | يسعدنا أن نعرف رأيك. | brief 1.3 |
+| C8 | Order {n} has been refunded | تم استرداد قيمة الطلب {n} | The refund is recorded on your order. | الاسترداد مسجّل على الطلب. | brief 1.4 |
+| C9 | Part of order {n} has been refunded | تم استرداد جزء من قيمة الطلب {n} | The refund is recorded on your order. | الاسترداد مسجّل على الطلب. | brief 1.4 |
+| C10 | Order {n} was updated | تم تعديل الطلب {n} | none | none | not drawn (O-2) |
+| C11 | Order {n} is cancelled | تم إلغاء الطلب {n} | none | none | not drawn (O-2) |
+| C12 | A note about order {n} | ملاحظة بخصوص الطلب {n} | the note's first words | the note's first words | brief 1.7 |
+| C13 | Details of order {n} | تفاصيل الطلب {n} | Here are the details of your order. | إليك تفاصيل الطلب. | brief 1.6 |
+| C14 | Welcome to Mizzey | أهلًا بك في ميزي | Your account is ready. | حسابك جاهز. | Email-Welcome-States |
+| C15, C16 | Your Mizzey verification code | رمز التحقق من ميزي | Use this code to confirm your email address. (C16: to start using this address.) | استخدم هذا الرمز لتأكيد بريدك الإلكتروني. (C16: لبدء استخدام هذا العنوان.) | default, fixed by the Gmail test (O-1) |
+
+C17 to C25 keep the subjects and previews of slice 5. Staff subjects and previews: board Email-Staff.
+
+**The split.** Two builder passes, 6a first.
+
+| Pass | Holds | Files, as far as they can be kept apart |
+|---|---|---|
+| 6a | S6-1 to S6-5, S6-8 for the customer rows, S6-9, S6-10, S6-11 for customer sends | `Emails/Layout.php`, `assets` email style, new note and order details classes and templates under `Emails/` and `templates/emails/`, the subject lines in `OrderConfirmed`, `OrderUpdates`, `ShippedEmail`, `ReviewInvitationEmail`, `AccountWelcome`, `CodeEmail`, the inventory file and its check |
+| 6b | S6-6, S6-7, S6-8 for S19 and S20, S6-11 for staff sends | One new staff mail class and template under `Emails/`, and the call sites only: `Stock/Erp/ErpAlert.php`, `Stock/Erp/ErpComparison.php`, `Security/SecurityAlerts.php`, `Emails/Transport.php` (the test email), the filters on WooCommerce's staff emails and stock notices and on WordPress's moderation, new user and data request notices |
+
+6b reads `Layout` and adds its rows' checks to the inventory file; it does not edit 6a's classes. 6a cannot start
+on the header, and 6b cannot start at all, until `SPEC.md` of the header brief exists with Email-Header and
+Email-Staff closed.
+
+**Acceptance.** K-1 to K-6 apply. In addition:
+
+| # | Point |
+|---|---|
+| A6-1 | One automatic check draws every email of the inventory that this store builds, customer and staff, in English and Arabic, and fails on: a negative margin anywhere (inline or in the style block); `position` anywhere; an Arabic email holding a run of Latin letters outside the allowed places (the brand name, product and customer data, codes, numbers, addresses and links, each inside a left-to-right span); an English email holding Arabic outside data; a missing plain-text part; a subject that is not the table's or the board's |
+| A6-2 | The same check compares the store's real senders with the inventory and fails on an email missing from it: every class WooCommerce's mailer registers on the test site, every `wp_mail` and `wc_mail` call site in `mizzey-site` and `mizzey-theme`, and the on or off state of every row against the state the inventory expects |
+| A6-3 | Arabic note on an Arabic order: no English word outside the note's own text and data; the four phrases reported ("Pay in cash when your order arrives", "Delivery", "District or neighbourhood", "Type of place") are absent |
+| A6-4 | Note of one line and of 600 characters with a link, English 600 and Arabic 375, match their frames; the link works; the preview is the note's first words |
+| A6-5 | Order details for a paid order shows View your order; for an order that needs payment shows the to-be-paid line and Pay for this order, opening that order's pay page; both match their frames in both languages. Collected cash reads as paid; a cancelled order or one with nothing left to pay names its method only, with no pay button; refunds are in the summary, in both parts |
+| A6-6 | Each subject and preview of the table is what the captured email carries, in both languages; the Delivered subject no longer says the order is on its way; the Arabic Welcome subject is Arabic; a subject written in the settings wins |
+| A6-7 | The code email: captured at the mailer it has an HTML part and a plain-text part; both hold the agreed sentence with the six digits unbroken; the subject and every header are free of the code; both purposes, both languages |
+| A6-8 | The store itself adds no List-Unsubscribe header to any email except Stay in touch (C25) |
+| A6-9 | Each staff email keeps its recipients and facts, in the language S6-7 gives, matches its Email-Staff frame at 600 and 375, and has a plain-text part with the same facts and links. A shopper's address never receives one |
+| A6-10 | C26, C27, C28, S19 and S20 do not send with their setting turned on by hand. A request to WooCommerce's verification address sends nothing |
+| A6-11 | With the mail service failing and with it throwing: an order is placed, paid, noted, shipped, refunded and cancelled, a review is held, the ERP queue and the comparison run, and each finishes; each failure is recorded masked |
+| A6-12 | Rendered in Chromium and WebKit at 600, 375 and 320, light and dark, pictures served and blocked, without web fonts: the header matches Email-Header and nothing scrolls sideways, for one customer and one staff email in each language and for every email built in this slice |
+| A6-13 | Real Gmail, on a phone (Android or iPhone app), light and dark, pictures shown and blocked: the header of Order confirmed, the note, the code and one staff email looks as Email-Header draws it, with no gap, no clipped card and no overlap; screenshots are kept. The same pass records, for the code email in English and Arabic, whether Copy code was offered, with the wording used; a miss is recorded, not failed |
+| A6-14 | Go-live check on the mail provider's settings, outside the code: the provider adds no Unsubscribe header or footer to code and order emails (the test relay adds one today); Stay in touch keeps its own |
+
+**Settled on 23 December 2026.** Each point below takes its recommended answer. O-1's last part waits for the Gmail test.
+
+| # | Point | Answer |
+|---|---|---|
+| O-1 | Board Email-Address, closed on 19 December, says the code is never in the subject or the preview, and gives the subject "Confirm your email for Mizzey" and the line "Enter this code to confirm your email address." The request of 23 December puts the code in the preview and changes the subject and the line | Take the new subject and the line above the code. Keep the code out of the preview (it shows on a locked screen) unless the Gmail test shows that only the wordings with it bring Copy code; then accept it as the owner's ruling and mark the board frame as departed from |
+| O-2 | No board gives a subject for Order confirmed, Payment failed and the two cash order emails, or a preview for the last three | Use the table's proposals, written in the brief's pattern. Payment failed and the cash emails keep no preview, as the Known limits already record |
+| O-3 | No decision fixes the language of staff emails; today they follow the site language or are English | S6-7: the staff account's language, else the store's default |
+| O-4 | The customer's cancelled order email has no frame. A cancelled cash order is already told through C11, a refunded order through C8, a failed payment through C3 | Keep it off. If a cancelled, unpaid, non-cash order should tell the shopper, draw it first |
+| O-5 | ADM-75 (P1-E) is low and out-of-stock alerts as a capability, behind PRE-09 and not built (004). WooCommerce still sends its own low and out-of-stock notices from the store's stock | Draw WooCommerce's notices in Email-Staff as they fire today, with no change to when they fire. This is presentation only and is not offered as ADM-75 |
+| O-6 | WordPress tells the site address "Password Changed" each time any shopper resets a password, and can tell a product's author of each review | Switch both off: the first is noise at shop scale and the shopper already gets C20; the second repeats S8 |
+| O-7 | The ruling says every email; S22 lists rare platform and security-tool notices left in their own wording | Leave them: recovery mode and update results must work when our plugin does not, WP 2FA and WPML write their own, the rest reach one staff member a few times a year. The check keeps them listed, so a new one cannot appear unseen |
+| O-8 | Email-Header and Email-Staff are not delivered yet, and Email-Staff must include a general frame for S17, S18 and S21 | Build nothing of S6-1 and 6b before the boards close; if no general frame is drawn, S17, S18 and S21 move to S22 |
+
 ## Assumptions
 
 - The final boards govern presentation within the signed rows. All sample names, products, pictures, addresses,
@@ -358,18 +593,28 @@ name, like an item name, may split a word only when it alone is wider than its c
 - Arabic bold in mail: the theme ships Tajawal at 300, 400, 500 and 900 only. In emails the 500 file is declared
   for weights 500 to 700 so bold never lands on Black. Mail apps without web fonts fall back to Tahoma bold as
   drawn. Latin words inside Arabic text (an address, a code) are set in Inter, as on the receipt.
-- Gmail's apps darken an email themselves; the style block's `data-ogsc` and `data-ogsb` rules swap in the White logo
-  and the light icons on their chips there, but Gmail chooses the other colours itself, so the dark frames the boards
+- Outlook's phone apps and web darken an email themselves and mark it; the style block's `data-ogsc` and `data-ogsb`
+  rules swap in the White logo and the light icons on their chips there. Gmail's apps darken it too and mark nothing: the
+  Royal logo stays on its own white ground, and Gmail chooses the colours itself, so the dark frames the boards
   draw (Password 4, Stay-In-Touch 4) are matched only in mail apps that honour `prefers-color-scheme`. Gmail on the web
   shows no dark email at all.
 - Payment failed and a cash order cancelled before collection have no board preview line, so they carry none.
 - Outlook for Windows ignores max-width, max-height and overflow on a picture, so there only its width and height
   attributes hold a blocked picture's size.
 - A mail app that drops the style block gets the code at 32 px (40 as drawn, 34 on a phone, with the block), so the
-  code itself stays on one line inside 320. Without the block the code email still misses 320 by 6 to 10 px (the
-  Arabic WhatsApp help pill, for one, keeps it 326 px wide: its 40 px card padding is the block's to narrow), and
-  Delivered and Order confirmed stay wider than 320 and 375, as on main. With the block they fit.
-- A seven-figure amount (EGP 1,000,000 and up) widens an order email at 320 by up to 18 px: an amount never splits.
+  code itself stays on one line inside 320. Without the block every
+  sample email of the picture check stays inside 375, 360 and 320 in Chromium (23 December 2026). Gmail adds 16 px of
+  its own on each side of a phone: at 360 and wider everything still fits, on a 320 screen a full refund and Arabic
+  amounts with piastres run up to 15 px wide.
+- In Gmail on a phone the strong line of the totals ("To pay on delivery") takes two lines, three in Arabic beside a
+  five figure amount with piastres; no word is split.
+- An Arabic order total of seven figures with piastres (1,234,567.89) widens the email by 28 px at 320, and by 4 px in the
+  Gmail app at 360: an amount never splits. In English, and without piastres, it fits.
+- Outlook on a computer ignores media queries and gradients: it shows the phone paddings and "Write a review" under the
+  name at any width, and no line behind the four progress marks. The line passes behind the marks, so drawing it with
+  cells would split the row into twelve cells over several rows. This is reasoned from its known rules, not seen there.
+- A program that drops the style block also shows the phone form on a wide screen. One that does not know `calc()`
+  stacks the address and payment boxes at any width.
 - When a single word is just wider than the name cell at 320, the split can leave one letter on the next line.
 - The delivery vans carry an empty alt (decorative), though the board's markup carries a phrase for them.
 

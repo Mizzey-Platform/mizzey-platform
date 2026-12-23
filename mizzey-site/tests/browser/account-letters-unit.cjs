@@ -21,7 +21,7 @@ const { loadPlaywright, REPO } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
 const SITE = path.join( REPO, 'mizzey-site' );
-const BOARD_DIR = path.join( 'design', 'working-briefs', '2026-12-14-final-design', 'returns', 'clay-1797697657-738d' );
+const BOARD_DIR = path.join( 'design', 'working-briefs', '2026-12-23-email-header', 'returns' );
 const BOARDS = process.env.MIZZEY_BOARDS || [ path.join( REPO, '..', BOARD_DIR ), path.join( REPO, '..', '..', BOARD_DIR ) ].find( ( dir ) => fs.existsSync( dir ) ) || '';
 const DUMP = process.argv.includes( '--dump' );
 
@@ -95,14 +95,16 @@ async function open( browser, body, width, colorScheme = 'light', images = true 
 }
 
 /**
- * The email measured from its outer grey page (the board frame's root, or the email's .mz-page): words, their boxes,
+ * The email measured from its outer page (the board frame's root, or the email's .mz-page): words, their boxes,
  * pictures. `frame` picks the n-th drawn email on a board page; null measures the email itself.
  */
 const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
-	const bands = index === null ? [ document.querySelector( '.mz-band' ) ] : [ ...document.querySelectorAll( 'div' ) ].filter( ( d ) => /gradient/.test( d.style.background + d.style.backgroundImage ) && [ 200, 160 ].includes( Math.round( d.getBoundingClientRect().height ) ) );
-	const band = bands[ index === null ? 0 : index ];
-	const root = index === null ? document.querySelector( '.mz-page' ) : band.parentElement;
-	const card = index === null ? document.querySelector( '.mz-card' ) : band.nextElementSibling;
+	// The one-piece header: a strip 86 high, the body right under it, the footer right under that, in one column.
+	const strips = index === null ? [ document.querySelector( '.mz-strip' ) ] : [ ...document.querySelectorAll( 'div' ) ].filter( ( d ) => /gradient/.test( d.style.background + d.style.backgroundImage ) && Math.round( d.getBoundingClientRect().height ) === 86 );
+	const strip = strips[ index === null ? 0 : index ];
+	const root = index === null ? document.querySelector( '.mz-page' ) : strip.parentElement.parentElement;
+	const card = index === null ? document.querySelector( '.mz-in' ) : strip.nextElementSibling;
+	const foot = index === null ? document.querySelector( '.mz-foot' ) : card.nextElementSibling;
 	if ( index !== null ) {
 		// The board's sample tags are not part of the email.
 		[ ...root.querySelectorAll( '*' ) ].filter( ( el ) => /^\((Sample|مثال)\)$/.test( el.textContent.trim() ) ).forEach( ( el ) => el.remove() );
@@ -112,7 +114,7 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 				node.textContent = node.textContent.replace( / ?\((Sample|مثال)\)/g, '' );
 			}
 	}
-	// The band and the card from the grey page; everything else from the card, so one shift is reported once.
+	// The strip, the body and the footer from the page; everything else from the body, so one shift is reported once.
 	const page = root.getBoundingClientRect();
 	let o = card.getBoundingClientRect();
 	const box = ( el ) => {
@@ -122,8 +124,10 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 	// A picture's own box without its padding: the email pads the van itself where the board wraps it in a chip.
 	const inner = ( el ) => {
 		const b = box( el );
+		// The email's footer logo carries 8 px of white round the artwork (item 7 of the design check).
+		const room = el.matches( '.mz-foot img.mz-lt' ) ? 8 : 0;
 		const s = getComputedStyle( el );
-		const [ t, r, d, l ] = [ s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft ].map( parseFloat );
+		const [ t, r, d, l ] = [ s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft ].map( ( v ) => parseFloat( v ) + room );
 		return { x: b.x + l, y: b.y + t, w: b.w - l - r, h: b.h - t - d };
 	};
 	const outer = ( el ) => {
@@ -179,7 +183,8 @@ const measure = ( tab, frame ) => tab.evaluate( ( index ) => {
 	const pictures = [ ...root.querySelectorAll( 'img, svg, [role="img"]' ) ].filter( ( el ) => ! el.parentElement.closest( 'svg, [role="img"]' ) && shown( el ) && el.getBoundingClientRect().width > 0 ).map( ( el ) => ( { ...inner( el ), src: el.tagName === 'IMG' ? ( el.getAttribute( 'src' ) || '' ).split( '/' ).pop() : el.tagName.toLowerCase(), sized: el.tagName !== 'IMG' || /height/.test( el.getAttribute( 'style' ) || '' ) || el.hasAttribute( 'height' ) } ) );
 	const buttons = [ ...root.querySelectorAll( 'a' ) ].filter( ( a ) => ! clear( cs( a ).backgroundColor ) ).map( ( a ) => ( { ...box( a ), bg: cs( a ).backgroundColor, radius: cs( a ).borderTopLeftRadius, padding: cs( a ).padding, size: cs( a ).fontSize, text: a.textContent.trim() } ) );
 	return {
-		root: outer( root ), band: outer( band ), card: { ...outer( card ), bg: cardBg, radius: cs( card ).borderTopLeftRadius },
+		root: outer( root ), strip: { ...outer( strip ), radius: cs( strip ).borderTopLeftRadius + ' ' + cs( strip ).borderBottomLeftRadius },
+		card: { ...outer( card ), bg: cardBg, line: cs( card ).borderLeftWidth + ' ' + cs( card ).borderLeftColor }, foot: { ...outer( foot ), bg: cs( foot ).backgroundColor, radius: cs( foot ).borderTopLeftRadius + ' ' + cs( foot ).borderBottomLeftRadius, line: cs( foot ).borderLeftWidth + ' ' + cs( foot ).borderLeftColor },
 		scroll: document.documentElement.scrollWidth, runs, pictures, buttons,
 		broken: index === null ? [ ...document.images ].filter( ( img ) => ! img.complete || img.naturalWidth === 0 ).map( ( img ) => img.src.split( '/' ).pop() ) : [],
 		dir: index === null ? document.documentElement.dir : '',
@@ -214,7 +219,7 @@ function compare( mine, board, accepted = () => false, kept = [], context = {} )
 			allowed.push( `known limit: Latin in Arabic (Inter): ${ label } ${ key }: email ${ shown( a ) }, board ${ shown( b ) }` );
 			return true;
 		}
-		if ( context.engine === 'webkit' && context.scheme === 'dark' && key === 'y' && /^"(You get this email because|هذا البريد)/.test( label ) && gap <= 1.5 ) {
+		if ( context.engine === 'webkit' && context.scheme === 'dark' && ( ( key === 'y' && /^"(You get this email because|هذا البريد)/.test( label ) ) || ( key === 'h' && /^(footer$|"You get this email because.* box$)/.test( label ) ) ) && gap <= 1.5 ) {
 			allowed.push( `WebKit rounding allowance: ${ label } ${ key }: email ${ shown( a ) }, board ${ shown( b ) }` );
 			return true;
 		}
@@ -227,8 +232,9 @@ function compare( mine, board, accepted = () => false, kept = [], context = {} )
 			}
 		}
 	};
-	geometry( 'band', mine.band, board.band, [ 'x', 'w', 'h' ] );
-	geometry( 'card', mine.card, board.card, [ 'x', 'y', 'w', 'bg', 'radius' ] );
+	geometry( 'strip', mine.strip, board.strip, [ 'x', 'y', 'w', 'h', 'radius' ] );
+	geometry( 'body', mine.card, board.card, [ 'x', 'y', 'w', 'h', 'bg', 'line' ] );
+	geometry( 'footer', mine.foot, board.foot, [ 'x', 'y', 'w', 'h', 'bg', 'radius', 'line' ] );
 	const left = [ ...board.runs ];
 	const unpaired = [];
 	let paired = 0;
@@ -263,9 +269,12 @@ function compare( mine, board, accepted = () => false, kept = [], context = {} )
 	return { diffs, allowed, paired, unpaired, boardOnly: left.map( ( b ) => b.text ), heights: [ Math.round( mine.root.h * 10 ) / 10, Math.round( board.root.h * 10 ) / 10 ], rawHeights: [ mine.root.h, board.root.h ] };
 }
 
-/** The later boards govern; the letters' boards draw nothing the shared layout departs from yet. */
+/** The rule over the footer's words: the header's SPEC.md writes the emails' hairline and says its boards draw #E3E7F0. */
+const rule = ( key, mine, theirs ) => key === 'line' && mine === '1px rgba(38, 59, 115, 0.12)' && theirs === '1px rgb(227, 231, 240)';
+
+/** The later boards govern; the letters' boards draw nothing else the shared layout departs from yet. */
 const departures = () => {
-	const fits = () => false;
+	const fits = ( label, key, mine, theirs ) => rule( key, mine, theirs );
 	fits.slack = 0;
 	return fits;
 };
@@ -285,9 +294,9 @@ async function check( name, run ) {
 
 async function boardOf( browser, board, frame, width, colorScheme = 'light' ) {
 	const context = await browser.newContext( { viewport: { width: Math.max( 1600, width ), height: 900 }, colorScheme } );
-	// The board's pictures are not beside it: the footer logo stands in for each, so a picture without a drawn height
-	// takes the logo's shape, as the email's does.
-	const stand = fs.readFileSync( path.join( SITE, 'assets', 'email', 'logo-footer.png' ) );
+	// The board's pictures are not beside it: one of the footer logo's shape stands in for each, so a picture without
+	// a drawn height takes that shape, as the email's artwork does.
+	const stand = '<svg xmlns="http://www.w3.org/2000/svg" width="280" height="96"/>';
 	await context.route( '**/*', ( route ) => {
 		const url = route.request().url();
 		if ( url === ORIGIN + '/board' ) {
@@ -296,7 +305,7 @@ async function boardOf( browser, board, frame, width, colorScheme = 'light' ) {
 		if ( /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test( url ) ) {
 			return route.continue();
 		}
-		return url.startsWith( ORIGIN + '/_blob/' ) ? route.fulfill( { status: 200, contentType: 'image/png', body: stand } ) : route.fulfill( { status: 404, body: '' } );
+		return url.startsWith( ORIGIN + '/_blob/' ) ? route.fulfill( { status: 200, contentType: 'image/svg+xml', body: stand } ) : route.fulfill( { status: 404, body: '' } );
 	} );
 	const tab = await context.newPage();
 	await tab.goto( ORIGIN + '/board' );
@@ -350,8 +359,7 @@ async function boardOf( browser, board, frame, width, colorScheme = 'light' ) {
 					assert.deepEqual( mine.broken, [] );
 					assert.deepEqual( result.diffs, [], 'every paired number matches the board' );
 					assert.deepEqual( [ result.unpaired, result.boardOnly ], [ [], [] ], 'the same words as the board' );
-					const lower = 0;
-					assert.ok( Math.abs( result.rawHeights[ 0 ] + lower - result.rawHeights[ 1 ] ) <= ( engine === 'webkit' && email.scheme === 'dark' ? 1.5 : 1 ) + accepts.slack, `the email is as tall as the frame: ${ result.heights.join( ' / ' ) }` );
+					assert.ok( Math.abs( result.rawHeights[ 0 ] - result.rawHeights[ 1 ] ) <= ( engine === 'webkit' && email.scheme === 'dark' ? 1.5 : 1 ) + accepts.slack, `the email is as tall as the frame: ${ result.heights.join( ' / ' ) }` );
 				} );
 			}
 		}
@@ -361,14 +369,14 @@ async function boardOf( browser, board, frame, width, colorScheme = 'light' ) {
 				const mine = await measure( tab, null );
 				await context.close();
 				assert.equal( mine.scroll, 648 );
-				assert.deepEqual( [ mine.band.w, mine.band.h, mine.card.w ].map( Math.round ), [ 600, 200, 552 ] );
+				assert.deepEqual( [ mine.strip.w, mine.strip.h, mine.card.w, mine.foot.w ].map( Math.round ), [ 552, 86, 552, 552 ] );
 			} );
 		}
 		// The emails without a dark frame of their own take the email-dark colours of the shared layout.
 		for ( const facts of [ letter( 'reset', 'en' ), letter( 'export-ready', 'ar' ), letter( 'list', 'en' ) ] ) {
 			await check( `${ engine } ${ facts.kind } ${ facts.language } dark: the email-dark colours`, async () => {
 				const { context, tab } = await open( browser, render( facts ), 648, 'dark' );
-				const dark = await tab.evaluate( () => ( { card: getComputedStyle( document.querySelector( '.mz-card' ) ).backgroundColor, scroll: document.documentElement.scrollWidth } ) );
+				const dark = await tab.evaluate( () => ( { card: getComputedStyle( document.querySelector( '.mz-in' ) ).backgroundColor, scroll: document.documentElement.scrollWidth } ) );
 				await context.close();
 				assert.equal( dark.card, 'rgb(27, 36, 68)' );
 				assert.equal( dark.scroll, 648 );

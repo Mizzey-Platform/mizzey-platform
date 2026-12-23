@@ -43,7 +43,7 @@ const pageOf = ( lang, body = saved ) => `<!doctype html><html lang="${ lang }" 
 :root { --mizzey-motion-life-toast: ${ LIFE }ms; }</style></head><body><h1 class="mizzey-account__title">Addresses</h1>
 ${ body }
 <p style="margin-block-start:200px"><button type="button" id="elsewhere">Elsewhere</button></p>
-<div class="mizzey-card-toasts" id="toast"></div><template id="mizzey-card-toast-added">${ notice }</template><script src="/account-addresses.js"></script>
+<div class="mizzey-card-toasts" id="toast"></div><template id="mizzey-card-toast-added">${ notice }</template><script>window.inPlaceNavigation={push:(add)=>add({register:(name,script)=>document.querySelector(script.selector)&&script.mount(document.body,{first:true})})}</script><script src="/account-addresses.js"></script>
 <script type="module">import { show } from '/toast.js'; window.toast = () => { document.documentElement.style.setProperty( '--mizzey-motion-life-toast', '${ TOAST }ms' ); show( 'card', 'added' ); }; window.ready = true;</script></body></html>`;
 
 ( async () => {

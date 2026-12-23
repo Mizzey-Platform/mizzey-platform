@@ -149,7 +149,7 @@ const reached = async ( page, name ) => ! new URL( page.url() ).searchParams.get
 
 /**
  * No script error. One kind is counted apart and does not fail the check: Chromium rejects the promises of the page
- * transition (base.css, `@view-transition`, slice 1) when a navigation overlaps the one before it, as these scripted
+ * transition (`@view-transition`, printed first in the head by performance.php, slice 1) when a navigation overlaps the one before it, as these scripted
  * runs do and a person rarely does ("Transition was aborted because of invalid state"). early-taps.js answers them on
  * `pageswap` and `pagereveal` in the head (fix round C3), so the count should stay at zero; it is still kept apart.
  */

@@ -170,7 +170,7 @@ final class Transport
             wp_die(esc_html__('You cannot do that.', 'mizzey-site'), '', ['response' => 403]);
         }
         $user = wp_get_current_user();
-        $ok   = wp_mail($user->user_email, __('Mizzey: email delivery test', 'mizzey-site'), __('This message was sent through the store\'s email relay. If you can read it, delivery works.', 'mizzey-site'));
+        $ok   = StaffMail::send((string) $user->user_email, 'test', static fn (): array => ['url' => admin_url('options-general.php?page=' . self::PAGE)]);
         wp_safe_redirect(add_query_arg('mizzey_test', $ok ? 'sent' : 'failed', admin_url('options-general.php?page=' . self::PAGE)));
         exit;
     }

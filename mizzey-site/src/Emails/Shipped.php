@@ -82,6 +82,8 @@ final class Shipped
         }
         try {
             self::send($id);
+        } catch (\Throwable $why) {
+            SafeSend::record($why); // The order goes on (specs/077 slice 6).
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
         }
@@ -150,6 +152,8 @@ final class Shipped
                 $fresh->save_meta_data();
                 $order->delete_meta_data(self::OWED);
             }
+        } catch (\Throwable $why) {
+            SafeSend::record($why);
         } finally {
             self::$following = false;
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery

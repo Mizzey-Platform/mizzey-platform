@@ -2,7 +2,8 @@
 .mizzey-account {
 	display: grid;
 	gap: var(--mizzey-space-4);
-	margin-block: var(--mizzey-space-4) var(--mizzey-space-6);
+	/* The page keeps 24 under the header itself; the Overview's card stands 16 under it on a phone, 32 from 1024. */
+	margin-block: calc(var(--mizzey-space-4) - var(--mizzey-space-5)) var(--mizzey-space-6);
 	color: var(--mizzey-color-role-text);
 	font: var(--mizzey-type-latin-body);
 }
@@ -19,6 +20,10 @@
 .mizzey-account > .woocommerce-MyAccount-content { order: 3; }
 .mizzey-account__head { display: grid; gap: var(--mizzey-space-2); order: 2; }
 .mizzey-account__title { margin: 0; font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing); }
+/* Profile's title has its own size on a phone (account-profile.css), also while the head only names it (going.js). */
+@media (max-width: 1023px) {
+	.mizzey-account__title[data-for="profile"]:not(:lang(ar)) { font: var(--mizzey-type-latin-account-heading-phone); letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing); }
+}
 .mizzey-account__crumbs { display: none; }
 .mizzey-account-nav { display: flex; flex-direction: column; gap: var(--mizzey-space-3); order: 1; min-inline-size: 0; }
 /* The Overview draws its own large member head and carries the section links inside the hub (owner's ruling, 7 Dec
@@ -83,18 +88,16 @@
 
 .mizzey-hub__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mizzey-space-4); }
 /* The note to add a name or phone: the width of the hub's column, its action at weight 500 (specs/069, the C1-Account board). */
-/* C1-Sign-Up-Flow, My account after a skip: a white card holding one tinted row a prompt, a white icon tile, the
-   words 15/24 500 and a white pill. No phone board: below the desktop width the pill goes under the words. */
-.mizzey-hub__note-card { display: grid; gap: var(--mizzey-space-3); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); }
-.mizzey-hub__note-card .mizzey-notice { max-inline-size: none; min-block-size: 0; border-radius: var(--mizzey-radius-card); background-color: var(--mizzey-color-indigo-50); box-shadow: none; font: var(--mizzey-type-account-summary); font-weight: var(--mizzey-font-weight-medium); }
+/* C1-Profile-Reorganised, the Overview's prompt: one tinted row a prompt on the page's own ground, a white icon tile,
+   the words 15/24 500 and a white pill; on a phone the pill stands 12 under the row, in line with the icon. */
+.mizzey-hub__note-card { display: grid; gap: var(--mizzey-space-3); }
+.mizzey-hub__note-card .mizzey-notice { max-inline-size: none; min-block-size: 0; border-radius: var(--mizzey-radius-card); background-color: var(--mizzey-color-indigo-50); box-shadow: none; animation: none; font: var(--mizzey-type-account-summary); font-weight: var(--mizzey-font-weight-medium); }
 .mizzey-hub__note-card .mizzey-notice__icon { background-color: var(--mizzey-color-role-surface-raised); }
 .mizzey-hub__note-card .mizzey-notice__action { margin-block: 0; padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-space-1)); border-radius: var(--mizzey-radius-pill); background-color: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-medium); text-decoration: none; }
 @media (max-width: 1023px) {
-	.mizzey-hub__note-card .mizzey-notice { flex-wrap: wrap; row-gap: var(--mizzey-space-2); }
+	.mizzey-hub__note-card .mizzey-notice { flex-wrap: wrap; }
 	.mizzey-hub__note-card .mizzey-notice__text { flex-basis: calc(100% - var(--mizzey-control-notice-icon) - var(--mizzey-space-3)); }
-	.mizzey-hub__note-card .mizzey-notice__action { margin-inline-start: calc(var(--mizzey-control-notice-icon) + var(--mizzey-space-3)); }
 }
-@media (min-width: 1024px) { .mizzey-hub__note-card { padding: var(--mizzey-space-5); } }
 .mizzey-hub__tile {
 	position: relative;
 	display: flex;
@@ -163,7 +166,7 @@
 .mizzey-hub__route:focus-visible::after { outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus); outline-offset: var(--mizzey-focus-offset); }
 
 @media (min-width: 1024px) {
-	.mizzey-account { gap: var(--mizzey-space-6); margin-block: var(--mizzey-space-6) var(--mizzey-space-9); }
+	.mizzey-account { gap: var(--mizzey-space-6); margin-block: calc(var(--mizzey-space-6) - var(--mizzey-space-5)) var(--mizzey-space-9); }
 	/* ac-orders and ac-addresses (1440, 1920): the member strip first, 32, the breadcrumb, 4, the title, 32, the content. */
 	.mizzey-account__head { gap: var(--mizzey-space-1); }
 	.mizzey-account:not(:has(.mizzey-hub)) { margin-block: 0 var(--mizzey-space-9); }
@@ -276,3 +279,15 @@
 	.mizzey-hub__thumb { --mizzey-failed-size: var(--mizzey-control-account-order-image-desktop); --mizzey-failed-glyph: var(--mizzey-control-icon-dense); }
 	.mizzey-hub__wishlist .mizzey-hub__thumb { --mizzey-failed-size: var(--mizzey-control-field); --mizzey-failed-glyph: var(--mizzey-control-icon); }
 }
+
+/* From one section to another only the panel changes (specs/071 FR-025): the heading and the links are their own groups
+   in the page transition, shown at once, as base.css does with the header and the tab bar. */
+.mizzey-account:not(:has(.mizzey-hub)) > .mizzey-account__head { view-transition-name: mizzey-account-head; }
+.mizzey-account:not(:has(.mizzey-hub)) > .mizzey-account-nav { view-transition-name: mizzey-account-nav; }
+/* The Overview's own card and links, in places of their own: never drawn half gone at a landing either. */
+.mizzey-hub__head > .mizzey-auth__member { view-transition-name: mizzey-account-member; }
+.mizzey-hub > .mizzey-account-nav__links { view-transition-name: mizzey-account-links; }
+::view-transition-group(mizzey-account-head), ::view-transition-group(mizzey-account-nav), ::view-transition-group(mizzey-account-member), ::view-transition-group(mizzey-account-links),
+::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav), ::view-transition-old(mizzey-account-member), ::view-transition-old(mizzey-account-links),
+::view-transition-new(mizzey-account-head), ::view-transition-new(mizzey-account-nav), ::view-transition-new(mizzey-account-member), ::view-transition-new(mizzey-account-links) { animation: none; }
+::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav), ::view-transition-old(mizzey-account-member), ::view-transition-old(mizzey-account-links) { display: none; }

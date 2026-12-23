@@ -115,8 +115,8 @@ const words = ( tab ) => tab.evaluate( () => {
 		}
 	}
 	const holds = [ ...document.querySelectorAll( '[style*="white-space:nowrap"]' ) ].filter( ( el ) => el.tagName !== 'IMG' && el.getClientRects().length && el.textContent.trim() && getComputedStyle( el ).display !== 'none' );
-	// The name cell of each review row: the cell before the one holding the Write a review link.
-	const reviews = [ ...document.querySelectorAll( 'a' ) ].filter( ( a ) => /^(Write a review|كتابة تقييم)$/.test( a.textContent.trim() ) ).map( ( a ) => a.closest( 'td' ).previousElementSibling );
+	// The name in each review row, before the Write a review link.
+	const reviews = [ ...document.querySelectorAll( 'a' ) ].filter( ( a ) => /^(Write a review|كتابة تقييم)$/.test( a.textContent.trim() ) ).map( ( a ) => a.previousElementSibling );
 	return {
 		broken,
 		labels,
@@ -220,7 +220,8 @@ async function check( label, run ) {
 					assert.equal( blocked.scroll, width );
 					assert.equal( blocked.height, withPictures.height, 'as tall as with pictures' );
 					// Dark mode may set a picture's size (the van on its chip): blocked, each keeps the box it has with pictures.
-					assert.deepEqual( blocked.pictures.map( ( p ) => [ p.name, p.x, p.y, p.w, p.h ] ), withPictures.pictures.map( ( p ) => [ p.name, p.x, p.y, p.w, p.h ] ), 'each blocked picture keeps its dark box' );
+					// The status glyph alone has no drawn height: blocked, it takes no room, and its disc (a holder, below) keeps its box.
+					assert.deepEqual( blocked.pictures.map( ( p ) => [ p.name, p.x, p.y, p.w, p.h ] ), withPictures.pictures.map( ( p ) => [ p.name, p.x, p.y, p.w, p.drawn[ 1 ] ? p.h : 0 ] ), 'each blocked picture keeps its dark box' );
 					assert.deepEqual( blocked.holders, withPictures.holders, 'each box that holds a picture keeps its box' );
 				} );
 			}
