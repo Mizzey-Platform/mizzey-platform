@@ -583,6 +583,20 @@ const field = ( tab ) => tab.evaluate( () => {
 			assert.deepEqual( errors, [] );
 			await context.close();
 		} );
+		await check( `[${ lang }] cart: Checkout pressed while Apply waits, another link followed, then Back from the browser memory: the cart is fresh, and Checkout does not go by itself`, async () => {
+			const { context, tab, errors, log } = await open( browser, cart( lang, html ), { path: '/cart/', slowly: 300, answer: page( html.applied ) } );
+			await PRESSES.apply.ready( tab );
+			await tab.click( '.mizzey-cart__code-apply' );
+			await tab.click( CHECKOUT );
+			assert.equal( ( await button( tab, CHECKOUT ) ).busy, 'true', 'Checkout waits' );
+			// The page comes back as it was left. The fresh cart is 300 ms on its way: a Checkout still waiting goes in that time.
+			await tab.evaluate( () => dispatchEvent( new PageTransitionEvent( 'pageshow', { persisted: true } ) ) );
+			await tab.waitForTimeout( HOLD + 900 );
+			assert.deepEqual( after( log, 1 ), [ 'POST /store/cart/apply-coupon', 'GET /cart/' ] );
+			assert.equal( ( await button( tab, CHECKOUT ) ).busy, null, 'at rest' );
+			assert.deepEqual( errors, [] );
+			await context.close();
+		} );
 		await check( `[${ lang }] cart: Checkout gone on, then stopped (Escape, or the browser's Stop): pressed again it goes on, at once or after another change it waits for`, async () => {
 			const { context, tab, errors, log } = await open( browser, cart( lang, html ), { path: '/cart/', answer: page( html.codes ), stays: 2 } );
 			const apply = async () => {

@@ -2195,6 +2195,30 @@ async function touchNotes( browser, name, check ) {
 		await made.close();
 	} );
 
+	for ( const lost of [ false, true ] ) await check( `answer, a new card's Move to cart and then its notice's Undo, ${ lost ? 'lost' : 'refused' }: one request goes, the card is back at rest and takes a second press`, async () => {
+		const { made, tab, state } = await openMoves( chromium, EN, [ 'a', 'b' ], 2, { refuse: '3', delay: 600 } );
+		await tab.locator( '[data-key="a"] .mizzey-cart__save' ).click();
+		await tab.locator( '[data-saved="3"]' ).waitFor( { timeout: 5000 } );
+		await tab.waitForTimeout( 900 ); // The card has landed.
+		if ( lost ) await made.route( '**/v1/saved/3/cart', async ( route ) => {
+			state.sent.push( new URL( route.request().url() ).pathname );
+			await new Promise( ( done ) => setTimeout( done, 600 ) );
+			await route.abort();
+		} );
+		const moves = () => state.sent.filter( ( one ) => one.endsWith( '/saved/3/cart' ) ).length;
+		await tab.locator( press( 3, 'cart' ) ).click();
+		await tab.locator( '.mizzey-cart-toasts .mizzey-notice__action' ).click();
+		assert.equal( await tab.locator( '[data-saved="3"].is-moving' ).count(), 1, 'The Undo is pressed while the card waits' );
+		await tab.waitForTimeout( 2200 );
+		await settledWith( tab, '3', lost ? FAILED : REFUSED );
+		assert.equal( moves(), 1, 'One request for the two presses' );
+		assert.equal( await tab.locator( '[data-saved="3"][aria-busy="true"], [data-saved="3"] [aria-busy="true"], [data-saved="3"] .mizzey-loader' ).count(), 0, 'Nothing of it waits' );
+		await tab.locator( press( 3, 'cart' ) ).click();
+		await tab.waitForTimeout( 100 );
+		assert.equal( moves(), 2, 'A second press is sent' );
+		await made.close();
+	} );
+
 	await check( 'answer, a move refused for its quantity: its stepper lowers it, after a second refusal too (FR-005)', async () => {
 		const { made, tab, state } = await openMoves( chromium, EN, [ 'a', 'b' ], 2, { refuse: '1', code: 'quantity' } );
 		await tab.waitForTimeout( 400 );

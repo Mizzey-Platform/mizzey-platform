@@ -344,6 +344,8 @@ function coded( act, el ) {
 /** A saved row's action, in place: the loader shows and the request leaves at the press. */
 function saved( kind, id, keyboard = ! pointer, token = '' ) {
 	const row = savedFor( id );
+	// Its notice's Undo, pressed while the card waits: one request, and the copy kept is the one at rest.
+	if ( row?.matches( '.is-moving' ) ) return;
 	// Kept as it was, for a refusal; a repaint brings a fresher one (saved-moves.js).
 	if ( row ) {
 		row.spare = copy( row );
@@ -452,8 +454,8 @@ if ( root && status ) {
 	root.addEventListener( 'focusin', saves );
 	root.addEventListener( 'pointerover', code );
 	root.addEventListener( 'focusin', code );
-	// Back from the browser memory after the code went the browser's own way, or a held Checkout went on: the cart as it is now.
-	addEventListener( 'pageshow', ( event ) => event.persisted && ( plain || went ) && location.reload() );
+	// Back from the browser memory after the code went the browser's own way, or a Checkout was held or went on: the cart as it is now.
+	addEventListener( 'pageshow', ( event ) => event.persisted && ( plain || went || tools.going ) && location.reload() );
 	if ( root.querySelector( '.mizzey-cart__link' ) ) ( window.requestIdleCallback || setTimeout )( saves );
 	// What the saved list says once on arrival (two lists joined, the 50 newest kept).
 	if ( words.note ) notice( 'note', words.note );
