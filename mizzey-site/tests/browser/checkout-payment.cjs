@@ -131,7 +131,7 @@ async function address( page, lang, width, tap, number = '' ) {
 const refused = {
 	code: 'woocommerce_rest_product_out_of_stock',
 	message: 'One item is no longer available.',
-	mizzey_checkout: { state: 'item_unavailable', title: 'Your order hasn’t been placed.', text: 'One item is no longer available.', lines: {} },
+	mizzey_checkout: { state: 'item_unavailable', title: 'Your order hasn’t been placed.', text: 'One item is no longer available.', lines: {}, role: 'status', way: 'cart' },
 };
 
 async function exercise( browser, lang, width ) {

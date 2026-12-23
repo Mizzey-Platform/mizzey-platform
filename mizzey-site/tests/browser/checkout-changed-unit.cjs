@@ -266,6 +266,9 @@ const longName = async ( browser, html, lang, width ) => {
 	await check( 'the server draws the held frame, and the dropped item stands where the frame points', () => {
 		assert.match( words.en.shown, /class="[^"]*mizzey-checkout__problem[^"]*" role="status"/ );
 		assert.match( words.en.failedShown, /class="[^"]*mizzey-checkout__problem[^"]*" role="alert"/ );
+		// The held tone is under the red one too: the script only takes the red off for the next answer.
+		assert.match( words.en.failedShown, /class="mizzey-notice mizzey-notice--warning mizzey-notice--error / );
+		assert.match( words.en.shown, /class="mizzey-notice mizzey-notice--warning mizzey-checkout__problem/ );
 		assert.match( fs.readFileSync( path.join( THEME, 'inc/checkout-page.php' ), 'utf8' ), /'id' => 'mizzey-checkout-left-out', 'data-checkout-part' => 'left_out'/ );
 	} );
 	for ( const engine of [ 'chromium', 'webkit' ] ) {

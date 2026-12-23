@@ -240,8 +240,11 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
     exists already, whose items and prices were fixed when it was placed.
   - The delivery address is not in the mark. WooCommerce rewrites address text between the page and the server's check,
     so a shopper who changed nothing would be refused.
-  - Limit: when a refusal sends the shopper back to a step, their own choice there draws the summary again with a new
-    mark. A change from elsewhere that arrives with it is on the summary they then see, but no sentence names it.
+  - Limit: what the shopper does themselves after a refusal (a step they are sent back to, a code, a reload, the other
+    language) draws the summary again with a new mark. A change from elsewhere that arrives with it is on the summary
+    they then see, but no sentence names it.
+  - Limit: when the answer that names a dropped item is lost on the way, the next press still says the order changed, but
+    not which item.
 - **FR-005**: There MUST be one code box, between lines and totals on both widths. Part 4 settles it: "the code in
   the summary, the note in the main column". Review MUST require agreement to the terms and conditions and privacy
   policy and keep the optional note on the order (AC-3, AC-4). The agreement MUST be given through the sign-up terms

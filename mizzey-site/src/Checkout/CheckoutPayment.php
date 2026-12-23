@@ -543,7 +543,7 @@ final class CheckoutPayment
                 $lines
             );
         }
-        // A code that no longer holds, which WooCommerce took off while placing the order (CartController, the cart's
+        // A code that no longer holds, which WooCommerce took off while placing the order (OrderController, the cart's
         // errors and the code's own): the total the shopper reviewed is gone, and nothing failed on our side.
         if ([] !== array_intersect($codes, ['woocommerce_rest_cart_coupon_errors', 'woocommerce_rest_cart_coupon_error', 'woocommerce_coupons_error'])) {
             return self::frame('changed', __('Your order changed.', 'mizzey-site'), self::changed());

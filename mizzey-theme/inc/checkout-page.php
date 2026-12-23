@@ -300,7 +300,7 @@ function refusal(): array
     }
     if (isset($_POST['_mizzey_place']) && $refused(CheckoutPayment::$answer)) {
         $body = (array) CheckoutPayment::$answer['body'];
-        $frame = isset($body['frame']) ? (array) $body['frame'] : ['state' => 'server_error', 'title' => '', 'text' => (string) ($body['message'] ?? ''), 'lines' => []];
+        $frame = isset($body['frame']) ? (array) $body['frame'] : ['state' => 'server_error', 'title' => '', 'text' => (string) ($body['message'] ?? ''), 'lines' => [], 'role' => 'alert'];
         $state = (string) ($frame['state'] ?? '');
 
         return [in_array($state, ['address', 'shipping', 'payment'], true) ? $state : 'review', $frame, []];
@@ -916,7 +916,8 @@ function disclosure(\WC_Cart $cart): string
 /**
  * The recovery frame above the steps (C1 ck-validation server_error, ck-stock-failure, ck-erp-unavailable,
  * ck-payment-handoff provider_unavailable and timeout): the title, the sentence and the way on; Place order fills it.
- * An order held back is the clock and a status; only a failure is red, the alert mark and an alert.
+ * An order held back is the clock and a status; only a failure is red, the alert mark and an alert (red over the held
+ * tone, which stays under it for the next answer the script writes).
  */
 function problem(array $frame = []): string
 {
@@ -927,7 +928,7 @@ function problem(array $frame = []): string
     $role  = (string) ($frame['role'] ?? 'status');
     $way   = (string) ($frame['way'] ?? '');
 
-    return element('div', ['class' => 'mizzey-notice mizzey-notice--' . ('alert' === $role ? 'error' : 'warning') . ' mizzey-checkout__problem', 'role' => $role, 'tabindex' => '-1', 'hidden' => ! $shown, 'data-checkout-problem' => $shown ? $state : ''],
+    return element('div', ['class' => 'mizzey-notice mizzey-notice--warning' . ('alert' === $role ? ' mizzey-notice--error' : '') . ' mizzey-checkout__problem', 'role' => $role, 'tabindex' => '-1', 'hidden' => ! $shown, 'data-checkout-problem' => $shown ? $state : ''],
         element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon('clock', ['size' => 20]) . icon('alert', ['size' => 20]))
         . element('div', ['class' => 'mizzey-notice__text' . ' mizzey-checkout__problem-text'],
             element('strong', ['class' => 'mizzey-checkout__problem-title', 'data-checkout-problem-title' => ''], $shown ? esc_html((string) ($frame['title'] ?? '')) : '')

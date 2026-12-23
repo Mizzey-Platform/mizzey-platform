@@ -19,6 +19,7 @@ use MizzeySite\Stock\StockGateway;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_sign_in.php';
+require_once __DIR__ . '/_storefront.php';
 
 run(
 	new Scenario( 't165-checkout-payment', '074 slice 3: the Payment and Review steps, Place order and its recovery frames' ),
@@ -738,17 +739,15 @@ run(
 		$jar = array();
 		$visit = wp_remote_post( add_query_arg( 'add-to-cart', $product->get_id(), home_url( '/' ) ), array( 'timeout' => 60, 'redirection' => 0, 'body' => array() ) ); // storefront-guard: exempt, the add to cart handler answers with a redirect, not a page.
 		$jar = $jar_of( $jar, $visit );
-		$form = static function ( array $fields ) use ( &$jar, $jar_of, $checkout, $origin ) {
+		$page = '';
+		$form = static function ( array $fields ) use ( &$jar, &$page, $jar_of, $checkout, $origin ) {
 			$r = wp_remote_post( $checkout, array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $jar, 'headers' => array( 'Origin' => $origin ), 'body' => $fields ) ); // storefront-guard: exempt, a step form post answered with a redirect.
 			$jar = $jar_of( $jar, $r );
+			$page = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_body( $r );
 			return is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
 		};
-		// The mark the drawn Review page carries: the hidden field itself, tied to the Place order form (FR-004).
-		$page_mark = static function () use ( &$jar, $checkout, $check ): string {
-			$url = add_query_arg( 'step', 'review', $checkout );
-			$r = wp_remote_get( $url, array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $jar ) );
-			$body = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_body( $r );
-			storefront_refuse_shell( $url, (int) wp_remote_retrieve_response_code( $r ), $body );
+		// The mark a drawn Review page carries: the hidden field itself, tied to the Place order form (FR-004).
+		$printed_mark = static function ( string $body ) use ( $check ): string {
 			preg_match_all( '~<input\b[^>]*\bname="' . ReviewMark::KEY . '"[^>]*>~', $body, $fields );
 			$field = $fields[0][0] ?? '';
 			preg_match( '~\bvalue="([0-9a-f]{64})"~', $field, $mark );
@@ -756,6 +755,13 @@ run(
 				$check( false, '[HTTP] FR-004 no script: the Review page prints the mark once, hidden, in the Place order form (' . count( $fields[0] ) . ' ' . $field . ')' );
 			}
 			return $mark[1] ?? '';
+		};
+		$page_mark = static function () use ( &$jar, $checkout, $printed_mark ): string {
+			$url = add_query_arg( 'step', 'review', $checkout );
+			$r = wp_remote_get( $url, array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $jar ) );
+			$body = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_body( $r );
+			storefront_refuse_shell( $url, (int) wp_remote_retrieve_response_code( $r ), $body );
+			return $printed_mark( $body );
 		};
 		$steps = array(
 			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $ns_email, 'phone' => $phone_of( $ns_email ) ) ) ),
@@ -849,11 +855,27 @@ run(
 			$fresh->set_date_expires( $ends );
 			$fresh->save();
 		};
+		// Once for each customer, and this email has used it: WooCommerce finds that only while it places the order, after
+		// our own check, and takes the code off itself.
+		$email = '';
+		$used = static function ( bool $spent ) use ( $ended, &$email ): void {
+			$fresh = new \WC_Coupon( $ended->get_id() );
+			$fresh->set_usage_limit_per_user( $spent ? 1 : 0 );
+			$fresh->save();
+			if ( $spent ) {
+				$fresh->increase_usage_count( $email );
+				return;
+			}
+			delete_post_meta( $ended->get_id(), '_used_by' );
+			$fresh->set_usage_count( 0 );
+			$fresh->save();
+		};
 		$changes = array(
 			'a price raised'          => static fn () => $priced( '130' ),
 			'an item unpublished'     => static fn () => $priced( '100', 'draft' ),
 			'a delivery cost changed' => static fn () => $rated( '75' ),
 			'a discount gone'         => static fn () => $coded( time() - DAY_IN_SECONDS ),
+			'a code already used'     => static fn () => $used( true ),
 		);
 		$shown_total = static fn ( array $review ): float => (int) ( $review['cart']['totals']['total_price'] ?? 0 ) / 10 ** (int) ( $review['cart']['totals']['currency_minor_unit'] ?? 0 );
 		foreach ( array( 'script', 'no script' ) as $way ) {
@@ -867,7 +889,7 @@ run(
 				$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $email, 'phone' => $phone_of( $email ) ) ) );
 				$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
 				$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
-				if ( 'a discount gone' === $what ) {
+				if ( in_array( $what, array( 'a discount gone', 'a code already used' ), true ) ) {
 					$cart_now = sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ), null, array(), $jar );
 					$applied = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/apply-coupon' ), array( 'code' => $ended->get_code() ), array( 'Nonce' => sign_in_header( $cart_now, 'nonce' ) ), $jar );
 					$jar = $jar_of( $jar, $applied );
@@ -895,14 +917,24 @@ run(
 				};
 				$before = $reviewed();
 				$change();
+				if ( 'script' !== $way ) {
+					// Refused for the terms alone, after the change: the page it comes back as keeps the mark that was sent, so the
+					// press that follows still says the order changed.
+					$early = $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), ReviewMark::KEY => $before['mark'] ) );
+					$check( 303 !== $early && $before['mark'] === $printed_mark( $page ), "[HTTP] FR-004 $way, $what: refused for the terms, the page keeps the mark that was sent ($early)" );
+				}
 				[ $status, $body ] = $press( $before );
+				if ( 'script' !== $way ) {
+					$new = $printed_mark( $page );
+					$check( '' !== $new && $before['mark'] !== $new, "[HTTP] FR-004 $way, $what: the page that says the order changed has a new mark" );
+				}
 				$none = array() === $orders_for( $email );
 				foreach ( sign_in_orders_for( $email ) as $id ) {
 					$s->track_order( (int) $id );
 					$none = $none && ! OrderStock::active( wc_get_order( $id ) );
 				}
 				$held = (int) wc_get_held_stock_quantity( wc_get_product( $extra->get_id() ) );
-				$check( 409 === $status && ( 'script' !== $way || ( 'mizzey_checkout_changed' === ( $body['code'] ?? '' ) && 'changed' === ( $body['mizzey_checkout']['state'] ?? '' ) ) ), "[HTTP] FR-004 $way, $what after Review: Place order says the order changed ($status " . ( $body['code'] ?? '' ) . ')' );
+				$check( 409 === $status && ( 'script' !== $way || ( ( 'a code already used' === $what ? 'woocommerce_rest_cart_coupon_errors' : 'mizzey_checkout_changed' ) === ( $body['code'] ?? '' ) && 'changed' === ( $body['mizzey_checkout']['state'] ?? '' ) ) ), "[HTTP] FR-004 $way, $what after Review: Place order says the order changed ($status " . ( $body['code'] ?? '' ) . ')' );
 				$check( $none && 0 === $held, "[HTTP] FR-004 $way, $what: no order to pay and no stock held ($held)" );
 				$after = $reviewed();
 				[ $status, $body ] = $press( $after );
@@ -912,6 +944,7 @@ run(
 				$priced( '100' );
 				$rated( '60' );
 				$coded( null );
+				$used( false );
 			}
 		}
 
