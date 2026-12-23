@@ -11,6 +11,8 @@ const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const { say, fail } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.quiet.url );
 const { pw, launch } = loadPlaywright();
 
 // What a touch leaves behind: no outline and no tap highlight on the focused control.
@@ -222,8 +224,8 @@ async function other( page, c, label ) {
 async function exercise( browser, c ) {
 	const phone = c.width === 390;
 	const context = await browser.newContext( { viewport: { width: c.width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
-	// mizzey.local is not a secure context, so the clipboard is stubbed: it records what was written, or refuses on __refuse.
+	await context.route( site.outside, ( route ) => route.abort() );
+	// The clipboard is stubbed (mizzey.local is not a secure context, and no run touches a real clipboard): it records what was written, or refuses on __refuse.
 	await context.addInitScript( () => {
 		Object.defineProperty( navigator, 'clipboard', { configurable: true, value: { writeText: ( text ) => window.__refuse ? Promise.reject( new Error( 'refused' ) ) : ( window.__copied = String( text ), Promise.resolve() ) } } );
 	} );
@@ -630,7 +632,7 @@ async function gate( page, c, label ) {
 // email is, the typed email kept and the focus on the field; Show order quiet (Mist fill, muted words, no glow).
 async function limit( browser, c ) {
 	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	try {
@@ -655,7 +657,7 @@ async function limit( browser, c ) {
 // N-2: the gate passed in place on an unpaid card order answers with the card return page, once: one post, no second.
 async function unpaid( browser, c ) {
 	const context = await browser.newContext( { viewport: { width: c.width, height: 900 } } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	let posts = 0;
@@ -675,7 +677,7 @@ async function unpaid( browser, c ) {
 // Finding 7: on Pay for your order the language link stays on the same order's pay page, in the other language.
 async function pay( browser, c ) {
 	const context = await browser.newContext( { viewport: { width: c.width, height: 900 } } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	try {
@@ -695,7 +697,7 @@ async function pay( browser, c ) {
 // Without script the offer opens by its link and draws its form; Copy stays hidden and the number selectable.
 async function quiet( browser, c ) {
 	const context = await browser.newContext( { javaScriptEnabled: false, viewport: { width: c.width, height: 900 } } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	try {
 		await page.goto( c.url );

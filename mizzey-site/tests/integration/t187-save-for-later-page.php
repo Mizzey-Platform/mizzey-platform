@@ -14,8 +14,8 @@ run(
 	new Scenario( 't187-save-for-later-page', '076 AC-1 AC-5 AC-6 AC-7 AC-8 AC-9 AC-10: the saved list on the cart page, in place' ),
 	static function ( Scenario $s ): bool {
 		global $sitepress, $wpdb;
-		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			throw new \RuntimeException( 'The browser fixtures require mizzey.local.' );
+		if ( ! is_local_test_site() ) {
+			throw new \RuntimeException( 'The browser fixtures require a local test site.' );
 		}
 		sign_in_options( $s, array( FixtureStockSource::OPTION => 'yes' ) );
 		$tag = 't187-' . wp_rand( 100000, 999999 );
