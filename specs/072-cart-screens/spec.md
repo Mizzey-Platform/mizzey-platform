@@ -193,6 +193,17 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   shop are drafts for the owner.
 - **FR-012**: Limits and checks on every cart action (rate per session and per network address through the shared
   database counter), so the cart cannot be used to probe stock or codes (the owner's launch security rule, 3 December).
+  The code on the cart page, 23 December 2026:
+  - A code refused (400) or over the limit (429) answers the cart page's own apply and remove requests
+    (`X-Mizzey-Cart`) as a 200 that says so in `mizzey_refused`, with the same words and Retry-After, so the browser
+    writes no failed request in its console. A session that ran out and every other caller keep their status.
+  - Apply and Remove hold the cart from the press: the button waits, the totals stay as they are and Checkout waits.
+    A Checkout pressed meanwhile, for a code or any other change, wears the same waiting look (the loader, busy)
+    until the page goes. A code that is not applied keeps the shopper on the cart: Checkout is at rest again, the
+    refusal is said under the code field and the field has the focus.
+  - The code's script comes as a pointer or the focus reaches the code box. Lost, or 1 second late after a press,
+    the same press goes the browser's own way (WooCommerce's form or link), and the cart stays held until the page
+    goes.
 
 ### Key Entities
 

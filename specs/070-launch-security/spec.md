@@ -364,7 +364,9 @@ once, on the shared service: slice 4 moved 069's lookup limit onto it, so a look
 - These in-place calls carry a refusal, a limit's included, as a 200 whose body says it, with the same Retry-After and
   `Cache-Control: no-store`; the limit counts and refuses exactly as before (specs/074 FR-022):
   - the checkout's steps, asked with `Accept: application/json`;
-  - a delivery method chosen, or a code applied or removed, on the checkout page (`X-Mizzey-Checkout`).
+  - a delivery method chosen, or a code applied or removed, on the checkout page (`X-Mizzey-Checkout`);
+  - a code applied or removed on the cart page (`X-Mizzey-Cart`), which also says so in `mizzey_refused`
+    (specs/072 FR-012).
   Place order and every call not listed here keep their status.
 - A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 answers a
   refused page with the theme's drawn not-found page and its own words (status 429), and a refused form or
