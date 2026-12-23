@@ -707,28 +707,43 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 } );
 
 test( 'a quiet refresh waits for a card whose "+" is still being answered, then asks again, and gives way to a newer change', async () => {
-	const seen = async ( { answered = true, current = () => true } ) => {
+	const seen = async ( { answered = true, current = () => true, second = {} } ) => {
 		let busy = true;
-		const asked = [];
-		const region = { querySelectorAll: () => [], contains: () => false, matches: () => false, querySelector: ( selector ) => { asked.push( selector ); return busy ? {} : null; } };
 		let again = 0;
-		const newer = { scripts: [], body: { className: '', children: [] }, querySelector: ( selector ) => ( selector === 'main' ? {} : null ), querySelectorAll: () => [], getElementById: () => null };
-		const fetch = async () => { again++; assert.equal( busy, false, 'asked again only once the card is done' ); return { status: 200, ok: true, url: 'https://store.test/a/', redirected: false, headers: { get: () => 'text/html' }, text: async () => '' }; };
-		const module = await swapModule( { fetch, parsed: newer, config: { hold: '.is-busy,.is-added' }, document: { body: { className: '', append() {} }, activeElement: null, getElementById: ( id ) => ( 'navigation-status' === id ? {} : null ), adoptNode: ( node ) => node, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
-		const fetched = { scripts: [], body: { className: '', children: [] }, querySelector: () => ( {} ), querySelectorAll: () => [], getElementById: () => null };
-		let replaced = '';
-		const shown = module.show( fetched, new URL( 'https://store.test/a/' ), 0, true, { refresh: true, current, commit() { replaced = busy ? 'while busy' : 'after'; throw new Error( 'let through' ); } } ).catch( ( error ) => { if ( ! replaced ) { throw error; } } );
+		let adopted = '';
+		const region = { querySelectorAll: () => [], contains: () => false, matches: () => false, querySelector: ( selector ) => ( busy && /is-busy.*is-added/.test( selector ) ? {} : null ) };
+		// A page as fetched. Its head is read first when it is put on screen (styles): which one was, tells which is shown.
+		const made = ( name ) => ( { scripts: [], body: { className: '', children: [] }, getElementById: () => null, querySelector: ( selector ) => ( selector === 'main' ? { name } : null ), querySelectorAll: () => { adopted ||= name; return []; } } );
+		const fetch = async () => {
+			again++;
+			assert.equal( busy, false, 'asked again only once the card is done' );
+			adopted = '';
+			if ( second.lost ) { throw new TypeError( 'network' ); }
+			return { status: second.status || 200, ok: ! second.status, url: 'https://store.test/a/', redirected: false, headers: { get: () => 'text/html' }, text: async () => '' };
+		};
+		const status = {};
+		const module = await swapModule( { fetch, parsed: second.other ? { ...made( 'second' ), getElementById: ( id ) => ( 'wpadminbar' === id ? {} : null ) } : made( 'second' ), config: { hold: '.is-busy,.is-added' }, document: { body: { className: '', append() {} }, activeElement: null, getElementById: ( id ) => ( 'navigation-status' === id ? status : null ), adoptNode: ( node ) => node, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
+		let end = 'waiting';
+		// Past the check the swap commits first: stopped there, it has been let through.
+		module.show( made( 'first' ), new URL( 'https://store.test/a/' ), 0, true, { refresh: true, current, commit() { throw new Error( 'let through' ); } } )
+			.then( ( fresh ) => { end = null === fresh ? 'kept' : 'shown'; }, ( error ) => { end = error.state ? 'full load' : error.message; } );
 		await pause( 250 );
-		assert.equal( replaced, '', 'nothing is replaced while the card waits' );
-		assert.ok( asked.some( ( selector ) => selector.includes( 'is-busy' ) && selector.includes( 'is-added' ) ), 'it looked for a card at work' );
+		assert.equal( end, 'waiting', 'nothing is replaced while the card waits' );
 		busy = ! answered;
-		await Promise.race( [ shown, pause( 1500 ) ] );
-		return [ replaced, again ];
+		for ( let i = 0; i < 30 && 'waiting' === end; i++ ) { await pause( 50 ); }
+		const left = end;
+		// Never a wait that outlives the test, whatever failed.
+		busy = false;
+		return [ left, again, adopted ];
 	};
-	assert.deepEqual( await seen( {} ), [ 'after', 1 ], 'the refresh lands once the card is done, with a page asked for after it' );
+	assert.deepEqual( await seen( {} ), [ 'let through', 1, 'second' ], 'the refresh lands once the card is done, with the page asked for after it' );
 	let newer = false;
 	setTimeout( () => { newer = true; }, 400 );
-	assert.deepEqual( await seen( { answered: false, current: () => ! newer } ), [ '', 0 ], 'a newer change ends the wait and nothing is replaced' );
+	assert.deepEqual( ( await seen( { answered: false, current: () => ! newer } ) ).slice( 0, 2 ), [ 'kept', 0 ], 'a newer change ends the wait' );
+	for ( const second of [ { lost: true }, { status: 429 }, { status: 500 } ] ) {
+		assert.deepEqual( ( await seen( { second } ) ).slice( 0, 2 ), [ 'kept', 1 ], 'the page on screen stays when the second does not come: ' + JSON.stringify( second ) );
+	}
+	assert.equal( ( await seen( { second: { other: true } } ) )[ 0 ], 'full load', 'signed in or out meanwhile: the page loads in full' );
 } );
 
 /** The few element features the toolbar reconcile uses. */
