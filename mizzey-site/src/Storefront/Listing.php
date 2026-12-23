@@ -460,8 +460,8 @@ final class Listing
         // filter by it again after without() took the filter away, so every group would offer only that value. Only
         // the request's own `taxonomy` and `term` are kept.
         $vars   = array_diff_key(array_filter((array) $wp_query->query_vars), array_diff_key(array_flip(['taxonomy', 'term', 'term_id']), (array) $wp_query->query));
-        // WooCommerce keeps its counts a day under these alone: without the language, /shop/ would show one language the
-        // other's counts, which are no counts for its own terms.
+        // WooCommerce keeps its counts a day under these. WCML marks each with the page's language, but WPML would count in
+        // the language of a `post_id` in the address, for every visitor after it. Named, each language also keeps its own.
         $language = (string) apply_filters('wpml_current_language', null);
         if ('' !== $language) {
             $vars['lang'] = $language;

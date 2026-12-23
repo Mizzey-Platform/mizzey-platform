@@ -32,9 +32,9 @@ class KeptByLanguage(unittest.TestCase):
                 self.assertRegex(query.group(0), re.escape(lang) + r"\b")
 
     def test_the_counts_woocommerce_keeps_are_asked_for_by_language(self) -> None:
-        """WooCommerce keeps its filter counts for a day under the query it was given, and adds no language to it: on
-        /shop/ both languages ask the same, and the second would be shown the first one's counts, so no filters. Its
-        cache is off under WP_DEBUG, so a local site never shows it."""
+        """WooCommerce keeps its filter counts for a day under the query it was given. WCML marks the answer with the page's
+        language, but a `post_id` in the address still has it counted in the other one: /shop/ then offered 7 of its 11
+        categories to every visitor after it. The cache is off under WP_DEBUG, so a local site does not show it."""
         listing = (SRC / "Storefront/Listing.php").read_text(encoding="utf-8")
         named = re.search(r"\$vars\['lang'\] = \$language;", listing)
         self.assertIsNotNone(named, "the listing's query names no language")

@@ -87,9 +87,9 @@ Stories US-03-01, US-03-02 and US-03-04 (Functional Specification MS-SPC-2026-03
 
 - **FR-001**: No code: the requirements are WooCommerce's, measured by t97.
 - **FR-002** (PLP-08, 23 December 2026): The filters' counts and price bars MUST be asked for by the page's language, by name.
-  WooCommerce keeps its counts a day under the query alone, so /shop/ in one language was given the other's counts and
-  showed no filters; WP_DEBUG turns that cache off, so a local site does not show it. WPML also takes a query's language
-  from a `post_id` in the address before the page's own.
+  WPML takes a query's language from a `post_id` in the address before the page's own, and WooCommerce keeps the counts
+  for a day, so one crafted address gave every later visitor of /shop/ the other language's filters (measured: 7 of 11
+  categories). WP_DEBUG turns that cache off, so a site in debug mode does not show it.
 
 ### Key Entities
 
