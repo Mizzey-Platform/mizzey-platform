@@ -74,9 +74,19 @@ run(
 				remove_filter( $hook, $filter, 50 );
 			}
 		} );
-		foreach ( array( 'new_order', 'cancelled_order', 'failed_order' ) as $id ) {
-			$answer( "woocommerce_email_recipient_{$id}", $list );
+		// The saved lists, as WooCommerce holds them on each email: its multilingual side goes through the new order's one
+		// by one, so a filter that always answered the whole list would send each person's email to everyone.
+		$listed = array();
+		foreach ( WC()->mailer()->get_emails() as $email ) {
+			if ( in_array( $email->id, array( 'new_order', 'cancelled_order', 'failed_order' ), true ) ) {
+				$listed[] = array( $email, $email->recipient );
+			}
 		}
+		$s->on_finish( static function () use ( &$listed ): void {
+			foreach ( $listed as list( $email, $was ) ) {
+				$email->recipient = $was;
+			}
+		} );
 		foreach ( array( 'low_stock', 'no_stock', 'backorder' ) as $id ) {
 			$answer( "pre_option_woocommerce_notify_{$id}", 'yes' );
 		}
@@ -88,8 +98,11 @@ run(
 		WC()->mailer();
 
 		// The mails one event sent to this run's own people, by address.
-		$sent = static function ( callable $event ) use ( &$mails, $tag ): array {
+		$sent = static function ( callable $event ) use ( &$mails, $tag, &$listed, $list ): array {
 			$mails = array();
+			foreach ( $listed as list( $email ) ) {
+				$email->recipient = $list;
+			}
 			$event();
 			$found = array();
 			foreach ( $mails as $mail ) {

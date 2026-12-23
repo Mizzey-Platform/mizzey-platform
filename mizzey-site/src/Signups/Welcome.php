@@ -338,22 +338,6 @@ final class Welcome
      */
     public static function during(string $language, callable $work)
     {
-        $current = (string) apply_filters('wpml_current_language', null);
-        $locale  = (string) (((array) apply_filters('wpml_active_languages', null, ['skip_missing' => 0]))[$language]['default_locale'] ?? '');
-        if ($language !== '') {
-            do_action('wpml_switch_language', $language);
-        }
-        $switched = $locale !== '' && switch_to_locale($locale);
-        \MizzeySite\Emails\OrderLanguage::calendar();
-        try {
-            return $work();
-        } finally {
-            if ($switched) {
-                restore_previous_locale();
-            }
-            if ($language !== '') {
-                do_action('wpml_switch_language', $current !== '' ? $current : null);
-            }
-        }
+        return \MizzeySite\Emails\OrderLanguage::in($language, $work);
     }
 }

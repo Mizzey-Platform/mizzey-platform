@@ -77,9 +77,11 @@ run(
 		// AUTH-04, AUTH-16: WordPress's own reset, drawn, under the board's subject, its key still opening the reset.
 		$mails = array();
 		retrieve_password( $keen->user_login );
-		$reset = preg_match( '~https?://\S*action=rp[^\s"<]*~', (string) ( $mails[0]['message'] ?? '' ), $found ) ? html_entity_decode( $found[0] ) : '';
+		$reset = preg_match( '~https?://[^\s"<]*[?&;]key=[^\s"<]+~', (string) ( $mails[0]['message'] ?? '' ), $found ) ? html_entity_decode( $found[0] ) : '';
 		parse_str( (string) wp_parse_url( $reset, PHP_URL_QUERY ), $parts );
-		$opened = check_password_reset_key( (string) ( $parts['key'] ?? '' ), (string) ( $parts['login'] ?? '' ) );
+		$opened = check_password_reset_key( (string) ( $parts['key'] ?? '' ), $keen->user_login );
+		// A shopper's link is My Account's, never the staff door's (specs/070).
+		$check( str_starts_with( $reset, wc_get_page_permalink( 'myaccount' ) ) && (string) $keen->ID === ( $parts['id'] ?? '' ), 'AUTH-04 the reset link opens My Account, for the account it is about' );
 		$check( 1 === count( $mails ) && $keen->user_email === ( $mails[0]['to'] ?? '' ) && $drawn( $mails[0] ) && 'Reset your password' === $subject( $mails[0] ) && $opened instanceof \WP_User && $opened->ID === $keen->ID, 'AUTH-04 the reset email goes drawn as "Reset your password", and its link carries WordPress\'s own working key' );
 
 		// AUTH-04: WooCommerce's own reset (its forgotten-password form fires this action), drawn, under the board's
