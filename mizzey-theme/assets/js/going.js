@@ -78,7 +78,26 @@ function choose( link, full ) {
 	tell();
 }
 
+/**
+ * From one section of the account to another the head names the new one at once (specs/071 FR-025): its words in the
+ * place they have, kept as high as it is until the placeholder stands under it (navigation.css). The Overview has a
+ * head of its own, so to it nothing changes.
+ */
+let named = [];
+function name( link ) {
+	const head = link && document.querySelector( '.mizzey-account__head' );
+	const [ , ...sections ] = head ? document.querySelectorAll( '.mizzey-account-nav__links a' ) : [];
+	const label = sections.find( ( section ) => section.href === link.href )?.textContent;
+	named.forEach( ( { el, words } ) => { el.textContent = words; el.style.minBlockSize = ''; } );
+	named = label ? [ ...head.querySelectorAll( '.mizzey-account__crumbs [aria-current], h1' ) ].map( ( el ) => ( { el, words: el.textContent } ) ) : [];
+	named.forEach( ( { el } ) => {
+		'H1' === el.tagName && ( el.style.minBlockSize = `${ el.offsetHeight }px` );
+		el.textContent = label;
+	} );
+}
+
 function clear() {
+	name( null );
 	if ( held ) {
 		clearTimeout( held.timer );
 		held.link.classList.remove( 'is-pressed' );
@@ -96,6 +115,7 @@ function take( link, full ) {
 	link.classList.add( 'is-pressed' );
 	held = { link, full, at: performance.now(), timer: full ? setTimeout( stopped, GIVE_UP ) : 0 };
 	choose( link, full );
+	name( full ? null : link );
 }
 
 /** A full load that was stopped: the line goes too, also the one early-taps.js is still waiting to show. */

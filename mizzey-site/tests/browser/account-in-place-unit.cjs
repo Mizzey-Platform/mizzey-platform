@@ -26,6 +26,7 @@ namespace MizzeySite\\Accounts { class CustomerKey { public static function nati
 	class MarketingConsent { public static function given($id) { return false; } }
 	class Profile { const CARD = 'mizzey_profile_card'; const NEWS = 'mizzey_news'; const CARDS = ['password' => ['password_current', 'password_1', 'password_2']];
 		public static function __callStatic($name, $a) { return ['errors' => [], 'notice' => '', 'place' => '', 'card' => '', 'takeSuccess' => ''][$name] ?? ('kept' === $name ? null : false); } } }
+namespace MizzeySite\\Theme\\AccountOrders { function order_query($a) { return []; } }
 namespace MizzeySite\\Theme\\Account { use function MizzeySite\\Theme\\Components\\{element, field, zz};
 	${ member }
 	function code_card(...$a) { return ''; } function messages() { return '{}'; } function strength($f) { return ''; } function password_field($a, $f = false) { return field(['type' => 'password'] + $a); } }
@@ -41,7 +42,7 @@ function apply_filters($hook, $value, ...$a) { if ('wpml_active_languages' === $
 function admin_url() { return 'http://store.test/wp-admin/'; } function wp_login_url() { return 'http://store.test/wp-login.php'; } function site_url($p) { return 'http://store.test/' . $p; } function home_url($p = '') { return 'http://store.test' . $p; }
 function wp_parse_url(...$a) { return parse_url(...$a); } function trailingslashit($p) { return rtrim($p, '/') . '/'; } function taxonomy_exists($t) { return false; } function get_page_by_path($p) { return null; }
 function is_admin_bar_showing() { return $GLOBALS['bar'] ?? false; } function is_user_logged_in() { return true; } function is_admin() { return false; } function is_customize_preview() { return false; } function is_embed() { return false; } function is_feed() { return false; }
-function is_checkout() { return false; } function is_cart() { return false; } function is_account_page() { return true; } function is_wc_endpoint_url($e) { return $e === $GLOBALS['on']; } function get_option($n, $d = '') { return $d; }
+function is_checkout() { return false; } function is_cart() { return false; } function is_wc_endpoint_url($e) { return $e === $GLOBALS['on']; } function is_account_page() { return $GLOBALS['in'] ?? true; } function wc_get_orders($a) { return (object) ['total' => 3]; } function get_option($n, $d = '') { return $d; }
 function get_theme_file_path($f) { return $GLOBALS['theme'] . '/' . $f; } function get_theme_file_uri($f) { return 'http://store.test/' . $f; } function add_query_arg($k, $v, $u = null) { return is_array($k) ? $v . '?' . http_build_query($k) : $u . '?' . $k . '=' . $v; }
 function wc_get_page_permalink($p) { return 'myaccount' === $p ? ACCOUNT : 'http://store.test/' . $p . '/'; } function wc_get_account_endpoint_url($e) { return 'dashboard' === $e ? ACCOUNT : ACCOUNT . rawurlencode(SLUGS[$e] ?? $e) . '/'; }
 function wc_get_permalink_structure() { return ['product_rewrite_slug' => 'product']; } function get_current_user_id() { return 7; } function wp_get_current_user() { return new WP_User(); } function get_user_meta($id, $key = '', $one = false) { return $GLOBALS['meta'][$key] ?? '1001234567'; } function wp_create_nonce($a) { return 'nonce'; } function wp_nonce_field(...$a) { return ''; } function wp_date($f, $t = 0) { return date($f, $t); }
@@ -98,9 +99,14 @@ $GLOBALS['on'] = 'edit-account'; $crumbs = ($hub . 'inner_head')();
 $who = wp_get_current_user(); $who->first_name = ''; $asked = [];
 foreach ([['', ''], ['Mona', ''], ['', 'Mona']] as [$own, $billing]) { $who->first_name = $own; $GLOBALS['meta'] = ['billing_first_name' => $billing, 'billing_phone' => '1']; $asked[] = [($hub . 'greeting_name')($who), str_contains(($hub . 'profile_notice')($who), 'account_first_name')]; }
 $GLOBALS['meta']['billing_phone'] = ''; $pages['form']['notice'] = ($hub . 'profile_notice')($who);
-$config = InPlaceNavigation\\config(); $GLOBALS['bar'] = true;
-echo json_encode(['asked' => $asked, 'crumbs' => $crumbs, 'pages' => $pages, 'config' => $config, 'staff' => InPlaceNavigation\\config()]); }`;
-const rendered = ( lang ) => JSON.parse( execFileSync( 'php', [ '-d', 'error_reporting=E_ALL&~E_DEPRECATED', '-r', RENDER, '--', lang, THEME ], { encoding: 'utf8', maxBuffer: 8e6 } ) );
+// What the layer is told on an account page, on one of a customer whose phone is missing, and outside the account.
+$who->first_name = 'Mona'; $pages['noted'] = ['path' => '/noted/', 'body' => str_replace('<div class="mizzey-hub__grid">', ($hub . 'profile_notice')($who) . '<div class="mizzey-hub__grid">', $pages['typical']['body'])];
+$noted = InPlaceNavigation\\config(); $GLOBALS['meta']['billing_phone'] = '1'; $config = InPlaceNavigation\\config();
+$GLOBALS['in'] = false; $away = InPlaceNavigation\\config(); $GLOBALS['in'] = true; $GLOBALS['bar'] = true;
+echo json_encode(['asked' => $asked, 'crumbs' => $crumbs, 'pages' => $pages, 'config' => $config, 'noted' => $noted, 'away' => $away, 'staff' => InPlaceNavigation\\config()]); }`;
+/** Each section's own word, as its link has it. */
+const named = ( site ) => ( { ...site, names: Object.fromEntries( [ 'orders', 'edit-address', 'edit-account', 'wishlist' ].map( ( name ) => [ name, site.pages[ name ].body.match( /aria-current="page"[^>]*>(?:<svg.*?<\/svg>)?\s*(?:<span[^>]*>)?([^<]+)/ )[ 1 ].trim() ] ) ) } );
+const rendered = ( lang ) => named( JSON.parse( execFileSync( 'php', [ '-d', 'error_reporting=E_ALL&~E_DEPRECATED', '-r', RENDER, '--', lang, THEME ], { encoding: 'utf8', maxBuffer: 8e6 } ) ) );
 
 // As WordPress's own runtime keeps the history: an entry that is not its own loads the page in full. An island answers a
 // press only once the runtime has started it: as the page loads, or when the layer asks (render); window.woke has them.
@@ -115,7 +121,7 @@ for ( const part of [ 'lifecycle', 'events', 'progress', 'swap', 'cache', 'prefe
 }
 // What each section loads of its own, as its assets() does.
 const OWN = { dashboard: {}, 'edit-address': { css: [ 'account-addresses' ], js: [ 'account-addresses' ] }, 'edit-account': { css: [ 'account-profile', 'password-meter' ], modules: [ 'phone', 'account' ] },
-	orders: { css: [ 'account-orders' ] }, 'view-order': { css: [ 'account-order' ] }, wishlist: {}, empty: {}, home: {}, shop: {}, product: {}, typical: {}, form: { css: [ 'address-picker', 'account-addresses' ], js: [ 'address-picker' ] } };
+	orders: { css: [ 'account-orders' ] }, 'view-order': { css: [ 'account-order' ] }, wishlist: {}, empty: {}, home: {}, shop: {}, product: {}, typical: {}, noted: {}, form: { css: [ 'address-picker', 'account-addresses' ], js: [ 'address-picker' ] } };
 // The pages that are not the account's: their region's class.
 const PLAIN = { home: 'mizzey-home-page', shop: 'mizzey-listing-page', product: 'mizzey-product-page' };
 // The room the site's own rules keep above and beside each region (theme.json's block gap, and the product page's, whose
@@ -130,8 +136,8 @@ const TYPICAL = `.mizzey-addresses__card,.mizzey-hub__tile,.mizzey-order__panel,
 .mizzey-wishlist .mizzey-card{display:block;position:relative;height:328px}[data-mizzey-profile-card="news"]:lang(ar){box-sizing:border-box;min-height:230px}.x-foot{position:absolute;inset-inline:12px;bottom:12px;height:56px}
 .mizzey-hub__tile{height:377px}.mizzey-hub__tile:nth-child(2){height:136px}.mizzey-hub__tile:nth-child(3){height:116px}.mizzey-hub__tile:nth-child(4){height:204px}.mizzey-hub__tile:nth-child(5){height:236px}.mizzey-hub__sign-out{height:52px}
 .mizzey-order__status{height:461px}.mizzey-order__tracking{height:117px}.mizzey-order__address{height:191px}.mizzey-order__invoice{height:121px}.mizzey-order__summary{height:308px}
-${ [ [ '.mizzey-hub__tile:nth-child(4)', 205 ], [ '.mizzey-hub__tile:nth-child(5)', 216 ], [ '.mizzey-addresses__card', 276 ], [ '.mizzey-order__status', 468 ], [ '.mizzey-order__tracking', 124 ], [ '.mizzey-order__address', 204 ], [ '.mizzey-order__invoice', 124 ], [ '.mizzey-order__summary', 317 ], [ '.mizzey-orders__card', 203 ] ].map( ( [ part, height ] ) => `${ part }:lang(ar){height:${ height }px}` ).join( '' ) }
-@media(min-width:1024px){[data-mizzey-profile-card="news"]:lang(ar){min-height:0}.mizzey-wishlist .mizzey-card{height:440px}.x-foot{inset-inline:16px;bottom:16px;height:60px}.mizzey-hub__greeting{box-sizing:border-box;min-height:75px}.mizzey-hub__tile:nth-child(-n+2){height:345px}.mizzey-hub__tile:nth-child(n+3){height:252px}
+${ [ [ '.mizzey-hub__tile:nth-child(4)', 205 ], [ '.mizzey-hub__tile:nth-child(5)', 216 ], [ '.mizzey-addresses__card', 276 ], [ '.mizzey-order__status', 468 ], [ '.mizzey-order__tracking', 124 ], [ '.mizzey-order__address', 204 ], [ '.mizzey-order__invoice', 124 ], [ '.mizzey-order__summary', 317 ], [ '.mizzey-orders__card', 203 ], [ '.mizzey-wishlist .mizzey-card', 330 ] ].map( ( [ part, height ] ) => `${ part }:lang(ar){height:${ height }px}` ).join( '' ) }
+@media(min-width:1024px){[data-mizzey-profile-card="news"]:lang(ar){min-height:0}.mizzey-wishlist .mizzey-card{height:438px}.mizzey-wishlist .mizzey-card:lang(ar){height:440px}.x-foot{inset-inline:16px;bottom:16px;height:60px}.mizzey-hub__greeting{box-sizing:border-box;min-height:75px}.mizzey-hub__tile:nth-child(-n+2){height:345px}.mizzey-hub__tile:nth-child(n+3){height:252px}
 .mizzey-order__status{height:241px}.mizzey-order__tracking{height:109px}.mizzey-order__address{height:183px}.mizzey-order__invoice{height:137px}.mizzey-order__summary{height:324px}
 .mizzey-hub__tile:nth-child(n+3):lang(ar){height:232px}.mizzey-hub__tile:nth-child(-n+2):lang(ar){height:345px}
 .mizzey-addresses__card:lang(ar){height:214px}.mizzey-order__status:lang(ar){height:248px}.mizzey-order__tracking:lang(ar){height:114px}.mizzey-order__address:lang(ar){height:194px}.mizzey-order__invoice:lang(ar){height:140px}.mizzey-order__summary:lang(ar){height:333px}}`;
@@ -146,7 +152,7 @@ window.booted = Math.random();`;
 const WOO = '.woocommerce-account main .woocommerce{max-width:1000px}';
 // WordPress's toolbar, over the pages of a signed-in member of staff, and the room it takes.
 const BAR = '<style>html{margin-top:32px!important}#wpadminbar{position:fixed;top:0;inset-inline:0;height:32px}@media(max-width:782px){html{margin-top:46px!important}#wpadminbar{height:46px}}</style><div id="wpadminbar"><ul id="wp-admin-bar-root-default"><li id="wp-admin-bar-edit"><a class="ab-item" href="/wp-admin/post.php">Edit</a></li></ul><ul id="wp-admin-bar-top-secondary"></ul></div>';
-const document_ = ( { pages, config, bar = false }, lang, name, signedIn = true, saved = 3, who = 'mona' ) => {
+const document_ = ( { pages, config, away, bar = false }, lang, name, signedIn = true, saved = 3, who = 'mona' ) => {
 	const own = OWN[ name ];
 	const sheet = ( file ) => `<link rel="stylesheet" id="mizzey-${ file }-css" href="/assets/css/${ file }.css">`;
 	return `<!doctype html><html lang="${ lang }" dir="${ 'ar' === lang ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${ name }</title><script>${ COUNT }</script><style>${ FACES }${ ROOM }${ WOO }${ extra }</style>
@@ -155,7 +161,7 @@ ${ [ 'tokens', 'base', 'components', 'header', 'page', 'policies', 'account', 'a
 <div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ { home: 'home', product: 'compact' }[ name ] || 'listing' }"><div class="mizzey-header__bar">${ 'product' === name ? '<button type="button" class="mizzey-button mizzey-button--icon mizzey-header__search-toggle" aria-label="Search"></button>' : '' }<div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"><button type="button" id="x-all" hidden data-wp-interactive="x">All categories</button></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
 <nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav>${ 'product' === name ? '' : '<nav class="mizzey-tabbar" data-wp-interactive="x"><a class="mizzey-tabbar__item" href="/">Home</a></nav><section class="mizzey-categories" id="mizzey-categories" hidden data-wp-interactive="x"></section>' }<dialog id="mizzey-mini-cart"></dialog></header>
 ${ 'product' === name ? `<div class="wp-block-group woocommerce product is-layout-flow"><main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow"><div class="x-room"></div><div><div class="x-gallery"></div></div><h1>Home</h1></main></div>` : PLAIN[ name ] ? `<main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow" style="margin-top:0"><h1>Home</h1></main>` : `<main class="entry-content mizzey-page wp-block-post-content is-layout-flow"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
-<script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( config ) }</script>
+<script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( PLAIN[ name ] && ! bar && away || config ) }</script>
 ${ ( own.js || [] ).map( ( file ) => `<script src="/assets/js/${ file }.js" defer></script>` ).join( '' ) }
 <script src="/assets/js/account-hub.js" defer></script>
 <script type="module" src="/assets/js/navigation/index.js"></script><script type="module" src="/assets/js/navigation/router.js"></script><script type="module" src="/start.js"></script>
@@ -235,24 +241,27 @@ async function measure( { pw, launch }, sites ) {
 	const nav = [ [ 'member', BONE + 'member', '.mizzey-account-nav > :first-child' ], [ 'pills', BONE + 'pills', PILLS, 'top' ] ];
 	nav.push( ...[ 1, 2, 3, 4, 5 ].map( ( n ) => [ `pill ${ n }`, `${ BONE }pill:nth-child(${ n })`, `${ PILLS } li:nth-child(${ n })`, 'wide' ] ) );
 	const heading = [ 'title', BONE + 'account-title', '.mizzey-account__title', 'start' ];
-	const list = [ [ 'banner', BONE + 'banner', '.mizzey-wishlist__banner' ], [ 'first card', BONE + 'card', '.mizzey-wishlist__item > .mizzey-card', 'place' ], [ 'second card', BONE + 'card:nth-child(2)', '.mizzey-wishlist__item:nth-child(2) > .mizzey-card', 'place' ], [ 'foot', BONE + 'foot', '.x-foot', 'near' ] ];
+	const list = [ [ 'banner', BONE + 'banner', '.mizzey-wishlist__banner' ], [ 'title', BONE + 'banner-title', '.mizzey-wishlist__title', 'text' ], [ 'first card', BONE + 'card', '.mizzey-wishlist__item > .mizzey-card', 'place' ], [ 'second card', BONE + 'card:nth-child(2)', '.mizzey-wishlist__item:nth-child(2) > .mizzey-card', 'place' ], [ 'foot', BONE + 'foot', '.x-foot', 'near' ] ];
 	const parts = {
-		dashboard: [ [ 'member', BONE + 'hub-head ' + BONE + 'member', '.mizzey-hub__head > :first-child' ], [ 'pills', BONE + 'pills', PILLS, 'top' ], [ 'grid', BONE + 'hub', '.mizzey-hub__grid', 'place' ],
+		dashboard: [ [ 'member', BONE + 'hub-head ' + BONE + 'member', '.mizzey-hub__head > :first-child' ], [ 'pills', BONE + 'pills', PILLS, 'top' ], [ 'title', BONE + 'account-title', '.mizzey-hub__title', 'words' ], [ 'grid', BONE + 'hub', '.mizzey-hub__grid', 'near' ],
 			[ 'greeting', BONE + 'greeting', '.mizzey-hub__greeting', 'near' ], ...[ 1, 2, 3, 4, 5, 6 ].map( ( n ) => [ `tile ${ n }`, `${ BONE }hub > :nth-child(${ n })`, `.mizzey-hub__grid > :nth-child(${ n })`, 'near' ] ) ],
 		orders: [ heading, [ 'card', BONE + 'order-card', '.mizzey-orders__card', 'place' ], [ 'pictures', BONE + 'pictures', '.x-pictures', 'near' ] ],
 		'edit-address': [ heading, [ 'card', BONE + 'address-card', '.mizzey-addresses__card', 'lines' ], [ 'Add', BONE + 'addresses > ' + BONE + 'action', '.mizzey-addresses [data-address-nav]', 'wide' ] ],
-		'edit-account': [ heading, [ 'Personal', BONE + 'profile-card', '[data-mizzey-profile-card="details"]' ], [ 'Sign-in', BONE + 'profile-card--signin', '[data-mizzey-profile-card="signin"]' ], [ 'Emails', BONE + 'profile-card--news', '[data-mizzey-profile-card="news"]' ], [ 'Password', BONE + 'profile-card--short', '[data-mizzey-profile-card="password"]' ] ],
+		'edit-account': [ heading, [ 'Personal', BONE + 'profile-card', '[data-mizzey-profile-card="details"]' ], [ 'Sign-in', BONE + 'profile-card--signin', '[data-mizzey-profile-card="signin"]' ], [ 'Emails', BONE + 'profile-card--news', '[data-mizzey-profile-card="news"]' ], [ 'Password', BONE + 'profile-card--short', '[data-mizzey-profile-card="password"]' ],
+			[ 'pair', BONE + 'pair', '.mizzey-profile__names', 'near' ], ...[ 1, 2 ].map( ( n ) => [ `field ${ n }`, `${ BONE }pair > :nth-child(${ n })`, `.mizzey-profile__names > :nth-child(${ n }) .mizzey-field__box`, 'near' ] ) ],
 		wishlist: list,
 		empty: [ [ 'empty card', BONE + 'blank', '.mizzey-wishlist__empty', 'place' ] ],
 		product: [ [ 'gallery', BONE + 'gallery', '.x-gallery' ] ],
 		'view-order': [ heading, [ 'panel', BONE + 'order-panel', '.mizzey-order__panel', 'place' ], ...[ 'status', 'tracking', 'address', 'invoice', 'summary' ].map( ( one ) => [ one, `${ BONE }order-panel--${ 'summary' === one ? 'totals' : one }`, `.mizzey-order__${ one }`, 'near' ] ) ],
 	};
-	const box = ( tab, query ) => tab.evaluate( ( q ) => { const el = [ ...document.querySelectorAll( q ) ].find( ( one ) => one.getClientRects().length ); if ( ! el ) return null; const b = el.getBoundingClientRect(); return { top: Math.round( b.top + scrollY ), left: Math.round( b.left ), width: Math.round( b.width ), height: Math.round( b.height ), right: Math.round( b.right ) }; }, query );
+	parts.noted = [ ...parts.dashboard, [ 'note', BONE + 'note', '.mizzey-hub__note-card .mizzey-notice', 'near' ] ];
+	// `words`: where the words themselves are drawn, for a title whose own box is wider.
+	const box = ( tab, query, words ) => tab.evaluate( ( [ q, inside ] ) => { const el = [ ...document.querySelectorAll( q ) ].find( ( one ) => one.getClientRects().length ); if ( ! el ) return null; const range = document.createRange(); range.selectNodeContents( el ); const b = ( inside ? range : el ).getBoundingClientRect(); return { top: Math.round( b.top + scrollY ), left: Math.round( b.left ), width: Math.round( b.width ), height: Math.round( b.height ), right: Math.round( b.right ) }; }, [ query, words ] );
 	await Promise.all( [ [ 'en', 1440 ], [ 'en', 390 ], [ 'ar', 1440 ], [ 'ar', 390 ] ].map( async ( [ lang, width ] ) => {
 		const site = sites[ lang ];
 		const context = await browser.newContext( { viewport: { width, height: 900 } } );
 		// The answer is held until the placeholder has been read, however busy the machine is.
-		let saved = 3, held = null, answer = () => {};
+		let saved = 3, noted = false, held = null, answer = () => {};
 		await context.route( '**/*', async ( route ) => {
 			const { pathname } = new URL( route.request().url() );
 			const script = { '/wp.js': WP, '/start.js': `import { start } from 'mizzey-theme/going'; start( () => {} );` }[ pathname ];
@@ -261,14 +270,15 @@ async function measure( { pw, launch }, sites ) {
 			let name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
 			if ( ! name ) return route.fulfill( { status: 404, contentType: 'text/html', body: '' } );
 			if ( 'wishlist' === name && ! saved ) name = 'empty';
-			if ( 'dashboard' === name ) name = 'typical';
+			if ( 'dashboard' === name ) name = noted ? 'noted' : 'typical';
 			'document' !== route.request().resourceType() && await held;
-			return route.fulfill( { contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'no-store, private' }, body: document_( site, lang, name, true, saved ) } ).catch( () => {} );
+			return route.fulfill( { contentType: 'text/html; charset=utf-8', headers: { 'cache-control': 'no-store, private' }, body: document_( noted ? { ...site, config: site.noted } : site, lang, name, true, saved ) } ).catch( () => {} );
 		} );
-		for ( const [ from, to ] of [ ...[ 'home', 'dashboard', 'shop', 'product' ].flatMap( ( start ) => Object.keys( parts ).filter( ( end ) => end !== start ).map( ( end ) => [ start, end ] ) ),
-			[ 'orders', 'dashboard' ], [ 'orders', 'view-order' ], [ 'view-order', 'orders' ], [ 'orders', 'wishlist' ], [ 'orders', 'empty' ], [ 'orders', 'edit-account' ], [ 'orders', 'edit-address' ], [ 'wishlist', 'orders' ], [ 'wishlist', 'edit-account' ], [ 'wishlist', 'edit-address' ], [ 'empty', 'orders' ] ] ) {
+		for ( const [ from, to ] of [ ...[ 'home', 'dashboard', 'shop', 'product' ].flatMap( ( start ) => Object.keys( parts ).filter( ( end ) => ! [ start, 'noted' ].includes( end ) ).map( ( end ) => [ start, end ] ) ),
+			[ 'orders', 'dashboard' ], [ 'orders', 'view-order' ], [ 'view-order', 'orders' ], [ 'orders', 'wishlist' ], [ 'orders', 'empty' ], [ 'orders', 'edit-account' ], [ 'orders', 'edit-address' ], [ 'wishlist', 'orders' ], [ 'wishlist', 'edit-account' ], [ 'wishlist', 'edit-address' ], [ 'empty', 'orders' ], [ 'orders', 'noted' ], [ 'edit-address', 'orders' ], [ 'edit-account', 'orders' ] ] ) {
 			const label = `${ lang } ${ width } ${ from } to ${ to }`;
-			const page = 'empty' === to ? 'wishlist' : to;
+			const page = { empty: 'wishlist', noted: 'dashboard' }[ to ] || to;
+			noted = 'noted' === to;
 			saved = 'empty' === to || 'empty' === from ? 0 : 3;
 			answer();
 			held = null;
@@ -277,28 +287,37 @@ async function measure( { pw, launch }, sites ) {
 			await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
 			held = new Promise( ( done ) => { answer = done; } );
 			await tab.evaluate( ( href ) => { const link = document.createElement( 'a' ); link.href = href; link.id = 'go'; link.textContent = 'go'; link.style = 'position:fixed;top:0;left:0;z-index:99'; document.querySelector( 'header' ).append( link ); }, site.pages[ page ].path );
-			await tab.click( '#go' );
+			// Between two sections the head names the new one as the link is pressed, at the place it has (FR-025).
+			const heads = () => tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-account__crumbs [aria-current], .mizzey-account__head h1' ) ].map( ( el ) => [ el.textContent.trim(), Math.round( el.getBoundingClientRect().top ), Math.round( el.getBoundingClientRect().height ) ] ) );
+			const [ before, label_ ] = [ await heads(), site.names[ page ] ];
+			await tab.evaluate( () => document.querySelector( '#go' ).click() );
+			const [ pressed, inner ] = [ await heads(), ! PLAIN[ from ] && ! [ from, page ].includes( 'dashboard' ) && 'view-order' !== to && 'view-order' !== from ];
+			if ( inner && JSON.stringify( pressed ) !== JSON.stringify( before.map( ( [ , ...place ] ) => [ label_, ...place ] ) ) ) wrong.push( `${ label }: the head at the press ${ JSON.stringify( pressed ) }, before it ${ JSON.stringify( before ) }` );
 			if ( ! await tab.waitForSelector( '.mizzey-nav-skeleton', { timeout: 8000, state: 'attached' } ).catch( () => null ) ) { wrong.push( `${ label }: no placeholder` ); await tab.close(); continue; }
 			await tab.waitForTimeout( 300 );
 			const whole = ! await tab.locator( '.mizzey-nav-skeleton--panel' ).count();
-			const looked = [ ...( whole && ! [ 'dashboard', 'product' ].includes( to ) ? nav : [] ), ...parts[ to ] ];
+			// A whole page holds a bone's place for the Wishlist's title, and the panel its words.
+			const looked = [ ...( whole && ! [ 'dashboard', 'noted', 'product' ].includes( to ) ? nav : [] ), ...parts[ to ] ].filter( ( [ , , , how ] ) => ! whole || 'text' !== how );
 			const drawn = [];
-			for ( const [ , bone, there ] of looked ) drawn.push( await box( tab, bone ) || ( whole ? null : await box( tab, '.mizzey-account__head h1' ) && there === '.mizzey-account__title' && await box( tab, there ) ) );
+			for ( const [ , bone, there, how ] of looked ) drawn.push( await box( tab, bone, 'text' === how ) || ( whole ? null : await box( tab, '.mizzey-account__head h1' ) && there === '.mizzey-account__title' && await box( tab, there ) ) );
 			const cards = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-nav-skeleton__card, .mizzey-nav-skeleton__banner' ) ].filter( ( one ) => one.getClientRects().length ).length );
-			const titles = await tab.evaluate( () => [ ...document.querySelectorAll( 'main h1' ) ].filter( ( one ) => one.getClientRects().length ).length );
+			const titles = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-account__head h1, .mizzey-nav-skeleton__account-title, .mizzey-nav-skeleton__banner-title' ) ].filter( ( one ) => one.getClientRects().length && 'hidden' !== getComputedStyle( one ).visibility ).map( ( one ) => one.textContent.trim() ) );
+			const footer = await box( tab, 'footer' );
 			if ( 'empty' === to && cards ) wrong.push( `${ label }: ${ cards } cards drawn for a wishlist with nothing in it` );
-			if ( ! whole && [ 'wishlist', 'empty' ].includes( to ) && titles ) wrong.push( `${ label }: the title of the section being left stays` );
+			if ( inner && 'empty' !== to && ( 1 !== titles.length || titles[ 0 ] !== label_ ) ) wrong.push( `${ label }: the titles while it waits: ${ titles.join( ', ' ) || 'none' }` );
 			answer();
 			await tab.waitForFunction( () => ! document.querySelector( '.mizzey-nav-skeleton' ), null, { timeout: 8000 } );
 			await tab.waitForTimeout( 350 );
+			// The end of the page too, where its length is known: a list's cards are counted on the account's own pages.
+			const end = await box( tab, 'footer' );
+			if ( ! ( PLAIN[ from ] && [ 'orders', 'edit-address' ].includes( to ) ) && ! [ 'wishlist', 'empty', 'product' ].includes( to ) && Math.abs( footer.top - end.top ) > 4 ) wrong.push( `${ label }: the footer ${ footer.top }, real ${ end.top }` );
 			for ( const [ at, [ name, , there, how = 'box' ] ] of looked.entries() ) {
-				const real = await box( tab, there );
+				const real = await box( tab, there, 'text' === how );
 				const bone = drawn[ at ];
 				if ( ! bone || ! real ) { wrong.push( `${ label }: ${ name } ${ bone ? 'is not on the page' : 'has no bone' }` ); continue; }
-				// Words stand taller in Arabic than their bones, and a made-up address takes one line more: 8 at the most, 2 for the rest.
-				const near = 'ar' === lang || [ 'near', 'wide' ].includes( how ) ? 8 : ( 'wishlist' === to && width < 600 ? 3 : 2 );
+				const near = 4;
 				const start = 'ar' === lang ? 'right' : 'left';
-				const sides = { lines: [ 'top', 'left', 'width', 'height' ], box: [ 'top', 'left', 'width', 'height' ], place: [ 'top', 'left', 'width' ], start: [ 'top', start ], top: [ 'top' ], height: [ 'height' ], near: [ 'top', 'left', 'width', 'height' ], wide: [ 'width', 'height' ] }[ how ];
+				const sides = { lines: [ 'top', 'left', 'width', 'height' ], box: [ 'top', 'left', 'width', 'height' ], place: [ 'top', 'left', 'width' ], start: [ 'top', start ], top: [ 'top' ], height: [ 'height' ], near: [ 'top', 'left', 'width', 'height' ], wide: [ 'left', 'width', 'height' ], words: [ 'top', start, 'height' ], text: [ 'top', start, 'height' ] }[ how ];
 				for ( const side of sides ) if ( Math.abs( bone[ side ] - real[ side ] ) > ( 'wide' === how || [ 'top', 'height' ].includes( side ) ? near : 1 ) ) wrong.push( `${ label }: ${ name } ${ side } ${ bone[ side ] }, real ${ real[ side ] }` );
 			}
 			await tab.close();
@@ -613,7 +632,7 @@ async function refusals() {
 /** WebKit draws the arrival on the region itself: from the first frame it shows, and nothing moves down after. */
 async function arrival( { pw }, sites ) {
 	const browser = await pw.webkit.launch();
-	for ( const lang of [ 'en', 'ar' ] ) for ( const wait of [ 0, 900 ] ) {
+	for ( const lang of [ 'en', 'ar' ] ) for ( const [ from, wait ] of [ [ 'orders', 0 ], [ 'orders', 900 ], [ 'dashboard', 900 ] ] ) {
 		const site = sites[ lang ];
 		const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
 		// A slow phone: the new page's own scripts take longer than a frame (below), and the page itself, the second time,
@@ -625,13 +644,19 @@ async function arrival( { pw }, sites ) {
 		} );
 		await context.route( /phone|password-meter/, async ( route ) => { await new Promise( ( done ) => setTimeout( done, 150 ) ); return route.fallback(); } );
 		const tab = await context.newPage();
-		await tab.goto( ORIGIN + site.pages.orders.path );
+		await tab.goto( ORIGIN + site.pages[ from ].path );
 		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
 		await tab.waitForTimeout( 500 );
 		await tab.evaluate( () => {
 			window.frames_ = [];
+			window.drawn = [];
+			// How much of a part shows (0 when it is not there), with every box around it; and where the row of links stands.
+			const ink = ( el ) => { let shows = el ? 1 : 0; for ( ; el; el = el.parentElement ) shows *= 'none' === getComputedStyle( el ).display ? 0 : getComputedStyle( el ).opacity; return shows; };
+			const row = ( query ) => { const el = [ ...document.querySelectorAll( query ) ].find( ( one ) => one.getClientRects().length ); return el ? Math.round( el.getBoundingClientRect().left ) : null; };
 			const see = () => {
 				const card = document.querySelector( '[data-mizzey-profile-card]' );
+				const [ bones, page ] = [ ink( document.querySelector( '.mizzey-nav-skeleton' ) ), ink( card ) ];
+				if ( bones || card ) drawn.push( { ink: Math.round( 100 * ( 1 - ( 1 - bones ) * ( 1 - page ) ) ) / 100, landed: !! card, bone: row( '.mizzey-nav-skeleton__pill' ), link: row( '.mizzey-account-nav__links li' ) } );
 				window.stood ||= !! document.querySelector( '.mizzey-nav-skeleton' );
 				// How much of it shows, and where: its own opacity and every one around it.
 				if ( card ) { let shows = 1; for ( let el = card; el; el = el.parentElement ) shows *= getComputedStyle( el ).opacity; frames_.push( [ Math.round( card.getBoundingClientRect().top * 10 ) / 10, Math.round( shows * 100 ) / 100 ] ); }
@@ -642,8 +667,14 @@ async function arrival( { pw }, sites ) {
 		} );
 		await tab.waitForFunction( () => frames_.length > 5 && 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 8000 } );
 		await tab.waitForTimeout( 700 );
-		const [ frames, stood ] = await tab.evaluate( () => [ frames_, !! window.stood ] );
-		const label = `${ lang } ${ wait ? 'after a placeholder' : 'at once' }`;
+		const [ frames, stood, drawn ] = await tab.evaluate( () => [ frames_, !! window.stood, window.drawn ] );
+		const label = `${ lang } from ${ from } ${ wait ? 'after a placeholder' : 'at once' }`;
+		// FR-026: no frame without a placeholder or a page, and the row of links lands where it stays, and stood.
+		if ( stood ) assert.ok( drawn.every( ( one ) => one.ink >= 0.05 ), `${ label }: a frame shows neither: ${ JSON.stringify( drawn.map( ( one ) => one.ink ) ) }` );
+		const rows = drawn.filter( ( one ) => one.landed ).map( ( one ) => one.link );
+		assert.ok( rows.every( ( left ) => left === rows.at( -1 ) ), `${ label }: the row of links moves after the landing: ${ JSON.stringify( rows ) }` );
+		assert.ok( drawn.every( ( one ) => null === one.bone || Math.abs( one.bone - rows.at( -1 ) ) <= 1 ), `${ label }: the placeholder's links stand off the real ones: ${ JSON.stringify( [ drawn.map( ( one ) => one.bone ), rows.at( -1 ) ] ) }` );
+		if ( 'dashboard' === from ) assert.ok( drawn.some( ( one ) => null !== one.bone ), `${ label }: the placeholder has the links` );
 		const [ rest ] = frames.at( -1 );
 		assert.ok( stood || ! wait, `${ label }: a slow page has its placeholder` );
 		assert.ok( frames[ 0 ][ 1 ] < 0.5, `${ label }: the page is drawn in from its first frame: ${ JSON.stringify( frames.slice( 0, 12 ) ) }` );
@@ -719,6 +750,16 @@ async function boards( { pw, launch }, sites ) {
 
 		await open( 'dashboard' );
 		is( ( await at( '.mizzey-hub__head > :first-child' ) ).top - ( await at( 'header' ) ).bottom, wide ? 32 : 16, 'the Overview starts under the header' );
+		if ( wide ) {
+			// A wider screen: the account's column keeps the store's content width, in the middle.
+			await tab.setViewportSize( { width: 1920, height: 900 } );
+			for ( const name of [ 'edit-account', 'dashboard' ] ) {
+				await open( name );
+				const column = await at( '.mizzey-account' );
+				assert.deepEqual( [ column.start, column.end, column.width ], [ 324, 1596, 1272 ], `${ label }: ${ name } at 1920, its column` );
+			}
+			await tab.setViewportSize( { width, height: 900 } );
+		}
 		await tab.evaluate( ( html ) => document.querySelector( '.mizzey-hub__grid' ).insertAdjacentHTML( 'beforebegin', html ), sites[ lang ].pages.form.notice );
 		const [ note, icon, words, action ] = await Promise.all( [ '.mizzey-hub__note-card .mizzey-notice', '.mizzey-hub__note-card .mizzey-notice__icon', '.mizzey-hub__note-card .mizzey-notice__text', '.mizzey-hub__note-card .mizzey-notice__action' ].map( at ) );
 		assert.equal( await tab.evaluate( () => getComputedStyle( document.querySelector( '.mizzey-hub__note-card' ) ).backgroundColor ), 'rgba(0, 0, 0, 0)', `${ label }: the prompt stands on the page's own ground` );
@@ -929,14 +970,11 @@ async function boards( { pw, launch }, sites ) {
 		console.log( `# ${ label } profile card, skeleton ${ JSON.stringify( drawn ) } real ${ JSON.stringify( real ) }` );
 		for ( const side of [ 'top', 'left', 'width' ] ) assert.ok( Math.abs( drawn[ side ] - real[ side ] ) <= 1, `${ label }: the first Profile card lands where its skeleton was (${ side } ${ drawn[ side ] } and ${ real[ side ] })` );
 
-		const two = ( await boxes() ).title[ 1 ];
 		await press( pill( 'edit-address' ) );
 		await tab.waitForSelector( '.mizzey-nav-skeleton--panel', { timeout: 8000 } );
 		const card = await top( '.mizzey-nav-skeleton__address-card' );
 		await settle( 'edit-address' );
 		const landed = await top( '.mizzey-addresses__card' );
-		// The Arabic title of Profile has two lines on a phone: its second line goes with it on the landing (a known limit).
-		if ( touch && 'ar' === lang ) card.top -= two - ( await boxes() ).title[ 1 ];
 		console.log( `# ${ label } address card, skeleton ${ JSON.stringify( card ) } real ${ JSON.stringify( landed ) }` );
 		for ( const side of [ 'top', 'left', 'width' ] ) assert.ok( Math.abs( card[ side ] - landed[ side ] ) <= 1, `${ label }: the first address card lands where its skeleton was (${ side } ${ card[ side ] } and ${ landed[ side ] })` );
 		assert.deepEqual( ( await boxes() ).pills, still.pills, `${ label }: the pills did not move` );

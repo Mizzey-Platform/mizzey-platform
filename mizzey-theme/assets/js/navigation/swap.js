@@ -129,18 +129,37 @@ function typeOf( href, link ) {
  * Build a shape list into an element: each item is "name", "name modifier" or "name*count" (an <i> with the classes
  * `<class>-skeleton__name` and `<class>-skeleton__name--modifier`), or [ item, ...items inside it ]. A shape with
  * nothing inside also takes config.progress.bone (the design system's skeleton), or its own config.progress.parts.
+ * "name|Text" holds those words, so that the shape is as wide as they are.
  */
 function build( items, into ) {
 	items.forEach( ( item ) => {
-		const [ spec, ...inside ] = [].concat( item );
+		const [ whole, ...inside ] = [].concat( item );
+		const [ spec, text = '' ] = whole.split( '|' );
 		const [ what, times = 1 ] = spec.split( '*' );
 		const [ part, ...mods ] = what.split( ' ' );
 		for ( let i = 0; i < times; i++ ) {
 			const el = into.appendChild( document.createElement( 'i' ) );
 			el.className = [ part, ...mods.map( ( mod ) => part + '--' + mod ) ].map( ( c ) => bone + '__' + c ).concat( ( skin.parts || {} )[ part ] ?? ( inside.length ? [] : skin.bone || [] ) ).join( ' ' );
+			el.textContent = text;
 			build( inside, el );
 		}
 	} );
+}
+
+/** The row of the pages' shared links on screen (config.progress.panel.row): the placeholder's, or the page's. */
+const rowOf = ( root ) => skin.panel?.row && [ ...root.querySelectorAll( skin.panel.row ) ].find( ( row ) => row.getClientRects().length );
+
+/** A row of links that scrolls sideways starts where the one before it stood, moved only so far that its current link shows whole. */
+function settle( row, at = 0 ) {
+	if ( ! row ) { return; }
+	row.scrollLeft = at;
+	const its = row.querySelector( '[aria-current], [class*="--current"]' )?.getBoundingClientRect();
+	const box = row.getBoundingClientRect();
+	const pad = parseFloat( getComputedStyle( row ).scrollPaddingInlineStart ) || 0;
+	if ( its ) {
+		const left = its.left - box.left - pad;
+		row.scrollLeft += left < 0 ? left : Math.max( its.right - box.right + pad, 0 );
+	}
 }
 
 /**
@@ -150,13 +169,15 @@ function build( items, into ) {
  * <div class="<class>-skeleton" data-type="<type>">. The type is the link's data-navigation-skeleton, else the first of
  * config.progress.types whose paths are in the address (or whose params it has), else "page". No address: it goes.
  *
- * config.progress.panel (optional: { selector, types, frame, untitled }) names pages that share a head and links: from a page with
- * the panel (selector, in the region) to one of its types, only the panel shows the skeleton. From any other page the
- * region shows it, with frame (a shape: the shared head and links) before the shape. So does the panel when it matches
- * untitled (a selector: the page being left keeps its title in the panel, so the head has none to show).
+ * config.progress.panel (optional: { selector, types, frame, untitled, row }) names pages that share a head and links:
+ * from a page with the panel (selector, in the region) to one of its types, only the panel shows the skeleton. From any
+ * other page the region shows it, with frame[type] (a shape: the shared head and links) before the shape. So does the
+ * panel when it matches untitled (a selector: the page being left keeps its title in the panel, so the head has none to
+ * show). row (a selector) is the row of links, the page's and the placeholder's: it stays scrolled where it was.
  */
 export function skeleton( href = '', link = null ) {
 	const status = document.getElementById( 'navigation-status' );
+	const at = rowOf( document )?.scrollLeft;
 	clearTimeout( saying );
 	covered?.querySelector( ':scope > .' + bone )?.remove();
 	covered?.classList.remove( skin.class + '-busy' );
@@ -173,12 +194,15 @@ export function skeleton( href = '', link = null ) {
 	covered = main;
 	main.classList.add( skin.class + '-busy' );
 	const bones = Object.assign( document.createElement( 'div' ), { className: bone + ( panel ? ' ' + bone + '--panel' : '' ) } );
-	shared && ( ! panel || ( skin.panel.untitled && panel.matches( skin.panel.untitled ) ) ) && build( skin.panel.frame || [], bones );
+	shared && ( ! panel || ( skin.panel.untitled && panel.matches( skin.panel.untitled ) ) ) && build( skin.panel.frame?.[ type ] || [], bones );
 	build( ( skin.shapes || {} )[ type ] || ( skin.shapes || {} ).page || [], bones );
 	bones.dataset.type = type;
 	bones.setAttribute( 'aria-hidden', 'true' );
 	main.setAttribute( 'aria-busy', 'true' );
 	main.prepend( bones );
+	settle( rowOf( bones ), at );
+	// Its words may be the first in their letters: the row again once those are here.
+	document.fonts?.ready.then( () => settle( rowOf( bones ), at ) );
 	scrollTo( 0, 0 );
 	saying = setTimeout( () => skin.label && ( region().textContent = skin.label ), 50 );
 }
@@ -376,7 +400,7 @@ addEventListener( 'pageshow', () => ( chosen = false ) );
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
  * stylesheets change with it, inside the transition, so nothing changes before the old page is captured. arrive runs
- * as the region stands in the page, before the browser draws it.
+ * just before the region changes, and what it returns as the new one stands in the page, before the browser draws it.
  */
 async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const old = mainOf( document );
@@ -402,9 +426,15 @@ async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const [ was, frame ] = [ frameOf( document ), frameOf( doc ) ];
 	const fresh = next;
 	fresh.id ||= old.id;
+	const at = rowOf( document )?.scrollLeft;
+	const drawn = arrive?.();
 	was.replaceWith( document.adoptNode( frame ) );
 	landed = performance.now();
-	arrive?.();
+	settle( rowOf( document ), at );
+	drawn?.();
+	// What the next placeholder may count (a list's cards) is as new as this page.
+	const told = doc.getElementById( 'wp-script-module-data-in-place-navigation' )?.textContent;
+	told && ( skin.shapes = JSON.parse( told ).progress?.shapes || skin.shapes );
 	router.typed = chosen = false;
 	parts.push( ...marks( doc ) );
 	document.title = doc.title;
@@ -489,8 +519,27 @@ function tappable( moving ) {
 	moving.finished.then( end, end );
 }
 
+/**
+ * The placeholder goes where it stands, over the page that takes its place, so that no frame shows neither: measured
+ * while it is laid out, then drawn on the body. It answers the function that starts it.
+ */
+function lift( bones ) {
+	const { top, left, width, height } = bones.getBoundingClientRect();
+	const { padding } = getComputedStyle( bones );
+	const at = rowOf( bones )?.scrollLeft;
+	const place = { position: 'absolute', inset: `${ top + scrollY }px auto auto ${ left + scrollX }px`, boxSizing: 'border-box', width: `${ width }px`, height: `${ height }px`, minHeight: 0, maxWidth: 'none', margin: 0, padding, overflow: 'hidden', pointerEvents: 'none' };
+	return () => {
+		Object.assign( bones.style, place );
+		document.body.append( bones );
+		const row = rowOf( bones );
+		row && ( row.scrollLeft = at );
+		const gone = () => bones.remove();
+		bones.animate( { opacity: [ 1, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } ).finished.then( gone, gone );
+	};
+}
+
 /** Run the change in a view transition, or with config.transition drawn on the region, or at once. */
-async function transition( update, signal, both ) {
+async function transition( update, signal, both, doc ) {
 	if ( matchMedia( '(prefers-reduced-motion: reduce)' ).matches || document.visibilityState !== 'visible' ) {
 		return update();
 	}
@@ -505,17 +554,27 @@ async function transition( update, signal, both ) {
 	}
 	// Between two pages of a panel only the panel moves: the head and links they share stay still.
 	const part = ( doc ) => ( both && panelOf( doc ) ) || mainOf( doc );
-	const leaving = part( document ).animate( { opacity: [ getComputedStyle( part( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
-	const stop = () => leaving.cancel();
+	// The new page's stylesheets first: nothing is on screen from the end of the fade to the new page.
+	await styles( doc );
+	if ( signal?.aborted ) { return; }
+	const leaving = ! covered && part( document ).animate( { opacity: [ getComputedStyle( part( document ) ).opacity, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
+	const stop = () => leaving && leaving.cancel();
 	signal?.addEventListener( 'abort', stop, { once: true } );
 	// Drawn in from the first frame the new page has: its scripts still take their time, and a page seen at rest would hop.
-	// Where a placeholder stood nothing rises either: the page takes its place.
-	const arrive = () => part( document ).animate(
-		{ opacity: [ 0, 1 ], ...( covered ? {} : { transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] } ) },
-		{ duration: ms( look.enter ), delay: ms( look.enterDelay ), easing: read( look.enterEasing ), fill: 'backwards' }
-	);
+	// Where a placeholder stood nothing rises either: the page takes its place, under it while it goes.
+	const arrive = () => {
+		const bones = covered?.querySelector( ':scope > .' + bone );
+		const fade = bones && lift( bones );
+		return () => {
+			part( document ).animate(
+				{ opacity: [ 0, 1 ], ...( bones ? {} : { transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] } ) },
+				{ duration: ms( look.enter ), delay: bones ? ms( look.enterDelay ) : 0, easing: read( look.enterEasing ), fill: 'backwards' }
+			);
+			fade?.();
+		};
+	};
 	try {
-		await leaving.finished.catch( () => null );
+		await leaving.finished?.catch( () => null );
 		await update( arrive );
 	} finally {
 		signal?.removeEventListener( 'abort', stop );
@@ -528,7 +587,7 @@ export async function show( doc, url, scroll, quiet, { feedback = null, current 
 	if ( refresh && doc.refused ) { return null; }
 	let fresh = null;
 	const update = async ( arrive ) => ( fresh = await swap( doc, url, scroll, current, commit, refresh, arrive ) );
-	await ( quiet ? update() : transition( update, signal, panelOf( document ) && panelOf( doc ) ) );
+	await ( quiet ? update() : transition( update, signal, panelOf( document ) && panelOf( doc ), doc ) );
 	if ( ! fresh || ! current() ) { return fresh; }
 	if ( feedback ) {
 		const target = fresh.querySelector( feedback.focus );

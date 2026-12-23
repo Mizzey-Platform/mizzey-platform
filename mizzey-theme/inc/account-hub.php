@@ -125,13 +125,7 @@ function hub(): string
  */
 function profile_notice(\WP_User $customer): string
 {
-    $prompts = [];
-    if ('' === greeting_name($customer)) {
-        $prompts[] = ['text' => __('Add your name so we know who the order is for.', 'mizzey-site'), 'label' => __('Add your name', 'mizzey-site'), 'field' => 'account_first_name'];
-    }
-    if ('' === trim((string) get_user_meta($customer->ID, 'billing_phone', true))) {
-        $prompts[] = ['text' => __('Add your phone number so the courier can reach you.', 'mizzey-site'), 'label' => __('Add phone number', 'mizzey-site'), 'field' => 'billing_phone'];
-    }
+    $prompts = profile_prompts($customer);
     if ([] === $prompts) {
         return '';
     }
@@ -142,6 +136,19 @@ function profile_notice(\WP_User $customer): string
             'action' => ['label' => $prompt['label'], 'url' => $url . '#' . $prompt['field']]]),
         $prompts
     )));
+}
+
+/** What the Overview asks for; its placeholder keeps a place for each (navigation.php). @return list<array<string,string>> */
+function profile_prompts(\WP_User $customer): array
+{
+    $prompts = [];
+    if ('' === greeting_name($customer)) {
+        $prompts[] = ['text' => __('Add your name so we know who the order is for.', 'mizzey-site'), 'label' => __('Add your name', 'mizzey-site'), 'field' => 'account_first_name'];
+    }
+    if ('' === trim((string) get_user_meta($customer->ID, 'billing_phone', true))) {
+        $prompts[] = ['text' => __('Add your phone number so the courier can reach you.', 'mizzey-site'), 'label' => __('Add phone number', 'mizzey-site'), 'field' => 'billing_phone'];
+    }
+    return $prompts;
 }
 
 /** The first name the account knows, or the one of the last order: the greeting and the prompt for a name read the same one. */

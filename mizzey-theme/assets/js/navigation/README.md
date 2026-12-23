@@ -180,10 +180,12 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
 - `done()` takes the skeleton, the busy class and `aria-busy` away, and the root takes `<class>-done` for the
   durations in `progress.fade`, added up, then neither class.
 
-`progress.panel` (optional, `{ selector, types, frame, untitled }`) is for pages that share a head and links: from a page with
+`progress.panel` (optional, `{ selector, types, frame, untitled, row }`) is for pages that share a head and links: from a page with
 the panel to one of its `types` only the panel shows the skeleton (`<class>-skeleton--panel`) and moves; from any other
-page the shape is `frame`, then the type's own. A panel that matches `untitled` (its page's title stands in it, not in
-the head) takes `frame` too, and the site's stylesheet hides what the page still shows of it.
+page the shape is `frame[ type ]`, then the type's own. A panel that matches `untitled` (its page's title stands in it, not in
+the head) takes `frame` too, and the site's stylesheet hides what the page still shows of it. `row` (a selector) names the row of
+links, the page's and the skeleton's: one that scrolls sideways stays where it was, moved only so far that its current
+link shows whole.
 
 The header that shows over a skeleton is drawn in the form the next page gives it (`form`; `navigation.css`), so the
 content under it does not move when the page lands. The exception is a page with the chips row (the home page, a drawn
@@ -196,15 +198,18 @@ double tap on a link (within 300 ms and 24 px) presses nothing once the new page
 whichever script sends the click (for one second, or until the next press or key). Before that only the same link is
 swallowed: a tap on another one wins. For the rest the mouse and the keyboard are unchanged; WebKit has no transition.
 
-WebKit's arrival starts with the frame that first shows the page, and only fades where a skeleton stood: the content
-is already in its place, and nothing moves after a landing.
+WebKit's arrival starts with the frame that first shows the page. The new stylesheets load before the old page fades.
+Where a skeleton stood the page only fades in, under the skeleton while that fades out: no frame shows neither, and
+nothing moves after a landing.
 
 The page type is, in this order: the tapped link's (or an ancestor's) `data-navigation-skeleton`; the first key of
 `progress.types` whose `paths` appear in the address or whose `params` it has; else `page`.
 
 `progress.shapes` maps each type to a recipe of shapes, built as `<i>` elements inside
 `<div class="<class>-skeleton" data-type="<type>" aria-hidden="true">`. An item is `"name"`, `"name modifier"` or
-`"name*count"`, giving `<class>-skeleton__name` (and `--modifier`), or `[ item, ...items inside it ]`. A shape with
+`"name*count"`, giving `<class>-skeleton__name` (and `--modifier`), or `[ item, ...items inside it ]`. `"name|Text"`
+holds those words, so the shape is as wide as they are in the page's language. The shapes are read again from each page
+that lands: a count in them (a list's cards) is as new as that page. A shape with
 nothing inside it also takes the classes in `progress.bone` (Mizzey: the design system's `mizzey-skeleton`, Glow top,
 the soft pulse three times, then still, no shimmer), or those `progress.parts` names for it (the block radius for the
 large ones, the drawn image well for a card's). The stylesheet `progress.style` only places and sizes the shapes,

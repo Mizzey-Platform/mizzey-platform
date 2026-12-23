@@ -548,47 +548,60 @@ test( 'only a committed change calls the analytics hook', async ( t ) => {
 } );
 
 test( 'an abandoned WebKit swap cancels its filled leave animation', async () => {
-	let opacity = 1;
-	let cancelled = 0;
-	const main = { querySelectorAll: () => [], animate( frames, timing ) {
-		if ( timing.fill === 'forwards' ) { opacity = 0; }
-		return { finished: Promise.resolve(), cancel() { cancelled++; opacity = 1; } };
-	} };
-	const status = {};
-	const document = {
-		visibilityState: 'visible', body: { className: '' }, scripts: [],
-		querySelector: ( selector ) => selector === 'main' ? main : null,
-		querySelectorAll: () => [], getElementById: () => status,
-	};
-	let stylesheet;
-	document.head = { append: ( link ) => { stylesheet = link; } };
-	document.importNode = () => ( {} );
-	const fetched = { ...document, querySelectorAll: () => [ { href: 'slow.css' } ] };
-	const context = vm.createContext( {
-		document, CSS: { supports: () => true }, matchMedia: () => ( { matches: false } ),
-		getComputedStyle: () => ( { opacity } ),
-		setTimeout: () => 0, addEventListener() {},
-	} );
-	const exportsById = {
-		'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: {} },
-		'@wordpress/interactivity': { privateApis: () => ( { ...runtime } ) },
-		'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
-		'in-place-navigation/events': { emit() {} },
-	};
-	const module = new vm.SourceTextModule( fs.readFileSync( path.join( directory, 'swap.js' ), 'utf8' ), { context } );
-	await module.link( ( id ) => new vm.SyntheticModule( Object.keys( exportsById[ id ] ), function () {
-		Object.entries( exportsById[ id ] ).forEach( ( [ key, value ] ) => this.setExport( key, value ) );
-	}, { context } ) );
-	await module.evaluate();
-	const controller = new AbortController();
-	const pending = module.namespace.show( fetched, {}, 0, false, { signal: controller.signal, current: () => ! controller.signal.aborted } );
-	await pause( 1 );
-	assert.equal( opacity, 0 );
-	controller.abort();
-	assert.equal( opacity, 1 );
-	stylesheet.onload();
-	await pending;
-	assert.ok( cancelled >= 1 );
+	for ( const early of [ true, false ] ) {
+		let faded = 0;
+		let opacity = 1;
+		let cancelled = 0;
+		const main = { querySelectorAll: () => [], animate( frames, timing ) {
+			if ( timing.fill === 'forwards' ) { opacity = 0; faded++; }
+			return { finished: Promise.resolve(), cancel() { cancelled++; opacity = 1; } };
+		} };
+		const status = {};
+		const document = {
+			visibilityState: 'visible', body: { className: '' }, scripts: [],
+			querySelector: ( selector ) => selector === 'main' ? main : null,
+			querySelectorAll: () => [], getElementById: () => status,
+		};
+		let stylesheet;
+		document.head = { append: ( link ) => { stylesheet = link; } };
+		document.importNode = () => ( {} );
+		const fetched = { ...document, querySelectorAll: () => [ { href: 'slow.css' } ] };
+		const context = vm.createContext( {
+			document, CSS: { supports: () => true }, matchMedia: () => ( { matches: false } ),
+			getComputedStyle: () => ( { opacity } ),
+			setTimeout: () => 0, addEventListener() {},
+		} );
+		const exportsById = {
+			'in-place-navigation': { config: { region: 'main' }, read: ( n ) => n, router: {} },
+			'@wordpress/interactivity': { privateApis: () => ( { ...runtime } ) },
+			'in-place-navigation/lifecycle': { mountAll() {}, unmountAll() {} },
+			'in-place-navigation/events': { emit() {} },
+		};
+		const module = new vm.SourceTextModule( fs.readFileSync( path.join( directory, 'swap.js' ), 'utf8' ), { context } );
+		await module.link( ( id ) => new vm.SyntheticModule( Object.keys( exportsById[ id ] ), function () {
+			Object.entries( exportsById[ id ] ).forEach( ( [ key, value ] ) => this.setExport( key, value ) );
+		}, { context } ) );
+		await module.evaluate();
+		const controller = new AbortController();
+		const pending = module.namespace.show( fetched, {}, 0, false, { signal: controller.signal, current: () => ! controller.signal.aborted } );
+		await pause( 1 );
+		assert.equal( opacity, 1, 'the page being left stays drawn while the new stylesheets load' );
+		if ( early ) {
+			controller.abort();
+			stylesheet.onload();
+			await pending;
+			assert.equal( faded, 0, 'abandoned while they load: it never fades' );
+			continue;
+		}
+		stylesheet.onload();
+		await pause( 1 );
+		assert.equal( opacity, 0 );
+		controller.abort();
+		assert.equal( opacity, 1 );
+		stylesheet.onload();
+		await pending;
+		assert.ok( cancelled >= 1 );
+	}
 } );
 
 test( 'FR-011 a touch prefetches a storefront page, never the cart, checkout, an account page or sign-out', async ( t ) => {
@@ -663,7 +676,7 @@ test( 'a quiet refresh leaves a region in use as it is; the header\'s fields and
 		let left = false;
 		const module = await swapModule( { at, listen: ( name, callback ) => { const all = heard[ name ]; heard[ name ] = ( event ) => { all?.( event ); callback( event ); }; }, document: { body: { className: '', append() {} }, activeElement: active, adoptNode: ( node ) => node, querySelector: ( selector ) => ( selector === 'main' ? region : null ), querySelectorAll: () => [] } } );
 		then( heard );
-		const fetched = { scripts: [], body: { className: '', children: [] }, querySelector: () => ( {} ), querySelectorAll: () => [] };
+		const fetched = { scripts: [], body: { className: '', children: [] }, querySelector: () => ( {} ), querySelectorAll: () => [], getElementById: () => null };
 		// A change in place first: the sandbox ends it once the old region has gone.
 		if ( moved ) { await module.show( fetched, new URL( 'https://store.test/a/' ), 0, true ).catch( ( error ) => { if ( ! left ) { throw error; } } ); assert.ok( left ); }
 		let replaced = false;

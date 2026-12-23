@@ -233,6 +233,17 @@ Every press MUST feel answered at once, whether the next page is put in place or
   Known limits: with the iPhone press script loaded after this layer, a touch or key within 350 ms of a double tap can
   press the control under the double tap; and an Enter on a button within a second of a double tap can be lost. Both
   need a double tap on a link that lands within about 200 ms, so they are recorded rather than fixed.
+- **FR-025, the head's words**: "The head stays still" means its place, not its words. In every change between two
+  sections, the Wishlist included, the breadcrumb and the H1 name the new section (the pressed link's label) at the
+  press, without moving. Where the page left keeps its title in its own section (the Wishlist), the title shows with the
+  placeholder. A change that is given up puts the old words back.
+- **FR-025 and FR-026, the landing on a phone**: The row of section links MUST wait at the scroll the real row lands
+  with, and not move after the landing. Between the placeholder and the page no frame may show neither, in WebKit as
+  in Chromium.
+- **FR-026, the sizes**: The account placeholders land within 4 px of the page, in English and in Arabic, and draw a
+  place for a notice the server knows will show. Orders and Addresses are as long as the shopper's own lists.
+  Known limit: where the length is not known, the placeholder keeps the height of the screen, so on a short page the
+  footer comes up at the landing. That is a change from a page outside My Account, an empty list, and the Wishlist.
 
 ## Delivery stage
 

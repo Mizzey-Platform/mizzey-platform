@@ -377,16 +377,28 @@ namespace MizzeySite\Theme\Navigation {
         );
         // A card with bones in it is drawn as the real card is (navigation.css); only the words in it are skeletons.
         $look['parts']  = array_merge($look['parts'], array_fill_keys(['member', 'pill', 'hub-tile', 'field', 'action', 'picture', 'banner'], 'mizzey-skeleton mizzey-skeleton--block'));
-        $links = ['account-nav', 'member', ['pills', 'pill*5']];
+        $look['parts']['banner-title'] = '';
+        // The section links hold their real words, so each is as wide as it will be, and the row can scroll as it will.
+        $names = \MizzeySite\Theme\AccountHub\sections();
+        $where = ['overview' => 'dashboard', 'orders' => 'orders', 'order' => 'orders', 'addresses' => 'edit-address', 'wishlist' => 'wishlist', 'profile' => 'edit-account'];
+        $pills = static fn(string $type): array => ['pills', ...array_map(static fn(string $key, string $name): string => ($key === $where[$type] ? 'pill current|' : 'pill|') . $name, array_keys($names), $names)];
+        $links = static fn(string $type): array => ['account-nav', 'member', $pills($type)];
+        $frame = static fn(string $type): array => [$links($type), ['account-heading', 'crumb', 'account-title|' . $names[$where[$type]]]];
+        // How many cards a list has, where the server knows: on a page of the account. Then the placeholder is as long
+        // as the page that lands; elsewhere it keeps the screen's height (specs/071, Known limits).
+        $on     = function_exists('is_account_page') && is_account_page();
+        $orders = $on && function_exists('wc_get_orders') ? (int) wc_get_orders(['limit' => 1, 'return' => 'ids'] + \MizzeySite\Theme\AccountOrders\order_query([]))->total : 0;
+        $places = $on ? count(\MizzeySite\Account\AddressBook::all(get_current_user_id())) : 0;
+        $notes  = count(\MizzeySite\Theme\AccountHub\profile_prompts(wp_get_current_user()));
         $look['shapes'] = array_merge($look['shapes'], [
-            'overview'  => [['hub-head', 'member', ['greeting', 'account-title', 'text']], ['pills', 'pill*5'], ['hub', 'hub-tile wide', 'hub-tile*4', 'hub-tile full']],
-            'orders'    => [['orders', ['order-card*4', 'text', 'text short', ['pictures', 'picture*3'], 'text']]],
+            'overview'  => [['hub-head', 'member', ['greeting', 'account-title', 'text']], $pills('overview'), ...($notes ? [['notes', 'note*' . $notes]] : []), ['hub', 'hub-tile wide', 'hub-tile*4', 'hub-tile full']],
+            'orders'    => [[$orders ? 'orders known' : 'orders', ['order-card*' . ($orders ? min($orders, 10) : 4), 'text', 'text short', ['pictures', 'picture*3'], 'text']]],
             // One order has a way back above its head, and its date under the title. Its panels in the page's order.
-            'order'     => ['back', $links, ['account-heading', 'crumb', 'account-title', 'text short'], ['order', ['order-panel status', 'text short', 'text*3', 'text short'], ['order-panel tracking', 'text short', 'text'], ['order-panel totals', 'text short', 'text*4', 'text short'], ['order-panel address', 'text short', 'text*2', 'text short'], ['order-panel invoice', 'text short', 'text']]],
-            'addresses' => [['addresses', 'action', ['address-list', ['address-card*2', 'text short', 'text*3', 'text short']]]],
+            'order'     => ['back', $links('order'), ['account-heading', 'crumb', 'account-title', 'text short'], ['order', ['order-panel status', 'text short', 'text*3', 'text short'], ['order-panel tracking', 'text short', 'text'], ['order-panel totals', 'text short', 'text*4', 'text short'], ['order-panel address', 'text short', 'text*2', 'text short'], ['order-panel invoice', 'text short', 'text']]],
+            'addresses' => [[$places ? 'addresses known' : 'addresses', 'action', ['address-list', ['address-card*' . ($places ?: 2), 'text short', 'text*3', 'text short']]]],
             'profile'   => [['profile', ['profile-card', 'card-title', 'text', ['pair', 'field*2'], 'field', 'action'], ['profile-card signin', 'card-title', 'text', 'field*2', 'action'], ['profile-card news', 'card-title', 'text'], ['profile-card short', 'card-title', 'text']]],
             // The blank card stands alone when the page already knows that nothing is saved (navigation.css).
-            'wishlist'  => [['wishlist', 'banner', ['grid', ['card*8', 'well', 'name', 'name short', 'meta', ['foot', 'price', 'add']]], ['blank', 'picture', 'text', 'text short']]],
+            'wishlist'  => [['wishlist', 'banner', 'banner-title|' . $names['wishlist'], ['grid', ['card*8', 'well', 'name', 'name short', 'meta', ['foot', 'price']]], ['blank', 'picture', 'text', 'text short']]],
         ]);
         // From one inner section to another only the panel under the heading and the links changes. The Wishlist's title
         // stands in its panel, so from there the panel shows the next section's title too.
@@ -394,7 +406,9 @@ namespace MizzeySite\Theme\Navigation {
             'selector' => '.mizzey-account__head~.woocommerce-MyAccount-content',
             'untitled' => '.mizzey-account__head:not(:has(h1))~.woocommerce-MyAccount-content',
             'types'    => ['orders', 'addresses', 'profile', 'wishlist'],
-            'frame'    => [$links, ['account-heading', 'crumb', 'account-title']],
+            'frame'    => ['orders' => $frame('orders'), 'addresses' => $frame('addresses'), 'profile' => $frame('profile'), 'wishlist' => $frame('wishlist')],
+            // The row of links scrolls sideways on a phone: the placeholder's and the page's stand at the same place.
+            'row'      => '.mizzey-nav-skeleton__pills, .mizzey-account-nav__links',
         ];
         return $look;
     }

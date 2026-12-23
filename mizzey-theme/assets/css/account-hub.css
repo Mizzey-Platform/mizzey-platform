@@ -84,7 +84,7 @@
 /* C1-Profile-Reorganised, the Overview's prompt: one tinted row a prompt on the page's own ground, a white icon tile,
    the words 15/24 500 and a white pill; on a phone the pill stands 12 under the row, in line with the icon. */
 .mizzey-hub__note-card { display: grid; gap: var(--mizzey-space-3); }
-.mizzey-hub__note-card .mizzey-notice { max-inline-size: none; min-block-size: 0; border-radius: var(--mizzey-radius-card); background-color: var(--mizzey-color-indigo-50); box-shadow: none; font: var(--mizzey-type-account-summary); font-weight: var(--mizzey-font-weight-medium); }
+.mizzey-hub__note-card .mizzey-notice { max-inline-size: none; min-block-size: 0; border-radius: var(--mizzey-radius-card); background-color: var(--mizzey-color-indigo-50); box-shadow: none; animation: none; font: var(--mizzey-type-account-summary); font-weight: var(--mizzey-font-weight-medium); }
 .mizzey-hub__note-card .mizzey-notice__icon { background-color: var(--mizzey-color-role-surface-raised); }
 .mizzey-hub__note-card .mizzey-notice__action { margin-block: 0; padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-space-1)); border-radius: var(--mizzey-radius-pill); background-color: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); color: var(--mizzey-color-role-primary); font-weight: var(--mizzey-font-weight-medium); text-decoration: none; }
 @media (max-width: 1023px) {
