@@ -2808,7 +2808,6 @@ development tools name one advisory, in PHPUnit's own tree (random_compat); it i
 | The delivery address in that check | Left out: WooCommerce rewrites address text, and a shopper who changed nothing would be refused |
 | An item the store dropped from a cart (spec 072) | Said once, on the cart or the checkout, in the language being read. A name is given only while the store still shows the product |
 | Long product names in a message | Two lines, from 60 characters. In Arabic the verb before the name stays on its first line |
-| How much of a password is scored (spec 068 FR-013) | The first 32 characters, 40 before: the slowest password takes half the time, and 1,500 sample passwords were judged the same |
 
 **Known limits, recorded and not fixed.** In Gmail on a phone some total labels take two or three lines, and Outlook on a computer
 shows the phone's paddings. When the answer that names a dropped item is lost on the way, the next press still says the order
