@@ -479,7 +479,7 @@ run(
 		$check( $net_ok, 'item 4: IPv6 registrations count per /64: after 20 from 2001:db8:144:1::1, one from 2001:db8:144:1:ffff::9 is refused, 2001:db8:144:2::1 is not, and forgetting any address of the /64 clears it (' . wp_json_encode( array( $same64[1], $other64[1], $forgotten[1] ) ) . ')' );
 		$check( $made_ok, 'item 4: an account made at the checkout or the order confirmation counts against the same per-network limit before scoring: the 21st is refused, and a weak password past the limit gets only the limit (' . wp_json_encode( array( $made[ PasswordRules::ADDRESS_POSTS + 1 ], $weak_limited[1] ) ) . ')' );
 		// R3: the meter and the server agree. One list is scored by WordPress's zxcvbn.min.js (the meter, in node) and by
-		// the PHP port (the server), with the same words and the same 40 characters. The agreement rate is recorded; it fails
+		// the PHP port (the server), with the same words and the same 32 characters. The agreement rate is recorded; it fails
 		// only when a password the server accepts would be blocked by the meter.
 		$list   = array( 'password1234', 'mizzey123456', 'noor.hassan2026', 'Tr0ub4dor&3xx', 'correct horse battery staple', 'qwertyuiop12', '1111111111', 'Abcdefgh1234', 'blue-lamp-river-77', 'n00r.h4ssan!!', 'Summer2026!!', 'kitchen window rain', 'zxcvbnm,./12', 'MizzeyShop2026', 'p@ssw0rd2026', 'ilovemymom123', 'gr33n-T3a-cup-9', 'hassan-noor-1990', '4@8({[<3691!|1|70$5+7%2z', 'سلامعليكم12345', 'قهوة الصباح جميلة', 'letmein!letmein', 'aaaaaaaaaaaaaaaaaaaa', 'Cairo-Nile-1987', 'orange tiger lamp 4', str_repeat( 'x9!K', 15 ) );
 		$inputs = array( 'noor.hassan+shop@example.com', 'Noor', 'Hassan', 'NoorHassan' );

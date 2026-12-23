@@ -42,7 +42,7 @@ final class PasswordRules
      * weak start cannot be fixed by adding characters after it, and the meter gives no "add characters" hint from
      * this length on.
      */
-    public const JUDGED = 40;
+    public const JUDGED = 32;
 
     /** Registration posts scored per network address in one window, and the window in seconds. */
     public const ADDRESS_POSTS  = 20;
