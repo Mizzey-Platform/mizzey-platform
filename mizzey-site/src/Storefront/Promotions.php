@@ -415,7 +415,8 @@ final class Promotions
         if ($language !== $current) {
             do_action('wpml_switch_language', $language);
         }
-        $posts = get_posts(['post_type' => self::TYPE, 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => ['menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'DESC'], 'suppress_filters' => false]);
+        // The language is named: WPML would else take it from a `post_id` in the address, and the answer is kept.
+        $posts = get_posts(['lang' => $language, 'post_type' => self::TYPE, 'post_status' => 'publish', 'numberposts' => -1, 'orderby' => ['menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'DESC'], 'suppress_filters' => false]);
         if ($language !== $current) {
             do_action('wpml_switch_language', $current);
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Checkout;
 
+use MizzeySite\Account\AddressForm;
 use MizzeySite\Address\AddressDirectory;
 
 /**
@@ -42,12 +43,26 @@ final class OrderWords
         ];
     }
 
-    /** @return array{0:string,1:string}|null The street line and the area line, or null as parts() says. */
+    /**
+     * The street line and the area line, or null as parts() says. The area line leaves the district out where the street
+     * is the district itself, in either language, so an address names its area once (specs/071 FR-024); parts() keeps it.
+     *
+     * @return array{0:string,1:string}|null
+     */
     public static function address(\WC_Order $order, string $type = 'shipping'): ?array
     {
         $parts = self::parts($order, $type);
 
-        return null === $parts ? null : [CheckoutAddress::street($parts), CheckoutAddress::area($parts)];
+        if (null === $parts) {
+            return null;
+        }
+        $stored = [
+            'state' => $parts['state'], 'city' => trim((string) $order->{"get_{$type}_city"}()),
+            'district' => trim((string) $order->get_meta("_wc_{$type}/" . EgyptianAddress::DISTRICT)), 'address_1' => $parts['address_1'],
+        ];
+        $once = '' === AddressForm::district($stored);
+
+        return [CheckoutAddress::street($parts), CheckoutAddress::area($once ? ['district' => ''] + $parts : $parts)];
     }
 
     /** A delivery method's name in the page's language; a name the shop does not know is the staff's, kept as written. */

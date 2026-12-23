@@ -29,10 +29,9 @@ const receipt = () => [ ...crypto.getRandomValues( new Uint8Array( 36 ) ) ].map(
 const savedFor = ( id ) => root.querySelector( `[data-saved="${ id }"]` );
 
 function fold() {
-	const section = root.querySelector( '.mizzey-saved' );
-	if ( ! section ) return;
+	const section = root.querySelector( '.mizzey-saved' ) || {};
 	section.open = unfolded ?? ( matchMedia( '(min-width: 768px)' ).matches || root.classList.contains( 'mizzey-cart--empty' ) || location.hash === '#saved' );
-	const more = section.querySelector( '.mizzey-saved__more' );
+	const more = root.querySelector( '.mizzey-saved__more' );
 	if ( more ) show_all( more, all );
 }
 
@@ -49,12 +48,6 @@ function home() {
 	const region = document.querySelector( '.mizzey-cart-toasts' );
 	const spot = root.querySelector( '.mizzey-cart__toasts-spot' );
 	if ( region && spot && ! region.closest( 'dialog' ) ) spot.append( region );
-}
-
-/** The tab bar as a fresh load draws it: gone while the cart has lines (C1-Cart-Phone 8). */
-function header( empty ) {
-	const tabbar = document.querySelector( '.mizzey-tabbar' );
-	if ( tabbar ) tabbar.hidden = ! empty;
 }
 
 /** While the server answers, every amount on screen stays as it is (A10): the changed line shows its own loader. */
@@ -134,7 +127,8 @@ function paint( page ) {
 	}
 	if ( region && ! region.isConnected ) document.body.append( region );
 	home();
-	header( empty );
+	// The tab bar as a fresh load draws it: gone while the cart has lines (C1-Cart-Phone 8).
+	document.querySelector( '.mizzey-tabbar' )?.toggleAttribute( 'hidden', ! empty );
 	emptied ||= empty;
 	// A rail the shopper is using stays (the "+" on a Popular now card fills the cart from inside it).
 	for ( const rail of root.querySelectorAll( '[data-cart-rail]' ) ) {
@@ -143,9 +137,7 @@ function paint( page ) {
 	}
 	for ( const id of leaving ) lineFor( id )?.setAttribute( 'hidden', '' );
 	scrollBy( 0, lines() - place || 0 );
-	// At its limit "+" is off (072 D1, D2): the focus goes to minus, then to the line's first link.
-	const line = key && lineFor( key );
-	if ( line ) focus( line.querySelector( `.${ control }:not(:disabled)` ) || line.querySelector( '.mizzey-stepper__button:not(:disabled), .mizzey-cart__link' ) );
+	if ( key && lineFor( key ) ) focus( step( lineFor( key ), control ) );
 }
 
 /** One write. `keepalive`: a link followed while it is on its way does not take it back. */
@@ -228,10 +220,14 @@ function dropped() {
 	return note ? ' ' + note.textContent : '';
 }
 
-function undo( keys ) {
+/** Where the focus lands on a line. At its limit "+" is off (072 D1, D2): it goes to minus, then to the first link. */
+const step = ( row, control = 'mizzey-cart__more' ) => row?.querySelector( `.${ control }:not(:disabled)` ) || row?.querySelector( 'button:not(:disabled), .mizzey-cart__link' );
+
+/** Undo of Remove all gives the focus back to it (C1-Cart). */
+function undo( keys, whole ) {
 	change( 'cart/undo', { keys }, () => {
 		status.textContent = words.changed + dropped();
-		focus( lineFor( keys[ 0 ] )?.querySelector( '.mizzey-cart__more' ) );
+		focus( whole ? root.querySelector( '.mizzey-cart__clear' ) : step( lineFor( keys[ 0 ] ) ) );
 	}, ( message ) => {
 		// Shown only when the lines did not come back after all.
 		lineFor( keys[ 0 ] ) || refuse( null, message );
@@ -246,7 +242,7 @@ function remove( line, how = '' ) {
 	do {
 		after = after?.nextElementSibling;
 	} while ( after?.hidden || leaving.has( after?.dataset.key ) );
-	const next = after?.querySelector( '.mizzey-cart__more' );
+	const next = step( after );
 	const name = line?.querySelector( '.mizzey-cart__name' ).textContent;
 	const keyboard = ! pointer;
 	import( 'mizzey-theme/toast' );
@@ -272,7 +268,7 @@ function remove( line, how = '' ) {
 			notice( 'saved', answer.message, () => saved( 'cart', answer.id, undefined, 1 ), keyboard );
 		} else if ( line || answer.keys?.length !== 0 ) {
 			// Not for a second Remove all that found the cart already empty: nothing to undo, so no toast.
-			notice( 'removed', line ? words.removed.replace( '%s', () => name ) : words.cleared, () => undo( answer.keys || keys ), keyboard );
+			notice( 'removed', line ? words.removed.replace( '%s', () => name ) : words.cleared, () => undo( answer.keys || keys, ! line ), keyboard );
 		}
 	}, ( message ) => {
 		// A save refused: the line is back (saved-moves.js takes its own ghost away).
@@ -397,12 +393,11 @@ function quantity( line, button ) {
 			status.textContent = words.changed + ' ' + root.querySelector( '.mizzey-cart__sum--total' ).innerText + dropped();
 		}, ( message ) => {
 			saving = false;
-			const row = lineFor( key );
 			// (On a line a repaint has already replaced, this shows nowhere.)
 			number.hidden = false;
 			number.textContent = old;
 			less.disabled = old < 2;
-			row && refuse( row, message );
+			lineFor( key ) && refuse( lineFor( key ), message );
 		} );
 	};
 	number.textContent = +number.textContent + ( button === less ? -1 : 1 );
@@ -485,11 +480,14 @@ if ( root && status ) {
 			hold();
 			go();
 		}
-		// A notice's Close (072 D4, F2, F3), on the page as sent and as repainted: the notice goes, the heading takes the focus.
+		// A notice's Close (072 D4, F2, F3), on the page as sent and as repainted: the notice goes, its place closes as the
+		// lines' own gaps do, and the heading takes the focus.
 		const close = event.target.closest( '.mizzey-cart__notices .mizzey-notice__close' );
 		if ( close ) {
-			close.closest( '.mizzey-notice' ).remove();
-			root.querySelector( '.mizzey-cart__notices:empty' )?.remove();
+			gently( () => {
+				close.closest( '.mizzey-notice' ).remove();
+				root.querySelector( '.mizzey-cart__notices:empty' )?.remove();
+			} );
 			return focus();
 		}
 		const toggle = event.target.closest( '.mizzey-cart__code-toggle' );
@@ -517,7 +515,7 @@ if ( root && status ) {
 			if ( saving || busy ) return false;
 			saving = true;
 			adding = card.closest( '[data-cart-rail]' );
-			card.parentElement.querySelector( '.mizzey-cart__error' )?.remove();
+			card.parentElement.querySelectorAll( '.mizzey-cart__error' ).forEach( gone );
 			begin();
 			return 1;
 		},

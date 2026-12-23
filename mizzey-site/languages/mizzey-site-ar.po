@@ -6400,8 +6400,8 @@ msgid "Remove all"
 msgstr "إزالة الكل"
 
 #: mizzey-theme/inc/cart-page.php
-msgid "All items removed."
-msgstr "تمت إزالة جميع المنتجات."
+msgid "Your cart is empty."
+msgstr "سلتك فارغة."
 
 #: mizzey-theme/inc/cart-page.php
 #, php-format
@@ -8627,6 +8627,11 @@ msgstr "الاسترداد مسجّل على الطلب."
 msgid "An item is no longer sold and was removed from your cart."
 msgstr "منتج لم يعد يُباع وتمت إزالته من سلتك."
 
+#: mizzey-site/src/Cart/CartAttention.php
+#, php-format
+msgid "%s changed since you added it and was removed from your cart."
+msgstr "تغيّر %s منذ أضفته وتمت إزالته من سلتك."
+
 #: mizzey-theme/inc/cart-page.php
 msgid "Your saved cart and the items you just added are together here."
 msgstr "سلتك المحفوظة والمنتجات التي أضفتها الآن معًا هنا."
@@ -8658,6 +8663,10 @@ msgstr ": خُفّضت الكمية إلى المتوفر"
 #: mizzey-theme/inc/cart-page.php
 msgid ": no longer sold, removed"
 msgstr ": لم يعد يُباع وأُزيل من السلة"
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": changed since you added it, removed"
+msgstr ": تغيّر منذ أضفته وأُزيل من السلة"
 
 #: mizzey-theme/inc/cart-page.php
 msgid "Some items in your cart need your attention."

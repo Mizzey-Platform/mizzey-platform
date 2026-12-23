@@ -585,15 +585,16 @@ async function phone( browser, l, engine ) {
 	const line = await measure( page, '.mizzey-search__none-text' );
 	const chipList = await measure( page, '.mizzey-search__close-list' );
 	check( 3 === shown.length && near( shown[ 0 ][ 1 ], 36 ) && ! ( await visible( page, '.mizzey-search__close-title' ) ) && near( chipList.y - line.bottom, 12 ), `${ L } C1-Search-Phone 7 rule 3: three chips, 36 high, 12 under the line, no heading (built ${ shown.length }, ${ chipList && line && chipList.y - line.bottom })` );
-	// Held on the page: what a tap leaves behind is read before the next page comes.
-	await page.evaluate( () => document.addEventListener( 'click', ( e ) => e.target.closest( '.mizzey-search__close-list' ) && e.preventDefault(), { once: true } ) );
 	await page.tap( '.mizzey-search__close-list .mizzey-chip' ).catch( () => {} );
-	await page.waitForTimeout( 700 );
-	const left = await page.$eval( '.mizzey-search__close-list .mizzey-chip', ( c ) => [ c.matches( ':focus-visible' ), getComputedStyle( c ).backgroundColor, getComputedStyle( c ).outlineStyle ] ).catch( () => [] );
-	check( false === left[ 0 ] && 'rgb(255, 255, 255)' === left[ 1 ] && 'none' === left[ 2 ], `${ L }: after a tap a close search keeps no ring and no highlight (${ left.join( ' ' ) })` );
-	await Promise.all( [ page.waitForNavigation( { timeout: 30000 } ).catch( () => {} ), page.tap( '.mizzey-search__close-list .mizzey-chip' ).catch( () => {} ) ] );
+	await page.waitForFunction( ( words ) => new URL( location.href ).searchParams.get( 's' ) === words, shown[ 0 ]?.[ 0 ], { timeout: 30000 } ).catch( () => {} );
 	await page.waitForLoadState( 'domcontentloaded' ).catch( () => {} );
 	check( shown.length > 0 && new URL( page.url() ).searchParams.get( 's' ) === shown[ 0 ][ 0 ], `${ L } rule 3: a tapped close search searches it (${ decodeURI( page.url() ) })` );
+	// The chip keeps its press while its page loads (specs/071 FR-018); once Back shows the page again nothing is left of it.
+	await page.goBack().catch( () => {} );
+	await page.waitForSelector( '.mizzey-search__close-list .mizzey-chip', { timeout: 20000 } ).catch( () => {} );
+	await page.waitForTimeout( 700 );
+	const left = await page.$eval( '.mizzey-search__close-list .mizzey-chip', ( c ) => [ c.matches( ':focus-visible' ), getComputedStyle( c ).backgroundColor, getComputedStyle( c ).outlineStyle, c.classList.contains( 'is-pressed' ) ] ).catch( () => [] );
+	check( false === left[ 0 ] && 'rgb(255, 255, 255)' === left[ 1 ] && 'none' === left[ 2 ] && false === left[ 3 ], `${ L }: Back after a tapped close search shows it with no ring and no highlight (${ left.join( ' ' ) })` );
 	// A page of its own: WebKit on Windows gives up on one page after this many navigations.
 	await page.close();
 	const fresh = await ctx.newPage();

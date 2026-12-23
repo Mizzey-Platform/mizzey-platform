@@ -31,7 +31,8 @@ defined('ABSPATH') || exit;
  *   shared by every line of one stock item (an unanswered question caps nothing here; the cart check then says so,
  *   CartStock). WooCommerce's own stock field is not a limit (D-19). Prices are WooCommerce's own: each line is priced
  *   from its product as the cart loads;
- * - it clears WooCommerce's merge mark, saves the result as the account's cart and says when a quantity was lowered.
+ * - it clears WooCommerce's merge mark, saves the result as the account's cart and keeps which quantities it lowered, until the
+ *   cart or the checkout says so on a page the shopper sees (lowered()).
  *
  * Every sign-in still marks the saved cart for WooCommerce's own restore (`set_logged_in_cookie`), as `wp_login` would.
  *
@@ -39,7 +40,10 @@ defined('ABSPATH') || exit;
  */
 final class CartMerge
 {
-    /** The notice data naming the products whose quantity was lowered when the carts joined, by record id (072 F3). */
+    /**
+     * The session key of the quantities lowered when the carts joined, still to be said (072 F3), by record id: the name,
+     * and whether a line of it was left. Apart from WooCommerce's one-time notices, which any page uses up.
+     */
     public const LOWERED = 'mizzey_lowered';
 
     /** The session mark that a saved cart and a guest cart were just joined, for the cart page's note (072 F2). */
@@ -58,16 +62,17 @@ final class CartMerge
         add_action('set_logged_in_cookie', [self::class, 'mark'], 10, 4);
         add_action('woocommerce_guest_session_to_user_id', [self::class, 'migrated'], 10, 2);
         add_action('woocommerce_load_cart_from_session', [self::class, 'merge'], 1);
-        add_action('woocommerce_cart_emptied', [self::class, 'apart']);
+        add_action('woocommerce_cart_emptied', [self::class, 'apart'], 10, 0);
+        add_action('woocommerce_cart_item_removed', [self::class, 'left'], 10, 0);
     }
 
     /**
      * F2 is still to be said: the carts were joined less than 24 hours ago and no page has said it yet. An older join
-     * is cleared (the owner's ruling of 21 December 2026: said once, for 24 hours at most).
+     * is cleared (the owner's ruling of 21 December 2026: said once, for 24 hours at most). Not for a page fetched ahead.
      */
     public static function together(): bool
     {
-        if (! function_exists('WC') || ! WC()->session) {
+        if (CartAttention::ahead() || ! function_exists('WC') || ! WC()->session) {
             return false;
         }
         $when = (int) WC()->session->get(self::TOGETHER);
@@ -87,11 +92,52 @@ final class CartMerge
         }
     }
 
-    /** An emptied cart is no longer the two carts together: the cart page's note (072 F2) is not said. */
+    /**
+     * The quantities lowered when the carts joined and still to be said, named in the page's language, now said, when the
+     * shopper sees it (CartAttention::unseen()). One whose line has left the cart since is not said.
+     *
+     * @return list<array{0:int,1:string}> record id and name
+     */
+    public static function lowered(): array
+    {
+        if (CartAttention::unseen() || ! function_exists('WC') || ! WC()->session) {
+            return [];
+        }
+        $kept = (array) WC()->session->get(self::LOWERED);
+        if ([] === $kept) {
+            return [];
+        }
+        WC()->session->set(self::LOWERED, null);
+        $here  = static fn (int $id): int => (int) apply_filters('wpml_object_id', $id, get_post_type($id) ?: 'product', true);
+        $lines = [];
+        foreach (WC()->cart ? WC()->cart->get_cart() : [] as $line) {
+            $lines[$here((int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0)))] = true;
+        }
+        $said = [];
+        foreach ($kept as $record => $one) {
+            // One lowered to none never had a line to leave.
+            if (empty($one['line']) || isset($lines[$here((int) $record)])) {
+                $said[] = [(int) $record, CartAttention::named((int) $record, (string) ($one['name'] ?? ''))];
+            }
+        }
+
+        return $said;
+    }
+
+    /** The shopper removed the last line: nothing lowered in it is left to say. */
+    public static function left(): void
+    {
+        if (function_exists('WC') && WC()->session && WC()->cart && WC()->cart->is_empty()) {
+            WC()->session->set(self::LOWERED, null);
+        }
+    }
+
+    /** An emptied cart is no longer the two carts together: neither note of the join (072 F2, F3) is said. */
     public static function apart(): void
     {
         if (function_exists('WC') && WC()->session) {
             WC()->session->set(self::TOGETHER, null);
+            WC()->session->set(self::LOWERED, null);
         }
     }
 
@@ -142,8 +188,12 @@ final class CartMerge
             WC()->session->set(self::JOINED, $merged['added']);
         }
         if ($merged['lowered'] !== []) {
-            /* translators: %s: product names. */
-            wc_add_notice(sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), implode(', ', array_unique($merged['lowered']))), 'notice', [self::LOWERED => $merged['lowered']]);
+            $left = array_map(static fn (array $line): int => (int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0)), $merged['cart']);
+            $kept = [];
+            foreach ($merged['lowered'] as $record => $name) {
+                $kept[$record] = ['name' => wp_strip_all_tags($name), 'line' => in_array($record, $left, true)];
+            }
+            WC()->session->set(self::LOWERED, $kept);
         } elseif ($merged['together']) {
             // Two carts became one, a line of each still there after the merge: the cart page says so once (072 F2).
             WC()->session->set(self::TOGETHER, time());
