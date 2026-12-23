@@ -50,6 +50,8 @@ history.state?.navigationScroll && scrollTo( 0, history.state.navigationScroll )
 let lastScroll = scrollY;
 let scrolling = 0;
 let loading = '';
+/** The change could not be made in place and its address is loading in full: the change's look stays until it is here. */
+let whole = false;
 let progress = null;
 const positions = new Map();
 
@@ -67,6 +69,7 @@ const idle = () => {
 	request?.abort();
 	request = null;
 	quietly = loading = '';
+	whole = false;
 	html.dataset.navigationState = 'ready';
 	press( null );
 };
@@ -136,6 +139,9 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 		return;
 	}
 	history.scrollRestoration = 'manual';
+	// A newer press wins over a page still on its way in full, which would otherwise land over it.
+	whole && window.stop();
+	whole = false;
 	const silent = quiet || !! feedback;
 	request?.abort();
 	const mine = ++token;
@@ -150,10 +156,17 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 	// A later tap took over: it is that one's to finish. Otherwise the address loads in full.
 	const fail = ( error ) => {
 		if ( mine === token ) {
-			idle();
-			emit( 'failed', { url: href, reason: String( error?.message || error ) } );
 			// Drawn for another state of the sign-in (error.state): loaded in full whatever is open, typed or pressed.
-			if ( error?.state || ! ( left || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) ) ) ) ) {
+			whole = !! error?.state || ! ( left || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) ) ) );
+			if ( whole ) {
+				// The state, and so the look, goes back only when that page does not come (cancel: Escape, a newer press).
+				clearTimeout( timer );
+				setTimeout( () => mine === token && idle(), config.timeout || 15000 );
+			} else {
+				idle();
+			}
+			emit( 'failed', { url: href, reason: String( error?.message || error ), full: whole } );
+			if ( whole ) {
 				// At its own address already, with a part named: an assign would only scroll, and leave a half-made page.
 				push && ! ( link.hash && page( link ) === page( location ) ) ? location.assign( href ) : location.reload();
 			}

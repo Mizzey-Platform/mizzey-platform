@@ -182,10 +182,9 @@ function sameLinks( row, links ) {
 }
 
 /**
- * The loading look's skeleton (progress.js draws the line and keeps the time): the region (config.region) shows a
- * skeleton of the page an address goes to in place of its children (hidden, <class>-busy), aria-busy="true", and
- * config.progress.label said once in the polite live region: config.progress.shapes[type] built in a
- * <div class="<class>-skeleton" data-type="<type>">. The type is the link's data-navigation-skeleton, else the first of
+ * The loading look's skeleton (progress.js draws the line, says the label and keeps the time): the region
+ * (config.region) shows a skeleton of the page an address goes to in place of its children (hidden, <class>-busy), and
+ * aria-busy="true": config.progress.shapes[type] built in a <div class="<class>-skeleton" data-type="<type>">. The type is the link's data-navigation-skeleton, else the first of
  * config.progress.types whose paths are in the address (or whose params it has), else "page". No address: it goes.
  *
  * config.progress.panel (optional: { selector, types, frame, untitled, row }) names pages that share a head and links:
@@ -204,7 +203,6 @@ export function skeleton( href = '', link = null ) {
 	const at = row?.scrollLeft;
 	const links = row ? shownIn( row ) : [];
 	const words = link?.dataset.title || [ ...row?.querySelectorAll( 'a[data-title]' ) || [] ].find( ( one ) => one.href === href )?.dataset.title;
-	clearTimeout( saying );
 	covered?.querySelector( ':scope > .' + bone )?.remove();
 	covered?.classList.remove( skin.class + '-busy' );
 	covered?.removeAttribute( 'aria-busy' );
@@ -213,6 +211,7 @@ export function skeleton( href = '', link = null ) {
 	const shared = !! href && ( skin.panel?.types || [] ).includes( type );
 	const panel = shared ? panelOf( document ) : null;
 	if ( ! mainOf( document ) || ! href ) {
+		clearTimeout( saying );
 		status?.textContent === skin.label && ( status.textContent = '' );
 		return;
 	}
@@ -234,6 +233,11 @@ export function skeleton( href = '', link = null ) {
 	// Its words may be the first in their letters: the row again once those are here.
 	document.fonts?.ready.then( () => settle( rowOf( bones ), at ) );
 	scrollTo( 0, 0 );
+}
+
+/** config.progress.label, said once in the polite live region. */
+export function say() {
+	clearTimeout( saying );
 	saying = setTimeout( () => skin.label && ( region().textContent = skin.label ), 50 );
 }
 
@@ -551,15 +555,18 @@ function tappable( moving ) {
 
 /**
  * The placeholder goes where it stands, over the page that takes its place, so that no frame shows neither: measured
- * while it is laid out, then drawn on the body. It answers the function that starts it.
+ * while it is laid out, then drawn on the body. What its old place hid in it stays hidden there: the stylesheet tells
+ * that by the parts around it. It answers the function that starts it.
  */
 function lift( bones ) {
 	const { top, left, width, height } = bones.getBoundingClientRect();
 	const { padding } = getComputedStyle( bones );
 	const at = rowOf( bones )?.scrollLeft;
+	const hidden = [ ...bones.querySelectorAll( '*' ) ].filter( ( el ) => 'none' === getComputedStyle( el ).display );
 	const place = { position: 'absolute', inset: `${ top + scrollY }px auto auto ${ left + scrollX }px`, boxSizing: 'border-box', width: `${ width }px`, height: `${ height }px`, minHeight: 0, maxWidth: 'none', margin: 0, padding, overflow: 'hidden', pointerEvents: 'none' };
 	return () => {
 		Object.assign( bones.style, place );
+		hidden.forEach( ( el ) => ( el.style.display = 'none' ) );
 		document.body.append( bones );
 		const row = rowOf( bones );
 		row && ( row.scrollLeft = at );

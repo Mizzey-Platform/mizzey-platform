@@ -20,6 +20,10 @@
 .mizzey-account > .woocommerce-MyAccount-content { order: 3; }
 .mizzey-account__head { display: grid; gap: var(--mizzey-space-2); order: 2; }
 .mizzey-account__title { margin: 0; font: var(--mizzey-type-account-inner-heading-phone); letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing); }
+/* Profile's title has its own size on a phone (account-profile.css), also while the head only names it (going.js). */
+@media (max-width: 1023px) {
+	.mizzey-account__title[data-for="profile"]:not(:lang(ar)) { font: var(--mizzey-type-latin-account-heading-phone); letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing); }
+}
 .mizzey-account__crumbs { display: none; }
 .mizzey-account-nav { display: flex; flex-direction: column; gap: var(--mizzey-space-3); order: 1; min-inline-size: 0; }
 /* The Overview draws its own large member head and carries the section links inside the hub (owner's ruling, 7 Dec

@@ -82,8 +82,10 @@
 
 @media (max-width: 1023px) {
     .mizzey-account:has(.mizzey-profile) > .mizzey-account__head { margin-block-end: 0; }
-    /* The phone title 25/33 900 (C1-Profile-Reorganised); Arabic keeps its own scale. */
-    .mizzey-account:has(.mizzey-profile):not(:lang(ar)) .mizzey-account__title { font: var(--mizzey-type-latin-account-heading-phone); letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing); }
+    /* The phone title 25/33 900 (C1-Profile-Reorganised); Arabic keeps its own scale. On the way to another
+       section the title is that one's (going.js); on the way here, account-hub.css has this size. */
+    .mizzey-account:has(.mizzey-profile):not(:lang(ar)) .mizzey-account__title:not([data-for="section"]) { font: var(--mizzey-type-latin-account-heading-phone); letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing); }
+    .mizzey-account:has(.mizzey-profile):not(:lang(ar)) .mizzey-account__title[data-for="section"] { line-height: calc(var(--mizzey-type-latin-account-heading-phone-font-size) * var(--mizzey-type-latin-account-heading-phone-line-height)); }
     .mizzey-profile__password-row { flex-direction: column; }
 }
 @media (min-width: 1024px) {

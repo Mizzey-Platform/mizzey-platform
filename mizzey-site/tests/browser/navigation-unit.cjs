@@ -18,6 +18,7 @@ async function fixture( options = {} ) {
 	const assigned = [];
 	location.assign = ( href ) => assigned.push( href );
 	const reloads = [];
+	const stops = [];
 	location.reload = () => { assigned.push( location.href ); reloads.push( location.href ); };
 	class Anchor {
 		constructor() {
@@ -54,12 +55,13 @@ async function fixture( options = {} ) {
 	const sandbox = {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
 		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, querySelectorAll: () => [], createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
-		addEventListener: on, scrollTo( x, y ) { sandbox.scrollY = y; },
+		addEventListener: on, stop() { stops.push( location.href ); }, scrollTo( x, y ) { sandbox.scrollY = y; },
 		removeEventListener: off,
 		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
 		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
 		clearTimeout( id ) { clearTimeout( id ); timers.delete( id ); },
+		requestAnimationFrame: ( callback ) => sandbox.setTimeout( callback, 0 ),
 		performance: { getEntriesByType: () => [], now: () => Date.now() },
 		MutationObserver: class { constructor( tell ) { this.tell = tell; } observe() { observers.push( this.tell ); } },
 		navigator: { vendor: '', ...options.navigator }, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
@@ -79,7 +81,7 @@ async function fixture( options = {} ) {
 	synthetic( 'in-place-navigation/events', { emit() {} } );
 	if ( ! options.realProgress ) { synthetic( 'in-place-navigation/progress', { progress } ); }
 	synthetic( 'in-place-navigation/swap', {
-		skeleton() {},
+		skeleton() {}, say() {},
 		// real: the exports of swap.js itself (swapModule), for what it decides from an answer's status.
 		parse: ( got, href ) => ( options.real ? options.real.parse( got, href ) : { doc: got, url: new URL( href ) } ),
 		async show( doc, url, scroll, silent, controls ) {
@@ -110,7 +112,7 @@ async function fixture( options = {} ) {
 	const module = await moduleOf( 'in-place-navigation/router' );
 	await module.evaluate();
 	return {
-		router, config, progress, commits, assigned, reloads, asked, history, location, html, sandbox,
+		router, config, progress, commits, assigned, reloads, stops, asked, history, location, html, sandbox,
 		heard: ( name ) => ( listeners[ name ] || [] ).length,
 		event: ( name, event = {} ) => ( listeners[ name ] || [] ).forEach( ( callback ) => callback( event ) ),
 		anchor: ( href ) => Object.assign( new Anchor(), { href } ),
@@ -453,7 +455,8 @@ test( 'a quiet refresh that fails reloads the page, but never one typed in', asy
 		f.router.typed = typed;
 		await f.router.go( f.location.href, { quiet: true, push: false, given: Promise.reject( new Error( 'offline' ) ) } );
 		assert.deepEqual( f.assigned, typed ? [] : [ f.location.href ], `typed ${ typed }` );
-		assert.equal( f.router.busy(), false, 'the next link is taken' );
+		// Its full load is on its way, so nothing quiet starts over it; a page kept as it is takes the next link at once.
+		assert.equal( f.router.busy(), ! typed );
 	}
 } );
 
@@ -955,15 +958,31 @@ test( 'the look returns when the change is cancelled', async ( t ) => {
 	assert.deepEqual( look(), REST );
 } );
 
-test( 'the look returns when the change fails', async ( t ) => {
-	const { f, links, press, look } = await bar( t );
+test( 'FR-021 the look stays when the change fails and its page loads in full, and returns when that page does not come', async ( t ) => {
+	const { f, links, press, look } = await bar( t, { config: { timeout: 60 } } );
 	f.router.take = async () => { await pause( 10 ); throw new TypeError( 'offline' ); };
 	press( links[ 1 ] );
 	await pause( 1 );
 	assert.deepEqual( look(), MOVED );
-	await pause( 40 );
+	await pause( 20 );
+	assert.deepEqual( [ look(), f.assigned ], [ MOVED, [ 'https://store.test/orders/' ] ] );
+	await pause( 80 );
+	assert.deepEqual( [ look(), f.router.busy() ], [ REST, false ], 'given up' );
+	// Escape at once, and a newer press, whose page is not landed over by the one still loading.
+	press( links[ 1 ] );
+	await pause( 20 );
+	f.event( 'navigation:failed', { detail: { full: true } } );
+	assert.deepEqual( look(), MOVED );
+	f.event( 'keydown', { key: 'Escape' } );
+	await pause( 10 );
 	assert.deepEqual( look(), REST );
-	assert.deepEqual( f.assigned, [ 'https://store.test/orders/' ] );
+	press( links[ 1 ] );
+	await pause( 15 );
+	const before = f.stops.length;
+	f.router.take = () => new Promise( () => {} );
+	press( links[ 2 ] );
+	await pause( 1 );
+	assert.deepEqual( [ look(), f.stops.length - before ], [ [ 'is-left', '', 'is-chosen is-pressed' ], 1 ] );
 } );
 
 test( 'a page shown again from the browser\'s cache has its true look', async ( t ) => {
@@ -1108,7 +1127,7 @@ test( 'a skeleton whose wait ends while the page left fades is never built (prog
 		const on = {}, timers = new Map(), built = [];
 		let id = 0;
 		const sandbox = {
-			config: { wait: 300, progress: { class: 'x' } }, read: ( value ) => value, router: {}, emit() {}, skeleton: ( href ) => href && built.push( href ),
+			config: { wait: 300, progress: { class: 'x' } }, read: ( value ) => value, router: {}, emit() {}, say() {}, skeleton: ( href ) => href && built.push( href ),
 			document: { getElementById: () => null, documentElement: { classList: { add() {}, remove() {}, contains: () => false } }, addEventListener: ( name, callback ) => { on[ name ] = callback; } },
 			setTimeout: ( callback ) => { timers.set( ++id, callback ); return id; }, clearTimeout: ( n ) => timers.delete( n ),
 		};
@@ -1122,25 +1141,39 @@ test( 'a skeleton whose wait ends while the page left fades is never built (prog
 	}
 } );
 
-test( 'nothing of the loading state shows before its stylesheet is here (progress.js, FR-014)', () => {
-	for ( const at of [ '', 'fading', 'done' ] ) {
-		const on = {}, timers = new Map(), built = [], classes = new Set();
-		let id = 0;
+test( 'the line and the word show after the wait, and the skeleton only once its stylesheet is here (progress.js, FR-014)', () => {
+	const href = 'https://store.test/orders/';
+	for ( const [ at, action ] of [ [ '' ], [ '', true ], [ 'fading' ], [ 'swapped' ], [ 'done' ], [ 'error' ] ] ) {
+		const on = {}, timers = new Map(), built = [], told = [], classes = new Set();
+		let id = 0, said = 0;
 		const link = { sheet: null, addEventListener: ( name, callback ) => { on[ name ] = callback; } };
 		const sandbox = {
-			config: { wait: 300, progress: { class: 'x', style: '/navigation.css' } }, read: ( value ) => value, router: {}, emit() {}, skeleton: ( href ) => href && built.push( href ),
+			config: { wait: 300, progress: { class: 'x', style: '/navigation.css' } }, read: ( value ) => value, router: {}, emit: ( name, detail ) => told.push( [ name, detail.url ] ),
+			skeleton: ( to ) => to && built.push( to ), say: () => said++,
 			document: { getElementById: () => link, documentElement: { classList: { add: ( name ) => classes.add( name ), remove() {}, contains: ( name ) => classes.has( name ) } }, addEventListener: ( name, callback ) => { on[ name ] = callback; } },
 			setTimeout: ( callback ) => { timers.set( ++id, callback ); return id; }, clearTimeout: ( n ) => timers.delete( n ),
 		};
 		const source = fs.readFileSync( path.join( directory, 'progress.js' ), 'utf8' ).replace( /^import .*$/gm, '' ).replace( 'export const progress', 'this.progress' );
+		const waited = () => { [ ...timers.values() ].forEach( ( callback ) => callback() ); timers.clear(); };
 		vm.runInNewContext( source, sandbox );
-		sandbox.progress.start( 'https://store.test/orders/' );
-		[ ...timers.values() ].forEach( ( callback ) => callback() );
-		assert.deepEqual( [ built, [ ...classes ] ], [ [], [] ], 'the stylesheet is still on its way' );
+		sandbox.progress.start( href, null, action );
+		assert.deepEqual( [ [ ...classes ], said, told ], [ [], 0, [] ], 'nothing inside the wait' );
+		waited();
+		assert.deepEqual( [ built, [ ...classes ], said, told ], [ [], [ 'x' ], action ? 0 : 1, action ? [ [ 'waiting', href ] ] : [] ], 'the stylesheet is still on its way: all but the skeleton' );
+		if ( 'error' === at ) {
+			// Chromium gives a link whose stylesheet failed a sheet all the same.
+			link.sheet = {};
+			on.error?.();
+			sandbox.progress.done();
+			sandbox.progress.start( href );
+			waited();
+			assert.deepEqual( [ built, said ], [ [], 2 ], 'a stylesheet that failed: never a skeleton, always the word' );
+			continue;
+		}
 		'done' === at ? sandbox.progress.done() : on[ 'navigation:' + at ]?.();
 		link.sheet = {};
 		on.load();
-		assert.deepEqual( built, at ? [] : [ 'https://store.test/orders/' ], at || 'the stylesheet is here' );
+		assert.deepEqual( built, at || action ? [] : [ href ], at || 'the stylesheet is here' );
 	}
 } );
 

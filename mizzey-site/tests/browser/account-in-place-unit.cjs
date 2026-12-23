@@ -92,7 +92,7 @@ $GLOBALS['on'] = 'edit-address';
 $filled = fn($errors) => $element('div', ['class' => 'mizzey-addresses', 'data-view' => 'add', 'data-book-url' => wc_get_account_endpoint_url('edit-address'), 'data-title' => 'form', 'data-document-title' => 'form', 'data-failure' => 'Failed'], MizzeySite\\Theme\\AccountAddresses\\address_form(['view' => 'add', 'id' => '', 'values' => ['phone' => '+20 100 000 0000'] + ['state' => 'C', 'city' => 'nasr'] + array_fill_keys(['first_name', 'last_name', 'district', 'place', 'address_1', 'building', 'floor', 'apartment', 'landmark'], ''), 'address' => [], 'errors' => $errors, 'error' => '', 'notice' => '', 'saved_id' => '']));
 $pages['form'] = ['path' => '/form/', 'body' => '<div class="mizzey-account">' . $framed('form', $filled([])) . '</div>', 'refused' => $filled(['first_name' => 'Enter your first name.', 'phone' => 'Enter a mobile number.'])];
 // An Overview with an order, and a shop page, for the measuring pass (their heights are in TYPICAL).
-$one = fn($class) => $element('section', ['class' => 'mizzey-hub__tile ' . $class], '<p>One</p>');
+$one = fn($class) => $element('section', ['class' => 'mizzey-hub__tile ' . $class], ('mizzey-hub__wishlist' === $class ? ($hub . 'tile_heading')('wishlist', 'Wishlist') : '') . '<p>One</p>');
 $pages['typical'] = ['path' => '/typical/', 'body' => preg_replace('~<div class="mizzey-hub__grid">.*~s', '<div class="mizzey-hub__grid">' . $one('mizzey-hub__latest') . $one('mizzey-hub__wishlist') . str_repeat($one(''), 3) . '<div class="mizzey-hub__sign-out"><p>Out</p></div></div></div></div></div>', $pages['dashboard']['body'])];
 $pages['shop'] = ['path' => ($ar ? '/ar' : '') . '/shop/', 'body' => ''];
 $pages['product'] = ['path' => ($ar ? '/ar' : '') . '/product/mug/', 'body' => ''];
@@ -161,6 +161,8 @@ window.booted = Math.random();`;
 const WOO = '.woocommerce-account main .woocommerce{max-width:1000px}';
 // WordPress's toolbar, over the pages of a signed-in member of staff, and the room it takes.
 const BAR = '<style>html{margin-top:32px!important}#wpadminbar{position:fixed;top:0;inset-inline:0;height:32px}@media(max-width:782px){html{margin-top:46px!important}#wpadminbar{height:46px}}</style><div id="wpadminbar"><ul id="wp-admin-bar-root-default"><li id="wp-admin-bar-edit"><a class="ab-item" href="/wp-admin/post.php">Edit</a></li></ul><ul id="wp-admin-bar-top-secondary"></ul></div>';
+/** The tab bar as header.php draws it: the Wishlist's place on its page, the Account's on the others of the account. */
+const tabs = ( pages, name ) => `<a class="mizzey-tabbar__item" href="/">Home</a><a class="mizzey-tabbar__item mizzey-tabbar__wishlist" href="${ pages.wishlist.path }"${ 'wishlist' === name ? ' aria-current="page"' : '' }>Wishlist</a><a class="mizzey-tabbar__item mizzey-tabbar__account" href="${ pages.dashboard.path }"${ PLAIN[ name ] || 'wishlist' === name ? '' : ' aria-current="page"' }>Account</a>`;
 const document_ = ( { pages, config, away, bar = false }, lang, name, signedIn = true, saved = 3, who = 'mona' ) => {
 	const own = OWN[ name ];
 	const sheet = ( file ) => `<link rel="stylesheet" id="mizzey-${ file }-css" href="/assets/css/${ file }.css">`;
@@ -168,7 +170,7 @@ const document_ = ( { pages, config, away, bar = false }, lang, name, signedIn =
 ${ [ 'tokens', 'base', 'components', 'header', 'page', 'policies', 'account', 'account-hub', ...( own.css || [] ) ].map( sheet ).join( '' ) }
 <script type="importmap">${ JSON.stringify( { imports: IMPORTS } ) }</script></head><body class="${ signedIn ? 'logged-in ' : '' }woocommerce-account woocommerce-page${ bar ? ' admin-bar' : '' }">${ bar ? BAR : '' }
 <div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ { home: 'home', product: 'compact' }[ name ] || 'listing' }"><div class="mizzey-header__bar">${ 'product' === name ? '<button type="button" class="mizzey-button mizzey-button--icon mizzey-header__search-toggle" aria-label="Search"></button>' : '' }<div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"><button type="button" id="x-all" hidden data-wp-interactive="x">All categories</button></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
-<nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav>${ 'product' === name ? '' : '<nav class="mizzey-tabbar" data-wp-interactive="x"><a class="mizzey-tabbar__item" href="/">Home</a></nav><section class="mizzey-categories" id="mizzey-categories" hidden data-wp-interactive="x"></section>' }<dialog id="mizzey-mini-cart"></dialog></header>
+<nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav>${ 'product' === name ? '' : '<nav class="mizzey-tabbar" data-wp-interactive="x">' + tabs( pages, name ) + '</nav><section class="mizzey-categories" id="mizzey-categories" hidden data-wp-interactive="x"></section>' }<dialog id="mizzey-mini-cart"></dialog></header>
 ${ 'product' === name ? `<div class="wp-block-group woocommerce product is-layout-flow"><main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow"><div class="x-room"></div><div><div class="x-gallery"></div></div><h1>Home</h1></main></div>` : PLAIN[ name ] ? `<main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow" style="margin-top:0"><h1>Home</h1></main>` : `<main class="entry-content mizzey-page wp-block-post-content is-layout-flow"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
 <script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( PLAIN[ name ] && ! bar && away || config ) }</script>
 ${ ( own.js || [] ).map( ( file ) => `<script src="/assets/js/${ file }.js" defer></script>` ).join( '' ) }
@@ -305,7 +307,8 @@ async function measure( { pw, launch }, sites ) {
 			// Between two sections the head names the new one as the link is pressed, at the place it has (FR-025).
 			const heads = () => tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-account__crumbs [aria-current], .mizzey-account__head h1' ) ].map( ( el ) => [ el.textContent.trim(), Math.round( el.getBoundingClientRect().top ), Math.round( el.getBoundingClientRect().height ), Math.round( 'rtl' === document.dir ? el.getBoundingClientRect().right : el.getBoundingClientRect().left ) ] ) );
 			const before = await heads();
-			await tab.evaluate( () => document.querySelector( '#go' ).click() );
+			// The head's words follow the pressed look by a frame (going.js).
+			await tab.evaluate( () => new Promise( ( done ) => { document.querySelector( '#go' ).click(); requestAnimationFrame( () => setTimeout( () => requestAnimationFrame( () => setTimeout( done, 20 ) ) ) ); } ) );
 			const [ pressed, inner ] = [ await heads(), ! PLAIN[ from ] && ! [ from, page ].includes( 'dashboard' ) && 'view-order' !== to && 'view-order' !== from ];
 			// The Wishlist's title stands elsewhere, so there the H1 keeps its words until the placeholder is here.
 			// The breadcrumb has the section's name and the H1 its page's title, which takes the lines it needs (Profile's has two on a phone in Arabic).
@@ -327,15 +330,20 @@ async function measure( { pw, launch }, sites ) {
 			const cards = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-nav-skeleton__card, .mizzey-nav-skeleton__banner' ) ].filter( ( one ) => one.getClientRects().length ).length );
 			const titles = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-account__head h1, .mizzey-nav-skeleton__account-title, .mizzey-nav-skeleton__banner-title' ) ].filter( ( one ) => one.getClientRects().length && 'hidden' !== getComputedStyle( one ).visibility ).map( ( one ) => one.textContent.trim() ) );
 			const footer = await box( tab, 'footer' );
-			// The Overview's greeting and one order's number are known before the page is: words, not a bar.
-			const greets = [ 'dashboard', 'noted', 'view-order' ].includes( to ) && await tab.evaluate( () => { const el = document.querySelector( '.mizzey-nav-skeleton__account-title' ); return [ el.textContent, getComputedStyle( el ).color, getComputedStyle( el ).backgroundImage, getComputedStyle( el ).font ]; } );
+			// Between account pages the title is the words it lands as; from outside it is grey like the rest, as large as they are.
+			const greets = ( PLAIN[ from ] ? 'wishlist' !== page && ! PLAIN[ to ] : [ 'dashboard', 'noted', 'view-order' ].includes( to ) ) && await tab.evaluate( () => { const el = document.querySelector( '.mizzey-nav-skeleton__account-title' ); return [ el.textContent, getComputedStyle( el ).color, getComputedStyle( el ).backgroundColor, getComputedStyle( el ).font ]; } );
 			if ( 'empty' === to && cards ) wrong.push( `${ label }: ${ cards } cards drawn for a wishlist with nothing in it` );
 			if ( inner && 'empty' !== to && ( 1 !== titles.length || titles[ 0 ] !== site.titles[ page ] ) ) wrong.push( `${ label }: the titles while it waits: ${ titles.join( ', ' ) || 'none' }` );
+			// The head's title has the size it lands at from the press on: Profile's is its own on a phone.
+			const type = () => tab.evaluate( () => { const { fontSize, fontWeight, letterSpacing } = getComputedStyle( document.querySelector( '.mizzey-account__head h1' ) ); return [ fontSize, fontWeight, letterSpacing ].join( ' ' ); } );
+			const size = inner && 'wishlist' !== page && ! PLAIN[ to ] && ! [ 'wishlist', 'empty' ].includes( from ) && await type();
 			answer();
 			await tab.waitForFunction( () => ! document.querySelector( '.mizzey-nav-skeleton' ), null, { timeout: 8000 } );
 			await tab.waitForTimeout( 350 );
+			if ( size && size !== await type() ) wrong.push( `${ label }: the head's title is ${ size } while it waits and lands ${ await type() }` );
 			if ( greets ) {
-				const landed = await tab.evaluate( () => { const el = document.querySelector( '.mizzey-hub__title, .mizzey-account__title' ); return [ el.textContent, getComputedStyle( el ).color, 'none', getComputedStyle( el ).font ]; } );
+				const landed = await tab.evaluate( () => { const el = document.querySelector( '.mizzey-hub__title, .mizzey-account__title' ); return [ el.textContent, getComputedStyle( el ).color, 'rgba(0, 0, 0, 0)', getComputedStyle( el ).font ]; } );
+				if ( PLAIN[ from ] ) [ landed[ 1 ], landed[ 2 ] ] = [ 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)' === greets[ 2 ] ? 'a grey bar' : greets[ 2 ] ];
 				if ( greets.join() !== landed.join() ) wrong.push( `${ label }: the title while it waits ${ greets }, real ${ landed }` );
 			}
 			// The end of the page too, where its length is known: a list's cards are counted on the account's own pages.
@@ -866,11 +874,12 @@ async function kept( { pw, launch }, sites ) {
 				'document' !== route.request().resourceType() && await held;
 				return name ? html_( route, document_( site, lang, 'dashboard' === name ? 'typical' : name ) ).catch( () => {} ) : route.fulfill( { status: 404, body: '' } );
 			} );
+			wrong.push( ...await filled( context, site, `${ engine } ${ lang } ${ width }`, 390 === width, () => { held = new Promise( ( done ) => { answer = done; } ); }, () => { held = null; answer(); } ) );
 			for ( const [ from, to ] of [ [ 'dashboard', 'orders' ], [ 'orders', 'dashboard' ], [ 'dashboard', 'edit-account' ], [ 'edit-account', 'dashboard' ], [ 'dashboard', 'wishlist' ], [ 'orders', 'view-order' ], [ 'view-order', 'orders' ], [ 'dashboard', 'view-order' ] ] ) {
 				const label = `${ engine } ${ lang } ${ width } ${ from } to ${ to }`;
 				held = null;
 				const tab = await context.newPage();
-				// The loading state's own stylesheet comes late, long after the wait: nothing shows without it.
+				// The loading state's own stylesheet comes late, long after the wait: the line and the word do not wait for it.
 				const late = 'orders dashboard' === `${ from } ${ to }`;
 				if ( late ) await tab.route( '**/navigation.css*', async ( route ) => { await new Promise( ( done ) => setTimeout( done, 2000 ) ); await route.fallback(); } );
 				await tab.goto( ORIGIN + site.pages[ from ].path, late ? { waitUntil: 'commit' } : {} );
@@ -887,6 +896,7 @@ async function kept( { pw, launch }, sites ) {
 						const own = ( el ) => el && ( 'none' !== getComputedStyle( el ).viewTransitionName || own( el.parentElement.closest( '.mizzey-account *' ) ) );
 						if ( document.startViewTransition && ! real.every( own ) ) window.unnamed = true;
 						seen.push( { landed: ! window.old.isConnected, bones: !! document.querySelector( '.mizzey-nav-skeleton' ), real: real.map( box ).join( ' ' ), ink: Math.min( ...real.map( ink ) ), count: real.length, fake: shown( '.mizzey-nav-skeleton__member, .mizzey-nav-skeleton__pills' ).length,
+							parts: Object.fromEntries( [ ...document.querySelectorAll( '.mizzey-nav-skeleton *' ) ].map( ( el, i ) => [ i + ' ' + el.className.split( ' ' )[ 0 ].slice( 22 ), el.getClientRects().length && 'hidden' !== getComputedStyle( el ).visibility && box( el ) ] ).filter( ( [ , at ] ) => at ) ),
 							moved: document.getAnimations().map( ( one ) => one.effect?.pseudoElement || '' ).filter( ( name ) => /mizzey-account/.test( name ) ).length } );
 						requestAnimationFrame( see );
 					};
@@ -898,6 +908,11 @@ async function kept( { pw, launch }, sites ) {
 					link.click();
 					link.remove();
 				}, [ site.pages[ to ].path, 'view-order' === to ? site.order : '' ] );
+				if ( late ) {
+					await tab.waitForTimeout( 550 );
+					const line = await tab.evaluate( () => [ document.documentElement.classList.contains( 'mizzey-nav' ), document.getElementById( 'navigation-status' )?.textContent, !! document.querySelector( '.mizzey-nav-skeleton' ) ] );
+					if ( String( line ) !== String( [ true, site.config.progress.label, false ] ) ) wrong.push( `${ label }: without the stylesheet the line, the word and the placeholder are ${ JSON.stringify( line ) }` );
+				}
 				await tab.waitForSelector( '.mizzey-nav-skeleton', { timeout: 8000 } );
 				await tab.waitForTimeout( 250 );
 				const top = ( query ) => tab.evaluate( ( q ) => { const el = [ ...document.querySelectorAll( q ) ].find( ( one ) => one.getClientRects().length ); return el ? Math.round( el.getBoundingClientRect().top + scrollY ) : null; }, query );
@@ -918,6 +933,10 @@ async function kept( { pw, launch }, sites ) {
 				if ( frames.some( ( one ) => 2 !== one.count ) ) wrong.push( `${ label }: the real card and links go: ${ [ ...new Set( frames.map( ( one ) => one.count ) ) ] }` );
 				if ( frames.some( ( one ) => 1 !== one.ink || one.moved ) ) wrong.push( `${ label }: the real card and links fade` );
 				for ( const [ when, some ] of [ [ 'before', before ], [ 'after', after ] ] ) if ( some.some( ( one ) => one.real !== some.at( -1 ).real ) ) wrong.push( `${ label }: they move ${ when } the landing: ${ [ ...new Set( some.map( ( one ) => one.real ) ) ].join( ' then ' ) }` );
+				// While the placeholder goes, over the page that took its place (WebKit), nothing in it comes back or moves.
+				const stood = before.filter( ( one ) => one.bones ).at( -1 )?.parts || {};
+				const strays = [ ...new Set( after.flatMap( ( one ) => Object.entries( one.parts ).filter( ( [ name, at ] ) => at !== stood[ name ] ).map( ( [ name, at ] ) => `${ name } ${ stood[ name ] || 'hidden' } then ${ at }` ) ) ) ];
+				if ( strays.length ) wrong.push( `${ label }: at the landing ${ strays.length } parts of the placeholder show or move: ${ strays.slice( 0, 4 ).join( '; ' ) }` );
 				if ( 'chromium' === engine && await tab.evaluate( () => window.unnamed ) ) wrong.push( `${ label }: they fade with the page` );
 				if ( ! ( under >= 0 ) ) wrong.push( `${ label }: the placeholder stands ${ under } under the links` );
 				// Where the page left has its card and links lower or higher than the next one, what follows them does too (spec, Known limits).
@@ -932,6 +951,119 @@ async function kept( { pw, launch }, sites ) {
 	extra = '';
 	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
 	console.log( 'ok - between account pages the real member card and links stay where they are until the landing, in both engines' );
+}
+/** The links a press may stand on outside the row, and what each bar then shows as filled: the row, and on a phone the tab
+ * bar when the press is on it. Both go back when the change is given up, in place and for a page that loads in full. */
+async function filled( context, site, label, phone, hold, answer ) {
+	const wrong = [];
+	const to = ( name ) => `[href$="${ site.pages[ name ].path }"]`;
+	for ( const [ from, selector, row, tab ] of [
+		[ 'dashboard', `.mizzey-hub__wishlist a${ to( 'wishlist' ) }`, 'wishlist' ],
+		[ 'orders', `.mizzey-header__account-item${ to( 'wishlist' ) }`, 'wishlist' ],
+		[ 'orders', '#menu-profile', 'edit-account' ],
+		...( phone ? [ [ 'dashboard', '.mizzey-tabbar__wishlist', 'wishlist', 'wishlist' ], [ 'wishlist', '.mizzey-tabbar__account', 'dashboard', 'account' ] ] : [] ),
+	] ) for ( const full of [ false, true ] ) {
+		const page = await context.newPage();
+		await page.goto( ORIGIN + site.pages[ from ].path );
+		await page.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+		await page.waitForTimeout( 300 );
+		hold();
+		const seen = await page.evaluate( async ( [ query, whole, rail ] ) => {
+			const at = ( el ) => el && new URL( el.href ).pathname;
+			const bars = () => [ rail, '.mizzey-tabbar' ].map( ( bar ) => [ '.is-chosen', '[aria-current]:not(.is-left)' ].flatMap( ( one ) => [ ...document.querySelectorAll( `${ bar } ${ one }` ) ].map( at ) ).join() );
+			const link = document.querySelector( query );
+			const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
+			const rest = bars();
+			whole && link.setAttribute( 'data-navigation', 'off' );
+			link.click();
+			// A page that loads in full may take this one at any moment: it is read at once.
+			whole || await wait( 200 );
+			const went = bars();
+			whole ? dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) ) : document.querySelector( `${ rail } [aria-current]` ).click();
+			whole || await wait( 50 );
+			return { rest, went, back: bars() };
+		}, [ selector, full, PILLS ] );
+		answer();
+		const what = `${ label }: ${ selector } on ${ from }${ full ? ', loaded in full' : '' }`;
+		const want = [ site.pages[ row ].path, tab ? site.pages[ 'account' === tab ? 'dashboard' : tab ].path : seen.rest[ 1 ] ];
+		if ( String( seen.went ) !== String( want ) ) wrong.push( `${ what }: the row and the tab bar show ${ seen.went.join( ' and ' ) }, not ${ want.join( ' and ' ) }` );
+		if ( String( seen.back ) !== String( seen.rest ) ) wrong.push( `${ what }: given up, they show ${ seen.back.join( ' and ' ) }, not ${ seen.rest.join( ' and ' ) }` );
+		await page.close();
+	}
+	// The placeholder's stylesheet never comes (Chromium gives its link a sheet all the same): the line and the word do.
+	const page = await context.newPage();
+	await page.route( '**/navigation.css*', ( route ) => route.fulfill( { status: 404, body: '' } ) );
+	await page.goto( ORIGIN + site.pages.orders.path );
+	await page.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+	await page.waitForTimeout( 300 );
+	hold();
+	await page.evaluate( () => document.querySelector( '#menu-profile' ).click() );
+	await page.waitForTimeout( 700 );
+	const line = await page.evaluate( () => [ document.documentElement.classList.contains( 'mizzey-nav' ), document.getElementById( 'navigation-status' )?.textContent, !! document.querySelector( '.mizzey-nav-skeleton' ) ] );
+	if ( String( line ) !== String( [ true, site.config.progress.label, false ] ) ) wrong.push( `${ label }: with a stylesheet that failed the line, the word and the placeholder are ${ JSON.stringify( line ) }` );
+	answer();
+	await page.close();
+	return wrong;
+}
+/**
+ * FR-021 and FR-025: a change that cannot be made in place and loads in full keeps the look of the place it goes to until
+ * that page is here, in both engines; Escape and a newer press end it. Read at every change of the page left.
+ */
+async function fallback( { pw, launch }, sites ) {
+	const site = sites.en;
+	const wrong = [];
+	for ( const engine of [ 'chromium', 'webkit' ] ) for ( const how of [ '403', 'network' ] ) for ( const then of [ 'lands', 'escape', 'newer' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		const context = await browser.newContext( { viewport: { width: 390, height: 900 } } );
+		let away = false;
+		await serve( context, async ( pathname, route ) => {
+			const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+			const whole = 'document' === route.request().resourceType();
+			if ( away && ! whole && 'edit-account' === name ) return '403' === how ? route.fulfill( { status: 403, contentType: 'text/html', body: '' } ) : route.abort();
+			away && await new Promise( ( done ) => setTimeout( done, 900 ) );
+			return name ? html_( route, document_( site, 'en', name ) ).catch( () => {} ) : route.fulfill( { status: 404, body: '' } );
+		} );
+		await context.addInitScript( () => {
+			let last = '', over = false;
+			const see = () => {
+				const row = document.querySelector( '.mizzey-account-nav__links' );
+				const title = document.querySelector( '.mizzey-account__head h1' )?.textContent.trim();
+				const now = row && title && [ row.querySelector( '.is-chosen, [aria-current]:not(.is-left)' )?.textContent.trim(), title ].join( ': ' );
+				if ( now && now !== last && ! over ) sessionStorage.seen = JSON.stringify( [ ...JSON.parse( sessionStorage.seen || '[]' ), last = now ] );
+			};
+			addEventListener( 'pagehide', () => { over = true; }, true );
+			new MutationObserver( see ).observe( document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: [ 'class' ] } );
+		} );
+		const label = `${ engine }, ${ how }, ${ then }`;
+		const tab = await context.newPage();
+		await tab.goto( ORIGIN + site.pages.orders.path );
+		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+		await tab.waitForTimeout( 400 );
+		const row = ( name ) => `${ PILLS } a[href="${ ORIGIN + site.pages[ name ].path }"]`;
+		await tab.evaluate( () => { delete sessionStorage.seen; document.querySelector( '.mizzey-account-nav__links' ).classList.toggle( 'x' ); } );
+		away = true;
+		// The press, and what follows it, from inside the page: WebKit answers nothing from outside while a page loads.
+		await tab.evaluate( ( [ query, next, other ] ) => {
+			document.querySelector( query ).click();
+			'lands' === next || setTimeout( () => {
+				if ( 'newer' === next ) return document.querySelector( other ).click();
+				// Escape as the browser does it: the key, and the load stopped.
+				dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) );
+				window.stop();
+			}, 450 );
+		}, [ row( 'edit-account' ), then, row( 'edit-address' ) ] );
+		await tab.waitForTimeout( 2600 );
+		const seen = await tab.evaluate( () => JSON.parse( sessionStorage.seen ) );
+		const [ old, next, other ] = [ 'orders', 'edit-account', 'edit-address' ].map( ( name ) => `${ site.names[ name ] }: ${ site.titles[ name ] }` );
+		// The two bars change one after the other in the same moment, so only whole states count.
+		const states = seen.filter( ( one ) => [ old, next, other ].includes( one ) );
+		const want = { lands: [ next ], escape: [ next, old ], newer: [ next, other ] }[ then ];
+		const got = states.filter( ( one, i ) => one !== states[ i - 1 ] );
+		if ( String( got ) !== String( want ) ) wrong.push( `${ label }: the page shows ${ seen.join( ' > ' ) }` );
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
+	console.log( 'ok - a change that falls back to a full load keeps the look of the place it goes to until it lands, in both engines' );
 }
 /** How far from its placeholder a page may land, where the cards and links that stay are in the way (FR-026, Known limits). */
 const LANDS = {
@@ -1084,8 +1216,8 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, leaving, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, leaving, boards, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, leaving, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, leaving, boards, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );

@@ -269,16 +269,23 @@ main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
 	--mizzey-skeleton-inline: min(60%, calc(var(--mizzey-space-9) * 3));
 	--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height));
 	overflow: hidden;
-	color: var(--mizzey-color-role-text);
+	color: transparent;
 	font: var(--mizzey-type-account-inner-heading-phone);
 	letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing);
 }
 
-/* A title that is known shows as the words it is, as high as they are; one that is not stays a bar. */
+/* A title that is known holds its words unseen: a bar in the landed title's place, as large as it is. */
 .mizzey-nav-skeleton .mizzey-nav-skeleton__account-title:not(:empty) {
-	--mizzey-skeleton-inline: auto;
+	--mizzey-skeleton-inline: fit-content;
 	--mizzey-skeleton-block: auto;
+	max-inline-size: 100%;
+}
+
+/* Between two account pages, where the real card and links stand round it, it shows as the words it is. */
+:is(.mizzey-nav-skeleton--panel, .mizzey-nav-skeleton--kept) .mizzey-nav-skeleton__account-title:not(:empty) {
+	--mizzey-skeleton-inline: auto;
 	background: none;
+	color: var(--mizzey-color-role-text);
 	animation: none;
 }
 
@@ -758,6 +765,12 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		margin-block-end: calc(var(--mizzey-space-3) - var(--mizzey-space-4));
 	}
 
+	/* Profile's title has a size of its own (account-profile.css). */
+	.mizzey-nav-skeleton[data-type="profile"] .mizzey-nav-skeleton__account-title:not(:lang(ar)) {
+		font: var(--mizzey-type-latin-account-heading-phone);
+		letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing);
+	}
+
 	/* The Wishlist has no head there: its banner is the first thing under the links. */
 	.mizzey-nav-skeleton[data-type="wishlist"] > .mizzey-nav-skeleton__account-heading,
 	.mizzey-account:has(.mizzey-nav-skeleton--panel[data-type="wishlist"]) > .mizzey-account__head {
@@ -815,6 +828,11 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 
 	.mizzey-nav-skeleton__profile-card--news:lang(ar) {
 		min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-2));
+	}
+
+	/* The count stands beside the title, on one line. */
+	.mizzey-nav-skeleton__banner:nth-child(n) {
+		--mizzey-skeleton-block: calc(var(--mizzey-space-9) + var(--mizzey-space-2));
 	}
 }
 

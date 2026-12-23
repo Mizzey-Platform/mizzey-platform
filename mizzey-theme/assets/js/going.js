@@ -1,7 +1,8 @@
 /**
  * On the way to another page (specs/071 FR-020 to FR-022; the owner's word of 22 December 2026): the pressed link keeps
  * its pressed look until the next page is here, and in a bar of places (the account's section links, the header's
- * category links, the tab bar) the look of the current place moves to the pressed one at once.
+ * category links, the tab bar) the look of the current place moves to the pressed one at once. The account's section
+ * links go with a press on the same place anywhere else.
  *
  * Only the look moves: `is-chosen` on the pressed place, `is-left` on the current one. `aria-current` stays the page's
  * own and changes with the page. The look returns when the change fails, is cancelled or the page is shown again from
@@ -12,15 +13,16 @@
  * Imported by header-lazy.js once the page has loaded, with its stylesheet, so neither is in a page's budget.
  */
 const html = document.documentElement;
-const PLACES = '.mizzey-account-nav__links, .mizzey-header__links, .mizzey-tabbar';
+const ROW = '.mizzey-account-nav__links';
+const PLACES = `${ ROW }, .mizzey-header__links, .mizzey-tabbar`;
 /** A link whose page never comes lets go after this long, in ms. */
 const GIVE_UP = 15000;
 
 let letGo = () => {};
 /** The link on its way: { link, full, at, timer }. */
 let held = null;
-/** The bar whose look moved: { group, chosen, left }. */
-let moved = null;
+/** The bars whose look moved: the bar, and its { chosen, left }. */
+const moved = new Map();
 /** The last plain press, until the layer says that it is loading for it. */
 let asked = null;
 /** The pointer: whether it is up, and when it last went down (header.js keeps a quick tap's press for SHOWN ms). */
@@ -48,34 +50,35 @@ function slide( list, from, to ) {
 	at( to );
 }
 
-const tell = () => document.dispatchEvent( new CustomEvent( 'mizzey-place' ) );
+/** The header's bar follows its links (header-lazy.js), which reads the layout: told for that row alone. */
+const tell = ( group ) => group.matches( '.mizzey-header__links' ) && document.dispatchEvent( new CustomEvent( 'mizzey-place' ) );
 
-function putBack() {
-	if ( ! moved ) {
-		return;
-	}
-	moved.chosen.classList.remove( 'is-chosen' );
-	moved.left?.classList.remove( 'is-left' );
-	moved.group.querySelector( '.is-moving' )?.classList.remove( 'is-moving' );
-	moved = null;
-	tell();
+function restore( { chosen, left }, group ) {
+	chosen.classList.remove( 'is-chosen' );
+	left?.classList.remove( 'is-left' );
+	group.querySelector( '.is-moving' )?.classList.remove( 'is-moving' );
+	moved.delete( group );
+	tell( group );
 }
+
+/** The look goes back in every bar, but for those a press moves on. */
+const putBack = ( ...but ) => moved.forEach( ( look, group ) => but.includes( group ) || restore( look, group ) );
 
 function choose( link, full ) {
 	const group = link.closest( PLACES );
-	const before = moved?.group === group ? moved.chosen : null;
-	putBack();
+	const before = moved.get( group );
+	before && restore( before, group );
 	if ( ! group || link.hasAttribute( 'aria-current' ) ) {
 		return;
 	}
 	const left = group.querySelector( '[aria-current]' );
-	moved = { group, chosen: link, left };
+	moved.set( group, { chosen: link, left } );
 	link.classList.add( 'is-chosen' );
 	left?.classList.add( 'is-left' );
-	if ( ! full && left && group.matches( '.mizzey-account-nav__links' ) ) {
-		slide( link.closest( 'ul' ), before || left, link );
+	if ( ! full && left && group.matches( ROW ) ) {
+		slide( link.closest( 'ul' ), before?.chosen || left, link );
 	}
-	tell();
+	tell( group );
 }
 
 /**
@@ -83,18 +86,21 @@ function choose( link, full ) {
  * place they have, kept as high as it is until the placeholder stands under it (navigation.css): the breadcrumb its
  * name, as its link has it, and the H1 its page's title (`data-title`). The Wishlist's title stands elsewhere, so its
  * link has none and the H1 keeps its words until the placeholder is here. The Overview has a head of its own, so to it
- * nothing changes.
+ * nothing changes. `data-for` says whose title it is by then, since Profile's has a size of its own (account-hub.css).
  */
 let named = [];
 function name( link ) {
 	const head = link && document.querySelector( '.mizzey-account__head' );
 	const [ , ...sections ] = head ? document.querySelectorAll( '.mizzey-account-nav__links a' ) : [];
 	const to = sections.find( ( section ) => section.href === link.href );
-	named.forEach( ( { el, words } ) => { el.textContent = words; el.style.minBlockSize = ''; } );
+	named.forEach( ( { el, words } ) => { el.textContent = words; el.style.minBlockSize = ''; delete el.dataset.for; } );
 	named = to ? [ ...head.querySelectorAll( '.mizzey-account__crumbs [aria-current], h1' ) ].map( ( el ) => ( { el, words: el.textContent } ) ) : [];
 	named.forEach( ( { el } ) => {
 		const title = 'H1' === el.tagName;
-		title && ( el.style.minBlockSize = `${ el.offsetHeight }px` );
+		if ( title ) {
+			el.style.minBlockSize = `${ el.offsetHeight }px`;
+			to.dataset.title && ( el.dataset.for = to.dataset.navigationSkeleton || 'section' );
+		}
 		el.textContent = title ? to.dataset.title || el.textContent : to.textContent;
 	} );
 }
@@ -117,19 +123,30 @@ function clear() {
 function returning() {
 	release();
 	const link = [ ...document.querySelectorAll( '.mizzey-account-nav__links a:not([aria-current])' ) ].find( ( one ) => one.href === location.href );
-	link ? choose( link, false ) : putBack();
+	putBack( link?.closest( PLACES ) );
+	link && choose( link, false );
 	name( link );
 }
+
+/** Once the pressed look has been painted. */
+const painted = ( then ) => requestAnimationFrame( () => setTimeout( then ) );
 
 function take( link, full ) {
 	release();
 	letGo(); // the short press of header.js ends here, and this one goes on
 	link.classList.add( 'is-pressed' );
-	held = { link, full, at: performance.now(), timer: full ? setTimeout( stopped, GIVE_UP ) : 0 };
-	// A link that stands elsewhere (a tile of the Overview, the header's menu) moves the look of the row on the screen too.
-	const twin = [ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].find( ( one ) => one.href === link.href && one.getClientRects().length );
-	choose( link.closest( PLACES ) ? link : twin || link, full );
-	name( full ? null : link );
+	const mine = held = { link, full, at: performance.now(), timer: full ? setTimeout( stopped, GIVE_UP ) : 0 };
+	const own = link.closest( PLACES );
+	// A link that stands elsewhere (a tile of the Overview, the header's menu, the tab bar) moves the look of the account's
+	// row too. Its slide and the head's words read the layout, so in place they follow once the press has been painted.
+	const twin = own?.matches( ROW ) ? null : [ ...document.querySelectorAll( `${ ROW } a` ) ].find( ( one ) => one.href === link.href );
+	putBack( own, twin?.closest( ROW ) );
+	choose( link, full );
+	const rest = () => {
+		twin && choose( twin, full );
+		name( full ? null : link );
+	};
+	full || own?.matches( ROW ) ? rest() : painted( () => mine === held && rest() );
 }
 
 /** A full load that was stopped: the line goes too, also the one early-taps.js is still waiting to show. */
@@ -196,6 +213,15 @@ export function start( end ) {
 	// A change in flight gives way to a page loaded in full (an iPhone sends no beforeunload; navigation/router.js).
 	const giveWay = () => import( 'in-place-navigation' ).then( ( { router } ) => router.cancel?.() ).catch( () => {} );
 	addEventListener( 'submit', ( event ) => event.defaultPrevented || giveWay() );
+	// A change that failed and loads in full keeps its look (navigation/router.js) until that load is stopped.
+	let fallback = 0;
+	document.addEventListener( 'navigation:failed', ( { detail } ) => { fallback = detail.full ? performance.now() : 0; } );
+	const halted = () => {
+		// Not when a newer change is what stopped it: that one says so (the observer below) before this runs.
+		const at = fallback;
+		at && setTimeout( () => at === fallback && giveWay() );
+		stopped();
+	};
 	// Last in the click's path, so whoever answers the press in place has said so.
 	addEventListener( 'click', ( event ) => {
 		if ( asked && ! event.defaultPrevented ) {
@@ -211,6 +237,7 @@ export function start( end ) {
 	} );
 	new MutationObserver( () => {
 		const loading = 'loading' === html.dataset.navigationState;
+		fallback = 0;
 		// An open panel closes first, so the layer's answer may come a moment after the press.
 		if ( loading && asked && performance.now() - asked.at < 1000 ) {
 			take( asked.link, false );
@@ -230,7 +257,7 @@ export function start( end ) {
 	} ).observe( html, { attributes: true, attributeFilter: [ 'data-navigation-state' ] } );
 	document.addEventListener( 'mizzey-wishlist-changed', saved );
 	addEventListener( 'pageshow', ( event ) => event.persisted && clear() );
-	addEventListener( 'keydown', ( event ) => 'Escape' === event.key && stopped() );
+	addEventListener( 'keydown', ( event ) => 'Escape' === event.key && halted() );
 	// The browser's own Stop. A second press ends the first load too, and is on its way itself by then.
-	window.navigation?.addEventListener( 'navigateerror', () => held && performance.now() - held.at > 100 && stopped() );
+	window.navigation?.addEventListener( 'navigateerror', () => performance.now() - Math.max( fallback, held?.at || 0 ) > 100 && halted() );
 }

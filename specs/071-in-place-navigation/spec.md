@@ -193,8 +193,10 @@ Every press MUST feel answered at once, whether the next page is put in place or
   that motion once, unfilled. The cart's picture gives the same small motion and is filled while the mini cart is open.
 - **FR-020 Places**: Pressing an account section, a header category or a tab bar item MUST move the current look to it
   at once. `aria-current` changes only with the page. Never for a modified press, a new tab or the current place.
-- **FR-021 Return**: The look MUST return when the change fails, is cancelled or the page is shown again from the
-  browser's cache. Of two quick presses the last one wins.
+- **FR-021 Return**: The look MUST return when the change is cancelled or given up, or the page is shown again from the
+  browser's cache. Of two quick presses the last one wins. A change that fails and loads its address in full (FR-010)
+  keeps the look, the title and the loading state of the place it goes to until that page is here. They go back only
+  when it will not come: Escape, a newer press (which also stops that load), or about 15 seconds.
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
   after 300 ms. No invented progress and no skeleton. Safari draws nothing more once the next page starts to load, so
   there the press is drawn first and the page asked for one frame later; Safari's own bar shows the loading. A link to a file (the invoice) leaves no page: neither.
@@ -242,19 +244,27 @@ Every press MUST feel answered at once, whether the next page is put in place or
   A destination whose title stands elsewhere (the Wishlist, the Overview, one order) MUST NOT write it in the old head:
   the words come with the placeholder, where the page lands them, and nothing moves at the press. The Overview's greeting
   and an order's number are known from the page left and the link pressed. Where the words are not known, a bar stands.
+  Words stand only between account pages, beside the real card and links. From a page outside My Account the whole
+  placeholder is grey, its title too: a bar in the landed title's place and of its size. Profile's title has a smaller
+  size on a phone, and the head takes it at the press.
 - **FR-025, the card and the links between account pages** (the owner's comment, 23 December 2026): on every change from
   one account page to another the member card and the row of section links that are on the screen MUST stay, real and
   where they stand, until the page lands, and are never replaced by grey boxes or faded. Only the part that changes shows
-  the placeholder. The filled link is the pressed one's, also when the press is on a tile or in the header's menu. A
-  placeholder of the card and the links is used only on the way in from a page that has none. This is the first step of
-  the Overview morph: the motion between the two places comes later, with its own decision. On a slow line the
-  placeholder waits for its own stylesheet: shown without it, it would push the real card down.
+  the placeholder. The filled link is the pressed one's, also when the press is on a tile, in the header's menu or on the
+  tab bar, where the tab bar's own look moves too. A placeholder of the card and the links is used only on the way in
+  from a page that has none. This is the first step of the Overview morph: the motion between the two places comes
+  later, with its own decision. On a slow line the
+  placeholder waits for its own stylesheet: shown without it, it would push the real card down. The loading line and its
+  words come after 300 ms all the same, and if that stylesheet fails to load, no placeholder is drawn.
   Known limits: the Overview, a section and one order have the card and the links in places of their own, so on such a
   change they, and the Overview's greeting, take their new place at the landing, at once and without motion. What waits
   stands under the links of the page left, so from the Overview it can stand off where it lands: a section's first part
   up to 27 px on a phone and 43 px from 1024, the Wishlist's 65 px and 102 px, one order's 27 px on a phone. Every other
   change keeps the 4 px of FR-026. The title of a section opened from the Overview or from one order comes with the
   page. From the Overview's link to one order, no section link is pressed, so Overview stays filled until the landing.
+  Four moves are left for the later motion slice: the greeting's own, from a section to the Overview (64 px on a phone;
+  372 px across and 66 px up at 1440); from one order to the Overview on a phone, the tiles (40 px); the "All orders"
+  way back, which stays above the card during that change; and the links with the card, up to 212 px at 1440.
 - **FR-025, leaving My Account in full**: a link from My Account that loads its page in full (the cart, the checkout, sign
   out) MUST keep the store's page transition and leave the console clean, for a shopper and for staff with the toolbar.
   The store's pages opt in to the transition first in the head, before any other style. From base.css the opt-in could

@@ -75,7 +75,7 @@ Sent on `document`, each with a `detail`:
 | `navigation:fading` | the page left starts to fade out, where the change is drawn on the region (`config.transition`) and no skeleton stands | `{ url }` (the page leaving) |
 | `navigation:swapped` | the new region is in, the persistent parts marked, before its scripts run | `{ root, url }` |
 | `navigation:ready` | the page is on screen, its scripts mounted; also once on a full load | `{ root, url, title }` |
-| `navigation:failed` | a change could not be made in place; the address loads in full next | `{ url, reason }` |
+| `navigation:failed` | a change could not be made in place. `full`: its address loads in full next, and until it is here the state stays `loading` with the look of the change; `router.cancel()`, a newer change or `timeout` ms end it | `{ url, reason, full }` |
 | `navigation:waiting` | an action's answer (`feedback`) is not back `wait` ms after its request started: the page draws its own skeletons | `{ url }` |
 
 ## go
@@ -179,7 +179,8 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
 - A change of page: the region gets a skeleton of the page it goes to, and its own children are hidden
   (`<class>-busy`), never dimmed. The region takes `aria-busy="true"`, and `progress.label` is said once in the polite
   live region the new title is said in.
-- Until the stylesheet `progress.style` is here nothing of this shows: a skeleton without it would push the page about.
+- The line, the label and `navigation:waiting` do not wait for the stylesheet `progress.style`. The skeleton does, which
+  without it would push the page about; if the stylesheet fails to load, no skeleton is drawn.
 - `done()` takes the skeleton, the busy class and `aria-busy` away, and the root takes `<class>-done` for the
   durations in `progress.fade`, added up, then neither class.
 
@@ -190,7 +191,8 @@ the head) takes `frame` too, and the site's stylesheet hides what the page still
 links, the page's and the skeleton's: one that scrolls sideways stays where it was, moved only so far that its current
 link shows whole, and the skeleton's row takes the links the page left has on screen (their words, widths and number).
 `title` (a selector in the shape) is filled with the pressed link's `data-title`, or that of the row's link to the same
-address; without one it stays a bar.
+address; without one it stays a bar. The site's stylesheet shows the words only beside the page's real parts (`--panel`,
+`--kept`); from any other page they only give the grey bar its size.
 `around` (a selector) is the element that holds the row and what stays beside it. To a page whose shape has a row, but
 where no panel can change alone, the skeleton is built in it as `<class>-skeleton--kept`: the row on screen stays real
 until the landing, and the stylesheet hides the shape's own. `fades` (a selector) is every part of such a page that

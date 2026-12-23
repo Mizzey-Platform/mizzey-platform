@@ -76,14 +76,16 @@ function navigation(): string
 
 /** Every account section, the current one marked. Inner pages and the Overview (owner's ruling, 7 Dec 2026) share it.
     `data-title` is the title of its page, which the head shows as its link is pressed (going.js), or the placeholder
-    where the title stands elsewhere, as the Overview's does (swap.js). The Wishlist's comes with its placeholder. */
+    where the title stands elsewhere, as the Overview's does (swap.js). The Wishlist's comes with its placeholder.
+    Profile's link says its kind: its title has a size of its own on a phone (account-hub.css). */
 function section_links(string $current): string
 {
     $links = '';
     $titles = ['dashboard' => greeting(wp_get_current_user()), 'wishlist' => null];
     foreach (sections() as $endpoint => $label) {
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
-            'data-title' => array_key_exists($endpoint, $titles) ? $titles[$endpoint] : page_title($endpoint), 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
+            'data-title' => array_key_exists($endpoint, $titles) ? $titles[$endpoint] : page_title($endpoint),
+            'data-navigation-skeleton' => 'edit-account' === $endpoint ? 'profile' : null, 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
 }
