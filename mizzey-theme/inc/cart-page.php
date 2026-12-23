@@ -226,7 +226,9 @@ function fragment($response, $handler, \WP_REST_Request $request)
         // The lines keep what they need (D1 to D6) and the grouped notice is drawn again from them (D7); WooCommerce's
         // own notices stay for the page, which clears them.
         $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
-        $first     = first($attention, $cart, [], [], false, class_exists(CartAttention::class) ? CartAttention::take('page') : []);
+        // An item dropped by this very change is said with its answer.
+        $dropped   = class_exists(CartAttention::class) ? CartAttention::dropped() : ['changed' => [], 'gone' => []];
+        $first     = first($attention, $cart, $dropped['gone'], [], false, class_exists(CartAttention::class) ? CartAttention::take('page') : [], $dropped['changed']);
         $html      = contents($cart, above($first), $attention, $saves);
         if (class_exists(CartAttention::class)) {
             CartAttention::seen($cart, $attention);

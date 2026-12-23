@@ -1000,10 +1000,13 @@ run(
 		// The edge case: a code that stops applying after a quantity change is reported on the code row.
 		$check( 200 === $apply( $min_code )->get_status(), 'Edge fixture: the minimum is met with two' );
 		$key  = (string) array_key_first( WC()->cart->get_cart() );
+		// An item the same change drops is said in its answer, and not again.
+		t159_dropped( array( 'changed' => "{$tag} Mug" ) );
 		$r    = $send( 'wc/store/v1/cart/update-item', array( 'key' => $key, 'quantity' => 1 ), true, array( 'X-Mizzey-Cart' => '1' ) );
 		// Without the bidi isolates that keep the code and the amount left to right in Arabic.
 		$text = (string) preg_replace( '/[\x{2066}-\x{2069}]/u', '', t159_text( (string) ( $r->get_data()['mizzey_page']['html'] ?? '' ) ) );
 		$check( 200 === $r->get_status() && array() === WC()->cart->get_applied_coupons() && str_contains( $text, strtoupper( $min_code ) . ' was removed because your order is now below' ) && str_contains( $text, '700' ), "Edge a code that stops applying is reported on the code row ({$text})" );
+		$check( str_contains( $text, "{$tag} Mug changed since you added it and was removed from your cart." ) && null === WC()->session->get( \MizzeySite\Cart\CartAttention::DROPPED ), 'D4 an item dropped while the cart is open is said in the answer to the change' );
 		$text = t159_text( t159_in( 'en_US', static fn () => page() ) );
 		$check( ! str_contains( $text, 'was removed because' ), 'Edge the note is said once' );
 

@@ -166,7 +166,8 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   was added is said the same way: named in the grouped notice, or alone in its own ("Mug changed since you added it and
   was removed from your cart."), never lost behind another message. A dropped item is told once, on the cart page or
   the checkout: it is kept in the shopper's session apart from WooCommerce's notices, so a page fetched ahead, a
-  script's request or another page never uses it up; it goes when the cart is emptied or the item is added again. The
+  script's request or another page never uses it up; a change made on the open cart page says it in its answer. It goes
+  when the cart is emptied or the item is added again. A product deleted for good is said without its name. The
   mini cart does not say it (its boards have no place for it). A quantity lowered when the carts joined (F3) is kept and
   told the same way, by name, until its line leaves the cart or the cart is emptied. Closing a notice leaves the page as a cart without one.
   WooCommerce's own notices never stack: of several,

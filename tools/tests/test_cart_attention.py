@@ -200,14 +200,14 @@ class CartAttentionTest(unittest.TestCase):
         self.assertEqual({"changed": [], "gone": ["Lamp"]}, drops("changed('a', 1); unsold('b', 2); $GLOBALS['hooks']['woocommerce_add_to_cart']('a', 1); echo json_encode(A::dropped());"))
 
     def test_a_deleted_product_is_still_said(self):
-        self.assertEqual({"changed": [], "gone": ["-"]}, drops("$GLOBALS['hooks']['woocommerce_remove_cart_item_from_session']('a', ['product_id' => 0, 'variation_id' => 0]); echo json_encode(A::dropped());"))
+        # WooCommerce skips its line without a word or a hook: found once the cart has loaded, never a line it holds.
+        self.assertEqual({"changed": [], "gone": ["-"]}, drops("""WC()->cart->cart_contents = ['b' => ['product_id' => 1]];
+            WC()->session->set('cart', ['a' => ['product_id' => -5, 'variation_id' => 0, 'quantity' => 1], 'b' => ['product_id' => 1, 'variation_id' => 0, 'quantity' => 1]]);
+            $GLOBALS['hooks']['woocommerce_cart_loaded_from_session'](WC()->cart); echo json_encode(A::dropped());"""))
 
     def test_an_emptied_cart_has_nothing_left_to_say(self):
         nothing = {"changed": [], "gone": []}
         self.assertEqual(nothing, drops("changed('a', 1); $GLOBALS['hooks']['woocommerce_cart_emptied'](); echo json_encode(A::dropped());"))
-        # The shopper's own removal of the last line empties it too; of one among others does not.
-        self.assertEqual(nothing, drops("changed('a', 1); $GLOBALS['hooks']['woocommerce_cart_item_removed'](); echo json_encode(A::dropped());"))
-        self.assertEqual({"changed": ["Mug"], "gone": []}, drops("changed('a', 1); WC()->cart->cart_contents['c'] = []; $GLOBALS['hooks']['woocommerce_cart_item_removed'](); echo json_encode(A::dropped());"))
 
     def test_f3_a_lowered_quantity_is_kept_apart_from_woocommerces_notices_and_told_once(self):
         self.assertEqual([[], [[1, "Mug"]], []], lowers("join_carts([1 => 1], [1 => 1], [1 => 1]); echo json_encode([wc_get_notices(), M::lowered(), M::lowered()]);"))

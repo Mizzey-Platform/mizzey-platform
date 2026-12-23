@@ -50,7 +50,7 @@ final class CartAttention
         add_action('woocommerce_remove_cart_item_from_session', [self::class, 'gone'], 10, 2);
         add_filter('woocommerce_cart_item_removed_because_modified_message', [self::class, 'modified'], 10, 2);
         add_action('woocommerce_cart_emptied', [self::class, 'forget'], 10, 0);
-        add_action('woocommerce_cart_item_removed', [self::class, 'left'], 10, 0);
+        add_action('woocommerce_cart_loaded_from_session', [self::class, 'deleted'], 10, 1);
         add_filter('rest_request_before_callbacks', [self::class, 'asked'], 10, 3);
         add_action('woocommerce_after_cart_item_quantity_update', [self::class, 'cut'], 10, 3);
     }
@@ -165,7 +165,7 @@ final class CartAttention
     }
 
     /**
-     * A line WooCommerce dropped while loading the cart: its product is deleted or no longer sold (D4), or it changed
+     * A line WooCommerce dropped while loading the cart: its product is no longer sold (D4; deleted() too), or it changed
      * since it was added. WooCommerce adds its "no longer be purchased" error just before this action, so that error is
      * the last one and gives way to the board's sentence.
      */
@@ -245,11 +245,21 @@ final class CartAttention
         }
     }
 
-    /** The shopper removed the last line. */
-    public static function left(): void
+    /**
+     * A line whose product is deleted for good: WooCommerce skips it as the cart loads, with no word and no action, and
+     * the session's own copy still holds it until the cart is written again.
+     *
+     * @param mixed $cart
+     */
+    public static function deleted($cart): void
     {
-        if (function_exists('WC') && WC()->cart && WC()->cart->is_empty()) {
-            self::forget();
+        if (! $cart instanceof \WC_Cart || ! function_exists('WC') || ! WC()->session) {
+            return;
+        }
+        foreach (array_diff_key((array) WC()->session->get('cart', []), $cart->cart_contents) as $key => $line) {
+            if (is_array($line) && (float) ($line['quantity'] ?? 0) > 0 && ! wc_get_product((int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0)))) {
+                self::gone($key, $line);
+            }
         }
     }
 
