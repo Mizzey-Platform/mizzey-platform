@@ -154,7 +154,8 @@ run(
 		$login_url = site_url( 'wp-login.php', 'login_post' );
 		$a = t40_error_text( t40_post( $login_url, array( 'log' => $customer->user_login, 'pwd' => 'not-the-password', 'testcookie' => 1 ), array( new \WP_Http_Cookie( array( 'name' => 'wordpress_test_cookie', 'value' => 'WP Cookie check' ) ) ) ) );
 		$b = t40_error_text( t40_post( $login_url, array( 'log' => 't40_nobody_' . wp_rand(), 'pwd' => 'not-the-password', 'testcookie' => 1 ), array( new \WP_Http_Cookie( array( 'name' => 'wordpress_test_cookie', 'value' => 'WP Cookie check' ) ) ) ) );
-		$check( false !== strpos( $a, 'The email address or password is incorrect. Check them and try again, or reset your password.' ) && $a === $b, "AC-5 [wp-login] the generic message for a real and an unknown account ('{$a}' / '{$b}')" );
+		// The staff page's own words (specs/078).
+		$check( false !== strpos( $a, 'Those details do not match.' ) && $a === $b, "AC-5 [wp-login] the generic message for a real and an unknown account ('{$a}' / '{$b}')" );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
 			$account = t40_in_language( $lang, fn () => wc_get_page_permalink( 'myaccount' ) );
 			$texts   = array();

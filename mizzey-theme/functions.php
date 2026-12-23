@@ -80,6 +80,8 @@ require_once __DIR__ . '/inc/search.php';
 require_once __DIR__ . '/inc/mini-cart.php';
 // The cart page (spec 072).
 require_once __DIR__ . '/inc/cart-page.php';
+// The compact footer of the checkout, Order confirmed and Pay for your order (spec 074).
+require_once __DIR__ . '/inc/compact-footer.php';
 // The checkout page (spec 074).
 require_once __DIR__ . '/inc/checkout-page.php';
 // The order received page (spec 074, slice 4).

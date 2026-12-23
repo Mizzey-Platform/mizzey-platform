@@ -66,7 +66,8 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 		// Playwright starts Chromium with its back-forward cache off; it is turned back on here, as a phone has it.
 		// Playwright's WebKit keeps no back-forward cache: there the reset is checked through the same events.
 		const browser = engine === 'chromium'
-			? await playwright.pw.chromium.launch( { ...playwright.launch, ignoreDefaultArgs: [ '--disable-back-forward-cache' ] } )
+			// The whole Chromium, not its headless shell: from version 159 the shell does not snap a swiped row to a photo.
+			? await playwright.pw.chromium.launch( { ...( playwright.launch.executablePath ? {} : { channel: 'chromium' } ), ...playwright.launch, ignoreDefaultArgs: [ '--disable-back-forward-cache' ] } )
 			: await playwright.pw.webkit.launch( { headless: true } );
 		const where = `${ engine } 390`;
 		try {

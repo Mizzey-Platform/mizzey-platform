@@ -129,7 +129,7 @@ function page(callable $woo): string
         head()
         . element('main', ['class' => 'mizzey-pay__page'], $content)
         . (! $open ? '' : policies() . element('template', ['data-pay-offline' => ''], \MizzeySite\Theme\Components\offline_line()))
-        . \MizzeySite\Theme\OrderReceived\footer());
+        . \MizzeySite\Theme\CompactFooter\footer($open));
 }
 
 /**

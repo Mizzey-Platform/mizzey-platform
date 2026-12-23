@@ -10,7 +10,7 @@
  * In process: wc_price() in each language, the same after a staff member changes the position and the separators in
  * the settings, an Arabic email's switched locale, and the Store API's currency fields and amounts. In a real browser
  * (mizzey-site/tests/browser/price-display.cjs, Chromium and WebKit): a whole-pound price, a price with piasters and a
- * sale price on the card and on the product page, and the cart total of the cart block for a whole-pound cart and a
+ * sale price on the card and on the product page, and the cart page's total for a whole-pound cart and a
  * cart with piasters, each in English and in Arabic, with the Store API's cart response read in the same session.
  *
  * Every record is named "pf-" and removed when the scenario ends.
