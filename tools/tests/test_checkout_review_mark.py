@@ -165,7 +165,51 @@ $out['forged'] = $GLOBALS['posted']['payment_data'][1];
 echo json_encode($out);
 }
 """
-TEXT = "An item, a price or the delivery changed while you were here. Check your items and the total, then place your order again."
+TEXT = ("An item, a price, a discount or the delivery changed while you were here. Nothing has been charged. "
+        "Check your items and the total, then place your order again.")
+
+# Place order's answer over the real class: a stand-in theme draws the parts and says each time it was asked to.
+ANSWER = GUARD.split("use MizzeySite\\Checkout\\CheckoutPayment;")[0].replace(
+    "public function set_header($n, $v) {}", "public function set_header($n, $v) {} public function get_header($n) { return '1'; }").replace("class WC_Cart {}", "class WC_Cart { public function get_cart() { return []; } }").replace(
+    "function rest_do_request($request) {", """function wc_get_order($id) { return false; }
+function rest_do_request($request) { if ('POST' === $request->get_method()) {
+    return MizzeySite\\Checkout\\CheckoutPayment::answer(new WP_REST_Response(['code' => 'mizzey_checkout_limited', 'message' => 'm'], 429), null, $request); }""") + r"""
+class WP_REST_Response { public function __construct(public $data, public int $status) {} public function get_status() { return $this->status; }
+    public function get_data() { return $this->data; } public function set_data($d) { $this->data = $d; } public function header(...$a) {} }
+function is_wp_error($e) { return false; } $GLOBALS['drawn'] = 0;
+function apply_filters($hook, $value, ...$a) { if ('mizzey_checkout_parts' === $hook) { $GLOBALS['drawn']++; return ['summary' => 'S']; } return $value; }
+use MizzeySite\Checkout\CheckoutPayment;
+$answer = static function (string $code, array $extra = []): array {
+    $GLOBALS['drawn'] = 0;
+    $response = new WP_REST_Response(['code' => $code, 'message' => 'm', 'additional_errors' => array_map(static fn ($c) => ['code' => $c, 'message' => 'm'], $extra)], 409);
+    $frame = CheckoutPayment::answer($response, null, new WP_REST_Request('POST', '/wc/store/v1/checkout'))->get_data()['mizzey_checkout'];
+    return [$frame['state'], $GLOBALS['drawn'], $frame['summary'] ?? null];
+};
+echo json_encode(['cart code' => $answer('woocommerce_rest_cart_coupon_errors'), 'cart errors' => $answer('woocommerce_coupons_error'),
+    'one of several' => $answer('woocommerce_cart_error', ['woocommerce_rest_cart_coupon_error']),
+    'stock too' => $answer('woocommerce_stock_availability_error', ['woocommerce_coupons_error']), 'unknown' => $answer('woocommerce_cart_error', ['other']),
+    'busy' => $answer('mizzey_checkout_busy'), 'limited' => $answer('mizzey_checkout_limited'),
+    'no script' => [$GLOBALS['drawn'] = 0, CheckoutPayment::place(['terms' => 'yes'])['body']['frame']['state'], $GLOBALS['drawn']], 'after it' => $answer('mizzey_checkout_limited')]);
+}
+"""
+
+# The hidden mark the page without a script prints: the theme's own functions, after a post the server answered.
+PAGE = r"""
+namespace MizzeySite\Checkout { class ReviewMark { const KEY = 'mizzey_review'; public static function of($cart): string { return str_repeat('b', 64); } } }
+namespace {
+const ABSPATH = '/'; class WC_Cart {}
+function __($t, $d = null) { return $t; } function esc_html__($t, $d = null) { return $t; } function esc_html($t) { return htmlspecialchars((string) $t); }
+function esc_attr($t) { return htmlspecialchars((string) $t); } function add_action(...$a) {} function add_filter(...$a) {} function wp_unslash($v) { return $v; }
+foreach (['icons', 'components', 'checkout-page'] as $part) { require $argv[1] . "/mizzey-theme/inc/{$part}.php"; }
+$page = static function (array $post, array $refused): string { $_POST = $post;
+    return \MizzeySite\Theme\Checkout\review_mark(new WC_Cart(), \MizzeySite\Theme\Checkout\sent_mark($refused)); };
+$sent = ['_mizzey_place' => 'n', 'mizzey_review' => str_repeat('a', 64)];
+echo json_encode(['visit' => $page([], []), 'limited' => $page($sent, ['state' => 'limited']), 'terms' => $page($sent, ['state' => 'terms']), 'changed' => $page($sent, ['state' => 'changed']),
+    'forged' => $page(['mizzey_review' => '"><script>'] + $sent, ['state' => 'limited']), 'list' => $page(['mizzey_review' => ['x']] + $sent, ['state' => 'limited']),
+    'missing' => $page(['_mizzey_place' => 'n'], ['state' => 'limited']), 'line end' => $page(['mizzey_review' => str_repeat('a', 64) . "\n"] + $sent, ['state' => 'limited']),
+    'another form' => $page(['mizzey_review' => str_repeat('a', 64)], ['state' => 'payment'])]);
+}
+"""
 
 
 def php(code: str) -> dict:
@@ -227,13 +271,39 @@ class PlaceOrderTest(unittest.TestCase):
         self.assertEqual("mizzey_order_limit", self.out["limit"][0])
 
     def test_the_refusal_has_its_own_frame(self):
-        self.assertEqual({"state": "changed", "title": "Your order changed", "text": TEXT, "lines": []}, self.out["frame"])
+        self.assertEqual({"state": "changed", "title": "Your order changed.", "text": TEXT, "lines": [], "role": "status", "way": ""}, self.out["frame"])
 
     def test_the_form_without_a_script_sends_the_mark_and_brings_the_frame(self):
         self.assertEqual([{"key": "mizzey_terms", "value": "yes"}, {"key": "mizzey_review", "value": "before"}], self.out["posted"])
         self.assertEqual(409, self.out["place"]["status"])
         self.assertEqual("changed", self.out["place"]["body"]["frame"]["state"])
         self.assertEqual({"key": "mizzey_review", "value": ""}, self.out["forged"])
+
+    def test_a_code_woocommerce_took_off_while_placing_is_a_changed_order(self):
+        # WooCommerce removes the code and refuses, by either name, on its own or among its additional errors.
+        out = php(ANSWER)
+        for name in ("cart code", "cart errors", "one of several"):
+            with self.subTest(name):
+                self.assertEqual(["changed", 1, "S"], out[name])
+        self.assertEqual("quantity_unavailable", out["stock too"][0], "the item to fix is said first")
+        self.assertEqual("server_error", out["unknown"][0])
+
+    def test_an_answer_the_page_may_leave_from_draws_nothing_again(self):
+        # Busy: another tab is placing this cart, and the page goes to that order. What is said once is not spent on it.
+        out = php(ANSWER)
+        self.assertEqual(["busy", 0, None], out["busy"])
+        self.assertEqual(["limited", 1, "S"], out["limited"])
+        # Without a script the whole page is drawn again after it, so its own drawing says them.
+        self.assertEqual([0, "limited", 0], out["no script"])
+        self.assertEqual(["limited", 1, "S"], out["after it"])
+
+    def test_without_a_script_only_a_changed_answer_brings_the_new_mark(self):
+        out = php(PAGE)
+        mark = '<input type="hidden" name="mizzey_review" value="{}" form="mizzey-checkout-place-form"'
+        for name, value in {"visit": "b" * 64, "changed": "b" * 64, "another form": "b" * 64, "limited": "a" * 64, "terms": "a" * 64,
+                            "forged": "", "list": "", "missing": "", "line end": ""}.items():
+            with self.subTest(name):
+                self.assertTrue(out[name].startswith(mark.format(value)), out[name])
 
 
 if __name__ == "__main__":

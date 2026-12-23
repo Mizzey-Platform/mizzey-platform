@@ -201,7 +201,8 @@ final class CartAttention
     /**
      * No shopper sees this answer, so nothing kept to be said once is spent on it: a page fetched ahead, a REST or AJAX
      * answer, or any other request a script made, but for the cart page's own (X-Mizzey-Cart), whose answer it paints,
-     * and the checkout's own post (X-Mizzey-Checkout), whose refused Place order says it (left_out(), specs/074).
+     * and Place order, the checkout's own post to /checkout (X-Mizzey-Checkout), whose refusal says it (left_out(),
+     * specs/074). The checkout's other posts, a code or a delivery, draw no such sentence.
      */
     public static function unseen(): bool
     {
@@ -209,7 +210,7 @@ final class CartAttention
             || ('empty' === ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '') && ! isset($_SERVER['HTTP_X_IN_PLACE_NAVIGATION']));
 
         $painted = '1' === ($_SERVER['HTTP_X_MIZZEY_CART'] ?? '')
-            || ('1' === ($_SERVER['HTTP_X_MIZZEY_CHECKOUT'] ?? '') && 'POST' === ($_SERVER['REQUEST_METHOD'] ?? ''));
+            || ('1' === ($_SERVER['HTTP_X_MIZZEY_CHECKOUT'] ?? '') && null !== self::$asked && 'POST' === self::$asked->get_method() && 1 === preg_match('~^/wc/store(?:/v\d+)?/checkout/?$~', self::$asked->get_route()));
 
         return self::ahead() || ($script && ! $painted);
     }

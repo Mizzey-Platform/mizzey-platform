@@ -43,13 +43,13 @@ if (form) {
     const mark = (input, message) => {
         const field = input.closest('.mizzey-field') ?? input;
         const line = document.getElementById(`${input.id}-message`);
-        field.classList.toggle('is-error', Boolean(message));
+        field.classList.toggle('is-error', !!message);
         attr(input, 'aria-invalid', message && 'true');
         const box = input.tagName === 'INPUT' && !input.getAttribute('role') ? input.closest('.mizzey-field__box') : null;
         if (box && icons) {
             box.querySelector('.mizzey-field__status')?.remove();
             if (message) { box.insertBefore(icons.querySelector('.mizzey-field__status').cloneNode(true), box.querySelector('.mizzey-field__line')); }
-            field.classList.toggle('mizzey-field--status', Boolean(message));
+            field.classList.toggle('mizzey-field--status', !!message);
         }
         if (line) {
             line.dataset.hint ??= line.textContent;
@@ -189,9 +189,8 @@ if (form) {
             const mine = cards[at];
             mine.dataset.checkoutLine = card.dataset.checkoutLine ?? '';
             for (const part of ['.mizzey-checkout__method-text', '.mizzey-checkout__method-price']) {
-                const to = mine.querySelector(part);
                 const from = card.querySelector(part);
-                if (to && from) { to.innerHTML = from.innerHTML; }
+                if (from) { mine.querySelector(part)?.replaceChildren(...from.childNodes); }
             }
         }
         const free = step.querySelector('.mizzey-checkout__free');
@@ -223,11 +222,11 @@ if (form) {
         // On the phone the note stands in the summary just drawn again: ready() puts it back, with a shopper typing in it.
         if (note?.contains(at)) { at.focus(); }
     };
-    // One Store API request: a post with data, otherwise a read. Its answer brings the nonce the next one sends.
-    const ask = async (url, data) => {
+    // One Store API request: a post with data, otherwise a read, drawn again unless `draw` is false. Its answer brings the nonce the next one sends.
+    const ask = async (url, data, draw = true) => {
         const answer = await fetch(url, {
             method: data ? 'POST' : 'GET', cache: 'no-store',
-            headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, 'X-Mizzey-Checkout': '1' },
+            headers: { 'Content-Type': 'application/json', Nonce: root.dataset.storeNonce, ...(draw && { 'X-Mizzey-Checkout': '1' }) },
             body: data && JSON.stringify(data),
         });
         root.dataset.storeNonce = answer.headers.get('Nonce') ?? root.dataset.storeNonce;
@@ -373,7 +372,7 @@ if (form) {
         section.querySelector('[data-checkout-done]').hidden = !done;
         for (const name of order.slice(1)) {
             const open = root.querySelector(`[data-checkout-${name}]`);
-            if (open) { open.hidden = step !== name; }
+            open?.toggleAttribute('hidden', step !== name);
         }
         for (const row of root.querySelectorAll('[data-checkout-done-step]')) { row.hidden = at <= order.indexOf(row.dataset.checkoutDoneStep); }
         for (const closed of root.querySelectorAll('[data-checkout-closed]')) { closed.hidden = at >= order.indexOf(closed.dataset.checkoutClosed); }
@@ -419,8 +418,8 @@ if (form) {
     // What changed without moving the focus, read out once: the code and the total it leaves.
     const announce = (text) => {
         const live = root.querySelector('[data-checkout-live]');
-        const sum = [...root.querySelectorAll('[data-checkout-part="summary"] .mizzey-cart__sum--total > *')].map((part) => part.textContent.trim()).join(' ');
-        if (live) { live.textContent = [text, sum].filter(Boolean).join(' '); }
+        const sum = [...root.querySelectorAll('.mizzey-cart__sum--total > *')].map((part) => part.textContent.trim()).join(' ');
+        if (live) { live.textContent = `${text} ${sum}`; }
     };
     root.addEventListener('click', (event) => {
         const change = event.target.closest?.('[data-checkout-change-step], [data-checkout-problem-method]');
@@ -442,7 +441,7 @@ if (form) {
         if (!line) {
             line = document.createElement('p');
             line.className = 'mizzey-checkout__said';
-            line.setAttribute('role', 'alert');
+            attr(line, 'role', 'alert');
             line.dataset.checkoutSaid = '';
             host.prepend(line);
         }
@@ -556,7 +555,7 @@ if (form) {
             return;
         }
         // The discount code, in place: 072's limits and sentences answer, the summary is drawn again.
-        if (step.matches('.mizzey-cart__code-form') && step.closest('[data-checkout-part="summary"]')) {
+        if (step.matches('.mizzey-cart__code-form')) {
             event.preventDefault();
             const field = step.querySelector('input[name="coupon_code"]');
             const apply = step.querySelector('.mizzey-cart__code-apply');
@@ -575,7 +574,7 @@ if (form) {
                 const answer = await write('/apply-coupon', { code });
                 if (answer.stale) { return; }
                 if (answer.ok) {
-                    root.querySelector('[data-checkout-part="summary"] .mizzey-cart__code-chip')?.focus();
+                    root.querySelector('.mizzey-cart__code-chip')?.focus();
                     announce(messages.applied);
                 } else { say(step, why(answer)); field?.focus(); }
             } catch { unreachable(step); } finally { release(apply); }
@@ -584,24 +583,24 @@ if (form) {
 
     root.addEventListener('click', async (event) => {
         const { target } = event;
-        const toggle = target.closest?.('[data-checkout-part="summary"] .mizzey-cart__code-toggle');
+        const toggle = target.closest?.('.mizzey-cart__code-toggle');
         if (toggle) {
             const box = document.getElementById(toggle.getAttribute('aria-controls'));
             toggle.hidden = true;
-            if (box) { box.hidden = false; box.querySelector('input[name="coupon_code"]')?.focus(); }
+            box?.removeAttribute('hidden');
+            box?.querySelector('input[name="coupon_code"]')?.focus();
             return;
         }
-        const remove = target.closest?.('[data-checkout-part="summary"] .mizzey-cart__code-remove');
+        const remove = target.closest?.('.mizzey-cart__code-remove');
         if (remove) {
             event.preventDefault();
             try {
                 const answer = await write('/remove-coupon', { code: remove.dataset.code });
-                if (answer.ok && !answer.stale) {
-                    const summary = root.querySelector('[data-checkout-part="summary"]');
-                    (summary.querySelector('.mizzey-cart__code-toggle:not([hidden])') ?? summary.querySelector('input[name="coupon_code"]') ?? summary.querySelector('.mizzey-cart__code-chip'))?.focus();
+                if (answer.stale) { return; }
+                if (answer.ok) {
+                    (root.querySelector('.mizzey-cart__code-toggle:not([hidden])') ?? root.querySelector('input[name="coupon_code"]') ?? root.querySelector('.mizzey-cart__code-chip'))?.focus();
                     announce(messages.codeRemoved);
-                }
-                if (!answer.ok && !answer.stale) { say(root.querySelector('[data-checkout-part="summary"] .mizzey-checkout__summary'), why(answer)); }
+                } else { say(root.querySelector('.mizzey-checkout__summary'), why(answer)); }
             } catch { unreachable(remove.parentElement); }
             return;
         }
@@ -635,15 +634,19 @@ if (form) {
     });
 
     // The recovery frame above the steps: its title, its sentence and the way on (the cart, or another method).
-    const problem = (frame) => {
+    // The answer says how it is read and the way on (CheckoutPayment::frame()); one with no words of ours is a failure.
+    const problem = ({ title = '', text = '', role = 'alert', way, left_out } = {}) => {
         const box = root.querySelector('[data-checkout-problem]');
         if (!box) { return; }
-        box.querySelector('[data-checkout-problem-title]').textContent = frame?.title ?? '';
-        box.querySelector('[data-checkout-problem-body]').textContent = frame?.text ?? '';
-        box.querySelector('[data-checkout-problem-cart]').hidden = !['item_unavailable', 'quantity_unavailable', 'cannot_validate'].includes(frame?.state);
-        box.querySelector('[data-checkout-problem-method]')?.toggleAttribute('hidden', !['provider_unavailable', 'timeout'].includes(frame?.state));
-        box.hidden = !frame;
-        if (frame) { box.scrollIntoView({ block: 'center' }); box.focus({ preventScroll: true }); }
+        attr(box, 'role', role);
+        box.classList.toggle('mizzey-notice--error', role === 'alert');
+        // The item dropped with this answer is heard with the frame, which takes the focus.
+        attr(box, 'aria-describedby', left_out && 'mizzey-checkout-left-out');
+        box.querySelector('[data-checkout-problem-title]').textContent = title;
+        box.querySelector('[data-checkout-problem-body]').textContent = text;
+        for (const link of box.querySelectorAll('a')) { link.hidden = !link.matches(`[data-checkout-problem-${way}]`); }
+        box.hidden = !text;
+        if (text) { box.scrollIntoView({ block: 'center' }); box.focus({ preventScroll: true }); }
     };
     const terms = () => root.querySelector('[data-checkout-terms] input[type="checkbox"]');
     const unticked = (text) => {
@@ -652,7 +655,7 @@ if (form) {
         if (line) { line.textContent = text; }
         if (box) { attr(box, 'aria-invalid', text && 'true'); }
         if (text) { box?.focus(); }
-        root.querySelector('[data-checkout-terms]')?.classList.toggle('is-error', Boolean(text));
+        root.querySelector('[data-checkout-terms]')?.classList.toggle('is-error', !!text);
     };
     root.addEventListener('change', (event) => { if (event.target === terms() && terms().checked) { unticked(''); } });
     // The terms popup is sign-up's (C1-Terms-Popup, the owner's ruling of 20 December 2026): both links and pressing the
@@ -664,7 +667,7 @@ if (form) {
     let opened = null;
     let fetching = false;
     for (const link of root.querySelectorAll('a[data-mizzey-policies]')) {
-        if (popup) { link.setAttribute('aria-haspopup', 'dialog'); link.setAttribute('aria-controls', 'mizzey-policies'); }
+        if (popup) { attr(link, 'aria-haspopup', 'dialog'); attr(link, 'aria-controls', popup.id); }
     }
     const style = () => new Promise((resolve) => {
         document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: root.dataset.policiesStyle, onload: resolve, onerror: resolve }));
@@ -743,7 +746,10 @@ if (form) {
             return;
         }
         placing = true;
-        problem(null);
+        // The mark of the order the summary shows: the server places that one or says what changed.
+        const review = () => root.querySelector('[name="mizzey_review"]') ?? {};
+        const seen = review().value ?? '';
+        problem();
         calm();
         busy(true);
         let leaving = false;
@@ -754,8 +760,8 @@ if (form) {
                 if (url === null) { return offline(); }
                 lost = false;
             }
-            // The addresses the server holds, read without drawing the summary again: the waiting button stays as it is.
-            const cart = await (await ask(root.dataset.cart)).json();
+            // The addresses the server holds, read without drawing, so what the server says once is not spent on it.
+            const cart = await (await ask(root.dataset.cart, null, false)).json();
             // A guest's invisible bot check (spec 070): its token, or '' when Cloudflare's script did not load; the server
             // refuses an empty token while it can reach Cloudflare, and lets the order through when it cannot.
             const bot = slot && await robot();
@@ -765,8 +771,7 @@ if (form) {
                 // The method Review shows, as the server keeps it (data-method).
                 billing_address: cart.billing_address, shipping_address: cart.shipping_address,
                 payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }, { key: 'mizzey_turnstile', value: challenge },
-                    // The mark of the order the summary shows: the server places that one or says what changed.
-                    { key: 'mizzey_review', value: root.querySelector('[name="mizzey_review"]')?.value ?? '' }],
+                    { key: 'mizzey_review', value: seen }],
                 // The Review step's order note; the server cleans it, caps it and puts it on the order once.
                 customer_note: document.getElementById('mizzey-checkout-note')?.value ?? '',
             });
@@ -791,6 +796,8 @@ if (form) {
                 if (url) { leaving = true; location.assign(url); return; }
             }
             parts(body);
+            // Refused for another reason, the order reviewed is still the one seen: only "Your order changed" brings a new mark.
+            if (frame.state !== 'changed') { review().value = seen; }
             // The delivery's done line says its cost as it is now.
             line('shipping');
             if (frame.state === 'terms') { unticked(frame.text); return; }
@@ -799,7 +806,6 @@ if (form) {
                 say(root.querySelector(`[data-checkout-${frame.state}]`) ?? root, frame.text);
                 return;
             }
-            if (frame.state === 'limited') { problem({ text: frame.text || messages.wait }); return; }
             problem({ ...frame, text: frame.text || body.message || messages.failed });
         } catch {
             // A lost answer: the order, if it was made; otherwise the page stays and says the connection was lost.

@@ -228,9 +228,20 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
 - **FR-004**: Shipping MUST use 041's actual rates, estimates where available and free delivery rule. An address,
   rate or code change MUST refresh the applicable choices and totals together. Hold Place order until they agree
   with the server and the shopper has reviewed any changed charge (AC-2, AC-3). Place order carries a mark of the
-  items, charges, discounts, delivery and total Review showed, and the server refuses it before any order, stock or
-  payment when the cart no longer gives the same mark: the summary is redrawn with "Your order changed", and the terms
-  box and the note stay (AC-9).
+  items, charges, discounts, delivery and total Review showed, and the server refuses it before any order is placed,
+  any stock held or any payment asked for when the cart no longer gives the same mark: the summary is redrawn with
+  "Your order changed.", and the terms box and the note stay (AC-9). A code WooCommerce takes off while it places the
+  order is the same answer.
+  - Only that answer brings a new mark. After any other refusal (terms, bot check, busy, limited, stock, payment,
+    server) the page keeps the mark it sent, so a total that moved meanwhile is said at the next press.
+  - WooCommerce 11.1's own `expected_total` does not cover this: it refuses only a higher total, not another item, or a
+    discount and a price that moved to the same or a lower total.
+  - Exempt: WooCommerce's classic form, which never drew our Review and so has no mark to send, and paying an order that
+    exists already, whose items and prices were fixed when it was placed.
+  - The delivery address is not in the mark. WooCommerce rewrites address text between the page and the server's check,
+    so a shopper who changed nothing would be refused.
+  - Limit: when a refusal sends the shopper back to a step, their own choice there draws the summary again with a new
+    mark. A change from elsewhere that arrives with it is on the summary they then see, but no sentence names it.
 - **FR-005**: There MUST be one code box, between lines and totals on both widths. Part 4 settles it: "the code in
   the summary, the note in the main column". Review MUST require agreement to the terms and conditions and privacy
   policy and keep the optional note on the order (AC-3, AC-4). The agreement MUST be given through the sign-up terms

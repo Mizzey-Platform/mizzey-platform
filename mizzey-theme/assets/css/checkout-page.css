@@ -725,16 +725,14 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__line-why svg { flex: none; }
 .mizzey-checkout__line.is-gone :is(.mizzey-checkout__line-tile, .mizzey-checkout__line-name, .mizzey-checkout__line-prices) { opacity: 0.5; }
 
-/* The recovery frame above the steps (C1 ck-validation, ck-stock-failure, ck-erp-unavailable, ck-payment-handoff). */
-.mizzey-checkout__problem { display: flex; align-items: flex-start; gap: var(--mizzey-space-3); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-sm); background: var(--mizzey-color-feedback-danger-bg); color: var(--mizzey-color-role-text); }
-.mizzey-checkout__problem[hidden] { display: none; }
-.mizzey-checkout__problem:focus { outline: none; }
-.mizzey-checkout__problem-icon { flex: none; color: var(--mizzey-color-role-danger); }
-.mizzey-checkout__problem-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--mizzey-space-1); min-inline-size: 0; }
-.mizzey-checkout__problem-title { font: var(--mizzey-type-form-action); }
-.mizzey-checkout__problem-title:empty { display: none; }
-.mizzey-checkout__problem-body { margin: 0; font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
-.mizzey-checkout__problem-link { margin-block-start: var(--mizzey-space-1); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-form-action); }
+/* The recovery frame above the steps (C1 ck-validation, ck-stock-failure, ck-erp-unavailable, ck-payment-handoff): the
+   notice card (components.css), as wide as the steps, its icon and its words from the top. */
+.mizzey-checkout__problem { align-items: flex-start; max-inline-size: none; animation: none; }
+.mizzey-checkout__problem[role="status"] .mizzey-icon--alert, .mizzey-checkout__problem[role="alert"] .mizzey-icon--clock { display: none; }
+.mizzey-checkout__problem-text { padding-block-start: calc(var(--mizzey-space-3) / 2); }
+.mizzey-checkout__problem-title { display: block; font-weight: var(--mizzey-font-weight-bold); }
+.mizzey-checkout__problem-body { margin: 0; font-weight: var(--mizzey-font-weight-regular); }
+.mizzey-checkout__problem-link { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); margin-block-start: calc(var(--mizzey-space-1) * -1); color: var(--mizzey-color-role-primary); text-underline-offset: var(--mizzey-border-indicator); }
 
 /* The secure payment page is opening (C1 ck-payment-handoff): the page gives way to this frame until the browser leaves. */
 .mizzey-checkout__handoff { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-3); padding: var(--mizzey-space-8) var(--mizzey-space-4); text-align: center; }

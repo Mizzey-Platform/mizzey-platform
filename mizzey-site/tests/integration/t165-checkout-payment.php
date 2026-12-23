@@ -743,6 +743,17 @@ run(
 			$jar = $jar_of( $jar, $r );
 			return is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
 		};
+		// The mark the drawn Review page carries: the hidden field itself, tied to the Place order form (FR-004).
+		$page_mark = static function () use ( &$jar, $checkout, $check ): string {
+			$r = wp_remote_get( add_query_arg( 'step', 'review', $checkout ), array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $jar ) );
+			preg_match_all( '~<input\b[^>]*\bname="' . ReviewMark::KEY . '"[^>]*>~', is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_body( $r ), $fields );
+			$field = $fields[0][0] ?? '';
+			preg_match( '~\bvalue="([0-9a-f]{64})"~', $field, $mark );
+			if ( 1 !== count( $fields[0] ) || ! isset( $mark[1] ) || ! str_contains( $field, 'type="hidden"' ) || ! str_contains( $field, 'form="mizzey-checkout-place-form"' ) ) {
+				$check( false, '[HTTP] FR-004 no script: the Review page prints the mark once, hidden, in the Place order form (' . count( $fields[0] ) . ' ' . $field . ')' );
+			}
+			return $mark[1] ?? '';
+		};
 		$steps = array(
 			$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $ns_email, 'phone' => $phone_of( $ns_email ) ) ) ),
 			$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) ),
@@ -756,7 +767,7 @@ run(
 			'url'     => $checkout,
 			'type'    => 'POST',
 			'headers' => array( 'Origin' => $origin, 'Content-Type' => 'application/x-www-form-urlencoded', 'Cookie' => implode( '; ', $pairs ) ),
-			'data'    => array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', 'note' => 'Call on arrival', ReviewMark::KEY => sign_in_review( array(), $jar )['mark'] ),
+			'data'    => array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', 'note' => 'Call on arrival', ReviewMark::KEY => $page_mark() ),
 		);
 		$codes = $at_once( $press );
 		$made_ns = $orders_for( $ns_email );
@@ -786,7 +797,7 @@ run(
 		$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $own_email, 'phone' => $phone_of( $own_email ) ) ) );
 		$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
 		$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
-		$own_code = $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', ReviewMark::KEY => sign_in_review( array(), $jar )['mark'] ) );
+		$own_code = $form( array( '_mizzey_place' => wp_create_nonce( CheckoutPayment::PLACE ), 'terms' => 'yes', ReviewMark::KEY => $page_mark() ) );
 		$own_order = wc_get_order( (int) ( $orders_for( $own_email )[0] ?? 0 ) );
 		[ $own_url, $own_cache ] = $lookup( $jar );
 		$check( $own_order && $own_url === $own_order->get_checkout_order_received_url() && str_contains( $own_cache, 'no-store' ), '[HTTP] S12 the session that placed the order finds it, the answer never cached (' . $own_code . '; ' . $own_url . '; ' . $own_cache . ')' );
@@ -823,10 +834,23 @@ run(
 			$fresh->set_status( $status );
 			$fresh->save();
 		};
+		// A code that takes 10 percent off, until staff end it.
+		$ended = new \WC_Coupon();
+		$ended->set_code( strtolower( "$tag-ended" ) );
+		$ended->set_discount_type( 'percent' );
+		$ended->set_amount( 10 );
+		$ended->save();
+		$s->on_finish( static fn () => wp_delete_post( $ended->get_id(), true ) );
+		$coded = static function ( ?int $ends ) use ( $ended ): void {
+			$fresh = new \WC_Coupon( $ended->get_id() );
+			$fresh->set_date_expires( $ends );
+			$fresh->save();
+		};
 		$changes = array(
 			'a price raised'          => static fn () => $priced( '130' ),
 			'an item unpublished'     => static fn () => $priced( '100', 'draft' ),
 			'a delivery cost changed' => static fn () => $rated( '75' ),
+			'a discount gone'         => static fn () => $coded( time() - DAY_IN_SECONDS ),
 		);
 		$shown_total = static fn ( array $review ): float => (int) ( $review['cart']['totals']['total_price'] ?? 0 ) / 10 ** (int) ( $review['cart']['totals']['currency_minor_unit'] ?? 0 );
 		foreach ( array( 'script', 'no script' ) as $way ) {
@@ -840,6 +864,17 @@ run(
 				$form( array( '_mizzey_checkout' => wp_create_nonce( CheckoutAddress::NONCE ) ) + array_replace( $address, array( 'email' => $email, 'phone' => $phone_of( $email ) ) ) );
 				$form( array( '_mizzey_shipping' => wp_create_nonce( CheckoutShipping::NONCE ), 'rate' => $rate ) );
 				$form( array( '_mizzey_payment' => wp_create_nonce( CheckoutPayment::NONCE ), 'method' => CheckoutPayment::COD ) );
+				if ( 'a discount gone' === $what ) {
+					$cart_now = sign_in_json( 'GET', rest_url( 'wc/store/v1/cart' ), null, array(), $jar );
+					$applied = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/apply-coupon' ), array( 'code' => $ended->get_code() ), array( 'Nonce' => sign_in_header( $cart_now, 'nonce' ) ), $jar );
+					$jar = $jar_of( $jar, $applied );
+					$check( 0 < (int) ( $applied['data']['totals']['total_discount'] ?? 0 ), "[HTTP] FR-004 $way, $what: the code took its discount before Review ({$applied['status']})" );
+				}
+				// What Review shows: the page's own request, and without a script the mark the page itself prints.
+				$reviewed = static function () use ( &$jar, $way, $page_mark ): array {
+					$printed = 'script' === $way ? array() : array( 'mark' => $page_mark() );
+					return $printed + sign_in_review( array(), $jar );
+				};
 				// Place order with the mark of a Review: the page's request, or the form's post. The answer's status and body.
 				$press = static function ( array $review ) use ( &$jar, $way, $form ): array {
 					if ( 'script' !== $way ) {
@@ -855,7 +890,7 @@ run(
 					$answer = sign_in_json( 'POST', rest_url( 'wc/store/v1/checkout' ), $sent, array( 'Nonce' => $nonce_now, 'X-Mizzey-Checkout' => '1' ), $jar );
 					return array( $answer['status'], (array) $answer['data'] );
 				};
-				$before = sign_in_review( array(), $jar );
+				$before = $reviewed();
 				$change();
 				[ $status, $body ] = $press( $before );
 				$none = array() === $orders_for( $email );
@@ -866,13 +901,14 @@ run(
 				$held = (int) wc_get_held_stock_quantity( wc_get_product( $extra->get_id() ) );
 				$check( 409 === $status && ( 'script' !== $way || ( 'mizzey_checkout_changed' === ( $body['code'] ?? '' ) && 'changed' === ( $body['mizzey_checkout']['state'] ?? '' ) ) ), "[HTTP] FR-004 $way, $what after Review: Place order says the order changed ($status " . ( $body['code'] ?? '' ) . ')' );
 				$check( $none && 0 === $held, "[HTTP] FR-004 $way, $what: no order to pay and no stock held ($held)" );
-				$after = sign_in_review( array(), $jar );
+				$after = $reviewed();
 				[ $status, $body ] = $press( $after );
 				$ids = $orders_for( $email );
 				$made_now = wc_get_order( (int) ( $ids[0] ?? 0 ) );
 				$check( '' !== $before['mark'] && $before['mark'] !== $after['mark'] && ( 'script' === $way ? 200 : 303 ) === $status && 1 === count( $ids ) && $made_now && abs( (float) $made_now->get_total() - $shown_total( $after ) ) < 0.005 && $shown_total( $before ) !== $shown_total( $after ), "[HTTP] FR-004 $way, $what: placed again, one order at the total Review then showed (" . $shown_total( $before ) . ' then ' . $shown_total( $after ) . ', order ' . ( $made_now ? $made_now->get_total() : 'none' ) . ", $status " . ( $body['code'] ?? '' ) . ')' );
 				$priced( '100' );
 				$rated( '60' );
+				$coded( null );
 			}
 		}
 
