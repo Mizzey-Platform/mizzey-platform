@@ -366,7 +366,8 @@ const moreLook = ( page ) => page.evaluate( () => {
 			check( pathOf( tabbed.current || l.home ) === pathOf( l.place ) && pathOf( tabbed.pill || l.home ) === pathOf( l.place ), `${ lang } 390 FR-014 the Wishlist tab and the Wishlist pill are current there` );
 			check( ! tabbed.ring, `${ lang } 390 no focus ring on the tab after a tap` );
 			// Every other section of the account, from the pills, then Back: the same document (specs/071 FR-025).
-			const rail = await pp.locator( '.mizzey-account-nav__links a:not([aria-current])' ).evaluateAll( ( all ) => all.map( ( el ) => el.href ) );
+			// "Saved for later" is in the row but hidden while nothing is saved, and opens the cart (specs/076): not a section.
+			const rail = await pp.locator( '.mizzey-account-nav__links li:not([data-saved-way]) a:not([aria-current])' ).evaluateAll( ( all ) => all.map( ( el ) => el.href ) );
 			check( rail.length >= 4, `${ lang } 390 FR-025 the pills name the other sections (${ rail.length })` );
 			for ( const href of rail ) {
 				// The Overview draws its own strip and hides the inner pages' one (owner's ruling, 7 Dec 2026): the one shown.

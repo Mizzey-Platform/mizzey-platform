@@ -26,6 +26,8 @@ namespace MizzeySite\\Accounts { class CustomerKey { public static function nati
 	class MarketingConsent { public static function given($id) { return false; } }
 	class Profile { const CARD = 'mizzey_profile_card'; const NEWS = 'mizzey_news'; const CARDS = ['password' => ['password_current', 'password_1', 'password_2']];
 		public static function __callStatic($name, $a) { return ['errors' => [], 'notice' => '', 'place' => '', 'card' => '', 'takeSuccess' => ''][$name] ?? ('kept' === $name ? null : false); } } }
+// With 'six' one item is saved for later, so the row shows that link; without, it is in the row and hidden (specs/076).
+namespace MizzeySite\\Cart { class SavedForLater { public static function count() { return empty($GLOBALS['argv'][3]) ? 0 : 1; } } }
 namespace MizzeySite\\Theme\\AccountOrders { function order_query($a) { return []; } }
 namespace MizzeySite\\Theme\\Account { use function MizzeySite\\Theme\\Components\\{element, field, zz};
 	${ member }
@@ -51,10 +53,8 @@ class WP_Block_Type_Registry { public static function get_instance() { return ne
 class MizzeyQuery { public function get_query_vars() { return SLUGS; } public function get_current_endpoint() { return 'dashboard' === $GLOBALS['on'] ? '' : $GLOBALS['on']; } }
 class MizzeyCountries { public function get_states($c) { return ['C' => 'Cairo']; } }
 function wc_get_cart_url() { return 'http://store.test/cart/'; } class WC_Order { public function get_order_number() { return '412'; } } if (! function_exists('wp_strip_all_tags')) { function wp_strip_all_tags($v) { return trim(strip_tags($v)); } } if (! function_exists('wp_interactivity_state')) { function wp_interactivity_state(...$a) { return []; } }
-// With 'six': the saved list's own link, which the row has and sections() has not (specs/076).
-function sixth($links) { return ($GLOBALS['argv'][3] ?? '') && substr_count($links, '<li') < 6 ? preg_replace('~((?:<li>(?:(?!</li>).)*</li>){4})~s', '$1<li data-saved-way="" data-wp-bind--hidden="!state.savedCount"><a href="http://store.test/cart/#saved"><span>' . __('Saved for later', 'mizzey-site') . ' <bdi>1</bdi></span></a></li>', $links, 1) : $links; }
 function WC() { return (object) ['query' => new MizzeyQuery(), 'countries' => new MizzeyCountries()]; }
-foreach (['icons', 'components', 'navigation', 'account-hub', 'account-addresses', 'account-profile'] as $file) { eval(substr(preg_replace(['~return (?=element.{10}class.{6}mizzey-account-nav__links)~', '~__DIR__~'], ['$links = sixth($links); return ', chr(39) . $theme . '/inc' . chr(39)], file_get_contents($theme . '/inc/' . $file . '.php')), 5)); }
+foreach (['icons', 'components', 'navigation', 'account-hub', 'account-addresses', 'account-profile'] as $file) { eval(substr(str_replace('__DIR__', chr(39) . $theme . '/inc' . chr(39), file_get_contents($theme . '/inc/' . $file . '.php')), 5)); }
 $hub = 'MizzeySite\\\\Theme\\\\AccountHub\\\\'; $element = 'MizzeySite\\\\Theme\\\\Components\\\\element';
 $pages = [];
 foreach (['dashboard', 'edit-address', 'edit-account'] as $on) {
@@ -250,7 +250,7 @@ async function measure( { pw, launch }, sites ) {
 	extra = TYPICAL;
 	const BONE = '.mizzey-nav-skeleton__';
 	const nav = [ [ 'member', BONE + 'member', '.mizzey-account-nav > :first-child' ], [ 'pills', BONE + 'pills', PILLS, 'top' ] ];
-	nav.push( ...[ 1, 2, 3, 4, 5, 6 ].map( ( n ) => [ `pill ${ n }`, `${ BONE }pill:nth-child(${ n })`, `${ PILLS } li:nth-child(${ n })`, 'wide' ] ) );
+	nav.push( ...[ 1, 2, 3, 4, 5, 6 ].map( ( n ) => [ `pill ${ n }`, `${ BONE }pill:nth-child(${ n })`, `${ PILLS } li:nth-child(${ n } of :not([hidden]))`, 'wide' ] ) );
 	const heading = [ 'title', BONE + 'account-title', '.mizzey-account__title', 'start' ];
 	const list = [ [ 'banner', BONE + 'banner', '.mizzey-wishlist__banner' ], [ 'title', BONE + 'banner-title', '.mizzey-wishlist__title', 'text' ], [ 'first card', BONE + 'card', '.mizzey-wishlist__item > .mizzey-card', 'place' ], [ 'second card', BONE + 'card:nth-child(2)', '.mizzey-wishlist__item:nth-child(2) > .mizzey-card', 'place' ], [ 'foot', BONE + 'foot', '.x-foot', 'near' ], [ 'Move to cart', BONE + 'foot > ' + BONE + 'price', '.x-foot > i', 'near' ] ];
 	const parts = {
@@ -268,8 +268,9 @@ async function measure( { pw, launch }, sites ) {
 	parts.noted = [ ...parts.dashboard, [ 'note', BONE + 'note', '.mizzey-hub__note-card .mizzey-notice', 'near' ] ];
 	// `words`: where the words themselves are drawn, for a title whose own box is wider.
 	const box = ( tab, query, words ) => tab.evaluate( ( [ q, inside ] ) => { const el = [ ...document.querySelectorAll( q ) ].find( ( one ) => one.getClientRects().length ); if ( ! el ) return null; const range = document.createRange(); range.selectNodeContents( el ); const b = ( inside ? range : el ).getBoundingClientRect(); return { top: Math.round( b.top + scrollY ), left: Math.round( b.left ), width: Math.round( b.width ), height: Math.round( b.height ), right: Math.round( b.right ) }; }, [ query, words ] );
-	// `staff`: with WordPress's toolbar. `six`: a sixth link in the row, which an account page's own settings do not have
-	// here: the row on screen is what counts, and outside the account the settings (FR-026).
+	// `staff`: with WordPress's toolbar. `six`: one item saved for later, so a sixth link in the row. The
+	// settings of an account page are from before it was saved: the row on screen is what counts there, and outside the
+	// account the settings that page was printed with (FR-026).
 	const profile = [ 'home', 'orders', 'wishlist' ].map( ( from ) => [ from, 'edit-account' ] );
 	const saved6 = [ [ 'home', 'dashboard' ], [ 'home', 'orders' ], [ 'orders', 'dashboard' ], [ 'dashboard', 'edit-account' ], [ 'orders', 'view-order' ] ];
 	const six = {};
@@ -322,13 +323,20 @@ async function measure( { pw, launch }, sites ) {
 			const stays = !! await tab.locator( '.mizzey-nav-skeleton--kept' ).count();
 			if ( stays !== ( whole && ! PLAIN[ from ] && ! PLAIN[ to ] ) ) wrong.push( `${ label }: the real card and links ${ stays ? '' : 'do not ' }stay` );
 			// A whole page holds a bone's place for the Wishlist's title, and the panel its words.
-			const links = await tab.evaluate( ( row ) => [ ...document.querySelectorAll( row + ', .mizzey-nav-skeleton__pills' ) ].filter( ( one ) => one.getClientRects().length ).map( ( one ) => one.querySelectorAll( 'a, i' ).length ), PILLS );
-			if ( links.some( ( count ) => count !== ( 'six' === kind ? 6 : 5 ) ) ) wrong.push( `${ label }: ${ links } links in the row` );
+			const links = await tab.evaluate( ( row ) => [ ...document.querySelectorAll( row + ', .mizzey-nav-skeleton__pills' ) ].filter( ( one ) => one.getClientRects().length ).map( ( one ) => [ ...one.querySelectorAll( 'a, i' ) ].filter( ( link ) => link.getClientRects().length ).length ), PILLS );
+			if ( ( ! links.length && 'product' !== to ) || links.some( ( count ) => count !== ( 'six' === kind ? 6 : 5 ) ) ) wrong.push( `${ label }: ${ links } links in the row` );
 			const looked = [ ...( whole && ! [ 'dashboard', 'noted', 'product' ].includes( to ) ? nav : whole && 'dashboard' === to ? nav.slice( 2 ) : [] ), ...parts[ to ] ].filter( ( [ name ] ) => 'six' === kind || 'pill 6' !== name ).filter( ( [ , , , how ] ) => ! whole || 'text' !== how ).filter( ( [ name ] ) => ! stays || ! /^(member|pill|title|greeting)/.test( name ) );
 			const drawn = [];
 			for ( const [ , bone, there, how ] of looked ) drawn.push( await box( tab, bone, 'text' === how ) || ( whole ? null : await box( tab, '.mizzey-account__head h1' ) && there === '.mizzey-account__title' && await box( tab, there ) ) );
 			const cards = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-nav-skeleton__card, .mizzey-nav-skeleton__banner' ) ].filter( ( one ) => one.getClientRects().length ).length );
 			const titles = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-account__head h1, .mizzey-nav-skeleton__account-title, .mizzey-nav-skeleton__banner-title' ) ].filter( ( one ) => one.getClientRects().length && 'hidden' !== getComputedStyle( one ).visibility ).map( ( one ) => one.textContent.trim() ) );
+			// Real words are cut by nothing: not by their own bar's round corners, nor by a part around them. A grey bar is round.
+			const cut = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-nav-skeleton__account-title, .mizzey-nav-skeleton__banner-title' ) ].filter( ( one ) => one.getClientRects().length && one.textContent.trim() ).map( ( one ) => {
+				const [ look, grey ] = [ getComputedStyle( one ), 'rgba(0, 0, 0, 0)' === getComputedStyle( one ).color ];
+				const clips = []; for ( let el = one; el && ! el.matches( '.mizzey-nav-skeleton' ); el = el.parentElement ) 'visible' !== getComputedStyle( el ).overflow && clips.push( el.className );
+				return grey ? ( parseFloat( look.borderRadius ) > 0 ? '' : 'the grey bar has no round corners' ) : '0px' !== look.borderRadius || clips.length ? `"${ one.textContent.trim() }" is cut (radius ${ look.borderRadius }, ${ clips.length } clipping)` : '';
+			} ).filter( Boolean ) );
+			cut.length && wrong.push( `${ label }: ${ cut }` );
 			const footer = await box( tab, 'footer' );
 			// Between account pages the title is the words it lands as; from outside it is grey like the rest, as large as they are.
 			const greets = ( PLAIN[ from ] ? 'wishlist' !== page && ! PLAIN[ to ] : [ 'dashboard', 'noted', 'view-order' ].includes( to ) ) && await tab.evaluate( () => { const el = document.querySelector( '.mizzey-nav-skeleton__account-title' ); return [ el.textContent, getComputedStyle( el ).color, getComputedStyle( el ).backgroundColor, getComputedStyle( el ).font ]; } );
@@ -635,9 +643,12 @@ async function taps( { pw, launch }, sites ) {
 			// A busy machine sent the second tap too late to be a double tap: that pair again, a few times, each a little sooner.
 			const [ real, carried ] = await page.evaluate( () => [ window.gap, !! document.querySelector( '.mizzey-buy__wish > .mizzey-touch-switch' ) ] );
 			assert.equal( carried, order.length > 0, 'the iPhone button carries its switch' );
-			if ( gap < 300 && real >= 300 ) {
-				assert.ok( ++slow < 10, `${ engine }: the test's double taps come in time (${ real } ms)` );
-				late++;
+			// No first tap heard by this document (0): the change's request failed on that machine and the page loaded in full, so
+			// the second tap is the first one of a new page. That pair again too, by the same count.
+			const anew = 0 === real && 'key' !== what;
+			if ( ( gap < 300 && real >= 300 ) || anew ) {
+				assert.ok( ++slow < 10, `${ engine }: the test's double taps come in time, on a page changed in place (${ anew ? 'loaded in full' : real + ' ms' })` );
+				anew || late++;
 				await own.close();
 				continue;
 			}
@@ -1193,10 +1204,21 @@ async function boards( { pw, launch }, sites ) {
 			'en' === lang && is( cancel.width, 77, 'Cancel is wide' );
 			assert.deepEqual( await tab.evaluate( () => { const look = getComputedStyle( document.querySelector( '.mizzey-addresses__form-actions [data-address-nav]' ) ); return [ look.backgroundColor, look.boxShadow ]; } ), [ 'rgba(0, 0, 0, 0)', 'none' ], `${ label }: Cancel has no ground` );
 		}
-		// The searched list opens under its own field and stays in the card.
+		// The searched list opens under its own field and stays in the card from 1024; under that it is a sheet at the foot of
+		// the screen (specs/074 FR-021, address-picker.css), its room and rows as the stylesheet gives them.
 		await tab.click( '[data-field="district"] .mizzey-picker__control' );
 		const [ popup, input, holds ] = await Promise.all( [ '[data-field="district"] .mizzey-picker__popup', '[data-field="district"] .mizzey-picker__control', '.mizzey-account > .woocommerce-MyAccount-content' ].map( at ) );
-		assert.ok( popup.height > 40 && Math.abs( popup.width - input.width ) <= 2 && popup.start >= holds.start && popup.end <= holds.end && popup.top >= input.bottom, `${ label }: the district's list opens under its field: ${ JSON.stringify( [ popup, input, holds ] ) }` );
+		if ( width > 1023 ) {
+			assert.ok( popup.height > 40 && Math.abs( popup.width - input.width ) <= 2 && popup.start >= holds.start && popup.end <= holds.end && popup.top >= input.bottom, `${ label }: the district's list opens under its field: ${ JSON.stringify( [ popup, input, holds ] ) }` );
+		} else {
+			await tab.waitForFunction( () => ! document.getAnimations().some( ( one ) => 'running' === one.playState && one.effect.target?.closest?.( '.mizzey-picker__popup' ) ) );
+			const sheet = await tab.evaluate( () => {
+				const panel = document.querySelector( '[data-field="district"] .mizzey-picker__popup .mizzey-overlay__panel' );
+				const [ { top, bottom, left, right }, look ] = [ panel.getBoundingClientRect(), getComputedStyle( panel ) ];
+				return { left, right: innerWidth - right, foot: innerHeight - bottom, room: top >= 96, padding: look.padding, gap: look.rowGap, row: panel.querySelector( '.mizzey-picker__option' ).getBoundingClientRect().height >= 52, search: !! panel.querySelector( 'input' )?.getClientRects().length };
+			} );
+			assert.deepEqual( sheet, { left: 0, right: 0, foot: 0, room: true, padding: '24px 16px', gap: '12px', row: true, search: true }, `${ label }: the district's list is a sheet at the foot of the screen` );
+		}
 		assert.equal( await tab.locator( '[data-field="district"] .mizzey-picker__option' ).first().isVisible(), true, `${ label }: the district's list shows its choices` );
 		assert.equal( await tab.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), true, `${ label }: nothing makes the page wider` );
 		for ( const name of [ 'dashboard', 'edit-account', 'form', 'wishlist', 'view-order' ] ) {

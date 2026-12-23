@@ -281,9 +281,11 @@ main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
 	max-inline-size: 100%;
 }
 
-/* Between two account pages, where the real card and links stand round it, it shows as the words it is. */
+/* Between two account pages, where the real card and links stand round it, it shows as the words it is, whole. */
 :is(.mizzey-nav-skeleton--panel, .mizzey-nav-skeleton--kept) .mizzey-nav-skeleton__account-title:not(:empty) {
 	--mizzey-skeleton-inline: auto;
+	overflow: visible;
+	border-radius: 0;
 	background: none;
 	color: var(--mizzey-color-role-text);
 	animation: none;
