@@ -745,8 +745,11 @@ run(
 		};
 		// The mark the drawn Review page carries: the hidden field itself, tied to the Place order form (FR-004).
 		$page_mark = static function () use ( &$jar, $checkout, $check ): string {
-			$r = wp_remote_get( add_query_arg( 'step', 'review', $checkout ), array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $jar ) );
-			preg_match_all( '~<input\b[^>]*\bname="' . ReviewMark::KEY . '"[^>]*>~', is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_body( $r ), $fields );
+			$url = add_query_arg( 'step', 'review', $checkout );
+			$r = wp_remote_get( $url, array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $jar ) );
+			$body = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_body( $r );
+			storefront_refuse_shell( $url, (int) wp_remote_retrieve_response_code( $r ), $body );
+			preg_match_all( '~<input\b[^>]*\bname="' . ReviewMark::KEY . '"[^>]*>~', $body, $fields );
 			$field = $fields[0][0] ?? '';
 			preg_match( '~\bvalue="([0-9a-f]{64})"~', $field, $mark );
 			if ( 1 !== count( $fields[0] ) || ! isset( $mark[1] ) || ! str_contains( $field, 'type="hidden"' ) || ! str_contains( $field, 'form="mizzey-checkout-place-form"' ) ) {
