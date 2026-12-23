@@ -255,7 +255,7 @@ class CartAddedNotice(unittest.TestCase):
         self.assertIn("An item is no longer sold and was removed from your cart.", html)
         page = (ROOT / "mizzey-theme" / "inc" / "checkout-page.php").read_text(encoding="utf-8")
         title = page.index("'checkout page title'")
-        self.assertLess(title, page.index(". left_out()", title))
+        self.assertLess(title, page.index(", left_out())", title))
 
     def test_the_summary_beside_the_notice_does_not_stretch_its_row(self) -> None:
         css = (THEME / "assets" / "css" / "cart-only.css").read_text(encoding="utf-8")

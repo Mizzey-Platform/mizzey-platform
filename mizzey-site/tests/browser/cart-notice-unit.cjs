@@ -107,10 +107,13 @@ ${ '' /* ui.js's own dismiss, wherever the page still asks for it: it reaches th
 				const walk = document.createTreeWalker( all, NodeFilter.SHOW_TEXT );
 				let words = '', inside = true;
 				while ( walk.nextNode() ) {
-					if ( name?.contains( walk.currentNode ) || ! walk.currentNode.data.trim() ) continue;
-					words += walk.currentNode.data;
+					// Of the name's own box, the Arabic words that stand before the name in it (components.php's sentence()).
+					const node = walk.currentNode, end = name?.contains( node ) ? Math.max( 0, node.data.search( /[\u2066\u2067]/ ) ) : node.length;
+					if ( ! node.data.slice( 0, end ).trim() ) continue;
+					words += node.data.slice( 0, end );
 					const range = document.createRange();
-					range.selectNodeContents( walk.currentNode );
+					range.setStart( node, 0 );
+					range.setEnd( node, end );
 					const at = range.getBoundingClientRect();
 					inside &&= at.height > 0 && at.top >= box.top && at.bottom <= box.bottom && at.left >= box.left && at.right <= box.right;
 				}
@@ -171,7 +174,7 @@ ${ '' /* ui.js's own dismiss, wherever the page still asks for it: it reaches th
 				const names = await page.$$eval( '.mizzey-notice__name', ( all ) => all.map( ( el ) => {
 					const notice = el.closest( '.mizzey-notice' ).getBoundingClientRect();
 					const said = window.said( el.closest( 'li, .mizzey-notice__text' ), el );
-					return { lines: Math.round( el.getBoundingClientRect().height / parseFloat( getComputedStyle( el ).lineHeight ) ), chars: [ ...el.textContent.replace( /[\u2066-\u2069]|[.:]$/g, '' ) ].length, rest: said, inside: el.getBoundingClientRect().right <= notice.right + 1 && el.getBoundingClientRect().left >= notice.left - 1 };
+					return { lines: Math.round( el.getBoundingClientRect().height / parseFloat( getComputedStyle( el ).lineHeight ) ), chars: [ ...el.textContent.replace( /^[^\u2066\u2067]+(?=[\u2066\u2067])|[\u2066-\u2069]|[.:]$/g, '' ) ].length, rest: said, inside: el.getBoundingClientRect().right <= notice.right + 1 && el.getBoundingClientRect().left >= notice.left - 1 };
 				} ) );
 				if ( process.env.SHOTS ) await page.screenshot( { path: path.join( process.env.SHOTS, `notice-${ lang }-${ width }.png` ), clip: { x: 0, y: 0, width: Math.min( width, 1000 ), height: 560 } } );
 				assert.deepEqual( names, Array( 4 ).fill( { lines: 2, chars: 265, rest: true, inside: true } ) );

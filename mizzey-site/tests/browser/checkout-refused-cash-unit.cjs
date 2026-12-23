@@ -29,7 +29,7 @@ function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } functio
 function wp_create_nonce($a) { return 'nonce'; } function wc_get_checkout_url() { return 'http://store.test/checkout/'; }
 class WC_Cart { public function calculate_totals() {} }
 require $theme . '/inc/icons.php'; require $theme . '/inc/components.php'; require $theme . '/inc/checkout-page.php';
-eval('namespace Drawn; use function MizzeySite\\\\Theme\\\\Checkout\\\\payment; function summary() { return "summary"; } function bar() { return "bar"; } function disclosure() { return "disclosure"; }' . $argv[3]);
+eval('namespace Drawn; use function MizzeySite\\\\Theme\\\\Checkout\\\\payment; function summary() { return "summary"; } function bar() { return "bar"; } function disclosure() { return "disclosure"; } function shipping() { return ""; }' . $argv[3]);
 $said = __('Cash on delivery is not available for this order. Please pay by card.', 'mizzey-site');
 $method = fn($id, $name, $usable, $said = '') => ['id' => $id, 'name' => $name, 'usable' => $usable, 'chosen' => $usable, 'line' => 'line', 'said' => $said];
 $GLOBALS['methods'] = [$method('paytabs', 'Card', false), $method('cod', 'Cash on delivery', true)];

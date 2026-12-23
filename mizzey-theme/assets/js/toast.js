@@ -255,17 +255,13 @@ function all() {
 }
 
 const resized = new ResizeObserver( all );
-let watching = false;
-
-function watchPage() {
-	if ( watching ) {
-		return;
-	}
-	watching = true;
+// The first toast starts it, once.
+let watchPage = () => {
+	watchPage = () => {};
 	new MutationObserver( ( list ) => list.some( ( m ) => m.target instanceof HTMLDialogElement ) && all() ).observe( document.documentElement, { subtree: true, attributes: true, attributeFilter: [ 'open', 'class' ] } );
 	window.addEventListener( 'resize', all );
 	window.visualViewport?.addEventListener( 'resize', all );
-}
+};
 
 /** Show one of the page's toasts: `name` is its region's ("card", "buy"), `undo` what its action does, if it does. */
 export function show( name, kind, text = '', undo = null, keep = false ) {
@@ -274,9 +270,7 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 	if ( ! region || ! template ) {
 		return;
 	}
-	if ( ! homes.has( region ) ) {
-		homes.set( region, region.parentElement );
-	}
+	homes.has( region ) || homes.set( region, region.parentElement );
 	region.querySelectorAll( ':scope:not(.mizzey-cart-toasts) > .mizzey-notice' ).forEach( ( n ) => {
 		lives.get( n )?.end();
 		n.remove();
@@ -287,12 +281,7 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 	}
 	if ( text ) {
 		// A long name, isolated in its sentence, is a part of its own that takes two lines (components.php's sentence()).
-		notice.querySelector( '.mizzey-notice__text' ).replaceChildren( ...text.split( /([\u2066\u2067][^\u2069]{60,}\u2069\.?)/ ).map( ( part, i ) => {
-			const name = document.createElement( 'span' );
-			name.className = 'mizzey-notice__name';
-			name.textContent = part;
-			return i % 2 ? name : part;
-		} ) );
+		notice.querySelector( '.mizzey-notice__text' ).replaceChildren( ...text.split( /((?:^[^a-z\u2066\u2067]+)?[\u2066\u2067][^\u2069]{60,}\u2069\.?)/i ).map( ( part, i ) => ( i % 2 ? Object.assign( document.createElement( 'span' ), { className: 'mizzey-notice__name', textContent: part } ) : part ) ) );
 	}
 	notice.querySelector( '.mizzey-notice__close' )?.addEventListener( 'click', () => leave( notice, 'y', 1 ) );
 	undo && notice.querySelector( '.mizzey-notice__action' )?.addEventListener( 'click', ( e ) => {
