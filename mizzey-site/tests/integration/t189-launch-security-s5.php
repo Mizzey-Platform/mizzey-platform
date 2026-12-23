@@ -25,6 +25,7 @@ use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\OrderStock;
+use MizzeySite\Checkout\ReviewMark;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Payments\PayTabs\PayTabsCheckout;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
@@ -281,7 +282,7 @@ run(
 				'billing_address'  => $read['billing_address'] ?? array(),
 				'shipping_address' => $read['shipping_address'] ?? array(),
 				'payment_method'   => $method,
-				'payment_data'     => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ) ),
+				'payment_data'     => array( array( 'key' => CheckoutPayment::TERMS, 'value' => 'yes' ), array( 'key' => ReviewMark::KEY, 'value' => ReviewMark::of( WC()->cart ) ) ),
 			) ) );
 			$answer = rest_do_request( $request );
 			$body   = (array) $answer->get_data();

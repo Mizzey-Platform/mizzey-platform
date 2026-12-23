@@ -23,6 +23,7 @@ use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderReceived;
+use MizzeySite\Checkout\ReviewMark;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Security\Turnstile;
 
@@ -194,7 +195,7 @@ function render(): string
         $body .= element('div', ['class' => 'mizzey-checkout__steps', 'data-checkout-steps' => $name, 'hidden' => $name !== $step], steps($labels, $i + 1));
     }
     $body .= element('h1', ['class' => 'mizzey-checkout__title'], esc_html_x('Checkout', 'checkout page title', 'mizzey-site'))
-        . left_out()
+        . element('div', ['class' => 'mizzey-checkout__left-out', 'data-checkout-part' => 'left_out'], left_out())
         . problem('' === $named ? $refused : [])
         . ($page['guest'] ? who() : contact($page))
         . address($page, $open)
@@ -202,7 +203,8 @@ function render(): string
         . done('shipping', __('Shipping', 'mizzey-site'), shipping_line(), $at < 2)
         . payment('payment' === $step, 'payment' === ($refused['state'] ?? '') ? $named : '')
         . done('payment', __('Payment', 'mizzey-site'), payment_line(), $at < 3)
-        . review('review' === $step, 'terms' === ($refused['state'] ?? '') ? (string) $refused['text'] : '');
+        // A changed order is read again, not agreed to again: the box comes back ticked, as it was left (FR-004).
+        . review('review' === $step, 'terms' === ($refused['state'] ?? '') ? (string) $refused['text'] : '', 'changed' === ($refused['state'] ?? ''));
     // The closed steps after the open one.
     foreach (array_slice($labels, 1) as $i => $label) {
         $body .= element('section', ['class' => 'mizzey-checkout__closed', 'hidden' => $at > $i, 'data-checkout-closed' => $order[$i + 1]], element('span', ['class' => 'mizzey-checkout__number', 'aria-hidden' => 'true'], (string) ($i + 2)) . element('h2', ['class' => 'mizzey-checkout__closed-title'], esc_html($label)));
@@ -846,6 +848,8 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string
         . element('ul', ['class' => 'mizzey-checkout__lines'], $lines)
         . $code
         . element('dl', ['class' => 'mizzey-cart__sums'], $rows . row(__('Total', 'mizzey-site'), money(total($cart)), 'mizzey-cart__sum--total'))
+        // The mark of these figures, which Place order sends back (FR-004): drawn with them, so never one without the other.
+        . (class_exists(ReviewMark::class) ? element('input', ['type' => 'hidden', 'name' => ReviewMark::KEY, 'value' => ReviewMark::of($cart), 'form' => 'mizzey-checkout-place-form']) : '')
         . place($ready));
 }
 
@@ -1016,7 +1020,7 @@ function legal(): array
  * The Review step (C1 ck-review-place-order): what to check, the order note, and the terms box Place order needs. The items and the
  * totals are the summary's; the address, delivery and payment are the done steps above.
  */
-function review(bool $shown, string $unticked = ''): string
+function review(bool $shown, string $unticked = '', bool $ticked = false): string
 {
     [$terms, $privacy] = legal();
     $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current', 'is-final']), 'aria-hidden' => 'true'], '4') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-review-title', 'tabindex' => '-1'], esc_html__('Review', 'mizzey-site')));
@@ -1036,7 +1040,7 @@ function review(bool $shown, string $unticked = ''): string
             . note()
             . element('div', ['class' => 'mizzey-checkout__terms' . ('' !== $unticked ? ' is-error' : ''), 'data-checkout-terms' => '', 'data-checkout-terms-recorded' => $recorded],
                 element('label', ['class' => 'mizzey-checkout__terms-label'],
-                    element('input', ['type' => 'checkbox', 'class' => 'mizzey-checkout__terms-box', 'name' => 'terms', 'value' => 'yes', 'aria-describedby' => 'mizzey-checkout-terms-message', 'aria-invalid' => '' !== $unticked ? 'true' : null])
+                    element('input', ['type' => 'checkbox', 'class' => 'mizzey-checkout__terms-box', 'name' => 'terms', 'value' => 'yes', 'checked' => $ticked, 'aria-describedby' => 'mizzey-checkout-terms-message', 'aria-invalid' => '' !== $unticked ? 'true' : null])
                     . element('span', [], esc_html__('I agree to the terms and conditions and the privacy policy.', 'mizzey-site')))
                 . element('span', ['class' => 'mizzey-field__message', 'id' => 'mizzey-checkout-terms-message', 'data-checkout-terms-message' => ''], esc_html($unticked))
                 . ('' !== $links ? element('p', ['class' => 'mizzey-checkout__legal'], $links) : ''))
@@ -1120,7 +1124,9 @@ function returned(\WC_Order $order): string
 
 /**
  * The summary, the bar and the disclosure drawn again for a refused Place order, the lines it could not cover marked,
- * and the closed Payment step, whose methods may be what refused it.
+ * the Shipping step, whose cost may be what changed, and the closed Payment step, whose methods may be what refused it.
+ * An item WooCommerce dropped is said in the page's own answer; without a script render() says it, and with the cart
+ * empty the cart page does.
  *
  * @param mixed $parts
  * @param mixed $cart
@@ -1133,8 +1139,11 @@ function parts($parts, $cart, array $lines = [])
         return $parts;
     }
     $cart->calculate_totals();
+    // Sent only when there is one to say, so an earlier sentence stays where it is read.
+    $left = '1' === ($_SERVER['HTTP_X_MIZZEY_CHECKOUT'] ?? '') && ! $cart->is_empty() ? left_out() : '';
 
-    return ['summary' => summary($cart, $lines, true), 'bar' => bar($cart, true), 'disclosure' => disclosure($cart), 'payment' => payment(false)];
+    return ['summary' => summary($cart, $lines, true), 'bar' => bar($cart, true), 'disclosure' => disclosure($cart), 'shipping' => shipping(false), 'payment' => payment(false)]
+        + ('' === $left ? [] : ['left_out' => $left]);
 }
 
 /**

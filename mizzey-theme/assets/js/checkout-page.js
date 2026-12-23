@@ -173,7 +173,8 @@ if (form) {
     // The Woo block keeps the rest of the steps; it reads the cart again and holds the address just written. A
     // request of its own sent before Continue can save the older session last, so the address comes from our answer
     // and the block sends it back to the server itself (it pushes what differs from what it last sent).
-    // The parts the server draws again after a cart write: the summary, the bar, the disclosure, the Shipping step.
+    // The parts the server draws again after a cart write: the summary, the bar, the disclosure, the Shipping step,
+    // and the sentence of an item dropped from the cart, sent only when there is one.
     // A chosen method keeps its radio group (and the focus in it): only the prices, the times and the free-delivery
     // line are taken from the answer, unless the methods themselves changed.
     const kept = (step, html) => {
@@ -204,7 +205,7 @@ if (form) {
         const html = data?.mizzey_checkout;
         if (!html) { return; }
         const at = document.activeElement;
-        for (const name of ['summary', 'bar', 'disclosure']) {
+        for (const name of ['summary', 'bar', 'disclosure', 'left_out']) {
             const host = root.querySelector(`[data-checkout-part="${name}"]`);
             if (host && name in html) { host.innerHTML = html[name]; }
         }
@@ -478,10 +479,10 @@ if (form) {
         button.style.minInlineSize = '';
     };
     // The line of a step just finished, from the option picked in it.
-    const line = (step, name, words) => {
-        const card = step.querySelector('input:checked')?.closest('.mizzey-checkout__method');
+    const line = (name) => {
+        const card = root.querySelector(`[data-checkout-${name}] input:checked`)?.closest('.mizzey-checkout__method');
         const text = root.querySelector(`[data-checkout-done-line="${name}"]`);
-        if (card && text) { text.textContent = words(card); }
+        if (card && text) { text.textContent = card.dataset.checkoutLine ?? card.querySelector('.mizzey-checkout__method-name').textContent; }
     };
     // A step's Continue: its button waits, for what the language link brings back too (five seconds at most, then the
     // step goes as it stands), the server answers in place (a refusal too is a 200, `ok` false:
@@ -523,7 +524,7 @@ if (form) {
             event.preventDefault();
             await send(step, step.querySelector('[data-checkout-to-payment]'), async (body) => {
                 if (body.ok) {
-                    line(step, 'shipping', (card) => card.dataset.checkoutLine ?? '');
+                    line('shipping');
                     go('payment', body.url);
                     await reload({});
                     return;
@@ -537,7 +538,7 @@ if (form) {
             event.preventDefault();
             await send(step, step.querySelector('[data-checkout-to-review]'), (body) => {
                 if (body.ok) {
-                    line(step, 'payment', (card) => card.querySelector('.mizzey-checkout__method-name').textContent);
+                    line('payment');
                     root.dataset.method = body.method;
                     go('review', body.url);
                     return;
@@ -763,7 +764,9 @@ if (form) {
             const answer = await ask(root.dataset.cart.replace(/\/cart\/?$/, '/checkout'), {
                 // The method Review shows, as the server keeps it (data-method).
                 billing_address: cart.billing_address, shipping_address: cart.shipping_address,
-                payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }, { key: 'mizzey_turnstile', value: challenge }],
+                payment_method: root.dataset.method, payment_data: [{ key: 'mizzey_terms', value: 'yes' }, { key: 'mizzey_turnstile', value: challenge },
+                    // The mark of the order the summary shows: the server places that one or says what changed.
+                    { key: 'mizzey_review', value: root.querySelector('[name="mizzey_review"]')?.value ?? '' }],
                 // The Review step's order note; the server cleans it, caps it and puts it on the order once.
                 customer_note: document.getElementById('mizzey-checkout-note')?.value ?? '',
             });
@@ -788,10 +791,8 @@ if (form) {
                 if (url) { leaving = true; location.assign(url); return; }
             }
             parts(body);
-            if (frame.state === 'busy') {
-                problem({ title: frame.title, text: frame.text || messages.failed });
-                return;
-            }
+            // The delivery's done line says its cost as it is now.
+            line('shipping');
             if (frame.state === 'terms') { unticked(frame.text); return; }
             if (['address', 'shipping', 'payment'].includes(frame.state)) {
                 go(frame.state, `?step=${frame.state}`);
@@ -799,7 +800,7 @@ if (form) {
                 return;
             }
             if (frame.state === 'limited') { problem({ text: frame.text || messages.wait }); return; }
-            problem(frame.state ? frame : { text: body.message || messages.failed });
+            problem({ ...frame, text: frame.text || body.message || messages.failed });
         } catch {
             // A lost answer: the order, if it was made; otherwise the page stays and says the connection was lost.
             lost = true;

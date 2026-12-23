@@ -193,6 +193,12 @@ class CartAttentionTest(unittest.TestCase):
         self.assertEqual({"changed": ["Mug"], "gone": []}, drops("""changed('a', 1); define('REST_REQUEST', true); $_SERVER['HTTP_SEC_FETCH_DEST'] = 'empty'; $_SERVER['HTTP_X_MIZZEY_CART'] = '1';
             echo json_encode(A::dropped());"""))
 
+    def test_a_refused_place_order_says_it_and_no_other_answer_of_the_checkout_does(self):
+        # The checkout paints the sentence of its own refused post (specs/074 FR-004); a cart it reads paints none.
+        kept = "changed('a', 1); define('REST_REQUEST', true); $_SERVER['HTTP_X_MIZZEY_CHECKOUT'] = '1'; $_SERVER['REQUEST_METHOD'] = '%s'; echo json_encode(A::dropped());"
+        self.assertEqual({"changed": ["Mug"], "gone": []}, drops(kept % "POST"))
+        self.assertEqual({"changed": [], "gone": []}, drops(kept % "GET"))
+
     def test_a_dropped_item_is_named_in_the_pages_language(self):
         self.assertEqual({"changed": ["كوب"], "gone": ["مصباح"]}, drops("changed('a', 1); unsold('b', 2); $GLOBALS['language'] = 'ar'; echo json_encode(A::dropped());"))
 

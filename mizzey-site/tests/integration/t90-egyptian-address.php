@@ -133,7 +133,7 @@ run(
 			$auth  = array( 'Cart-Token' => sign_in_header( $store, 'cart-token' ), 'Nonce' => sign_in_header( $store, 'nonce' ) );
 			$cart  = sign_in_json( 'POST', rest_url( 'wc/store/v1/cart/add-item' ), array( 'id' => $product->get_id(), 'quantity' => 1 ), $auth, $store['cookies'] );
 			$url   = '' === $lang ? rest_url( 'wc/store/v1/checkout' ) : add_query_arg( 'lang', $lang, rest_url( 'wc/store/v1/checkout' ) );
-			$res   = sign_in_json( 'POST', $url, t90_body( $email, $parts ), $auth, $cart['cookies'] );
+			$res   = sign_in_json( 'POST', $url, sign_in_reviewed( t90_body( $email, $parts ), $auth, $cart['cookies'] ), $auth, $cart['cookies'] );
 			$id    = (int) ( $res['data']['order_id'] ?? 0 );
 			if ( $id > 0 ) {
 				$s->track_order( $id );
