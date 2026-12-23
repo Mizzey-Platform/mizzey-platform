@@ -48,7 +48,7 @@ menu". Owned by #253.
 | # | Criterion | Traces | Status |
 |---|---|---|---|
 | AC-1 | The header's data gives the cart's live item count, the wishlist's count, whether the visitor is signed in, and the addresses of the cart, wishlist, account and search, in the request's language, never cached | NAV-03, NAV-04, NAV-05, NAV-06, NAV-09 | final |
-| AC-2 | The category navigation is the admin's categories, in WooCommerce's own order, with their children, in the request's language, empty categories and the default category left out; the mobile menu reads the same structure | NAV-07, NAV-10 | final |
+| AC-2 | The category navigation is the admin's categories, in WooCommerce's own order, with their children, in the request's language, empty categories and the default category left out; the mobile menu reads the same structure. A link to a category in the header's own menu follows the same rule when it is shown (the header bar, the phone's chips and the footer's lists): the saved menu keeps it, and it is back when the category has a product to see | NAV-07, NAV-10 | final |
 | AC-3 | Changed in the admin (the categories, their order, a category taken out of the main menu), the navigation follows on the next request, in both languages, with no code change | NAV-07 | final |
 
 ## User Scenarios & Testing *(mandatory)*
@@ -66,7 +66,13 @@ menu". Owned by #253.
 
 ### Edge Cases
 
-- A category with no products is left out.
+- A category with no products is left out. A top category is judged by what the shopper can see in it and below it, as
+  the shop's chips are: products kept out of the catalogue do not count, nor those out of stock where the store hides
+  them. WordPress's stored count, which a translated category can keep after its products have gone, does not decide it.
+  One query answers for all categories, kept an hour or until a product, a category or a translation changes. Of a
+  product's visibility only what decides this clears it: kept out of the catalogue, or out of stock where the store
+  hides those. The query names its language, so an address naming a product of the other language does not decide what
+  is kept, and an answer with nothing to see in any category is neither kept nor used.
 - The setting is kept on the category in the main language, so the Arabic category always follows it.
 
 ## Native coverage

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Reviews;
 
+use MizzeySite\Emails\OrderLanguage;
 use MizzeySite\Emails\OrderUpdates;
 use MizzeySite\Orders\StatusModel;
 
@@ -91,23 +92,7 @@ final class ReviewInvitation
         if (! $email instanceof ReviewInvitationEmail) {
             return;
         }
-        $language = (string) $order->get_meta('wpml_language');
-        $current  = (string) apply_filters('wpml_current_language', null);
-        $locale   = (string) (((array) apply_filters('wpml_active_languages', null))[$language]['default_locale'] ?? '');
-        if ($language !== '') {
-            do_action('wpml_switch_language', $language);
-        }
-        $switched = $locale !== '' && switch_to_locale($locale);
-        try {
-            $email->trigger($order, StatusModel::COD_COLLECTED === $order->get_status());
-        } finally {
-            if ($switched) {
-                restore_previous_locale();
-            }
-            if ($language !== '') {
-                do_action('wpml_switch_language', $current !== '' ? $current : null);
-            }
-        }
+        OrderLanguage::during($order, static fn () => $email->trigger($order, StatusModel::COD_COLLECTED === $order->get_status()));
     }
 
     /** True when WooCommerce's completed-order email is on: it is drawn as Delivered with the review ask (OrderUpdates). */

@@ -22,7 +22,9 @@ defined('ABSPATH') || exit;
  * - **An offer link.** A link given the "Offer" style in the menu editor (a block style registered here on the core
  *   navigation link) carries the Offers tag on desktop, leads the phone's chips and is the drawer's highlighted row.
  * - **A category link** carries its category's picture for the phone's chips, from the category in the store's main
- *   language, where specs/054 keeps it.
+ *   language, where specs/054 keeps it. It is left out while the shopper can see no product in its category, by the
+ *   category menu's own rule (HeaderData::shows()): only here, where it is drawn; the menu staff saved is not
+ *   touched, and the link is back with the category's first product.
  *
  * Only plain links are read, in their order; a submenu's own links are read after its label link, flat, because the
  * designed row is one line. Labels are the menu's own words in each language (SSC-12).
@@ -126,6 +128,9 @@ final class HeaderMenu
         if ('taxonomy' === ($attrs['kind'] ?? '') && (int) ($attrs['id'] ?? 0) > 0) {
             $term     = get_term((int) $attrs['id']);
             $category = $term instanceof \WP_Term && 'product_cat' === $term->taxonomy;
+            if ($category && ! HeaderData::shows((int) $attrs['id'])) {
+                return null;
+            }
             $image    = self::termImage((int) $attrs['id']);
             $imageId  = $category ? CategoryImage::id((int) $attrs['id']) : 0;
         }

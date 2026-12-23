@@ -338,8 +338,7 @@ final class Welcome
      */
     public static function during(string $language, callable $work)
     {
-        $current = (string) apply_filters('wpml_current_language', null);
-        $locale  = (string) (((array) apply_filters('wpml_active_languages', null, ['skip_missing' => 0]))[$language]['default_locale'] ?? '');
+        $locale = (string) (((array) apply_filters('wpml_active_languages', null, ['skip_missing' => 0]))[$language]['default_locale'] ?? '');
         if ($language !== '') {
             do_action('wpml_switch_language', $language);
         }
@@ -352,7 +351,8 @@ final class Welcome
                 restore_previous_locale();
             }
             if ($language !== '') {
-                do_action('wpml_switch_language', $current !== '' ? $current : null);
+                // Null gives our switch back, as Emails\OrderLanguage says why; naming the language found adds another.
+                do_action('wpml_switch_language', null);
             }
         }
     }

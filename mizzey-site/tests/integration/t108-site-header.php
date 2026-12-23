@@ -175,7 +175,20 @@ run(
 			}
 			$products[] = $product;
 		}
-		foreach ( array( $beauty, $skin, $hair, $home, $lamps, $desk, $beauty_ar, $skin_ar, $hair_ar, $home_ar, $lamps_ar, $desk_ar ) as $t ) {
+		// A category whose only product is kept out of the shop's lists, in both languages: WordPress counts it, the shopper
+		// sees nothing in it.
+		list( $unseen, $unseen_ar ) = $category( "{$tag} Unseen", "{$tag} مخفي" );
+		$kept_out = $s->simple_product( "{$tag} Kept out", '120.00', null );
+		wp_set_object_terms( $kept_out->get_id(), array( $unseen ), 'product_cat' );
+		$sitepress->make_duplicate( $kept_out->get_id(), 'ar' ); // It leaves the language on Arabic.
+		do_action( 'wpml_switch_language', 'en' );
+		$kept_out_ar = (int) apply_filters( 'wpml_object_id', $kept_out->get_id(), 'product', false, 'ar' );
+		$s->track_post( $kept_out_ar );
+		t108_in( 'ar', static fn () => wp_set_object_terms( $kept_out_ar, array( $unseen_ar ), 'product_cat' ) );
+		foreach ( array( $kept_out->get_id(), $kept_out_ar ) as $id ) {
+			wp_set_object_terms( $id, array( 'exclude-from-catalog', 'exclude-from-search' ), 'product_visibility' );
+		}
+		foreach ( array( $beauty, $skin, $hair, $home, $lamps, $desk, $beauty_ar, $skin_ar, $hair_ar, $home_ar, $lamps_ar, $desk_ar, $unseen, $unseen_ar ) as $t ) {
 			wp_update_term_count_now( array( t108_ttid( $t ) ), 'product_cat' );
 		}
 		wp_cache_flush();
@@ -202,6 +215,8 @@ run(
 					array(
 						array( 'label' => "{$tag} Offers", 'url' => home_url( '/?s=offer' ), 'kind' => 'custom', 'className' => 'is-style-offer' ),
 						array( 'label' => "{$tag} Beauty", 'url' => $link( 'en', $beauty ), 'kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $beauty ),
+						// Staff keep it; the header leaves it out until a shopper can see a product in it.
+						array( 'label' => "{$tag} Unseen", 'url' => $link( 'en', $unseen ), 'kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $unseen ),
 						array( 'label' => "{$tag} Brands", 'url' => home_url( '/brands/' ), 'kind' => 'custom' ),
 					)
 				),
@@ -217,6 +232,7 @@ run(
 					array(
 						array( 'label' => "{$tag} العروض", 'url' => home_url( '/ar/?s=offer' ), 'kind' => 'custom', 'className' => 'is-style-offer' ),
 						array( 'label' => "{$tag} الجمال", 'url' => $link( 'ar', $beauty_ar ), 'kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $beauty_ar ),
+						array( 'label' => "{$tag} مخفي", 'url' => $link( 'ar', $unseen_ar ), 'kind' => 'taxonomy', 'type' => 'product_cat', 'id' => $unseen_ar ),
 						array( 'label' => "{$tag} الماركات", 'url' => home_url( '/ar/brands/' ), 'kind' => 'custom' ),
 					)
 				),
@@ -241,8 +257,10 @@ run(
 		do_action( 'wpml_set_element_language_details', array( 'element_id' => $footer_ar, 'element_type' => 'post_wp_navigation', 'trid' => $ftrid, 'language_code' => 'ar', 'source_language_code' => 'en' ) );
 		foreach ( array( 'en' => array( "{$tag} Offers", "{$tag} Beauty", "{$tag} Brands" ), 'ar' => array( "{$tag} العروض", "{$tag} الجمال", "{$tag} الماركات" ) ) as $lang => $labels ) {
 			$links = array_column( (array) t108_in( $lang, static fn () => \MizzeySite\Storefront\HeaderMenu::links() ), 'label' );
-			$check( $labels === $links, "SSC-07 [{$lang}] a footer menu published after the header's leaves the header's links unchanged (" . wp_json_encode( $links, JSON_UNESCAPED_UNICODE ) . ')' );
+			$check( $labels === $links, "SSC-07 [{$lang}] a footer menu published after the header's leaves the header's links unchanged, and a link to a category with nothing to see is left out (" . wp_json_encode( $links, JSON_UNESCAPED_UNICODE ) . ')' );
 		}
+
+		$check( str_contains( get_post_field( 'post_content', $menu_en ), "{$tag} Unseen" ) && str_contains( get_post_field( 'post_content', $menu_ar ), "{$tag} مخفي" ), 'the saved menus keep the link to the category with nothing to see, in both languages' );
 
 		// ---- A page with WooCommerce's own add to cart button ----------------------------------------------------
 		$page = (int) wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => "{$tag} add", 'post_content' => '[products ids="' . $products[0]->get_id() . '" columns="1"]' . "
@@ -295,6 +313,23 @@ run(
 		$ar = $language( 'ar' );
 		$s->note( '      expected: ' . wp_json_encode( array( 'en' => $en['expected'], 'ar' => $ar['expected'] ), JSON_UNESCAPED_UNICODE ) );
 		$check( array( "{$tag} Beauty", "{$tag} Home" ) === $en['expected']['top'] && array( "{$tag} Skin care", "{$tag} Hair care" ) === $en['expected']['children'] && $en['expected']['photo'] && $ar['expected']['photo'], 'the fixture: two categories in order, the first with two children and a photo (specs/054 serves them)' );
+
+		// ---- A category with nothing to see is left out, and an address naming a product of the other language does not
+		// ---- decide the menu kept for the next visitor (specs/054) --------------------------------------------------
+		$counted = static fn ( int $term ): int => (int) get_term( $term, 'product_cat' )->count;
+		$tops    = array( 'en' => array( "{$tag} Beauty", "{$tag} Home" ), 'ar' => array( "{$tag} الجمال", "{$tag} المنزل" ) );
+		$counts  = array( 'en' => t108_in( 'en', static fn () => $counted( $unseen ) ), 'ar' => t108_in( 'ar', static fn () => $counted( $unseen_ar ) ) );
+		$check( $counts['en'] > 0 && $counts['ar'] > 0 && $tops['en'] === $en['expected']['top'] && $tops['ar'] === $ar['expected']['top'], 'a category whose only product is hidden is counted by WordPress and left out of the menu, in both languages (' . wp_json_encode( $counts ) . ')' );
+		$memo = new \ReflectionProperty( HeaderData::class, 'seen' );
+		foreach ( array( 'en' => (int) apply_filters( 'wpml_object_id', $products[0]->get_id(), 'product', false, 'ar' ), 'ar' => $products[0]->get_id() ) as $lang => $other_product ) {
+			HeaderData::forget();
+			$_REQUEST['post_id'] = $other_product;
+			$during              = $expected( $lang )['top'];
+			unset( $_REQUEST['post_id'] );
+			$memo->setValue( null, array() );
+			$next = $expected( $lang )['top'];
+			$check( $other_product > 0 && $tops[ $lang ] === $during && $tops[ $lang ] === $next, "[{$lang}] an address naming the other language's product leaves the menu whole, for it and for the next visitor (" . wp_json_encode( array( $during, $next ), JSON_UNESCAPED_UNICODE ) . ')' );
+		}
 
 		$plan = array(
 			'part'        => 'main',

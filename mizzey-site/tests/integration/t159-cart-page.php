@@ -101,7 +101,18 @@ function t159_in( string $locale, callable $fn ) {
 
 /** The visible words of some markup, spaces collapsed. */
 function t159_text( string $html ): string {
-	return trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( (string) preg_replace( '/</', ' <', $html ) ), ENT_QUOTES, 'UTF-8' ) ) );
+	$text = html_entity_decode( wp_strip_all_tags( (string) preg_replace( '/</', ' <', $html ) ), ENT_QUOTES, 'UTF-8' );
+	// Without the marks that keep a name in its own direction: they are heard and seen by nobody.
+	return trim( (string) preg_replace( array( '/[\x{2066}-\x{2069}]/u', '/\s+/u' ), array( '', ' ' ), $text ) );
+}
+
+/** The items the cart dropped, still to be said, as CartAttention keeps them: why => name. */
+function t159_dropped( array $items ): void {
+	$kept = array();
+	foreach ( $items as $why => $name ) {
+		$kept[ md5( $why . $name ) ] = array( 'why' => $why, 'record' => 0, 'name' => $name );
+	}
+	WC()->session->set( \MizzeySite\Cart\CartAttention::DROPPED, array() === $kept ? null : $kept );
 }
 
 run(
@@ -420,7 +431,7 @@ run(
 			$many = t159_in( $locale, static function () use ( $cart, $lines, $attention, $tag ): string {
 				wc_clear_notices();
 				wc_add_notice( "{$tag} finding", 'error', array( \MizzeySite\Cart\CartStock::FINDING => 1, \MizzeySite\Cart\CartStock::UNCONFIRMED => "{$tag} Serum" ) );
-				wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
+				t159_dropped( array( 'gone' => "{$tag} Lamp" ) );
 				wc_add_notice( "{$tag} other", 'error' );
 				return \MizzeySite\Theme\CartPage\notices( array( $lines[0] => $attention( \MizzeySite\Cart\CartAttention::UNCONFIRMED ) ), $cart );
 			} );
@@ -428,20 +439,62 @@ run(
 				&& str_contains( $many, "{$tag} Lamp" ) && ! str_contains( $many, "{$tag} finding" ) && str_contains( $many, "{$tag} other" ) && ! str_contains( $many, 'mizzey-notice__close' ), "D7 [{$locale}] a line not confirmed and an item no longer sold are named in one notice with no Close; the finding is not a notice; another notice stays its own" );
 		}
 		wc_clear_notices();
-		wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
+		t159_dropped( array( 'gone' => "{$tag} Lamp" ) );
 		$alone = \MizzeySite\Theme\CartPage\notices( array(), $cart );
 		$check( str_contains( $alone, 'An item is no longer sold and was removed from your cart.' ) && str_contains( $alone, 'mizzey-notice__close' ) && ! str_contains( $alone, 'mizzey-cart__notice--grouped' ), 'D4 an item no longer sold, alone, has its own notice with Close' );
+		// An item WooCommerce drops because its product changed since it was added is said by name, however many there are
+		// and whatever is said beside it. WooCommerce loads the lines itself here, each kept with an old mark of its product.
+		$stale = static function () use ( $s, $tag ): string {
+			$session = WC()->session->get( 'cart' );
+			$old     = array();
+			foreach ( array( 'Mug', 'Jar' ) as $name ) {
+				$product = $s->simple_product( "{$tag} {$name}", '50.00', null );
+				$key     = WC()->cart->generate_cart_id( $product->get_id() );
+				$old[ $key ] = array( 'key' => $key, 'product_id' => $product->get_id(), 'variation_id' => 0, 'variation' => array(), 'quantity' => 1, 'data_hash' => 'changed-since' );
+			}
+			wc_clear_notices();
+			t159_dropped( array() );
+			WC()->session->set( 'cart', $old );
+			( new \WC_Cart_Session( WC()->cart ) )->get_cart_from_session(); // Every line dropped, so the cart keeps its own.
+			WC()->session->set( 'cart', $session );
+			return implode( '|', array_map( static fn ( array $one ): string => \MizzeySite\Cart\CartAttention::CHANGED === $one['why'] ? (string) $one['name'] : '?', (array) WC()->session->get( \MizzeySite\Cart\CartAttention::DROPPED ) ) );
+		};
+		$names = $stale();
+		wc_add_notice( "{$tag} other", 'error' );
+		$dropped = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( "{$tag} Mug|{$tag} Jar" === $names && 1 === substr_count( $dropped, 'mizzey-cart__notice--grouped' ) && str_contains( $dropped, "{$tag} Mug" ) && str_contains( $dropped, "{$tag} Jar" ) && str_contains( $dropped, "{$tag} other" ), "D4 two items removed because their products changed are both named, beside an error too ({$names})" );
+		t159_dropped( array( 'changed' => "{$tag} Mug" ) );
+		wc_add_notice( 'Cart updated.', 'success' );
+		$dropped = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( str_contains( t159_text( $dropped ), "{$tag} Mug changed since you added it and was removed from your cart." ) && ! str_contains( $dropped, 'Cart updated.' ) && ! str_contains( $dropped, 'mizzey-cart__notice--grouped' ), 'D4 one alone has its own notice, and a plain message does not stand beside it' );
+		// Told once, where the shopper sees it: a page fetched ahead, a script's request and WooCommerce's own notices on
+		// another page leave it for the cart; the cart says it, once; an emptied cart has nothing left to say.
+		t159_dropped( array( 'changed' => "{$tag} Mug" ) );
+		$unspent = array();
+		foreach ( array( 'HTTP_SEC_PURPOSE' => 'prefetch', 'HTTP_X_IN_PLACE_NAVIGATION' => 'prefetch', 'HTTP_SEC_FETCH_DEST' => 'empty' ) as $header => $value ) {
+			$_SERVER[ $header ] = $value;
+			$unspent[]          = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+			unset( $_SERVER[ $header ] );
+		}
+		$unspent[] = (string) wc_print_notices( true );
+		$told      = t159_text( \MizzeySite\Theme\CartPage\notices( array(), $cart ) );
+		$check( '' === implode( '', $unspent ) && str_contains( $told, "{$tag} Mug changed since you added it" ) && '' === \MizzeySite\Theme\CartPage\notices( array(), $cart ), 'D4 an item dropped is not spent by a page fetched ahead, a script or another page, and the cart tells it once' );
+		t159_dropped( array( 'changed' => "{$tag} Mug" ) );
+		$hooked = false !== has_action( 'woocommerce_cart_emptied', array( \MizzeySite\Cart\CartAttention::class, 'forget' ) );
+		\MizzeySite\Cart\CartAttention::forget(); // Called itself: the event would also drop this scenario's saved cart.
+		$check( $hooked && null === WC()->session->get( \MizzeySite\Cart\CartAttention::DROPPED ), 'D4 an emptied cart has no dropped item left to tell' );
 		wc_clear_notices();
 		$record  = (int) ( $cart->get_cart()[ $lines[0] ]['variation_id'] ?: $cart->get_cart()[ $lines[0] ]['product_id'] );
-		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $record => 'Toothpaste' ) ) );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::LOWERED, array( $record => array( 'name' => 'Toothpaste', 'line' => true ) ) );
 		$lowered = \MizzeySite\Theme\CartPage\notices( array(), $cart );
-		$check( str_contains( $lowered, 'We lowered the quantity of Toothpaste to what is available.' ) && str_contains( $lowered, 'mizzey-notice__close' ), 'F3 a quantity lowered when the carts joined, alone, keeps its own sentence' );
+		$named   = \MizzeySite\Theme\CartPage\isolated( \MizzeySite\Cart\CartAttention::named( $record, '' ) );
+		$check( str_contains( t159_text( $lowered ), t159_text( "We lowered the quantity of {$named} to what is available." ) ) && null === WC()->session->get( \MizzeySite\Cart\CartMerge::LOWERED ) && str_contains( $lowered, 'mizzey-notice__close' ), 'F3 a quantity lowered when the carts joined, alone, keeps its own sentence, names the item as it is now and is told once' );
 		// The row finds its line by the record, not by the name (the line's own name differs here on purpose).
-		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $record => 'Toothpaste' ) ) );
-		wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
+		WC()->session->set( \MizzeySite\Cart\CartMerge::LOWERED, array( $record => array( 'name' => 'Toothpaste', 'line' => true ) ) );
+		t159_dropped( array( 'gone' => "{$tag} Lamp" ) );
 		$both = \MizzeySite\Theme\CartPage\notices( array(), $cart );
 		$own  = wp_strip_all_tags( $cart->get_cart()[ $lines[0] ]['data']->get_title() );
-		$check( str_contains( $both, 'mizzey-cart__notice--grouped' ) && 1 === preg_match( '#<a href="\#mizzey-cart-' . preg_quote( $lines[0], '#' ) . '">' . preg_quote( esc_html( $own ), '#' ) . '</a><span class="mizzey-cart__attention-why">#', $both ) && ! str_contains( $both, 'Toothpaste' ), 'F3 C6 in the grouped notice the lowered row links its line by product or variation id and names it as the line is named now, the reason straight after the name' );
+		$check( str_contains( $both, 'mizzey-cart__notice--grouped' ) && 1 === preg_match( '#<a (?:class="[^"]*" )?href="\#mizzey-cart-' . preg_quote( $lines[0], '#' ) . '">' . preg_quote( esc_html( $own ), '#' ) . ':?</a><span class="mizzey-cart__attention-why">#', $both ) && ! str_contains( $both, 'Toothpaste' ), 'F3 C6 in the grouped notice the lowered row links its line by product or variation id and names it as the line is named now, the reason straight after the name' );
 		// D7: one line alone says it on its line only; no grouped notice.
 		$lone = \MizzeySite\Theme\CartPage\notices( array( $lines[0] => $attention( \MizzeySite\Cart\CartAttention::OUT ) ), $cart );
 		$check( ! str_contains( $lone, 'mizzey-cart__notice--grouped' ), 'D7 a lone line that needs the shopper has no grouped notice' );
@@ -575,6 +628,7 @@ run(
 			T159Levels::$levels = $set;
 			wc_clear_notices();
 			WC()->session->set( \MizzeySite\Cart\CartMerge::TOGETHER, null );
+			WC()->session->set( \MizzeySite\Cart\CartMerge::LOWERED, null );
 			update_user_meta( $member, '_woocommerce_persistent_cart_' . get_current_blog_id(), array( 'cart' => $saved ) );
 			WC()->session->set( 'cart', $guest );
 			wp_set_current_user( $member );
@@ -585,9 +639,14 @@ run(
 		};
 		if ( ! is_wp_error( $member ) ) {
 			$merge( $line( $few, 1 ), $line( $few, 1 ), array( $few->get_id() => 1 ) );
-			$low_said = array_values( array_filter( (array) wc_get_notices( 'notice' ), static fn ( $one ): bool => isset( $one['data'][ \MizzeySite\Cart\CartMerge::LOWERED ] ) ) );
-			$check( 1 === count( $low_said ) && array( $few->get_id() => "{$tag} Few" ) === $low_said[0]['data'][ \MizzeySite\Cart\CartMerge::LOWERED ]
-				&& str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), "We lowered the quantity of {$tag} Few to what is available." ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C4 F3 the merge writes the lowered line by record, and the cart page says it' );
+			$low_said = WC()->session->get( \MizzeySite\Cart\CartMerge::LOWERED );
+			// The cart in hand was loaded before this merge: the page after a sign-in loads the merged one.
+			$in_hand = WC()->cart->get_cart();
+			WC()->cart->set_cart_contents( WC()->session->get( 'cart' ) );
+			$low_page = t159_text( \MizzeySite\Theme\CartPage\notices( array(), null ) );
+			WC()->cart->set_cart_contents( $in_hand );
+			$check( array( $few->get_id() => array( 'name' => "{$tag} Few", 'line' => true ) ) === $low_said && array() === wc_get_notices( 'notice' )
+				&& str_contains( $low_page, t159_text( 'We lowered the quantity of ' . \MizzeySite\Theme\CartPage\isolated( "{$tag} Few" ) . ' to what is available.' ) ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ), 'C4 F3 the merge writes the lowered line by record, and the cart page says it' );
 			$merge( $line( $few, 1 ), $line( $other, 1 ), array() );
 			$check( abs( time() - (int) WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) ) < 60 && str_contains( \MizzeySite\Theme\CartPage\notices( array(), null ), 'Your saved cart and the items you just added are together here.' ), 'C4 F2 the merge marks the carts together, and the cart page says it once' );
 			$merge( $line( $few, 1 ), $line( $other, 1 ), array() );
@@ -603,8 +662,7 @@ run(
 			$gone_line = $line( $gone, 1 );
 			wp_delete_post( $gone->get_id(), true );
 			$merge( $gone_line, $line( $other, 1 ), array() );
-			$gone_said = array_filter( (array) wc_get_notices( 'notice' ), static fn ( $one ): bool => isset( $one['data'][ \MizzeySite\Cart\CartMerge::LOWERED ] ) );
-			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && array() === $gone_said && ! isset( WC()->cart->get_cart()[ array_key_first( $gone_line ) ] ), 'C5 a saved line whose item is deleted is left out, not lowered, and the carts are not together' );
+			$check( ! WC()->session->get( \MizzeySite\Cart\CartMerge::TOGETHER ) && ! WC()->session->get( \MizzeySite\Cart\CartMerge::LOWERED ) && ! isset( WC()->cart->get_cart()[ array_key_first( $gone_line ) ] ), 'C5 a saved line whose item is deleted is left out, not lowered, and the carts are not together' );
 			wp_set_current_user( $was_user );
 			require_once ABSPATH . 'wp-admin/includes/user.php';
 			wp_delete_user( $member );
@@ -686,8 +744,8 @@ run(
 			$ar_key  = (string) array_key_first( $cart->get_cart() );
 			$ar_name = wp_strip_all_tags( $cart->get_cart()[ $ar_key ]['data']->get_title() );
 			wc_clear_notices();
-			wc_add_notice( 'lowered', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $rain->get_id() => "{$tag} English kept" ) ) );
-			wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
+			WC()->session->set( \MizzeySite\Cart\CartMerge::LOWERED, array( $rain->get_id() => array( 'name' => "{$tag} English kept", 'line' => true ) ) );
+			t159_dropped( array( 'gone' => "{$tag} Lamp" ) );
 			$c6 = t159_in( 'ar', static fn () => \MizzeySite\Theme\CartPage\notices( array(), $cart ) );
 		} finally {
 			do_action( 'wpml_switch_language', 'en' );
@@ -942,10 +1000,13 @@ run(
 		// The edge case: a code that stops applying after a quantity change is reported on the code row.
 		$check( 200 === $apply( $min_code )->get_status(), 'Edge fixture: the minimum is met with two' );
 		$key  = (string) array_key_first( WC()->cart->get_cart() );
+		// An item the same change drops is said in its answer, and not again.
+		t159_dropped( array( 'changed' => "{$tag} Mug" ) );
 		$r    = $send( 'wc/store/v1/cart/update-item', array( 'key' => $key, 'quantity' => 1 ), true, array( 'X-Mizzey-Cart' => '1' ) );
 		// Without the bidi isolates that keep the code and the amount left to right in Arabic.
 		$text = (string) preg_replace( '/[\x{2066}-\x{2069}]/u', '', t159_text( (string) ( $r->get_data()['mizzey_page']['html'] ?? '' ) ) );
 		$check( 200 === $r->get_status() && array() === WC()->cart->get_applied_coupons() && str_contains( $text, strtoupper( $min_code ) . ' was removed because your order is now below' ) && str_contains( $text, '700' ), "Edge a code that stops applying is reported on the code row ({$text})" );
+		$check( str_contains( $text, "{$tag} Mug changed since you added it and was removed from your cart." ) && null === WC()->session->get( \MizzeySite\Cart\CartAttention::DROPPED ), 'D4 an item dropped while the cart is open is said in the answer to the change' );
 		$text = t159_text( t159_in( 'en_US', static fn () => page() ) );
 		$check( ! str_contains( $text, 'was removed because' ), 'Edge the note is said once' );
 

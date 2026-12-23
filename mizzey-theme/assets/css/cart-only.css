@@ -571,7 +571,8 @@ body:has(.mizzey-cart-bar) {
 	}
 }
 
-/* The list actions share the drawn text button, including the form fallback. */
+/* The list actions share the drawn text button, including the form fallback. Remove all stands alone (C1-Cart): the
+   Tint ground under a pointer and no underline. */
 .mizzey-cart button.mizzey-cart__link {
 	appearance: none;
 	padding: 0;
@@ -579,6 +580,23 @@ body:has(.mizzey-cart-bar) {
 	border: 0;
 	text-decoration: underline;
 	cursor: pointer;
+}
+.mizzey-cart button.mizzey-cart__clear {
+	margin-inline-start: var(--mizzey-space-2);
+	padding-inline: var(--mizzey-space-3);
+	border-radius: var(--mizzey-radius-pill);
+	text-decoration: none;
+	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+@media (min-width: 768px) {
+	.mizzey-cart button.mizzey-cart__clear {
+		margin-inline-start: var(--mizzey-space-4);
+	}
+}
+@media (hover: hover) {
+	.mizzey-cart button.mizzey-cart__clear:hover {
+		background-color: var(--mizzey-color-indigo-50);
+	}
 }
 .mizzey-cart__line[hidden],
 .mizzey-cart > .mizzey-products[hidden],
@@ -659,6 +677,16 @@ body:has(.mizzey-cart-bar) {
 	border-radius: var(--mizzey-radius-pill);
 	background-color: var(--mizzey-color-role-text-muted);
 	transform: translateY(calc(var(--mizzey-space-1) * -0.75));
+}
+
+/* A name of two lines: its dot stays by the first. */
+.mizzey-cart__attention > li:has(.mizzey-notice__name) {
+	align-items: flex-start;
+}
+
+.mizzey-cart__attention > li:has(.mizzey-notice__name)::before {
+	margin-block-start: var(--mizzey-space-2);
+	transform: none;
 }
 
 .mizzey-cart__attention a,
@@ -845,6 +873,11 @@ body:has(.mizzey-cart-bar--note) {
 	.mizzey-cart__grid > .mizzey-cart__notices {
 		grid-column: 1;
 		margin-block-end: calc(var(--mizzey-space-4) - var(--mizzey-space-5));
+	}
+
+	/* The summary spans both rows: what it is taller by goes to the lines' row, never to the notice's. */
+	.mizzey-cart__grid:has(> .mizzey-cart__notices) {
+		grid-template-rows: auto 1fr;
 	}
 
 	/* A summary given its rows is placed before the auto-placed items, so its column is named too. */
@@ -1553,24 +1586,29 @@ body {
 	}
 }
 
-/* The saved list's notices (C1-Save-For-Later 6): the shared notice, its action 500 and Arabic words 14/22. */
-.mizzey-cart-toast .mizzey-notice__action {
+/* The cart's notices and toasts (C1-Notices, C1-Save-For-Later 6): the shared notice, its action 500 and Arabic words
+   14/22. */
+:is(.mizzey-cart-toast, .mizzey-cart__notices) .mizzey-notice__action {
 	font-weight: var(--mizzey-font-weight-medium);
 }
 
-/* A sentence that names a product: two lines at most at any width (all of it stays for a screen reader). */
-.mizzey-cart-toast:has(.mizzey-notice__action) .mizzey-notice__text {
+/* A saved item's sentence, its name shortened by the server (SavedForLater): two lines at most at any width (all of it
+   stays for a screen reader). An item removed keeps its whole name and all its words (.mizzey-notice__name). */
+.mizzey-cart-toast--saves .mizzey-notice__text {
 	display: -webkit-box;
 	overflow: hidden;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 }
 
-.mizzey-cart-toast:lang(ar) {
+:is(.mizzey-cart-toast, .mizzey-cart__notices .mizzey-notice):lang(ar) {
 	--mizzey-cart-toast-text: 0.875rem;
 	--mizzey-cart-toast-line: 1.375rem;
 	font-size: var(--mizzey-cart-toast-text);
 	line-height: var(--mizzey-cart-toast-line);
+}
+.mizzey-cart__notice--grouped:lang(ar) .mizzey-notice__text {
+	line-height: inherit;
 }
 
 /* From 768: the desktop box. A 72 lid with no chevron, the box 8 in, cards 244 wide with the picture over the words. */

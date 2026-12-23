@@ -119,6 +119,8 @@ KEYS_NEVER_PRINTED = {
         'Confirm new password',
         'Save Password',
     }),
+    # WP_Query's own operator, not words.
+    "mizzey-site/src/Storefront/HeaderData.php": frozenset({'NOT IN'}),
     # Not words at all, found when a `//` inside a URL stopped hiding the lines after it (22 Dec 2026). Each is
     # code written as a string: a pattern, a style sheet, a script, SQL, markup with placeholders, or a joining
     # template whose parts are translated where they are made. Allowed only as these exact strings in these files.
