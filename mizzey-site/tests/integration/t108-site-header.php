@@ -26,6 +26,7 @@ namespace MizzeySite\Tests\Integration;
 use MizzeySite\Storefront\HeaderData;
 
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_leftovers.php';
 
 /** A term's own term_taxonomy_id (as t94: get_term() would give the term in the current language). */
 function t108_ttid( int $term_id, string $taxonomy = 'product_cat' ): int {
@@ -91,6 +92,10 @@ run(
 			$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
 			$ok = $ok && $condition;
 		};
+		// An earlier run that was ended half way left its menu on the header's slug.
+		foreach ( sweep_t108_leftovers() as $line ) {
+			$s->note( "Removed, left by an earlier run: {$line}" );
+		}
 		$tag = 's2-' . strtolower( wp_generate_password( 5, false, false ) );
 
 		// The cart asks the stock source (specs/062): the development stand-in answers for this run.
@@ -320,14 +325,8 @@ run(
 		$check( 4 === count( (array) ( $after['checks'] ?? array() ) ), 'the browser made every check after the change' );
 
 		// ---- AC-14: no sideways scroll on a phone, with no logo file and a long store name (as on staging) ---------
-		$logo = array( 'mod' => get_theme_mod( 'custom_logo' ), 'option' => get_option( 'site_logo' ), 'name' => get_option( 'blogname' ) );
-		$s->on_finish(
-			static function () use ( $logo ): void {
-				false === $logo['mod'] ? remove_theme_mod( 'custom_logo' ) : set_theme_mod( 'custom_logo', $logo['mod'] );
-				false === $logo['option'] ? delete_option( 'site_logo' ) : update_option( 'site_logo', $logo['option'] );
-				update_option( 'blogname', $logo['name'] );
-			}
-		);
+		t108_keep_identity();
+		$s->on_finish( static fn () => t108_restore_identity() );
 		remove_theme_mod( 'custom_logo' );
 		delete_option( 'site_logo' );
 		update_option( 'blogname', "{$tag} Mizzey (staging) demonstration store of the long name" );
