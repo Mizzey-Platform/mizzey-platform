@@ -167,7 +167,7 @@ class EmailPictures(unittest.TestCase):
             if not name.startswith("delivered"):
                 continue
             with self.subTest(email=name):
-                cells = re.findall(r'<span class="mz-rn mz-ink" style="([^"]*)">(?:Peach Perfect|MySweetSmile|Phosphatidylserine|Pneumono)', html)
+                cells = re.findall(r'<span class="mz-rn mz-ink" dir="auto" style="([^"]*)">(?:Peach Perfect|MySweetSmile|Phosphatidylserine|Pneumono)', html)
                 self.assertEqual(len(cells), 2)
                 for css in cells:
                     self.assertIn("overflow-wrap:anywhere;", css)

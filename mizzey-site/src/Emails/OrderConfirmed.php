@@ -386,7 +386,7 @@ final class OrderConfirmed
             // The name may split a word only when that word alone is wider than the cell (a 320 screen): the cell gives
             // way, the amount beside it stays whole.
             $out     .= sprintf('<td class="mz-ink mz-bd" style="padding:12px;vertical-align:top;overflow-wrap:anywhere;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:20px;color:%s;text-align:%s;">', $border, $font, Layout::INK, $start)
-                . '<span style="font-weight:bold;">' . esc_html(Layout::shortName((string) $item['name'])) . '</span><br>'
+                . '<span dir="auto" style="font-weight:bold;">' . esc_html(Layout::shortName((string) $item['name'])) . '</span><br>'
                 . sprintf('<span class="mz-muted" style="color:%s;">', Layout::MUTED)
                 . ('' !== (string) $item['options'] ? esc_html((string) $item['options']) . '<br>' : '') . esc_html($quantity) . '</span></td>'
                 . sprintf('<td class="mz-amt mz-bd" style="padding:12px 0;vertical-align:top;border-top:1px solid %s;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-align:%s;white-space:nowrap;">%s</td>', $border, $font, Layout::INDIGO, $end, self::money($f, (float) $item['amount'], true))

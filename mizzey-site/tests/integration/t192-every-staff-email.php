@@ -201,6 +201,35 @@ run(
 		$check( array( $ar->user_email ) === array_keys( $found ) && $right( $found, $ar, 'ar', 'أكّد أحد العملاء طلبًا يخص بياناته الشخصية' ), 'A6-9 a confirmed data request is told to the site\'s address, in its language' );
 		$check( false === has_action( 'after_password_reset', 'wp_password_change_notification' ) && array() === $sent( static fn () => wp_password_change_notification( $shopper ) ), 'A6-10 a changed password tells no staff' );
 
+		// ---- A report, sent to whoever asked for it ----------------------------------------------------------------
+		$report = static function ( \WP_User $to ) use ( $sent ): array {
+			return $sent( static fn () => ( new \Automattic\WooCommerce\Admin\ReportCSVEmail() )->trigger( $to->ID, 'orders', home_url( '/report.csv' ) ) );
+		};
+		$check( $right( $report( $en ), $en, 'en', 'Your report is ready to download: ' ) && $right( $report( $ar ), $ar, 'ar', 'تقريرك جاهز للتنزيل: ' ), 'A6-9 a report ready is told to the person who asked for it, in their language' );
+
+		// ---- Several orders in one request, by staff whose profile is Arabic ---------------------------------------
+		$before = get_current_user_id();
+		wp_set_current_user( $ar->ID );
+		switch_to_user_locale( $ar->ID );
+		$months = array( 'en' => array(), 'ar' => array() );
+		foreach ( array( 'en', 'ar', 'en', 'ar' ) as $language ) {
+			$one = $order_for();
+			$one->update_meta_data( 'wpml_language', $language );
+			$one->save();
+			$mails = array();
+			$one->update_status( 'processing' );
+			$one->update_status( 'cancelled' );
+			WC()->mailer()->customer_invoice( wc_get_order( $one->get_id() ) );
+			$words = '';
+			foreach ( $mails as $mail ) {
+				$words .= 't192@example.test' === $mail['to'] ? $mail['subject'] . ' ' . wp_strip_all_tags( (string) preg_replace( '~<(style|title)\b.*?</\1>~s', '', $mail['message'] ) ) : '';
+			}
+			$months[ $language ][] = array( 1 === preg_match( '/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/', $words ), 1 === preg_match( '/(يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر)/u', $words ) );
+		}
+		restore_previous_locale();
+		wp_set_current_user( $before );
+		$check( array( array( true, false ), array( true, false ) ) === $months['en'] && array( array( false, true ), array( false, true ) ) === $months['ar'], 'A6-6 English and Arabic orders in one request: each customer reads the month in their own language (' . wp_json_encode( $months ) . ')' );
+
 		// ---- A mail program that fails ----------------------------------------------------------------------------
 		foreach ( array( 'throws', 'refuses' ) as $mail_program ) {
 			try {

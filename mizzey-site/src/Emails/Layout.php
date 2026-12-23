@@ -237,11 +237,12 @@ final class Layout
     /**
      * A product's name as board Email-Order-Long shows it: at most 66 characters, two lines of the 600 email's name
      * column, cut at a word and ended with an ellipsis; a word longer than half of that is cut where it must be. For
-     * the drawn email only: the text part keeps the name whole.
+     * the drawn email only: the text part keeps the name whole. A name may be stored with "&amp;" in it, which must not
+     * be cut in the middle; whoever prints the name escapes it.
      */
     public static function shortName(string $name): string
     {
-        $name = trim((string) preg_replace('/\s+/u', ' ', $name));
+        $name = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode($name, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
         if (mb_strlen($name, 'UTF-8') <= self::NAME) {
             return $name;
         }
@@ -251,7 +252,7 @@ final class Layout
             $cut   = mb_strlen($whole, 'UTF-8') > self::NAME / 2 ? $whole : $cut;
         }
 
-        return (string) preg_replace('/[\s,،;:(–-]+$/u', '', $cut) . '…';
+        return (string) preg_replace('/[\s,،;:(&–-]+$/u', '', $cut) . '…';
     }
 
     /**

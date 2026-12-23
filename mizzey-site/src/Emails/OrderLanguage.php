@@ -68,27 +68,30 @@ final class OrderLanguage
     /**
      * Lets every word list that is held as empty load again when it is next asked for. WPML keeps the lists of each
      * language and gives them back on a switch. Lists kept while WordPress was in English come back empty as the
-     * Arabic ones, and an Arabic email later in the same request was then written in English.
+     * Arabic ones, and an Arabic email later in the same request was then written in English. WordPress's own list,
+     * which holds the month names, is the one that never loads by itself.
      */
     private static function words(): void
     {
         foreach ((array) ($GLOBALS['l10n'] ?? []) as $domain => $list) {
-            if ('default' !== $domain && $list instanceof \NOOP_Translations) {
+            if ($list instanceof \NOOP_Translations) {
                 unset($GLOBALS['l10n'][$domain]);
+                if ('default' === $domain) {
+                    load_default_textdomain(determine_locale());
+                }
             }
         }
     }
 
     /**
-     * Fills the month and day names of the language of the moment before a date is written. WPML's switch leaves a
-     * locale whose names load only when one is first asked for, and WordPress's date functions write English months
-     * while those names are still empty (the Arabic data ready date read "24 December 2026").
+     * Makes the calendar of the language of the moment, as WordPress does on its own switch, before a date is written.
+     * WPML's switch leaves one whose names are still empty (the Arabic data ready date read "24 December 2026"), or
+     * gives back one that was filled in the other language.
      */
     private static function calendar(): void
     {
-        $locale = $GLOBALS['wp_locale'] ?? null;
-        if (is_object($locale) && method_exists($locale, 'get_month')) {
-            $locale->get_month(1);
+        if (isset($GLOBALS['wp_locale']) && class_exists(\WP_Locale::class)) {
+            $GLOBALS['wp_locale'] = new \WP_Locale(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
         }
     }
 }

@@ -345,11 +345,17 @@ class LongProductNames(unittest.TestCase):
             for kind in ("failed", "delivered", "refunded", "details"):
                 with self.subTest(name=full[:30], kind=kind):
                     html, plain = render(kind, items=[item], reviews=[{"name": full, "url": "https://store.test/p/", "image": ""}])
-                    drawn = [unescape(name) for name in re.findall(r'<span (?:class="mz-rn mz-ink" )?style="[^"]*font-weight:bold;">([^<]*)</span>', html)]
+                    drawn = [unescape(name) for name in re.findall(r'<span (?:class="mz-rn mz-ink" )?style="[^"]*font-weight:bold;">([^<]*)</span>', html.replace(' dir="auto"', ''))]
                     self.assertEqual(1, drawn.count(shown), drawn)
                     if shown != full:
                         self.assertNotIn(full, unescape(html), "the drawn email carries the short name only")
                     self.assertIn(full, plain, "the text part keeps the whole name")
+
+    def test_a_name_stored_with_an_escaped_sign_is_never_cut_inside_it(self) -> None:
+        name = "Peach Perfect Creatine for Women Booty Gain with Good Vitamins &amp; Biotins Pack of 2 bottles"
+        item = {"name": name, "options": "", "quantity": 1, "amount": 100, "image": ""}
+        html, _ = render("details", items=[item])
+        self.assertIn(">Peach Perfect Creatine for Women Booty Gain with Good Vitamins…<", html)
 
     def test_item6_the_text_part_puts_the_price_on_a_line_of_its_own(self) -> None:
         for language, quantity, amount in (("en", "Quantity 12", "EGP 62,400.50"), ("ar", "\u0627\u0644\u0643\u0645\u064a\u0629 12", "62,400.50 \u062c.\u0645")):

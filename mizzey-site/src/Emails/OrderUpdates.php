@@ -813,7 +813,7 @@ final class OrderUpdates
                 : '&nbsp;';
             $out .= sprintf('<tr><td class="%s" width="48" style="padding:8px 0;%svertical-align:top;">%s</td>', trim('mz-rp' . $bd), $line, $image)
                 . sprintf('<td class="mz-rb%s" style="padding:8px 0 0;padding-%s:12px;%svertical-align:top;text-align:%s;font-family:%s;font-size:14px;line-height:20px;"><span class="mz-rc" style="display:block;">', $bd, $start, $line, $start, $font)
-                . sprintf('<span class="mz-rn mz-ink" style="display:block;overflow-wrap:anywhere;color:%s;font-weight:bold;">%s</span>', Layout::INK, esc_html(Layout::shortName((string) $review['name'])))
+                . sprintf('<span class="mz-rn mz-ink" dir="auto" style="display:block;overflow-wrap:anywhere;color:%s;font-weight:bold;">%s</span>', Layout::INK, esc_html(Layout::shortName((string) $review['name'])))
                 . sprintf('<a class="mz-amt mz-rv" href="%s" style="display:block;padding:12px 0;font-family:%s;font-size:14px;line-height:20px;font-weight:bold;color:%s;text-decoration:underline;white-space:nowrap;">%s</a></span></td></tr>', esc_url((string) $review['url']), $font, Layout::INDIGO, esc_html_x('Write a review', 'order email review link', 'mizzey-site'));
         }
         $out .= sprintf('</table><p class="mz-muted" style="margin:8px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">%s</p>', $font, Layout::MUTED, esc_html(self::reviewNote()));
