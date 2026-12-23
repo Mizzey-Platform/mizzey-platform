@@ -11,8 +11,10 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import struct
 import subprocess
 import unittest
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -187,6 +189,32 @@ def text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.replace("&nbsp;", " "))).strip()
 
 
+def opaque_rows(path: Path) -> list[list[tuple[int, ...]]]:
+    """The pixels of an 8 bit PNG that has no clear channel, read with the standard library alone (PNG, sections 9 and 11)."""
+    data = path.read_bytes()
+    width, height, depth, kind, _, _, interlace = struct.unpack(">IIBBBBB", data[16:29])
+    at, packed = 8, b""
+    while at < len(data):
+        size, name = struct.unpack(">I4s", data[at:at + 8])
+        if name == b"tRNS":
+            raise AssertionError(f"{path.name}: a clear colour")
+        packed += data[at + 8:at + 8 + size] if name == b"IDAT" else b""
+        at += size + 12
+    if (depth, kind, interlace) != (8, 2, 0):
+        raise AssertionError(f"{path.name}: not plain red, green and blue, so a pixel may be clear")
+    raw, line, above, rows = zlib.decompress(packed), width * 3, bytes(width * 3), []
+    for y in range(height):
+        start = y * (line + 1)
+        rule, row = raw[start], bytearray(raw[start + 1:start + 1 + line])
+        for i in range(line):
+            left, up, corner = row[i - 3] if i > 2 else 0, above[i], above[i - 3] if i > 2 else 0
+            near = min((left, up, corner), key=lambda one: abs(left + up - corner - one))
+            row[i] = (row[i] + (0, left, up, (left + up) // 2, near)[rule]) & 255
+        rows.append([tuple(row[i:i + 3]) for i in range(0, line, 3)])
+        above = row
+    return rows
+
+
 class OrderConfirmedEmail(unittest.TestCase):
     def test_ac2_identifies_the_order_with_items_quantities_savings_delivery_and_total(self) -> None:
         html, _ = render()
@@ -242,22 +270,19 @@ class OrderConfirmedEmail(unittest.TestCase):
 
     def test_item7_dark_lines_carry_their_own_light_ground_so_they_read_on_a_ground_a_program_darkens(self) -> None:
         """Gmail's app darkens the grounds itself and ignores our dark rules, so no picture may be dark lines on nothing."""
-        from PIL import Image
-
         folder = SITE / "assets" / "email"
         grounds = {"logo-footer": (255, 255, 255), "promise-authentic": (255, 255, 255), "promise-returns": (255, 255, 255), "promise-returns-rtl": (255, 255, 255),
                    **{name: (238, 241, 250) for name in ("box-address", "box-payment", "check", "help-faq", "help-returns", "help-returns-rtl", "help-whatsapp")}}
         for name, ground in grounds.items():
             with self.subTest(picture=name):
-                picture = Image.open(folder / f"{name}.png").convert("RGBA")
-                self.assertEqual((255, 255), picture.getchannel("A").getextrema(), "no clear pixel is left")
-                corners = {picture.getpixel((x, y))[:3] for x in (0, picture.width - 1) for y in (0, picture.height - 1)}
-                self.assertEqual({ground}, corners)
+                rows = opaque_rows(folder / f"{name}.png")
+                self.assertEqual({ground}, {rows[y][x] for x in (0, -1) for y in (0, -1)})
         with self.subTest(picture="logo-footer, the room round the artwork"):
-            logo = Image.open(folder / "logo-footer.png").convert("L")
-            self.assertEqual((312, 128), logo.size)
-            left, top, right, bottom = logo.point(lambda v: 255 if v < 250 else 0).getbbox()
-            self.assertGreaterEqual(min(left, top, 312 - right, 128 - bottom), 16)
+            rows = opaque_rows(folder / "logo-footer.png")
+            self.assertEqual((312, 128), (len(rows[0]), len(rows)))
+            drawn = [(x, y) for y, row in enumerate(rows) for x, pixel in enumerate(row) if min(pixel) < 250]
+            across, down = [x for x, _ in drawn], [y for _, y in drawn]
+            self.assertGreaterEqual(min(min(across), min(down), 311 - max(across), 127 - max(down)), 16)
 
     def test_fr001_the_order_parts_at_their_drawn_sizes(self) -> None:
         html, _ = render()

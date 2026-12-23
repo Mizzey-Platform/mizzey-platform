@@ -161,7 +161,7 @@ const measure = ( tab ) => tab.evaluate( () => {
 	const h1 = document.querySelector( 'h1' );
 	const button = document.querySelector( '.mz-btn' );
 	const boxes = [ ...document.querySelectorAll( '.mz-col > div, .mz-col2 > div' ) ];
-	const steps = [ ...document.querySelectorAll( '.mz-step' ) ];
+	const steps = [ ...document.querySelectorAll( '.mz-at' ) ];
 	const firstItem = document.querySelector( '.mz-bd tr' );
 	const cells = firstItem ? [ ...firstItem.children ] : [];
 	const track = document.querySelector( '.mz-track' );
@@ -290,6 +290,23 @@ async function check( name, run ) {
 				if ( language === 'en' ) {
 					assert.equal( m.name.x, 112, 'the name column starts at 112 (Emails-Main)' );
 				}
+			} );
+		}
+		for ( const scheme of [ 'light', 'dark' ] ) {
+			await check( `${ engine } ar at 360, ${ scheme }: a progress label on two lines moves no mark`, async () => {
+				const { context, tab } = await open( browser, GMAIL[ 'Gmail, the style block kept' ]( html.ar ), 360, scheme );
+				const [ before, after, lines ] = await tab.evaluate( () => {
+					const tops = () => [ ...document.querySelectorAll( '.mz-at > span:last-of-type' ) ].map( ( el ) => el.getBoundingClientRect().top - document.querySelector( '.mz-track' ).getBoundingClientRect().top );
+					const label = document.querySelectorAll( '.mz-step' )[ 2 ];
+					const was = tops();
+					const high = label.getBoundingClientRect().height;
+					label.textContent = 'في الطريق إليك الآن';
+					return [ was, tops(), label.getBoundingClientRect().height - high ];
+				} );
+				await context.close();
+				assert.equal( lines, 18, 'the longer label takes a second line' );
+				assert.equal( before.length, 4 );
+				assert.deepEqual( after, before );
 			} );
 		}
 		await check( `${ engine } en dark: as Emails-Main's dark frame draws it, the email-dark tokens: card and footer #1B2444, heading Indigo 50, button #4A66B8`, async () => {

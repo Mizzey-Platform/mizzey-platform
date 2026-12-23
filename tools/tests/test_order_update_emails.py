@@ -172,7 +172,7 @@ class Shipped(unittest.TestCase):
 
     def test_fr002_on_its_way_is_the_current_step_with_the_van_on_its_small_chip(self) -> None:
         html, _ = render("shipped", **SHIPMENT)
-        steps = re.findall(r'<td class="mz-step[^"]*"[^>]*>(.*?)</td>', html, re.S)
+        steps = re.findall(r'<td class="mz-at"[^>]*>(.*?)</td>', html, re.S)
         self.assertEqual(len(steps), 4)
         self.assertEqual(["promise-van" in s for s in steps], [False, False, True, False])
         self.assertEqual(["step-confirmed" in s for s in steps], [True, True, True, False])
@@ -182,7 +182,7 @@ class Shipped(unittest.TestCase):
     def test_item10_dark_van_chip_is_56_by_32_and_sits_on_its_mark_as_email_shipped_draws_it(self) -> None:
         # Email-Shipped's dark frame: the chip 56 by 32 (2 4 7 around the 48 by 23 van), the current mark right under it.
         html, _ = render("shipped", **SHIPMENT)
-        steps = re.findall(r'<td class="mz-step[^"]*"[^>]*>(.*?)</td>', html, re.S)
+        steps = re.findall(r'<td class="mz-at"[^>]*>(.*?)</td>', html, re.S)
         self.assertEqual(["mz-mark" in s for s in steps], [False, False, True, False])
         css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
         self.assertIn(".mz-chip-s{background:#FFFFFF !important;border-radius:8px !important;padding:2px 4px 7px !important}", css)
@@ -206,7 +206,7 @@ class Delivered(unittest.TestCase):
                      "Total EGP 10,540", "Payment Cash on delivery, paid", "View your order"):
             self.assertIn(part, words)
         self.assertEqual([h for h in hrefs(html) if "#reviews" in h], [r["url"] for r in REVIEWS])
-        steps = re.findall(r'<td class="mz-step[^"]*"[^>]*>(.*?)</td>', html, re.S)
+        steps = re.findall(r'<td class="mz-at"[^>]*>(.*?)</td>', html, re.S)
         self.assertEqual(["promise-van" in s for s in steps], [False, False, False, True])
         self.assertEqual(["step-confirmed" in s for s in steps], [True, True, True, True])
         self.assertNotIn("★", html)

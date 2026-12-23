@@ -593,8 +593,9 @@ Email-Staff closed.
 - Arabic bold in mail: the theme ships Tajawal at 300, 400, 500 and 900 only. In emails the 500 file is declared
   for weights 500 to 700 so bold never lands on Black. Mail apps without web fonts fall back to Tahoma bold as
   drawn. Latin words inside Arabic text (an address, a code) are set in Inter, as on the receipt.
-- Gmail's apps darken an email themselves; the style block's `data-ogsc` and `data-ogsb` rules swap in the White logo
-  and the light icons on their chips there, but Gmail chooses the other colours itself, so the dark frames the boards
+- Outlook's phone apps and web darken an email themselves and mark it; the style block's `data-ogsc` and `data-ogsb`
+  rules swap in the White logo and the light icons on their chips there. Gmail's apps darken it too and mark nothing: the
+  Royal logo stays on its own white ground, and Gmail chooses the colours itself, so the dark frames the boards
   draw (Password 4, Stay-In-Touch 4) are matched only in mail apps that honour `prefers-color-scheme`. Gmail on the web
   shows no dark email at all.
 - Payment failed and a cash order cancelled before collection have no board preview line, so they carry none.
@@ -602,7 +603,11 @@ Email-Staff closed.
   attributes hold a blocked picture's size.
 - A mail app that drops the style block gets the code at 32 px (40 as drawn, 34 on a phone, with the block), so the
   code itself stays on one line inside 320. Without the block every
-  sample email of the picture check stays inside 375, 360 and 320 in Chromium (23 December 2026).
+  sample email of the picture check stays inside 375, 360 and 320 in Chromium (23 December 2026). Gmail adds 16 px of
+  its own on each side of a phone: at 360 and wider everything still fits, on a 320 screen a full refund and Arabic
+  amounts with piastres run up to 15 px wide.
+- In Gmail on a phone the strong line of the totals ("To pay on delivery") takes two lines, three in Arabic beside a
+  five figure amount with piastres; no word is split.
 - An Arabic order total of seven figures with piastres (1,234,567.89) widens the email by 28 px at 320, and by 4 px in the
   Gmail app at 360: an amount never splits. In English, and without piastres, it fits.
 - Outlook on a computer ignores media queries and gradients: it shows the phone paddings and "Write a review" under the

@@ -14,6 +14,7 @@
 @media (min-width:601px){
 .mz-page{padding:24px 12px !important}
 .mz-in{padding:32px 39px !important}
+.mz-h1{font-size:30px !important;line-height:38px !important}
 .mz-foot{padding:24px 39px 32px !important}
 /* Write a review beside the product's name, as drawn at 600; on a phone it is under the name (spec 077). */
 .mz-rp,.mz-rb{vertical-align:middle !important}
@@ -25,7 +26,6 @@
 @media (max-width:600px){
 .mz-sin{padding:20px 19px 24px !important}
 .mz-sfoot{padding:12px 19px !important}
-.mz-h1{font-size:25px !important;line-height:32px !important}
 .mz-code{font-size:34px !important;line-height:42px !important}
 .mz-gift{padding:8px 12px !important;font-size:16px !important}
 .mz-col,.mz-col2{width:100% !important}
@@ -35,8 +35,8 @@
 @media (max-width:374px){
 .mz-gift{font-size:14px !important;letter-spacing:0 !important}
 }
-/* Gmail's apps darken the email themselves and mark the body with data-ogsc and data-ogsb; there the White logo and the
-   light icons on their chips swap in as in dark mode. Gmail keeps its own colours for the rest (a limit, spec 077). */
+/* Outlook's phone apps and web darken the email themselves and mark it with data-ogsc and data-ogsb; there the White
+   logo and the light icons on their chips swap in as in dark mode. Gmail's apps darken it and mark nothing (spec 077). */
 [data-ogsc] .mz-lt,[data-ogsb] .mz-lt{display:none !important}
 [data-ogsc] .mz-dk,[data-ogsb] .mz-dk{display:inline-block !important}
 [data-ogsc] .mz-chip,[data-ogsb] .mz-chip{background:#FFFFFF !important;border-radius:6px !important;padding:1px 4px !important}

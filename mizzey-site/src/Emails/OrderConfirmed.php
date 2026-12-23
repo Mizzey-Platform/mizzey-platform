@@ -346,22 +346,26 @@ final class OrderConfirmed
             _x('On its way', 'order progress', 'mizzey-site'),
             _x('Delivered', 'order progress', 'mizzey-site'),
         ];
-        $out = sprintf('<table role="presentation" class="mz-track" width="100%%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-collapse:collapse;background:linear-gradient(%1$s,%1$s) center 39px/75%% 2px no-repeat;"><tr>', Layout::LINE);
+        $out = sprintf('<table role="presentation" class="mz-track" width="100%%" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-collapse:collapse;background:linear-gradient(%1$s,%1$s) center 39px/75%% 2px no-repeat;">', Layout::LINE);
+        // The marks and their labels stand in rows of their own, so a label on two lines moves no mark.
+        $marks  = '';
+        $labels = '';
         foreach ($steps as $index => $label) {
             $now  = $current === $index;
             $done = $index <= $current;
-            $out .= sprintf('<td class="mz-step%s" width="25%%" style="padding:0;text-align:center;vertical-align:bottom;font-family:%s;font-size:12px;line-height:18px;font-weight:%s;color:%s;">', $done ? ' mz-ink' : ' mz-muted', $font, $now ? 'bold' : 'normal', $done ? Layout::INK : Layout::MUTED);
+            $marks .= sprintf('<td class="mz-at" width="25%%" style="padding:0;text-align:center;vertical-align:bottom;font-family:%s;font-size:12px;line-height:18px;">', $font);
             if ($done) {
-                $out .= ($now ? sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;max-width:48px;max-height:23px;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), '')
+                $marks .= ($now ? sprintf('<img class="mz-chip-s" src="%s" width="48" height="23" alt="%s" style="display:inline-block;width:48px;height:23px;border:0;white-space:nowrap;line-height:23px;font-size:10px;vertical-align:bottom;max-width:48px;max-height:23px;">', esc_url(Layout::image($rtl ? 'promise-van-rtl' : 'promise-van')), '')
                     : sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span>', '&nbsp;'))
                     . sprintf('<br><span%s style="display:inline-block;width:24px;height:24px;margin-top:%dpx;line-height:22px;border-radius:999px;background:%s;text-align:center;vertical-align:top;max-width:24px;max-height:24px;"><img src="%s" width="14" height="14" alt="" style="display:inline-block;width:14px;height:14px;border:0;vertical-align:middle;max-width:14px;max-height:14px;white-space:nowrap;font-size:10px;line-height:14px;"></span>', $now ? ' class="mz-mark"' : '', $rtl ? 4 : 6, Layout::INDIGO, esc_url(Layout::image('step-confirmed')));
             } else {
-                $out .= sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span><br><span class="mz-dot" style="display:inline-block;width:16px;height:16px;border-radius:999px;border:2px solid %s;background:%s;margin-bottom:5px;vertical-align:top;font-size:0;line-height:0;">%s</span>', '&nbsp;', Layout::INDIGO_300, Layout::WHITE, '&nbsp;');
+                $marks .= sprintf('<span style="display:inline-block;height:23px;vertical-align:bottom;">%s</span><br><span class="mz-dot" style="display:inline-block;width:16px;height:16px;border-radius:999px;border:2px solid %s;background:%s;margin-bottom:5px;vertical-align:top;font-size:0;line-height:0;">%s</span>', '&nbsp;', Layout::INDIGO_300, Layout::WHITE, '&nbsp;');
             }
-            $out .= '<br><span style="display:inline-block;margin-top:4px;">' . esc_html($label) . '</span></td>';
+            $marks  .= '</td>';
+            $labels .= sprintf('<td class="mz-step%s" width="25%%" style="padding:4px 0 0;text-align:center;vertical-align:top;font-family:%s;font-size:12px;line-height:18px;font-weight:%s;color:%s;">%s</td>', $done ? ' mz-ink' : ' mz-muted', $font, $now ? 'bold' : 'normal', $done ? Layout::INK : Layout::MUTED, esc_html($label));
         }
 
-        return $out . '</tr></table>';
+        return $out . '<tr>' . $marks . '</tr><tr>' . $labels . '</tr></table>';
     }
 
     /** @param array<string, mixed> $f */
