@@ -15,6 +15,7 @@ use MizzeySite\Accounts\CustomerKey;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
+use function MizzeySite\Theme\Components\address_picker_popup;
 use function MizzeySite\Theme\Components\attributes;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
@@ -132,12 +133,11 @@ function address_part(string $text): string
 
 function address_text(array $a): string
 {
-    $states = WC()->countries->get_states('EG');
     $line = EgyptianAddress::line($a['place'] ?? '', $a['building'] ?? '', $a['floor'] ?? '', $a['apartment'] ?? '');
     $join = _x(', ', 'address parts', 'mizzey-site');
     $places = AddressForm::locations($a);
     $city = $places['city'][$a['city']] ?? $a['city'];
-    $parts = [implode($join, array_filter([$a['address_1'], $line])), implode($join, array_filter([AddressForm::district($a), $city, $states[$a['state']] ?? $a['state']]))];
+    $parts = [implode($join, array_filter([$a['address_1'], $line])), implode($join, array_filter([AddressForm::district($a), $city, AddressDirectory::stateName((string) $a['state'])]))];
     $html = element('strong', [], esc_html(trim($a['first_name'] . ' ' . $a['last_name'])));
     foreach ($parts as $part) { $html .= element('span', [], address_part($part)); }
     if ('' !== ($a['landmark'] ?? '')) {
@@ -244,7 +244,7 @@ function form_field(string $key, string $label, array $state): string
         'aria-invalid' => '' !== $error ? 'true' : null,
         'aria-describedby' => $id . '-message', 'autofocus' => $key === array_key_first(array_intersect_key(field_definitions(), $state['errors']))];
     $options = match ($key) {
-        'state' => ['' => __('Choose a governorate', 'mizzey-site')] + (array) WC()->countries->get_states('EG'),
+        'state' => ['' => __('Choose a governorate', 'mizzey-site')] + AddressDirectory::stateNames(),
         'place' => ['' => __('Choose a type of place', 'mizzey-site'), 'apartment' => __('Apartment', 'mizzey-site'), 'villa' => __('Villa or house', 'mizzey-site'), 'office' => __('Office', 'mizzey-site')],
         default => [],
     };
@@ -256,6 +256,9 @@ function form_field(string $key, string $label, array $state): string
         $typedDistrict = 'district' === $key && AddressDirectory::UNLISTED === $value;
         if ($typedDistrict) {
             $value = '';
+            $attrs['placeholder'] = __('Type your district or area', 'mizzey-site');
+            $attrs['data-picker-typed'] = true;
+            $attrs['class'] .= ' mizzey-picker__control';
             $attrs['disabled'] = '' === ($state['values']['city'] ?? '');
         } elseif ($freeDistrict) {
             $attrs['disabled'] = '' === ($state['values']['city'] ?? '');
@@ -290,17 +293,19 @@ function form_field(string $key, string $label, array $state): string
             $items .= element('option', ['value' => $option, 'selected' => $value === (string) $option, 'data-search' => $names[(string) $option] ?? null], esc_html($text));
         }
         $control = element('select', $attrs + ['data-picker' => $picker ? '' : null], $items)
-            . ($picker ? element('span', ['class' => 'mizzey-picker__search', 'aria-hidden' => 'true'], icon('search')) : '')
-            . element('span', ['class' => $picker ? 'mizzey-picker__chevron' : 'mizzey-addresses__chevron', 'aria-hidden' => 'true'], icon('down'));
+            . element('span', ['class' => $picker ? 'mizzey-picker__chevron' : 'mizzey-addresses__chevron', 'aria-hidden' => 'true'], icon('down'))
+            . ($picker ? address_picker_popup($id, $key, $label) : '');
+    } elseif ($typedDistrict ?? false) {
+        $control .= element('button', ['type' => 'button', 'class' => 'mizzey-picker__back', 'data-address-listed' => '', 'aria-haspopup' => 'dialog'], esc_html__('Choose from the list', 'mizzey-site'));
     }
     $helper = match ($key) {
         'phone' => __('For the courier, on the day of delivery.', 'mizzey-site'),
         'landmark' => __('A nearby place that helps the courier find you.', 'mizzey-site'),
         'city' => empty($state['values']['state']) ? __('Choose a governorate first.', 'mizzey-site') : '',
-        'district' => empty($state['values']['city']) ? __('Choose a city first.', 'mizzey-site') : (isset($typedDistrict) && $typedDistrict ? __('Type your district or neighbourhood.', 'mizzey-site') : ''),
+        'district' => empty($state['values']['city']) ? __('Choose a city first.', 'mizzey-site') : ($typedDistrict ?? false ? __('Not on our list: the courier reads it as you type it.', 'mizzey-site') : ''),
         default => '',
     };
-    return element('div', ['class' => implode(' ', array_filter(['mizzey-field', 'mizzey-addresses__field', $phone ? 'mizzey-profile-step__phone' : null, $picker ? 'mizzey-picker' : null, '' === $error ? null : 'is-error', '' === $error ? null : 'mizzey-field--status'])), 'data-field' => $key],
+    return element('div', ['class' => implode(' ', array_filter(['mizzey-field', 'mizzey-addresses__field', $phone ? 'mizzey-profile-step__phone' : null, $picker || ($typedDistrict ?? false) ? 'mizzey-picker' : null, '' === $error ? null : 'is-error', '' === $error ? null : 'mizzey-field--status'])), 'data-field' => $key],
         element('label', ['class' => 'mizzey-field__label', 'for' => $id], esc_html($label)
             . ($optional ? element('span', ['class' => 'mizzey-addresses__optional'], esc_html__('Optional', 'mizzey-site')) : ''))
         . element('span', ['class' => 'mizzey-field__box'], $control . element('span', ['class' => 'mizzey-field__line', 'aria-hidden' => 'true']) . ('' === $error ? '' : element('span', ['class' => 'mizzey-field__status', 'aria-hidden' => 'true'], icon('alert'))))

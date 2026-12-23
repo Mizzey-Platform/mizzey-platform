@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\AccountHub;
 
 use MizzeySite\Account\AddressBook;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\I18n\LanguagePreference;
 use MizzeySite\Orders\CustomerStatus;
@@ -368,11 +369,10 @@ function address_summary(array $address): string
 {
     $address += array_fill_keys(AddressBook::FIELDS, '');
     $places = \MizzeySite\Account\AddressForm::locations($address);
-    $states = WC()->countries->get_states('EG');
     $line = EgyptianAddress::line($address['place'], $address['building'], $address['floor'], $address['apartment']);
     $street = array_filter([$address['address_1'], $line], static fn (string $part): bool => '' !== $part);
     $area = array_filter([\MizzeySite\Account\AddressForm::district($address),
-        $places['city'][$address['city']] ?? $address['city'], $states[$address['state']] ?? $address['state']]);
+        $places['city'][$address['city']] ?? $address['city'], AddressDirectory::stateName((string) $address['state'])]);
     return element('p', ['class' => 'mizzey-hub__address'], element('strong', [], esc_html(trim($address['first_name'] . ' ' . $address['last_name'])))
         . '<br>' . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $street)) . '<br>'
         . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $area)));

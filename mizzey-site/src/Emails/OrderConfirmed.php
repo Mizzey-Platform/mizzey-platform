@@ -8,8 +8,10 @@ declare(strict_types=1);
 
 namespace MizzeySite\Emails;
 
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Shipping\DeliveryEstimate;
 
@@ -137,9 +139,10 @@ final class OrderConfirmed
             $sum    += $paid;
             $product = $item->get_product();
             $image   = $product instanceof \WC_Product && $product->get_image_id() ? (string) wp_get_attachment_image_url((int) $product->get_image_id(), 'woocommerce_thumbnail') : '';
+            [$name, $options] = OrderWords::item($item);
             $items[] = [
-                'name'     => wp_strip_all_tags((string) $item->get_name()),
-                'options'  => implode(Layout::comma(), array_map(static fn ($m): string => wp_strip_all_tags((string) $m->display_value), $item->get_formatted_meta_data())),
+                'name'     => $name,
+                'options'  => $options,
                 'quantity' => $qty,
                 'amount'   => $paid,
                 'image'    => $image,
@@ -166,7 +169,7 @@ final class OrderConfirmed
             }
         }
         $shipping = $order->get_items('shipping');
-        $method   = trim(wp_strip_all_tags((string) $order->get_shipping_method()));
+        $method   = OrderWords::method(wp_strip_all_tags((string) $order->get_shipping_method()));
         $estimate = '';
         foreach ($shipping as $rate) {
             $estimate = $rate instanceof \WC_Order_Item_Shipping ? trim(wp_strip_all_tags(html_entity_decode((string) $rate->get_meta(DeliveryEstimate::META)))) : '';
@@ -177,7 +180,8 @@ final class OrderConfirmed
         $state = (string) $order->get_shipping_state();
         $city  = (string) $order->get_shipping_city();
         if ('' !== $state && function_exists('WC') && WC()->countries) {
-            $state = (string) (WC()->countries->get_states((string) $order->get_shipping_country() ?: 'EG')[$state] ?? $state);
+            $country = (string) $order->get_shipping_country() ?: 'EG';
+            $state = 'EG' === $country ? AddressDirectory::stateName($state) : (string) (((array) WC()->countries->get_states($country))[$state] ?? $state);
         }
         $created = $order->get_date_created();
         $locale  = function_exists('determine_locale') ? (string) determine_locale() : '';
@@ -198,7 +202,7 @@ final class OrderConfirmed
             'total'          => (float) $order->get_total(),
             'address'        => [
                 'name'  => trim($order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name()),
-                'lines' => array_values(array_filter([
+                'lines' => OrderWords::address($order) ?? array_values(array_filter([
                     trim(implode(Layout::comma(), array_filter([(string) $order->get_shipping_address_1(), (string) $order->get_shipping_address_2()]))),
                     /* translators: the comma between a city and its governorate, as in "Sheikh Zayed, Giza". */
                     implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$city, $state])),

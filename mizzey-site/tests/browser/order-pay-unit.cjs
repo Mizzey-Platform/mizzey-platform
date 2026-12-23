@@ -275,6 +275,16 @@ const never = () => new Promise( () => {} );
 			await context.close();
 		}
 	} );
+	await check( 'the page sits 8 under the header from 1024 and 16 on a phone, so a frame\'s disc is 64 under it, 40 on a phone (C1-Pay-For-Order, point 12)', async () => {
+		for ( const [ width, title, disc ] of [ [ 1440, 8, 64 ], [ 390, 16, 40 ] ] ) {
+			for ( const [ state, selector, from ] of [ [ 'payable', '.mizzey-pay__intro', title ], [ 'refused', '.mizzey-pay__disc', disc ] ] ) {
+				const { context, tab } = await open( browser, state, never, { viewport: { width, height: 900 }, reducedMotion: 'reduce' } );
+				const at = await tab.evaluate( ( s ) => document.querySelector( s ).getBoundingClientRect().top - document.querySelector( '.mizzey-pay' ).getBoundingClientRect().top, selector );
+				assert.equal( Math.round( at ), from, `${ state } ${ width }` );
+				await context.close();
+			}
+		}
+	} );
 	await check( 'the frame buttons are 52 high (pfo-13 to pfo-24) and Pay now and Try again carry the drawn glow, 0 6px 16px indigo at 22% (fix round C4)', async () => {
 		const glow = 'rgba(38, 59, 115, 0.22) 0px 6px 16px 0px';
 		const measure = ( selectors ) => selectors.map( ( selector ) => {

@@ -23,7 +23,7 @@ defined('ABSPATH') || exit;
 
 const SCRIPT = 'mizzey-structure-editor';
 /** The templates' own blocks. */
-const TEMPLATE = ['mizzey/category-listing', 'mizzey/brands-index', 'mizzey/search-results', 'mizzey/not-found', 'mizzey/cart', 'mizzey/page-title', 'mizzey/product-buy', 'mizzey/product-details'];
+const TEMPLATE = ['mizzey/category-listing', 'mizzey/brands-index', 'mizzey/search-results', 'mizzey/not-found', 'mizzey/cart', 'mizzey/checkout', 'mizzey/page-title', 'mizzey/product-buy', 'mizzey/product-details'];
 /** Blocks a page's saved content may hold: whoever put one there may take it out. */
 const CONTENT = ['mizzey/product-card', 'mizzey/product-rail', 'mizzey/wishlist'];
 

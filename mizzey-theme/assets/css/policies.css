@@ -252,6 +252,11 @@
 	font: var(--mizzey-type-policies-text);
 }
 
+/* The store's link colour in the page's own text, never the browser's. */
+.mizzey-policies__text a {
+	color: var(--mizzey-color-role-primary);
+}
+
 .mizzey-policies__text > :first-child {
 	margin-block-start: 0;
 }

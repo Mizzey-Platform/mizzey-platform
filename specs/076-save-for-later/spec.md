@@ -297,6 +297,9 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
       is answered or the page is loaded again; pressed again, it goes on, after a change still on its way if there is one.
       While lines are saved one quickly after another, the footer can drop 186 to 340 px in one frame while it is below
       the window (it lands 2018 to 2151 px down the screen): it is never in view in a window under about 2100 px high.
+      If the answer of Remove all lands while the list is still closing, Continue shopping jumps about 490 px while it
+      fades. On an Undo the footer slides over the lines coming back. Continue shopping and the saved box can overlap
+      while they come in from the edge.
   - Second fix round of the day. The options of a save are one list of label and value pairs at both ends, shown as
     "Colour: Beige". An Undo of Save for later puts the line back in its old place in the cart, on the page and in the
     mini cart. A name in a notice is shortened, and the sentence takes two lines at most. The 50 item note is a notice

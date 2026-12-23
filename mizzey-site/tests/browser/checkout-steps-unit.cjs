@@ -11,7 +11,7 @@ const path = require( 'node:path' );
 const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 
 const ORIGIN = 'http://store.test';
-const STYLES = [ 'tokens', 'fonts', 'base', 'components', 'cart-page', 'checkout-page' ];
+const STYLES = [ 'tokens', 'fonts', 'base', 'components', 'cart-page', 'checkout-page', 'policies' ];
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' };
 
 const head = ( n, title ) => `<div class="mizzey-checkout__section-head"><span class="mizzey-checkout__number is-current" aria-hidden="true">${ n }</span><h2 class="mizzey-checkout__section-title">${ title }</h2></div>`;
@@ -28,10 +28,16 @@ const STEPS = {
 	review: `${ doneAddress }<div class="mizzey-checkout__shipping-host">${ done( 'shipping', 'Shipping', 'Flat, EGP 50' ) }</div>${ done( 'payment', 'Payment', 'Cash on delivery' ) }<section class="mizzey-checkout__section mizzey-checkout__review">${ head( 4, 'Review' ) }<div class="mizzey-checkout__order-note"><label class="mizzey-checkout__order-note-label" for="mizzey-checkout-note">Order notes <span class="mizzey-checkout__optional">(optional)</span></label><textarea class="mizzey-checkout__order-note-field" id="mizzey-checkout-note" name="note" rows="3" maxlength="1000"></textarea></div></section>`,
 };
 
+// The summary as summary() prints it beside a step, with the guest pills over the step and the free delivery note in it.
+const sum = ( name, value, after = '' ) => `<div class="mizzey-cart__sum${ after ? ' mizzey-checkout__sum-delivery' : '' }"><dt>${ name }</dt><dd>${ value }</dd>${ after }</div>`;
+const buying = ( step ) => `<main class="mizzey-checkout" data-step="${ step }"><div class="mizzey-checkout__page"><div class="mizzey-checkout__main"><h1 class="mizzey-checkout__title">Checkout</h1><div class="mizzey-checkout__who"><p>No account needed</p></div>${ 'address' === step ? STEPS.address : doneAddress }<p class="mizzey-checkout__free">Free delivery on orders over EGP 1,000</p><div class="mizzey-policies__text"><a href="#">Returns</a></div></div>
+<div class="mizzey-checkout__summary-host"><aside class="mizzey-checkout__summary"><h2 class="mizzey-checkout__summary-title">Order summary</h2><ul class="mizzey-checkout__lines"><li class="mizzey-checkout__line"><span class="mizzey-checkout__line-tile"></span><span class="mizzey-checkout__line-text"><span class="mizzey-checkout__line-name">Kettle</span></span></li></ul>
+<div class="mizzey-cart__code"><button type="button" class="mizzey-cart__code-toggle">Have a code?</button></div><dl class="mizzey-cart__sums">${ sum( 'Subtotal', 'EGP 1,750' ) }${ sum( 'Delivery', 'Free', '<dd class="mizzey-checkout__later">Free delivery on orders over EGP 1,000</dd>' ) }<div class="mizzey-cart__sum mizzey-cart__sum--total"><dt>Total</dt><dd>EGP 1,750</dd></div></dl></aside></div></div></main>`;
+
 const page = ( step, lang ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1">
 ${ STYLES.map( ( name ) => `<link rel="stylesheet" href="/theme/assets/css/${ name }.css">` ).join( '' ) }
 <script type="importmap">{"imports":{"mizzey-theme/phone":"/theme/assets/js/phone.js"}}</script></head>
-<body><main class="mizzey-checkout"><div class="mizzey-checkout__page"><div class="mizzey-checkout__main">${ STEPS[ step ] }</div></div></main>
+<body>${ step.startsWith( 'buying-' ) ? buying( step.slice( 7 ) ) : `<main class="mizzey-checkout"><div class="mizzey-checkout__page"><div class="mizzey-checkout__main">${ STEPS[ step ] }</div></div></main>` }
 <script type="module" src="/theme/assets/js/checkout-page.js"></script></body></html>`;
 
 // The board's measures, desktop and phone (C1 Checkout boards, read with numbers).
@@ -159,6 +165,73 @@ const BOARD = {
 						assert.deepEqual( now, [ 'ar' === lang ? now[ 0 ] : 106, 'rgb(30, 30, 30)', 'none', null, null ] );
 					} );
 				}
+				await tab.close();
+			}
+			// The guest pills are the Address step's only, and the summary's own lines (C1 ck-address, ck-shipping-method).
+			for ( const step of [ 'address', 'shipping' ] ) {
+				const tab = await serve( chromium, `buying-${ step }`, lang, options );
+				await check( `${ tag } ${ step }: the guest pills, the summary's hairline and delivery note, the note's and the link's colour`, async () => {
+					const seen = await tab.evaluate( () => {
+						const at = ( selector ) => document.querySelector( selector ).getBoundingClientRect();
+						const look = ( selector ) => getComputedStyle( document.querySelector( selector ) );
+						const lines = at( '.mizzey-checkout__lines' );
+						const delivery = document.querySelector( '.mizzey-checkout__sum-delivery' );
+						const later = at( '.mizzey-checkout__later' );
+						const total = at( '.mizzey-cart__sum--total' );
+						return {
+							who: at( '.mizzey-checkout__who' ).height > 0,
+							rule: look( '.mizzey-checkout__lines' ).borderBottomWidth,
+							over: Math.round( lines.bottom - at( '.mizzey-checkout__line' ).bottom ),
+							under: Math.round( at( '.mizzey-cart__code' ).top - lines.bottom ),
+							note: Math.round( later.top - delivery.querySelector( 'dt' ).getBoundingClientRect().bottom ),
+							aboveTotal: later.height === 0 || later.bottom <= total.top,
+							shown: later.height > 0,
+							free: [ look( '.mizzey-checkout__free' ).color, look( '.mizzey-checkout__free' ).fontSize, Math.round( parseFloat( look( '.mizzey-checkout__free' ).lineHeight ) ) ],
+							link: look( '.mizzey-policies__text a' ).color,
+						};
+					} );
+					console.log( `  ${ tag } ${ step }`, JSON.stringify( seen ) );
+					assert.equal( seen.who, 'address' === step );
+					if ( 1440 === width ) {
+						assert.equal( seen.rule, '1px' );
+						assert.deepEqual( [ seen.over, seen.under ], [ 17, 16 ], '16 and the hairline over, 16 under' );
+						assert.equal( seen.shown, true );
+						assert.ok( Math.abs( seen.note - 8 ) <= 1, 'the note 8 under its row' );
+						assert.equal( seen.aboveTotal, true );
+					}
+					assert.equal( seen.free[ 0 ], 'rgb(30, 30, 30)' );
+					if ( 'en' === lang ) { assert.deepEqual( seen.free.slice( 1 ), [ '13px', 20 ] ); }
+					assert.equal( seen.link, 'rgb(38, 59, 115)' );
+				} );
+				await tab.close();
+			}
+			if ( 390 === width ) {
+				const tab = await serve( chromium, 'buying-shipping', lang, options );
+				await check( `${ tag } review: what delivery costs stays under its row, 8 below it, as on the desktop (FR-020)`, async () => {
+					// The summary inside the Review card, as checkout-page.js puts it there on the phone.
+					const seen = await tab.evaluate( () => {
+						document.querySelector( '.mizzey-checkout' ).dataset.step = 'review';
+						document.querySelector( '.mizzey-checkout__main' ).insertAdjacentHTML( 'beforeend', '<section class="mizzey-checkout__section mizzey-checkout__review is-summary-in"></section>' );
+						document.querySelector( '.mizzey-checkout__review' ).append( document.querySelector( '.mizzey-checkout__summary-host' ) );
+						const later = document.querySelector( '.mizzey-checkout__later' );
+						const look = getComputedStyle( later );
+						const row = document.querySelector( '.mizzey-checkout__sum-delivery' );
+						const at = later.getBoundingClientRect();
+						return { high: Math.round( at.height ), under: Math.round( at.top - row.querySelector( 'dt' ).getBoundingClientRect().bottom ), type: [ look.fontSize, Math.round( parseFloat( look.lineHeight ) ), look.color ],
+							starts: Math.round( 'rtl' === document.dir ? row.getBoundingClientRect().right - at.right : at.left - row.getBoundingClientRect().left ), over: at.bottom <= document.querySelector( '.mizzey-cart__sum--total' ).getBoundingClientRect().top };
+					} );
+					const line = 'ar' === lang ? 22 : 20;
+					assert.ok( Math.abs( seen.under - 8 ) <= 1, `${ seen.under } under its row` );
+					assert.deepEqual( { ...seen, under: 8 }, { high: line, under: 8, type: [ 'ar' === lang ? '14px' : '13px', line, 'rgb(91, 100, 128)' ], starts: 0, over: true } );
+				} );
+				await check( `${ tag } WooCommerce's own empty checkout stays inside the window`, async () => {
+					// The frame WooCommerce draws when it shows no steps, with the two of its rules that size it.
+					const wide = await tab.evaluate( () => {
+						document.body.innerHTML = '<style>body{margin:0}.wc-block-checkout-empty{padding:48px;text-align:center;width:100%}</style><main class="mizzey-checkout-page"><div class="wc-block-checkout-empty">Your cart is currently empty!</div></main>';
+						return [ document.documentElement.scrollWidth, document.querySelector( '.wc-block-checkout-empty' ).getBoundingClientRect().width ];
+					} );
+					assert.deepEqual( wide, [ 390, 390 ] );
+				} );
 				await tab.close();
 			}
 		}

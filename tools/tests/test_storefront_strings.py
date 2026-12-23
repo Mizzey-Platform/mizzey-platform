@@ -151,6 +151,10 @@ KEYS_NEVER_PRINTED = {
         # A preg_replace_callback pattern for the provider button's return address.
         '/(<a class="button" href="[^"]*?redirect_to=)[^"&#]*/',
     }),
+    "mizzey-site/src/Checkout/CheckoutAddress.php": frozenset({
+        # A regular expression's head: after a building number, not a date's month ("26 July Street", "6 of October").
+        r'(?![\p{L}\p{N}])(?! (?:of )?(?:',
+    }),
     "mizzey-theme/inc/checkout-page.php": frozenset({
         # CSS classes of the pay page's frame.
         'mizzey-pay__frame is-confirming',

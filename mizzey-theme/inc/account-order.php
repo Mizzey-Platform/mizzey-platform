@@ -12,7 +12,10 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\AccountOrder;
 
 use MizzeySite\Accounts\AccountAccess;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Checkout\CheckoutAddress;
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Invoices\InvoiceNumber;
 use MizzeySite\Invoices\InvoiceRoutes;
@@ -169,12 +172,7 @@ function money(string|float $amount, \WC_Order $order): string
 /** Stored line subtotals before the separately listed discounts. Product objects supply only the picture. */
 function order_item(\WC_Order_Item_Product $line, \WC_Order $order): string
 {
-    $meta = [];
-    $fields = $line->get_formatted_meta_data('_', true);
-    foreach ($fields as $field) {
-        $meta[] = (count($fields) > 1 ? esc_html(wp_strip_all_tags((string) $field->display_key)) . ': ' : '')
-            . esc_html(wp_strip_all_tags((string) $field->display_value));
-    }
+    [$name, $options] = OrderWords::item($line);
     $quantity = element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-order__numeric'], esc_html((string) $line->get_quantity()));
     /* translators: %s: item quantity, isolated left to right. */
     $qty = sprintf(esc_html__('Qty %s', 'mizzey-site'), $quantity);
@@ -183,8 +181,8 @@ function order_item(\WC_Order_Item_Product $line, \WC_Order $order): string
         $qty = sprintf(esc_html__('%1$s · %2$s each', 'mizzey-site'), $qty, money($order->get_item_subtotal($line, false, false), $order));
     }
     return element('li', ['class' => 'mizzey-order__item'], thumbnail($line->get_product())
-        . element('div', ['class' => 'mizzey-order__item-text'], element('span', ['class' => 'mizzey-order__item-name'], esc_html($line->get_name()))
-            . (empty($meta) ? '' : element('span', ['class' => 'mizzey-order__note'], implode(' · ', $meta)))
+        . element('div', ['class' => 'mizzey-order__item-text'], element('span', ['class' => 'mizzey-order__item-name'], esc_html($name))
+            . ('' === $options ? '' : element('span', ['class' => 'mizzey-order__note'], esc_html($options)))
             . element('span', ['class' => 'mizzey-order__note'], $qty))
         . element('span', ['class' => 'mizzey-order__item-price'], money($line->get_subtotal(), $order)));
 }
@@ -270,14 +268,20 @@ function address(\WC_Order $order): string
 {
     $type = $order->get_meta(EgyptianAddress::ONE_ADDRESS) || '' === $order->get_shipping_address_1() ? 'billing' : 'shipping';
     $saved = $order->get_address($type);
-    $states = (array) WC()->countries->get_states($saved['country']);
+    $state = 'EG' === $saved['country'] ? AddressDirectory::stateName((string) $saved['state']) : (((array) WC()->countries->get_states($saved['country']))[$saved['state']] ?? $saved['state']);
     $district = (string) $order->get_meta('_wc_' . $type . '/' . EgyptianAddress::DISTRICT);
     $places = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::locations($saved + ['district' => $district]) : ['city' => []];
     $area = 'EG' === $saved['country'] ? \MizzeySite\Account\AddressForm::district($saved + ['district' => $district]) : $district;
-    $parts = array_filter([$area, $places['city'][$saved['city']] ?? $saved['city'], $states[$saved['state']] ?? $saved['state']]);
+    $parts = array_filter([$area, $places['city'][$saved['city']] ?? $saved['city'], $state]);
+    // As the checkout's done line says it, in the page's language, its area once (specs/071 FR-024); an order without
+    // the parts prints what it has.
+    $words = OrderWords::parts($order, $type);
+    [$street, $area] = null !== $words ? [CheckoutAddress::street($words), CheckoutAddress::area(['district' => '' === $area ? '' : $words['district']] + $words)] : [
+        implode(_x(', ', 'address parts', 'mizzey-site'), array_filter([$saved['address_1'], $saved['address_2']])),
+        implode(_x(', ', 'address parts', 'mizzey-site'), $parts),
+    ];
     $body = element('strong', [], esc_html(trim($saved['first_name'] . ' ' . $saved['last_name'])))
-        . element('span', [], esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), array_filter([$saved['address_1'], $saved['address_2']]))))
-        . element('span', [], esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $parts)));
+        . element('span', [], esc_html($street)) . element('span', [], esc_html($area));
     $landmark = (string) $order->get_meta('_wc_' . $type . '/' . EgyptianAddress::LANDMARK);
     if ('' !== $landmark) {
         /* translators: %s: delivery address landmark saved on the order. */
@@ -285,7 +289,7 @@ function address(\WC_Order $order): string
     }
     $phone = $saved['phone'] ?? '';
     if ('' !== $phone) {
-        $body .= element('bdi', ['dir' => 'ltr', 'class' => implode(' ', ['mizzey-order__note', 'mizzey-order__numeric'])], esc_html($phone));
+        $body .= element('bdi', ['dir' => 'ltr', 'class' => implode(' ', ['mizzey-order__note', 'mizzey-order__numeric'])], esc_html(CheckoutAddress::grouped((string) $phone)));
     }
     return panel('address', __('Delivery address', 'mizzey-site'), element('address', [], $body));
 }

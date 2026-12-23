@@ -135,6 +135,7 @@ async function open( browser, body, options = {} ) {
 	// (A page left in mid-transition: early-taps.js, not on these pages, takes that word.)
 	tab.on( 'pageerror', ( error ) => /ViewTransition opt-in/.test( error.message ) || errors.push( error.message ) );
 	tab.on( 'console', ( line ) => 'error' === line.type() && written.push( line.text() ) );
+	if ( options.clean ) { tab.on( 'console', ( line ) => 'error' === line.type() && errors.push( line.text() ) ); }
 	await tab.goto( ORIGIN + ( options.path || '/checkout/' ) );
 	await tab.waitForLoadState( 'load' );
 	await tab.waitForTimeout( 100 );
@@ -251,6 +252,35 @@ const field = ( tab ) => tab.evaluate( () => {
 			const after = await button( tab, '.mizzey-cart__code-apply' );
 			assert.deepEqual( { busy: after.busy, words: after.words }, { busy: null, words: before.words } );
 			await context.close();
+		} );
+		await check( `[${ lang }] checkout: a refused code, or one try too many, comes as a 200 and is said in the code's form, the console clean`, async () => {
+			for ( const [ status, said ] of [ [ 400, 'We could not find this code.' ], [ 429, 'Wait.' ] ] ) {
+				const { context, tab, posts, errors } = await open( browser, checkout( lang, html ), { clean: true, refusal: { code: 'refused', message: 'We could not find this code.', mizzey_refused: status } } );
+				await tab.click( '.mizzey-cart__code-toggle' );
+				await tab.fill( 'input[name="coupon_code"]', 'NOPE' );
+				await tab.click( '.mizzey-cart__code-apply' );
+				await tab.waitForTimeout( HOLD + 300 );
+				const now = await tab.evaluate( () => {
+					const input = document.querySelector( 'input[name="coupon_code"]' );
+					return { said: [ ...input.form.querySelectorAll( '[data-checkout-said]:not([hidden])' ) ].map( ( line ) => line.textContent ), focused: document.activeElement === input, typed: input.value };
+				} );
+				assert.deepEqual( now, { said: [ said ], focused: true, typed: 'NOPE' }, `status ${ status }` );
+				assert.deepEqual( posts, [ '/store/cart/apply-coupon' ] );
+				assert.deepEqual( errors, [] );
+				await context.close();
+			}
+		} );
+		await check( `[${ lang }] checkout: a refused delivery method, or one change too many, comes as a 200 and is said in the Shipping step, the console clean`, async () => {
+			for ( const [ status, said ] of [ [ 400, 'This method is not offered here.' ], [ 429, 'Wait.' ] ] ) {
+				const { context, tab, posts, errors } = await open( browser, checkout( lang, html ), { clean: true, refusal: { code: 'refused', message: 'This method is not offered here.', mizzey_refused: status } } );
+				await tab.evaluate( () => document.querySelector( 'input[name="rate"]' ).dispatchEvent( new Event( 'change', { bubbles: true } ) ) );
+				await tab.waitForTimeout( HOLD + 300 );
+				const lines = await tab.evaluate( () => [ ...document.querySelectorAll( '[data-checkout-said]:not([hidden])' ) ].map( ( line ) => [ Boolean( line.closest( '[data-checkout-shipping]' ) ), line.textContent ] ) );
+				assert.deepEqual( lines, [ [ true, said ] ], `status ${ status }` );
+				assert.deepEqual( posts, [ '/store/cart/select-shipping-rate' ] );
+				assert.deepEqual( errors, [] );
+				await context.close();
+			}
 		} );
 		await check( `[${ lang }] checkout: Place order waits with the dots alone (no word beside them)`, async () => {
 			const { context, tab } = await open( browser, checkout( lang, html ) );

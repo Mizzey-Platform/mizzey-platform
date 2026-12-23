@@ -67,6 +67,7 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__link[lang="ar"] { font: var(--mizzey-type-arabic-checkout-choice); font-size: var(--mizzey-type-arabic-body-font-size); }
 .mizzey-checkout__link[lang="en"] { font: var(--mizzey-type-latin-checkout-choice); }
 .mizzey-checkout__help { justify-content: center; min-inline-size: var(--mizzey-control-target-min); }
+.mizzey-checkout .mizzey-checkout__help { padding-inline: var(--mizzey-space-1); }
 
 /* The form column: the phone's full width, then 7 of the 12 columns at the page's start (732 at 1440). */
 .mizzey-checkout__page {
@@ -369,8 +370,8 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__alert:focus { outline: none; }
 
 /* Signed in: who the order is for, above the Address card. */
-/* The signed-in contact card is drawn on the Address step only (ckd-7; none on ckd-2, ckd-3, ckp-2; C5). */
-.mizzey-checkout:not([data-step="address"]) .mizzey-checkout__contact { display: none; }
+/* The guest pills and the signed-in contact card are drawn on the Address step only (ckd-7; none on ckd-2, ckd-3, ckp-2; C5). */
+.mizzey-checkout:not([data-step="address"]) :is(.mizzey-checkout__who, .mizzey-checkout__contact) { display: none; }
 .mizzey-checkout__contact { display: flex; flex-direction: column; gap: var(--mizzey-border-control); padding: var(--mizzey-space-3) var(--mizzey-space-4); border-radius: var(--mizzey-radius-field); background: var(--mizzey-color-role-surface-quiet); }
 .mizzey-checkout__contact p { margin: 0; }
 .mizzey-checkout__contact-title { font: var(--mizzey-type-form-label); }
@@ -430,6 +431,9 @@ body:has(.mizzey-checkout) {
 	/* The word stays the link's name on the phone, read but not shown (fix round C4: axe link-name). */
 	.mizzey-checkout__help-text { position: absolute; inline-size: var(--mizzey-border-hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.mizzey-checkout__link { padding-inline: var(--mizzey-space-1); }
+	/* Help is a 44 square there, its icon 20. */
+	.mizzey-checkout .mizzey-checkout__help { padding-inline: 0; }
+	.mizzey-checkout__help svg { inline-size: var(--mizzey-control-icon-dense); block-size: var(--mizzey-control-icon-dense); }
 }
 
 /* Narrower than the drawn 390 phone (360): the header closes its gaps so nothing scrolls sideways. */
@@ -463,10 +467,10 @@ body:has(.mizzey-checkout) {
 	.mizzey-checkout * { transition: none; animation: none; }
 }
 
-/* "My area is not listed" under the district: with script it shows only once chosen from the list (unticking it goes
-   back to the list); without script it is the way to say so. */
+/* "My area is not listed" under the district is the way to say so without script; with it, the list's last row and the
+   field's "Choose from the list" do it (address-picker.css). */
 .mizzey-checkout__unlisted { margin-block-start: var(--mizzey-space-2); }
-@media (scripting: enabled) { .mizzey-checkout__unlisted:not(:has(:checked)) { display: none; } }
+@media (scripting: enabled) { .mizzey-checkout__unlisted { display: none; } }
 
 /* ---- Slice 2: the Shipping step, the order summary, the code, the note, the phone's disclosure and bar. */
 .mizzey-checkout__shipping-form { display: flex; flex-direction: column; gap: var(--mizzey-space-3); margin-block-start: var(--mizzey-space-4); }
@@ -509,7 +513,7 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__method-price { flex-shrink: 0; color: var(--mizzey-color-role-primary); font: var(--mizzey-type-checkout-input); font-weight: var(--mizzey-font-weight-bold); }
 .mizzey-checkout__method-free { display: inline-flex; align-items: baseline; gap: var(--mizzey-space-2); }
 .mizzey-checkout__waiting { margin: 0; }
-.mizzey-checkout__free { display: flex; align-items: center; gap: var(--mizzey-space-2); margin: 0; }
+.mizzey-checkout__free { display: flex; align-items: center; gap: var(--mizzey-space-2); margin: 0; color: var(--mizzey-color-role-text); }
 .mizzey-checkout__free svg { flex-shrink: 0; color: var(--mizzey-color-role-success); }
 
 /* No method for the zone: the notice 12 by 16, radius 16, a 32 tile in the warning wash, Contact us 44 high. */
@@ -571,8 +575,10 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__line-options { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-cart-meta); }
 .mizzey-checkout__line-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--mizzey-space-2); margin-block-start: var(--mizzey-space-1); }
 .mizzey-checkout__line-qty { flex-shrink: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mizzey-checkout__later,
 .mizzey-checkout__wait { margin: 0; }
+/* The Delivery row and, 8 under it and over the total's rule, what delivery costs or when it is known. */
+.mizzey-checkout__sum-delivery { flex-wrap: wrap; row-gap: var(--mizzey-space-2); }
+.mizzey-cart__sum .mizzey-checkout__later { flex-basis: 100%; text-align: start; }
 .mizzey-checkout__place { display: flex; flex-direction: column; gap: var(--mizzey-space-2); text-align: center; }
 .mizzey-checkout .mizzey-button[disabled] { background: var(--mizzey-color-indigo-50); color: var(--mizzey-color-role-text-muted); box-shadow: none; cursor: not-allowed; }
 
@@ -599,6 +605,9 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout__disclosure-total { margin-inline-start: auto; font: var(--mizzey-type-price); white-space: nowrap; }
 .mizzey-checkout__disclosure[aria-expanded="true"] .mizzey-checkout__disclosure-chevron { transform: rotate(180deg); }
 .mizzey-checkout__summary-host { margin-block-start: var(--mizzey-space-3); }
+
+/* WooCommerce's own empty checkout, where it shows no steps: its 48 sides inside the window. */
+.mizzey-checkout-page .wc-block-checkout-empty { box-sizing: border-box; }
 
 /* The phone's fixed bar: the total over Place order, waiting, and why; 14 above them, as drawn (ckp-17). */
 .mizzey-checkout-bar {
@@ -629,8 +638,9 @@ body:has(.mizzey-checkout) {
 .mizzey-checkout-bar__wait { flex-basis: 100%; margin: 0; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); text-align: center; }
 
 @media (max-width: 1023.98px) {
-	/* Room for the fixed bar, in the footer's own colour under it. */
-	[data-checkout]:not(.is-handoff) .mizzey-after { padding-block-end: calc(var(--mizzey-control-button-large) * 3); }
+	/* The footer's last line stays 48 over the fixed bar: the bar's own parts, and its waiting line while it is shown. */
+	[data-checkout]:not(.is-handoff) .mizzey-after { padding-block-end: calc(var(--mizzey-space-5) * 3 + var(--mizzey-control-button-regular) + var(--mizzey-space-3) + var(--mizzey-border-control) + var(--mizzey-checkout-wait, 0px)); }
+	[data-checkout]:has(.mizzey-checkout-bar__wait:not([hidden])) { --mizzey-checkout-wait: calc(var(--mizzey-space-2) + var(--mizzey-type-form-label-font-size) * var(--mizzey-type-form-label-line-height)); }
 	/* Collapsed on the phone until the disclosure opens it; Place order lives in the bar. */
 	.mizzey-checkout__page { display: flex; flex-direction: column; }
 	.mizzey-checkout__disclosure-host { order: -2; }
@@ -660,6 +670,8 @@ body:has(.mizzey-checkout) {
 	.mizzey-checkout__summary-host { grid-column: 2; align-self: start; position: sticky; inset-block-start: var(--mizzey-space-4); margin-block-start: 0; }
 	/* An inset hairline and no lift on the desktop (ckd-3, C5). */
 	.mizzey-checkout__summary { padding: var(--mizzey-space-5); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
+	/* The hairline between the lines and "Have a code?", 16 over it and 16 under it. */
+	.mizzey-checkout__lines { padding-block-end: var(--mizzey-space-4); border-block-end: var(--mizzey-border-hairline) solid var(--mizzey-color-neutral-hairline); }
 	.mizzey-checkout__line-tile { inline-size: var(--mizzey-control-cart-tile-image-phone); block-size: var(--mizzey-control-cart-tile-image-phone); --mizzey-failed-size: var(--mizzey-control-target-min); --mizzey-failed-glyph: var(--mizzey-control-icon-dense); }
 	.mizzey-checkout__line-image { max-inline-size: var(--mizzey-control-target-min); max-block-size: var(--mizzey-control-target-min); }
 	/* Two lines of the name on the desktop, one on the phone, as drawn. */
@@ -673,9 +685,12 @@ body:has(.mizzey-checkout) {
 	.mizzey-checkout__summary-host { grid-column: span 5; }
 }
 
-/* Payment: a method that cannot take a payment now is dimmed and cannot be chosen (C1 ck-payment-method). When the store
-   refuses the order the method (is-refused), the line that says why is not dimmed, so it can be read. */
-.is-unavailable:not(.is-refused), .is-refused > [aria-hidden], .is-refused .mizzey-checkout__method-name { opacity: 0.5; }
+/* Payment: a method that cannot take a payment now is quiet and cannot be chosen (C1 ck-payment-method): drawn in
+   its own colours, never faded, so the line that says why is read. */
+.mizzey-checkout__method.is-unavailable { background: var(--mizzey-color-glow-lower); box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-indigo-200); }
+.is-unavailable .mizzey-checkout__method-dot { border-color: var(--mizzey-color-indigo-200); background: var(--mizzey-color-indigo-50); }
+.is-unavailable .mizzey-checkout__method-icon { color: var(--mizzey-color-indigo-300); }
+.is-unavailable .mizzey-checkout__method-name { color: var(--mizzey-color-role-text-muted); }
 .is-unavailable, .is-unavailable input { cursor: not-allowed; }
 .mizzey-checkout__payment-form, .mizzey-checkout__review { display: flex; flex-direction: column; gap: var(--mizzey-space-4); }
 /* The methods sit 16 under the step's title, as on Shipping. */

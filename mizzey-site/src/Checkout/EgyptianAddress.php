@@ -426,6 +426,15 @@ final class EgyptianAddress
         $line === '' ? $order->delete_meta_data(self::LINE . $to) : $order->update_meta_data(self::LINE . $to, $line);
     }
 
+    /** "floor 4"; the ground floor as it is said, in either language it was typed in. */
+    public static function spokenFloor(string $floor): string
+    {
+        return in_array($floor, ['Ground', 'أرضي', __('Ground', 'mizzey-site')], true)
+            ? __('ground floor', 'mizzey-site')
+            /* translators: %s: the floor. */
+            : sprintf(__('floor %s', 'mizzey-site'), $floor);
+    }
+
     /** "Building 5, floor 4, apartment 18"; "Villa 12"; "Building 3, floor 2, office 7". Empty when nothing is given. */
     public static function line(string $place, string $building, string $floor, string $apartment): string
     {
@@ -435,12 +444,8 @@ final class EgyptianAddress
             $parts[] = sprintf($place === self::VILLA ? __('Villa %s', 'mizzey-site') : __('Building %s', 'mizzey-site'), $building);
         }
         if ($place !== self::VILLA) {
-            if (in_array($floor, ['Ground', 'أرضي', __('Ground', 'mizzey-site')], true)) {
-                // The ground floor as it is said, in either language it was typed in.
-                $parts[] = __('ground floor', 'mizzey-site');
-            } elseif ($floor !== '') {
-                /* translators: %s: the floor. */
-                $parts[] = sprintf(__('floor %s', 'mizzey-site'), $floor);
+            if ($floor !== '') {
+                $parts[] = self::spokenFloor($floor);
             }
             if ($apartment !== '') {
                 /* translators: %s: the apartment's or office's number. */

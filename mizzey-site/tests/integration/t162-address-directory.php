@@ -257,7 +257,7 @@ run(new Scenario('t162-address-directory', 'SHIP-08, CHK-01: the store keeps its
             && preg_match('/<option[^>]*>My area is not listed<\/option><\/select>/', $list) === 1,
             'the rendered form ends the district choices with "My area is not listed"');
         $check(! str_contains($typedField, '<select') && str_contains($typedField, 'name="district"') && str_contains($typedField, 'value=""')
-            && str_contains($typedField, 'Type your district or neighbourhood.'),
+            && str_contains($typedField, 'Not on our list: the courier reads it as you type it.'),
             'with "My area is not listed" chosen, the district is a text field with its helper');
     } else {
         $s->note('SKIP  the rendered form: the theme is not active');

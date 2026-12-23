@@ -218,10 +218,6 @@ header; a normal browsing session never reaches it.
   hour. Beside them: cart changes 60 a minute for one session, asked first; lookups 10 in 15 minutes for one order
   number, whatever the address (069 FR-008); reviews 5 in an hour for one account. Each ends with its window. A refused
   form or link shows the notice of the page it belongs to, a checkout link the cart's; none is a bare page.
-  The one exception on the cart: `apply-coupon` and `remove-coupon`, asked by the cart page itself (marked by
-  `X-Mizzey-Cart`), carry a refusal, a limit's included, as a 200 whose body says it (`mizzey_refused`, the status it
-  would have had), with the same Retry-After and `Cache-Control: no-store`; the limit counts and refuses exactly as
-  before (specs/072 FR-012). Every other caller keeps the 429.
 - **FR-006**: Scraping: anonymous product and category pages, the Store API product routes and search, 1,200 a
   minute per network address, then 429 for one full minute, the only limit with a hold. A page fetched ahead of a tap is
   refused past half the number and starts no hold; a listing's count of its filters is not counted as a page. Known
@@ -365,6 +361,13 @@ once, on the shared service: slice 4 moved 069's lookup limit onto it, so a look
   fails closed (refuses for three seconds) when a lock cannot be taken.
 - A Store API batch request carries each refused sub-request's 429 and Retry-After only inside the batch body; the
   batch answer itself is not 429 and has no Retry-After header.
+- These in-place calls carry a refusal, a limit's included, as a 200 whose body says it, with the same Retry-After and
+  `Cache-Control: no-store`; the limit counts and refuses exactly as before (specs/074 FR-022):
+  - the checkout's steps, asked with `Accept: application/json`;
+  - a delivery method chosen, or a code applied or removed, on the checkout page (`X-Mizzey-Checkout`);
+  - a code applied or removed on the cart page (`X-Mizzey-Cart`), which also says so in `mizzey_refused`
+    (specs/072 FR-012).
+  Place order and every call not listed here keep their status.
 - A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 answers a
   refused page with the theme's drawn not-found page and its own words (status 429), and a refused form or
   link with the notice its page already draws.
