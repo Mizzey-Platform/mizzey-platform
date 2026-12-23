@@ -1544,6 +1544,26 @@ async function touchNotes( browser, name, check ) {
 		return a === undefined || b === undefined ? 0 : Math.abs( b - a ) / Math.max( 1, ( one.at - frames[ i ].at ) / 16.7 );
 	} ) );
 	const inChromium = ( body ) => body( chromium );
+	// (`onto`: its line was in the cart already, so no picture travels.)
+	for ( const [ name, run ] of [ [ 'chromium', inChromium ], [ 'webkit', inWebkit ] ] ) for ( const width of [ 390, 1440 ] ) for ( const kind of [ 'remove', 'wishlist', 'cart', 'onto' ] ) await check( `design check, ${ name } ${ width }, ${ kind }: the last saved item's picture ${ kind === 'cart' ? 'is on its line, never drawn twice' : 'fades with its card, never before it' }`, () => run( async ( own ) => {
+		const { made, tab } = await openMoves( own, EN, [ 'k1', 'k2' ].slice( kind === 'onto' ? 0 : 1 ), 1, { delay: 300, foot, context: { viewport: { width, height: 1000 } } } );
+		if ( kind === 'onto' ) await made.route( '**/v1/saved/1/cart', async ( route ) => {
+			await new Promise( ( done ) => setTimeout( done, 300 ) );
+			await route.fulfill( { contentType: 'application/json', body: JSON.stringify( { key: 'k1', message: 'Moved to cart', mizzey_page: { html: inside( EN, [ 'k1', 'k2' ], 0, [] ), count: 2, saved: 0, nonce: 'n', items: [] } } ) } );
+		} );
+		await tab.evaluate( () => ( document.querySelector( '.mizzey-saved' ).open = true ) );
+		await tab.waitForTimeout( 500 );
+		await film( tab, [ '[data-saved="1"] [class$="__tile"]', '[data-saved="1"] .mizzey-saved__cart', '.mizzey-cart--veil .mizzey-saved', '[data-key="k1"] [class$="__tile"]' ] );
+		await tab.locator( press( 1, kind === 'onto' ? 'cart' : kind ) ).evaluate( ( el ) => el.click() );
+		const closing = ( await filmed( tab ) ).filter( ( one ) => one.seen[ 2 ] ).map( ( one ) => one.seen.map( ( el ) => el?.light ) );
+		assert.ok( closing.length > 5, `The box closes (${ closing.length } frames)` );
+		if ( kind === 'cart' ) {
+			assert.deepEqual( closing.filter( ( [ pic, , , line ] ) => pic > 0 || ! ( line > 0 ) ), [], 'Its line has the picture, its card none' );
+		} else {
+			assert.deepEqual( closing.filter( ( [ pic, words ] ) => ! ( Math.abs( pic - words ) < 0.02 ) ), [], 'The picture is as clear as the words beside it' );
+		}
+		await made.close();
+	} ) );
 	// (At the end of the page the scroll comes back with the foot; with more page under the cart only the foot rises.)
 	for ( const [ name, run, viewport, w, end ] of [ [ 'chromium', inChromium, DESK, EN, 1 ], [ 'chromium', inChromium, DESK, AR, 1 ], [ 'chromium', inChromium, HAND, EN, 1 ], [ 'chromium', inChromium, HAND, EN, 0 ], [ 'webkit', inWebkit, DESK, EN, 1 ] ] ) for ( const kind of [ 'remove', 'cart' ] ) await check( `round 5, ${ name } ${ viewport.width } ${ w.lang }: ${ end ? 'at the end of the page' : 'over a long footer' }, the last saved item leaves (${ kind }) and nothing steps or passes its place`, () => run( async ( own ) => {
 		const { made, tab } = await openMoves( own, { ...w, summary: ( keys ) => sums( keys ).replace( '<aside ', '<aside style="block-size:360px" ' ) }, [ 'k11', 'k12', 'k13' ], 1, { delay: 300, foot: `<footer class="foot" style="block-size:${ end ? 260 : 1500 }px">Foot</footer>`, context: { viewport } } );

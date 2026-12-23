@@ -9,6 +9,9 @@ let last, shut = 0;
 // The glides and the ghost; without them (reduced motion, a failed download) things only change place.
 const flight = ! still() && await import( 'mizzey-theme/saved-flight' ).catch( () => 0 );
 
+// The line this answer brought, if it did.
+const fresh = ( root ) => [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].find( ( el ) => ! last.has( known( el ) ) );
+
 /**
  * The page never scrolls by itself: when a line comes in over the window, what the shopper is looking at keeps its place.
  * At the end of a page that got shorter the browser scrolls up in one frame: that is taken back, and under() closes the
@@ -17,8 +20,7 @@ const flight = ! still() && await import( 'mizzey-theme/saved-flight' ).catch( (
  * where it will rest.
  */
 function hold( root, last ) {
-	const line = [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].find( ( el ) => ! last.has( known( el ) ) );
-	const by = rect( line ).y < 0
+	const by = rect( fresh( root ) ).y < 0
 		? [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite )
 		: last.bare === bare( root ) && last.scroll && top( root ) - last.top;
 	if ( ! ( by * by > 1 ) ) return;
@@ -164,8 +166,8 @@ export function fly( subject, root, hooks ) {
 		queueMicrotask( () => {
 			if ( now && ! done ) return;
 			stop();
-			// The picture is on its line now, not in a box that closes.
-			subject.querySelector( TILE ).style.visibility = 'hidden';
+			// The picture is on its new line now, not in a box that closes; with no such line it fades with its card.
+			if ( fresh( root ) ) subject.querySelector( TILE ).style.opacity = 0;
 			// The place its card takes over from is its own, not another waiting line's.
 			last.set( '0', last.get( '0' + known( subject ) ) );
 			go( root, hooks?.wait ? 520 : Math.max( start + 700 - performance.now(), 340 ), pic, hooks );
