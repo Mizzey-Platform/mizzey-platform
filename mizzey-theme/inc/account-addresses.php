@@ -297,7 +297,7 @@ function form_field(string $key, string $label, array $state): string
             . element('span', ['class' => $picker ? 'mizzey-picker__chevron' : 'mizzey-addresses__chevron', 'aria-hidden' => 'true'], icon('down'))
             . ($picker ? address_picker_popup($id, $key, $label) : '');
     } elseif ($typedDistrict ?? false) {
-        $control .= element('button', ['type' => 'button', 'class' => 'mizzey-picker__back', 'data-address-listed' => ''], esc_html__('Choose from the list', 'mizzey-site'));
+        $control .= element('button', ['type' => 'button', 'class' => 'mizzey-picker__back', 'data-address-listed' => '', 'aria-haspopup' => 'dialog'], esc_html__('Choose from the list', 'mizzey-site'));
     }
     $helper = match ($key) {
         'phone' => __('For the courier, on the day of delivery.', 'mizzey-site'),

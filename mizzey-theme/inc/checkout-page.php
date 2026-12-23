@@ -773,7 +773,7 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string
         $lines .= element('li', ['class' => 'mizzey-checkout__line' . ('' !== $kind ? ' is-short' : '') . ('unavailable' === $kind ? ' is-gone' : '')],
             element('span', ['class' => 'mizzey-checkout__line-tile'], $product->get_image('woocommerce_gallery_thumbnail', ['class' => 'mizzey-checkout__line-image', 'alt' => '', 'loading' => 'lazy']))
             . element('span', ['class' => 'mizzey-checkout__line-text'],
-                element('span', ['class' => 'mizzey-checkout__line-name'], esc_html(wp_strip_all_tags($product->get_title())))
+                element('span', ['class' => 'mizzey-checkout__line-name'], esc_html($product->get_title()))
                 . ('' !== $options ? element('span', ['class' => 'mizzey-checkout__line-options'], esc_html($options)) : '')
                 . ('' !== $why ? element('span', ['class' => 'mizzey-checkout__line-why'], icon('alert', ['size' => 16]) . element('span', [], esc_html($why))) : '')
                 . element('span', ['class' => 'mizzey-checkout__line-row'],
