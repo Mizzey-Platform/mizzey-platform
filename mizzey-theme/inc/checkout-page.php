@@ -23,6 +23,7 @@ use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\CheckoutShipping;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\OrderReceived;
+use MizzeySite\Checkout\ReviewMark;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Security\Turnstile;
 
@@ -53,7 +54,7 @@ add_action('init', __NAMESPACE__ . '\\register');
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 add_filter('rest_request_after_callbacks', __NAMESPACE__ . '\\fragment', 20, 3);
 add_filter('rest_post_dispatch', __NAMESPACE__ . '\\code_refused', 100, 3);
-add_filter('mizzey_checkout_parts', __NAMESPACE__ . '\\parts', 10, 3);
+add_filter('mizzey_checkout_parts', __NAMESPACE__ . '\\parts', 10, 4);
 add_action('template_redirect', __NAMESPACE__ . '\\away');
 
 function register(): void
@@ -194,7 +195,7 @@ function render(): string
         $body .= element('div', ['class' => 'mizzey-checkout__steps', 'data-checkout-steps' => $name, 'hidden' => $name !== $step], steps($labels, $i + 1));
     }
     $body .= element('h1', ['class' => 'mizzey-checkout__title'], esc_html_x('Checkout', 'checkout page title', 'mizzey-site'))
-        . left_out()
+        . element('div', ['class' => 'mizzey-checkout__left-out', 'id' => 'mizzey-checkout-left-out', 'data-checkout-part' => 'left_out'], left_out())
         . problem('' === $named ? $refused : [])
         . ($page['guest'] ? who() : contact($page))
         . address($page, $open)
@@ -202,7 +203,8 @@ function render(): string
         . done('shipping', __('Shipping', 'mizzey-site'), shipping_line(), $at < 2)
         . payment('payment' === $step, 'payment' === ($refused['state'] ?? '') ? $named : '')
         . done('payment', __('Payment', 'mizzey-site'), payment_line(), $at < 3)
-        . review('review' === $step, 'terms' === ($refused['state'] ?? '') ? (string) $refused['text'] : '');
+        // A changed order is read again, not agreed to again: the box comes back ticked, as it was left (FR-004).
+        . review('review' === $step, 'terms' === ($refused['state'] ?? '') ? (string) $refused['text'] : '', 'changed' === ($refused['state'] ?? ''));
     // The closed steps after the open one.
     foreach (array_slice($labels, 1) as $i => $label) {
         $body .= element('section', ['class' => 'mizzey-checkout__closed', 'hidden' => $at > $i, 'data-checkout-closed' => $order[$i + 1]], element('span', ['class' => 'mizzey-checkout__number', 'aria-hidden' => 'true'], (string) ($i + 2)) . element('h2', ['class' => 'mizzey-checkout__closed-title'], esc_html($label)));
@@ -244,7 +246,7 @@ function render(): string
         . element('div', ['class' => 'mizzey-checkout__page'],
             element('div', ['class' => 'mizzey-checkout__disclosure-host', 'data-checkout-part' => 'disclosure'], disclosure($cart))
             . element('div', ['class' => 'mizzey-checkout__main'], $body)
-            . element('div', ['class' => 'mizzey-checkout__summary-host', 'id' => 'mizzey-checkout-summary', 'data-checkout-part' => 'summary'], summary($cart, (array) ($refused['lines'] ?? []), 'review' === $step, $step, $code)))
+            . element('div', ['class' => 'mizzey-checkout__summary-host', 'id' => 'mizzey-checkout-summary', 'data-checkout-part' => 'summary'], summary($cart, (array) ($refused['lines'] ?? []), 'review' === $step, $step, $code, sent_mark($refused))))
         . element('div', ['class' => 'mizzey-checkout__bar-host', 'data-checkout-part' => 'bar'], bar($cart, 'review' === $step))
         // What changed in place without moving the focus (a code applied or removed), read out once.
         . element('div', ['class' => 'mizzey-visually-hidden', 'role' => 'status', 'data-checkout-live' => ''], '')
@@ -298,7 +300,7 @@ function refusal(): array
     }
     if (isset($_POST['_mizzey_place']) && $refused(CheckoutPayment::$answer)) {
         $body = (array) CheckoutPayment::$answer['body'];
-        $frame = isset($body['frame']) ? (array) $body['frame'] : ['state' => 'server_error', 'title' => '', 'text' => (string) ($body['message'] ?? ''), 'lines' => []];
+        $frame = isset($body['frame']) ? (array) $body['frame'] : ['state' => 'server_error', 'title' => '', 'text' => (string) ($body['message'] ?? ''), 'lines' => [], 'role' => 'alert'];
         $state = (string) ($frame['state'] ?? '');
 
         return [in_array($state, ['address', 'shipping', 'payment'], true) ? $state : 'review', $frame, []];
@@ -454,8 +456,10 @@ function joined(bool $open = true): string
  * An item WooCommerce dropped (072 D4), or a quantity lowered when the carts joined (F3), said here when the shopper came
  * to the checkout before the cart: the cart page's sentence in the checkout's own quiet note, above the steps, once for
  * each item. joined() names only what the saved cart added, so neither says the other's.
+ *
+ * @param bool $framed The frame that takes the focus is described by it (problem()), so it is not a status as well.
  */
-function left_out(): string
+function left_out(bool $framed = false): string
 {
     if (! class_exists(CartAttention::class)) {
         return '';
@@ -466,13 +470,13 @@ function left_out(): string
     $gone = [] === $dropped['gone'] ? [] : array_fill(0, count($dropped['gone']), __('An item is no longer sold and was removed from your cart.', 'mizzey-site'));
     $cut  = array_map(static fn (array $one): string => sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), isolated($one[1])), class_exists(CartMerge::class) ? CartMerge::lowered() : []);
 
-    return implode('', array_map(said_quietly(...), [...$said, ...$gone, ...$cut]));
+    return implode('', array_map(static fn (string $text): string => said_quietly($text, ! $framed), [...$said, ...$gone, ...$cut]));
 }
 
 /** The checkout's quiet note: the 16 info mark and one sentence. */
-function said_quietly(string $text): string
+function said_quietly(string $text, bool $status = true): string
 {
-    return element('p', ['class' => 'mizzey-checkout__joined', 'role' => 'status'], element('span', ['class' => 'mizzey-checkout__joined-icon', 'aria-hidden' => 'true'], icon('info', ['size' => 16])) . element('span', [], \MizzeySite\Theme\Components\sentence($text)));
+    return element('p', ['class' => 'mizzey-checkout__joined', 'role' => $status ? 'status' : null], element('span', ['class' => 'mizzey-checkout__joined-icon', 'aria-hidden' => 'true'], icon('info', ['size' => 16])) . element('span', [], \MizzeySite\Theme\Components\sentence($text)));
 }
 
 /** @param array<string,mixed> $page */
@@ -772,8 +776,9 @@ function total(\WC_Cart $cart): float
  * The order summary (C1 order_summary): the lines, the code, Subtotal, the discounts, Delivery, Total, Place order.
  *
  * @param array{code?:string,error?:string} $refused A code a no-script post was refused, said under the field.
+ * @param string|null $mark The mark a refused Place order keeps (sent_mark()).
  */
-function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string $step = '', array $refused = []): string
+function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string $step = '', array $refused = [], ?string $mark = null): string
 {
     $t = totals($cart);
     $lines = '';
@@ -846,7 +851,31 @@ function summary(\WC_Cart $cart, array $marked = [], bool $ready = false, string
         . element('ul', ['class' => 'mizzey-checkout__lines'], $lines)
         . $code
         . element('dl', ['class' => 'mizzey-cart__sums'], $rows . row(__('Total', 'mizzey-site'), money(total($cart)), 'mizzey-cart__sum--total'))
+        // The mark of these figures, which Place order sends back (FR-004): drawn with them, so never one without the other.
+        . review_mark($cart, $mark)
         . place($ready));
+}
+
+/** The mark of the order the summary shows (FR-004), of the cart as it is now unless one is kept. */
+function review_mark(\WC_Cart $cart, ?string $kept = null): string
+{
+    return element('input', ['type' => 'hidden', 'name' => ReviewMark::KEY, 'value' => $kept ?? ReviewMark::of($cart), 'form' => 'mizzey-checkout-place-form']);
+}
+
+/**
+ * Without a script, the mark a refused Place order sent, printed again: the shopper reviewed that order, so a total that
+ * moved meanwhile is said at the next press. Null, a new mark, for "Your order changed" and any other page.
+ *
+ * @param array<string,mixed> $refused
+ */
+function sent_mark(array $refused): ?string
+{
+    if (! isset($_POST['_mizzey_place']) || 'changed' === ($refused['state'] ?? '')) { // phpcs:ignore WordPress.Security.NonceVerification -- CheckoutPayment::place() verified it.
+        return null;
+    }
+    $sent = $_POST[ReviewMark::KEY] ?? ''; // phpcs:ignore WordPress.Security -- Printed only as the 64 hex digits it must be.
+
+    return is_string($sent) && preg_match('/^[0-9a-f]{64}$/D', $sent) ? $sent : '';
 }
 
 /** Place order: disabled with the sentence that says why until Review, then it places the order in place. */
@@ -887,6 +916,8 @@ function disclosure(\WC_Cart $cart): string
 /**
  * The recovery frame above the steps (C1 ck-validation server_error, ck-stock-failure, ck-erp-unavailable,
  * ck-payment-handoff provider_unavailable and timeout): the title, the sentence and the way on; Place order fills it.
+ * An order held back is the clock and a status; only a failure is red, the alert mark and an alert (red over the held
+ * tone, which stays under it for the next answer the script writes).
  */
 function problem(array $frame = []): string
 {
@@ -894,15 +925,18 @@ function problem(array $frame = []): string
     $state = (string) ($frame['state'] ?? '');
     $shown = '' !== $state && 'terms' !== $state;
 
-    return element('div', ['class' => 'mizzey-checkout__problem', 'role' => 'alert', 'tabindex' => '-1', 'hidden' => ! $shown, 'data-checkout-problem' => $shown ? $state : ''],
-        element('span', ['class' => 'mizzey-checkout__problem-icon', 'aria-hidden' => 'true'], icon('alert', ['size' => 24]))
-        . element('div', ['class' => 'mizzey-checkout__problem-text'],
+    $role  = (string) ($frame['role'] ?? 'status');
+    $way   = (string) ($frame['way'] ?? '');
+
+    return element('div', ['class' => 'mizzey-notice mizzey-notice--warning' . ('alert' === $role ? ' mizzey-notice--error' : '') . ' mizzey-checkout__problem', 'role' => $role, 'tabindex' => '-1', 'hidden' => ! $shown, 'data-checkout-problem' => $shown ? $state : ''],
+        element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon('clock', ['size' => 20]) . icon('alert', ['size' => 20]))
+        . element('div', ['class' => 'mizzey-notice__text' . ' mizzey-checkout__problem-text'],
             element('strong', ['class' => 'mizzey-checkout__problem-title', 'data-checkout-problem-title' => ''], $shown ? esc_html((string) ($frame['title'] ?? '')) : '')
             . element('p', ['class' => 'mizzey-checkout__problem-body', 'data-checkout-problem-body' => ''], $shown ? esc_html((string) ($frame['text'] ?? '')) : '')
-            . element('a', ['class' => 'mizzey-checkout__problem-link', 'href' => esc_url(wc_get_cart_url()), 'hidden' => ! in_array($state, ['item_unavailable', 'quantity_unavailable', 'cannot_validate'], true), 'data-checkout-problem-cart' => ''], esc_html__('Go to your cart', 'mizzey-site'))
+            . element('a', ['class' => 'mizzey-checkout__problem-link', 'href' => esc_url(wc_get_cart_url()), 'hidden' => 'cart' !== $way, 'data-checkout-problem-cart' => ''], esc_html__('Go to your cart', 'mizzey-site'))
             // The way to another method only when one can take a payment now (FR-006).
             . (CheckoutPayment::another((string) (WC()->session ? WC()->session->get(CheckoutPayment::CHOSEN, '') : '') ?: PayTabsProvider::ID)
-                ? element('a', ['class' => 'mizzey-checkout__problem-link', 'href' => esc_url(add_query_arg('step', 'payment', wc_get_checkout_url())), 'hidden' => ! in_array($state, ['provider_unavailable', 'timeout'], true), 'data-checkout-problem-method' => ''], esc_html__('Choose another payment method', 'mizzey-site'))
+                ? element('a', ['class' => 'mizzey-checkout__problem-link', 'href' => esc_url(add_query_arg('step', 'payment', wc_get_checkout_url())), 'hidden' => 'method' !== $way, 'data-checkout-problem-method' => ''], esc_html__('Choose another payment method', 'mizzey-site'))
                 : '')));
 }
 
@@ -1016,7 +1050,7 @@ function legal(): array
  * The Review step (C1 ck-review-place-order): what to check, the order note, and the terms box Place order needs. The items and the
  * totals are the summary's; the address, delivery and payment are the done steps above.
  */
-function review(bool $shown, string $unticked = ''): string
+function review(bool $shown, string $unticked = '', bool $ticked = false): string
 {
     [$terms, $privacy] = legal();
     $title = element('div', ['class' => 'mizzey-checkout__section-head'], element('span', ['class' => implode(' ', ['mizzey-checkout__number', 'is-current', 'is-final']), 'aria-hidden' => 'true'], '4') . element('h2', ['class' => 'mizzey-checkout__section-title', 'id' => 'mizzey-checkout-review-title', 'tabindex' => '-1'], esc_html__('Review', 'mizzey-site')));
@@ -1036,7 +1070,7 @@ function review(bool $shown, string $unticked = ''): string
             . note()
             . element('div', ['class' => 'mizzey-checkout__terms' . ('' !== $unticked ? ' is-error' : ''), 'data-checkout-terms' => '', 'data-checkout-terms-recorded' => $recorded],
                 element('label', ['class' => 'mizzey-checkout__terms-label'],
-                    element('input', ['type' => 'checkbox', 'class' => 'mizzey-checkout__terms-box', 'name' => 'terms', 'value' => 'yes', 'aria-describedby' => 'mizzey-checkout-terms-message', 'aria-invalid' => '' !== $unticked ? 'true' : null])
+                    element('input', ['type' => 'checkbox', 'class' => 'mizzey-checkout__terms-box', 'name' => 'terms', 'value' => 'yes', 'checked' => $ticked, 'aria-describedby' => 'mizzey-checkout-terms-message', 'aria-invalid' => '' !== $unticked ? 'true' : null])
                     . element('span', [], esc_html__('I agree to the terms and conditions and the privacy policy.', 'mizzey-site')))
                 . element('span', ['class' => 'mizzey-field__message', 'id' => 'mizzey-checkout-terms-message', 'data-checkout-terms-message' => ''], esc_html($unticked))
                 . ('' !== $links ? element('p', ['class' => 'mizzey-checkout__legal'], $links) : ''))
@@ -1120,21 +1154,27 @@ function returned(\WC_Order $order): string
 
 /**
  * The summary, the bar and the disclosure drawn again for a refused Place order, the lines it could not cover marked,
- * and the closed Payment step, whose methods may be what refused it.
+ * the Shipping step, whose cost may be what changed, and the closed Payment step, whose methods may be what refused it.
+ * An item WooCommerce dropped is said in the page's own answer; without a script render() says it, and with the cart
+ * empty the cart page does.
  *
  * @param mixed $parts
  * @param mixed $cart
  * @param array<string,string> $lines
+ * @param string $state The refusal's: the terms and a step's own are said there, any other in the frame (problem()).
  * @return mixed
  */
-function parts($parts, $cart, array $lines = [])
+function parts($parts, $cart, array $lines = [], string $state = '')
 {
     if (! $cart instanceof \WC_Cart) {
         return $parts;
     }
     $cart->calculate_totals();
+    // Sent only when there is one to say, so an earlier sentence stays where it is read.
+    $left = '1' === ($_SERVER['HTTP_X_MIZZEY_CHECKOUT'] ?? '') && ! $cart->is_empty() ? left_out(! in_array($state, ['terms', 'address', 'shipping', 'payment'], true)) : '';
 
-    return ['summary' => summary($cart, $lines, true), 'bar' => bar($cart, true), 'disclosure' => disclosure($cart), 'payment' => payment(false)];
+    return ['summary' => summary($cart, $lines, true), 'bar' => bar($cart, true), 'disclosure' => disclosure($cart), 'shipping' => shipping(false), 'payment' => payment(false)]
+        + ('' === $left ? [] : ['left_out' => $left]);
 }
 
 /**

@@ -7066,6 +7066,14 @@ msgid "Choose a payment method."
 msgstr "اختر طريقة الدفع."
 
 #: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Your order changed."
+msgstr "تغيّر طلبك."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "An item, a price, a discount or the delivery changed while you were here. Nothing has been charged. Check your items and the total, then place your order again."
+msgstr "تغيّر منتج أو سعر أو خصم أو تكلفة التوصيل أثناء وجودك هنا. لم يُخصم أي مبلغ. راجع منتجاتك والإجمالي، ثم أكمل طلبك مرة أخرى."
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
 msgid "Check your delivery address, then place your order again."
 msgstr "راجع عنوان التوصيل، ثم أكمل الطلب مرة أخرى."
 

@@ -6881,6 +6881,14 @@ msgid "Choose a payment method."
 msgstr ""
 
 #: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "Your order changed."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
+msgid "An item, a price, a discount or the delivery changed while you were here. Nothing has been charged. Check your items and the total, then place your order again."
+msgstr ""
+
+#: mizzey-site/src/Checkout/CheckoutPayment.php
 msgid "Check your delivery address, then place your order again."
 msgstr ""
 
