@@ -106,10 +106,15 @@ run(
 		$me = rest_do_request( new \WP_REST_Request( 'GET', '/wp/v2/users/me' ) );
 		$me->set_status( $me->get_status() );
 		$store = rest_do_request( new \WP_REST_Request( 'GET', '/wc/store/v1/cart' ) );
+		// The runner skips the theme, which draws the Profile page, so it is loaded by hand (as t132 does).
+		if ( ! function_exists( '\MizzeySite\Theme\AccountProfile\page' ) ) {
+			require_once get_theme_root() . '/mizzey-theme/functions.php';
+		}
 		ob_start();
 		do_action( 'woocommerce_account_dashboard' );
 		do_action( 'woocommerce_account_edit-account_endpoint' );
 		$account = (string) ob_get_clean();
+		$check( str_contains( $account, 'name="account_first_name"' ), 'AC-2 control: the Profile page is drawn' );
 		$check( ! str_contains( wp_json_encode( $me->get_data() ) . wp_json_encode( $store->get_data() ) . $account, 'prefers delivery' ) && '' === $panel( $customer ), 'AC-2 the note is in none of what the customer can read: their user data, the store API, their account pages' );
 		wp_set_current_user( $manager );
 		$post( array( 'mizzey_customer_note' => 'forged' ) );

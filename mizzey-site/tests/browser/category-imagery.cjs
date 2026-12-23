@@ -195,6 +195,8 @@ async function phone( browser, engine, lang, dpr ) {
 	judge( await measure( page, '#mizzey-menu .mizzey-menu__level:not([hidden])' ), 'row', 390, dpr, `${ where } phone menu rows`, { picture: true, empty: true } );
 	for ( const [ key, want ] of [ [ 'beauty', { picture: true } ], [ 'home', { empty: true } ] ] ) {
 		await page.locator( '#mizzey-menu .mizzey-menu__level:not([hidden]) .mizzey-menu__row', { hasText: L.names[ key ] } ).first().tap();
+		// The level slides in; on a busy machine half a second is not always enough. One that never comes fails below.
+		await page.waitForSelector( '#mizzey-menu .mizzey-menu__level:not([hidden]) .mizzey-catimg[data-place="banner"]', { timeout: 8000 } ).catch( () => {} );
 		await page.waitForTimeout( 500 );
 		judge( await measure( page, '#mizzey-menu .mizzey-menu__level:not([hidden])' ), 'banner', 390, dpr, `${ where } phone menu level of ${ key }`, want );
 		if ( 3 === dpr && 'chromium' === engine ) {
