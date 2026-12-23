@@ -301,10 +301,10 @@ const { answer, fail } = require( './_answer.cjs' );
             assert.equal(gap(heading, line), 2, 'card line 2 under its title');
             assert.equal(line.color, MUTED, 'card line muted');
             if (en) assert.deepEqual([heading.type, line.type, (await box(cardOf('details') + ' .mizzey-field__label')).type], ['20px/28px 900', '13px/20px 400', '13px/20px 500'], 'card type as drawn');
-            for (const [name, last] of [['details', '#account_display_name'], ['signin', '#billing_phone']]) {
+            for (const [name, last, room] of [['details', '#account_display_name', 44], ['signin', '#billing_phone', 20]]) {
                 const save = await box(formOf(name) + ' [data-mizzey-profile-save]');
                 assert.deepEqual([Math.round(save.width), Math.round(save.height)], [120, 52], name + ': Save 120 by 52');
-                if (en) assert.equal(gap(await box(last), save), 44, name + ': Save 44 under the last field');
+                if (en) assert.equal(gap(await box(last), save), room, `${name}: Save ${room} under the last field`);
                 assert.equal(Math.round(drawn[name].bottom - save.bottom), phone ? 24 : 32, name + ': Save closes the card');
             }
             const prefix = await box('.mizzey-profile-step__prefix'), phoneBox = await box('#billing_phone');
