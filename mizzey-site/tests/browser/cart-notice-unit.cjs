@@ -195,7 +195,7 @@ ${ '' /* ui.js's own dismiss, wherever the page still asks for it: it reaches th
 		}
 	}
 	// The longest name that is still part of its sentence, on the narrowest phone: nothing of the sentence is cut.
-	for ( const [ lang, name ] of [ [ 'en', 'Wide Wool Wrap Women Mauve M' ], [ 'ar', 'سماعة رأس لاسلكية ذكية سوداء' ] ] ) {
+	for ( const [ lang, name ] of [ [ 'en', 'Wide Wool Wrap for Women in Mauve with a Long Fringe and P' ], [ 'ar', 'سماعة رأس لاسلكية ذكية سوداء مع خاصية عزل الضوضاء ومايك مد' ] ] ) {
 		await check( `C1-Notices ${ lang } 320: a name of ${ [ ...name ].length } characters leaves "removed" seen`, async () => {
 			const page = await open( 320, { lines: [ line( 'a1', name ), line( 'a2', 'Two' ) ] }, { lang, after: [ [ LINES[ 1 ] ] ] } );
 			await page.click( '[data-key=a1] .mizzey-cart__link' );
@@ -211,6 +211,12 @@ ${ '' /* ui.js's own dismiss, wherever the page still asks for it: it reaches th
 		assert.equal( await css( page, '.mizzey-cart__notices .mizzey-notice__text', 'fontSize' ) + '/' + await css( page, '.mizzey-cart__notices .mizzey-notice__text', 'lineHeight' ), '14px/22px' );
 		await page.done();
 	} );
+	await check( 'C1-Cart-Arabic: the grouped notice\'s words are 14/22', async () => {
+		const page = await open( 1440, { notices: drawn.ar.four }, { lang: 'ar' } );
+		const text = '.mizzey-cart__notice--grouped .mizzey-notice__text';
+		assert.equal( await css( page, text, 'fontSize' ) + '/' + await css( page, text, 'lineHeight' ), '14px/22px' );
+		await page.done();
+	} );
 	await check( '072 without script: Close, which needs it, is not shown', async () => {
 		const page = await open( 390, { notices: drawn.en.changed }, { javaScriptEnabled: false } );
 		assert.equal( await page.isVisible( '.mizzey-cart__notices .mizzey-notice' ), true );
@@ -223,6 +229,10 @@ ${ '' /* ui.js's own dismiss, wherever the page still asks for it: it reaches th
 		const all = '.mizzey-cart__clear';
 		assert.equal( await page.$eval( all, ( el ) => el.getBoundingClientRect().height ), 44 );
 		assert.equal( await css( page, all, 'paddingInlineStart' ), '12px' );
+		const apart = ( on ) => on.evaluate( () => Math.round( document.querySelector( '.mizzey-cart__clear' ).getBoundingClientRect().left - document.querySelector( '.mizzey-cart__count' ).getBoundingClientRect().right ) );
+		const phone = await open( 390 );
+		assert.deepEqual( [ await apart( page ), await apart( phone ) ], [ 32, 16 ], 'as far from the count as drawn' );
+		await phone.done();
 		assert.equal( await css( page, all, 'textDecorationLine' ), 'none' );
 		assert.equal( await css( page, all, 'backgroundColor' ), 'rgba(0, 0, 0, 0)' );
 		await page.hover( all );

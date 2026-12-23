@@ -582,10 +582,16 @@ body:has(.mizzey-cart-bar) {
 	cursor: pointer;
 }
 .mizzey-cart button.mizzey-cart__clear {
+	margin-inline-start: var(--mizzey-space-2);
 	padding-inline: var(--mizzey-space-3);
 	border-radius: var(--mizzey-radius-pill);
 	text-decoration: none;
 	transition: background-color var(--mizzey-motion-duration-3) var(--mizzey-motion-easing-out);
+}
+@media (min-width: 768px) {
+	.mizzey-cart button.mizzey-cart__clear {
+		margin-inline-start: var(--mizzey-space-4);
+	}
 }
 @media (hover: hover) {
 	.mizzey-cart button.mizzey-cart__clear:hover {
@@ -1600,6 +1606,9 @@ body {
 	--mizzey-cart-toast-line: 1.375rem;
 	font-size: var(--mizzey-cart-toast-text);
 	line-height: var(--mizzey-cart-toast-line);
+}
+.mizzey-cart__notice--grouped:lang(ar) .mizzey-notice__text {
+	line-height: inherit;
 }
 
 /* From 768: the desktop box. A 72 lid with no chevron, the box 8 in, cards 244 wide with the picture over the words. */

@@ -490,7 +490,7 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, 
     // A long name takes two lines at most, as in a sentence; the colon goes with it, so no line begins with one.
     $row = static function (string $name, string $reason, string $key = ''): string {
         $class = '' !== $key ? '' : 'mizzey-cart__attention-name';
-        if (mb_strlen($name) > 30) {
+        if (mb_strlen($name) >= 60) {
             $class  = trim($class . ' mizzey-notice__name');
             $name  .= str_starts_with($reason, ':') ? ':' : '';
             $reason = ' ' . ltrim($reason, ': ');

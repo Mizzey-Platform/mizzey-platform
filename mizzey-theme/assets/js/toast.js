@@ -287,7 +287,7 @@ export function show( name, kind, text = '', undo = null, keep = false ) {
 	}
 	if ( text ) {
 		// A long name, isolated in its sentence, is a part of its own that takes two lines (components.php's sentence()).
-		notice.querySelector( '.mizzey-notice__text' ).replaceChildren( ...text.split( /([\u2066\u2067][^\u2069]{30,}\u2069\.?)/ ).map( ( part, i ) => {
+		notice.querySelector( '.mizzey-notice__text' ).replaceChildren( ...text.split( /([\u2066\u2067][^\u2069]{60,}\u2069\.?)/ ).map( ( part, i ) => {
 			const name = document.createElement( 'span' );
 			name.className = 'mizzey-notice__name';
 			name.textContent = part;

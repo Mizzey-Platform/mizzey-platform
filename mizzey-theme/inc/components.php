@@ -483,7 +483,7 @@ function switch_control(array $args): string
 }
 
 /**
- * A notice's sentence. A long name isolated in it (cart-page.php's isolated()) is a part of its own, which takes two
+ * A notice's sentence. A long name (60 characters or more) isolated in it (cart-page.php's isolated()) is a part of its own, which takes two
  * lines at most (cart-page.css), so the words around it are always seen; all of it stays for a screen reader. A full
  * stop straight after it goes with it, never alone on a line.
  */
@@ -492,7 +492,7 @@ function sentence(string $text): string
     $html = esc_html($text);
 
     return preg_replace_callback(
-        '/[\x{2066}\x{2067}][^\x{2069}]{30,}\x{2069}\.?/u',
+        '/[\x{2066}\x{2067}][^\x{2069}]{60,}\x{2069}\.?/u',
         static fn (array $name): string => element('span', ['class' => 'mizzey-notice__name'], $name[0]),
         $html
     ) ?? $html;
