@@ -253,6 +253,8 @@ run(
             $signOut = __('Sign out', 'mizzey-site');
             /* translators: %d: number of the customer's orders not yet delivered. */
             $moving  = sprintf(_n('%d on the way', '%d on the way', 1, 'mizzey-site'), 1);
+            /* translators: %d: the number of saved items. */
+            $spoken  = ', ' . sprintf(_n('%d saved item', '%d saved items', 1, 'mizzey-site'), 1);
             $account = (string) apply_filters('wpml_permalink', wc_get_page_permalink('myaccount'), $lang);
             // WPML converts an address to a language only when told which: the language filter above is not its own.
             $home    = (string) apply_filters('wpml_permalink', home_url('/'), $lang);
@@ -293,11 +295,22 @@ run(
             // Saved for later (specs/076): after Wishlist in the menu and the pills, only while something is saved.
             $shopper = ['type' => 'account', 'id' => (string) $customers['nameless']];
             $check(! in_array('bookmark', array_column((array) ($nameless['items'] ?? []), 'icon'), true), "{$lang} 076 nothing saved for later: no way to it in the menu");
-            // Still printed, hidden and bound, once in the menu and once in the pills: the first save shows it in place (FR-010).
-            $zero = t156_get($account, $customers['nameless'])['body'];
-            preg_match_all('#<li\b(?=[^>]*\sdata-saved-way)([^>]*)>(.*?)</li>#s', $zero, $ways, PREG_SET_ORDER);
-            $bound = array_filter($ways, static fn (array $way): bool => 1 === preg_match('#\shidden(?=[\s=]|$)#', $way[1]) && str_contains(html_entity_decode($way[1], ENT_QUOTES), 'data-wp-bind--hidden="!state.savedCount"') && 1 === preg_match('#<bdi\b[^>]*data-wp-text="state\.savedCount"[^>]*></bdi>#', $way[2]));
-            $check(2 === count($ways) && 2 === count($bound), "{$lang} 076 FR-010 nothing saved for later: its item is printed hidden, with both bindings and no number, in the menu and the pills (" . count($bound) . ' of ' . count($ways) . ')');
+            // Still printed, hidden and bound, once in the menu and once in each list of pills: the first save shows it in
+            // place (FR-010). The Overview has two lists, WooCommerce's navigation (out of sight there, account-hub.css) and
+            // the hub's own under its head; every other page has the one.
+            $ways = [];
+            foreach (['Overview' => [$account, 2], 'Orders' => [$orders, 1]] as $where => [$url, $pills]) {
+                $zero = t156_get($url, $customers['nameless'])['body'];
+                preg_match_all('#<(ul)\b[^>]*\bid="mizzey-header-account-menu"[^>]*>.*?</\1>|<(nav)\b[^>]*\bmizzey-account-nav__links\b[^>]*>.*?</\2>#s', $zero, $lists);
+                $found = [];
+                foreach ($lists[0] as $list) {
+                    preg_match_all('#<li\b(?=[^>]*\sdata-saved-way)([^>]*)>(.*?)</li>#s', $list, $in, PREG_SET_ORDER);
+                    $bound   = array_filter($in, static fn (array $way): bool => 1 === preg_match('#\shidden(?=[\s=]|$)#', $way[1]) && str_contains(html_entity_decode($way[1], ENT_QUOTES), 'data-wp-bind--hidden="!state.savedCount"') && 1 === preg_match('#<bdi\b[^>]*data-wp-text="state\.savedCount"[^>]*></bdi>#', $way[2]));
+                    $found[] = count($bound) . ' of ' . count($in);
+                    $ways    = array_merge($ways, $in);
+                }
+                $check(array_fill(0, 1 + $pills, '1 of 1') === $found && 1 + $pills === preg_match_all('#<li\b[^>]*\sdata-saved-way#', $zero), "{$lang} 076 FR-010 nothing saved for later, on {$where}: its item is printed hidden, with both bindings and no number, once in the menu and once in each list of pills (" . implode(', ', $found) . ')');
+            }
             $check(! str_contains(wp_strip_all_tags(implode(' ', array_column($ways, 0))), '('), "{$lang} 076 FR-010 the pill never says \"Saved for later ()\"");
             $kept = \MizzeySite\Cart\SavedStore::put($shopper, ['product_id' => $products['other']->get_id(), 'variation_id' => 0, 'attributes' => '[]', 'line_options' => '[]', 'options_hash' => hash('sha256', 't156'), 'quantity' => 2, 'unit_price' => '120', 'saved_at' => time(), 'expires_at' => time() + 600]);
             $page  = t156_get($account, $customers['nameless'])['body'];
@@ -305,7 +318,6 @@ run(
             $check(['bag', 'pin', 'heart', 'bookmark', 'user', 'sign-out'] === array_column($items, 'icon') && '1' === ($items[3]['hint'] ?? '') && str_ends_with((string) ($items[3]['href'] ?? ''), '#saved'),
                 "{$lang} 076 one thing saved for later: its link follows Wishlist, says 1 and opens the list on the cart (" . wp_json_encode($items[3] ?? null) . ')');
             $check(1 === preg_match('#mizzey-account-nav__links.*?wishlist.*?href="[^"]*\#saved"[^>]*>\s*<span>[^<]*<bdi\b[^>]*>1</bdi></span>#s', $page), "{$lang} 076 the account's pills carry it too, with its number");
-            $spoken = ', ' . sprintf(_n('%d saved item', '%d saved items', 1, 'mizzey-site'), 1);
             $check(1 === preg_match('#<bdi\b[^>]*aria-hidden="true"[^>]*>1</bdi><span\b[^>]*data-saved-words=[^>]*>([^<]*)</span>#', $page, $heard) && $spoken === html_entity_decode($heard[1], ENT_QUOTES), "{$lang} 076 FR-010 the menu's link says its number in words, as Wishlist does (" . ($heard[1] ?? '') . ')');
             \MizzeySite\Cart\SavedStore::delete($kept);
 

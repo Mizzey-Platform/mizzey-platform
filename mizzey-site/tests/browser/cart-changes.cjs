@@ -390,6 +390,8 @@ async function codes( browser, lang, width, n ) {
 		assert.ok( await active( '.mizzey-cart__code-chip' ), 'C2 focus on the code row' );
 		assert.equal( await ring(), ! phone, phone ? 'K-5 no ring after a tap' : 'K-5 keyboard focus is visible' );
 		assert.equal( await chip.locator( 'bdi[dir="ltr"]' ).first().innerText(), plan.codes.ok, 'C2 the code stays left to right' );
+		// The row opens from no height (sums(), saved-room.js) and WebKit reads no words in a box with none: once it stands.
+		await page.waitForFunction( () => document.querySelector( '.mizzey-cart__sum--code' )?.getAnimations().length === 0 );
 		assert.equal( await page.locator( '.mizzey-cart__sum--code bdi[dir="ltr"]' ).first().innerText(), plan.codes.ok, 'C2 the sum row names the code left to right' );
 		if ( ! phone ) {
 			// WebKit, as Safari, leaves links out of Tab by default; after keyboard input a moved focus still shows the ring there.
