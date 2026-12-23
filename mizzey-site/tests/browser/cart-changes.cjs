@@ -3,6 +3,8 @@ const fs = require( 'node:fs' );
 const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.cart );
 const { pw, launch } = loadPlaywright();
 const path = require( 'node:path' );
 const { say, fail } = require( './_answer.cjs' );
@@ -50,7 +52,7 @@ async function sent( page, action, press ) {
 
 async function fallbacks( browser ) {
 	const context = await browser.newContext( { javaScriptEnabled: false } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	try {
@@ -93,7 +95,7 @@ async function exercise( browser, lang, width ) {
 	const page = await context.newPage();
 	page.setDefaultTimeout( 12000 );
 	const errors = [];
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	const lines = page.locator( line );
@@ -336,7 +338,7 @@ async function codes( browser, lang, width, n ) {
 	const page = await context.newPage();
 	page.setDefaultTimeout( 12000 );
 	const errors = [];
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	const total = () => page.locator( '.mizzey-cart__summary .mizzey-cart__sum--total' ).first().innerText();

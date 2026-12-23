@@ -9,6 +9,8 @@ const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const { say, fail } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.checkout );
 const { pw, launch } = loadPlaywright();
 
 async function seed( context, lang ) {
@@ -59,7 +61,7 @@ async function address( page, lang, width, tap ) {
 async function exercise( browser, lang, width ) {
 	const phone = width === 390;
 	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	// The keys pressed in the code field and what came of them, told with a step that fails.

@@ -10,6 +10,8 @@ const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const { say, fail } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.checkout );
 const { pw, launch } = loadPlaywright();
 const cache = path.join( require( 'node:os' ).homedir(), 'AppData', 'Local', 'npm-cache', '_npx' );
 const axe = process.env.AXE_PATH || ( fs.existsSync( cache ) ? fs.readdirSync( cache ) : [] )
@@ -24,7 +26,7 @@ async function seed( context, lang ) {
 async function open( browser, width ) {
 	const phone = width === 390;
 	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	return { context, page, phone };
@@ -368,7 +370,7 @@ async function widths( browser, lang ) {
 	for ( const width of [ 360, 768, 1024, 1440 ] ) {
 		const phone = width < 768;
 		const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone } );
-		await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+		await context.route( site.outside, ( route ) => route.abort() );
 		const page = await context.newPage();
 		page.setDefaultTimeout( 15000 );
 		const label = lang + ' ' + width;
