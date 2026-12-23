@@ -2814,3 +2814,17 @@ development tools name one advisory, in PHPUnit's own tree (random_compat); it i
 **Known limits, recorded and not fixed.** In Gmail on a phone some total labels take two or three lines, and Outlook on a computer
 shows the phone's paddings. When the answer that names a dropped item is lost on the way, the next press still says the order
 changed, but not which item.
+
+## 2026-12-24 - D-53: three staging releases, the shipped versions as a test site, and the refresh that waits
+
+**Status: the order of the releases is the owner's (23 December 2026); the rest was decided in the build.
+`client_confirmed: false`.** It adds no register row and changes no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| When staging is updated (owner) | Three times: with Stage 3, then with the owner's three requests of 23 December, then with Stage 4 |
+| Which WordPress and WooCommerce the tests run on | The local sites follow the newest versions. A third local site runs the exact versions the release ships (WordPress 7.1.4, WooCommerce 11.1.0), with InnoDB tables as on staging. Which versions go live is decided at go-live and tested there first |
+| A plus pressed while a page shown again by Back refreshes itself (spec 071) | The refresh waits until the card is answered, then asks for the page again, so neither the press nor the header's count is lost. When that second answer does not come, the page on screen stays |
+
+**Known limit, recorded and not fixed.** A shopper who keeps adding from card after card for 15 seconds while that refresh
+waits gets the page loaded in full, as for any page that takes that long.

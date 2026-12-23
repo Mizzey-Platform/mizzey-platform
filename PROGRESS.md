@@ -10,7 +10,7 @@ Live status. First action each session: read this, then continue from **Next**.
   footer (#705), the buying screens and their refusals (#716); the magnifier and shared links (#708); turned pictures
   (#704); signing out (#703); the password rule answers several times faster with the same verdicts (068, #726); the small
   email icons on soft chips (077, #728); search and cart repairs (#706, #709, #711 to #714,
-  #721); scenario repairs (#707, #715, #717, #720, #724, #729, #730), with every browser unit now run by one suite. Save for later in My Account (076, #719) is change request
+  #721); a press on a card's plus that outlives the page's quiet refresh (071, #732); scenario repairs (#707, #715, #717, #720, #724, #729 to #731), with every browser unit now run by one suite. Save for later in My Account (076, #719) is change request
   MS-CHG-2026-028, not Stage 3 work. D-49 to D-52 record the rulings.
 - **Left for Stage 3:** the full regression on the joined main, then the staging release.
 - **Staging:** v0.1.52 (19 December). The rest of the Stage 3 work is not on staging yet.
@@ -82,12 +82,15 @@ Live status. First action each session: read this, then continue from **Next**.
 
 ## Next (23 December 2026)
 
-1. The full regression on the joined main, on both local test sites, with a pass with the debug switches off and the page
-   cache scenario.
+1. The full regression on the joined main: two local test sites on the newest WordPress and WooCommerce, and a third on
+   the versions the release ships, with the page cache scenario. Every scenario needs a pass; one that ran out of time on
+   a loaded machine is run again.
 2. The Stage 3 staging release, with the order limits' baseline and a check that the staff sign-in address is on.
-3. Three owner requests of 23 December: product links in the order summary, a Saved for later page inside My Account
-   (change request MS-CHG-2026-028), and a visible motion between My Account's Overview and its sections.
-4. Stage 4: the payment sandbox on staging, the courier proof, an SEO check on staging (spec 038 is built; the Google
+3. Three owner requests of 23 December, then a second staging release: product links in the order summary and a visible
+   motion between My Account's Overview and its sections (spec 086), and a Saved for later page inside My Account (spec 076,
+   change request MS-CHG-2026-028). That page has an address of its own, so `wp mizzey languages provision` runs after
+   the deploy.
+4. Stage 4, then a third staging release: the payment sandbox on staging, the courier proof, an SEO check on staging (spec 038 is built; the Google
    and Bing codes are entered at go-live), and analytics last.
 5. The full regression across the four stages.
 6. At go-live: set the store's stock source to its own stock (a new site starts on the ERP source, which nothing reads yet),
