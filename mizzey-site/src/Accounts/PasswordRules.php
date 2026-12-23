@@ -96,8 +96,9 @@ final class PasswordRules
     public static function score(string $password, array $inputs = []): int
     {
         require_once dirname(__DIR__, 2) . '/lib/autoload.php';
+        require_once __DIR__ . '/PasswordScorer.php';
         $judged = function_exists('mb_substr') ? mb_substr($password, 0, self::JUDGED) : substr($password, 0, self::JUDGED);
-        $result = (new \ZxcvbnPhp\Zxcvbn())->passwordStrength($judged, self::words($inputs));
+        $result = (new PasswordScorer())->passwordStrength($judged, self::words($inputs));
         return (int) ($result['score'] ?? 0);
     }
 

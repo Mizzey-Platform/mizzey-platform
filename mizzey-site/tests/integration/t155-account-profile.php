@@ -693,10 +693,18 @@ run(new Scenario('t155-account-profile', '069 slice 7 and 068 slice 5: own profi
             foreach (['first_name', 'billing_phone'] as $missing) {
                 $before = get_user_meta($user->ID, $missing, true);
                 delete_user_meta($user->ID, $missing);
+                // The name of the last order counts as a name (account-hub.php greeting_name).
+                $ordered = get_user_meta($user->ID, 'billing_first_name', true);
+                if ('first_name' === $missing) {
+                    delete_user_meta($user->ID, 'billing_first_name');
+                }
                 $hub = t155_http(sign_in_account_url($lang), $cookies);
                 $label = t155_say($lang, 'first_name' === $missing ? 'Add your name' : 'Add phone number');
                 $check(str_contains($hub['body'], 'data-mizzey-profile-missing') && $label === t155_hub_link($hub['body']), "$lang: notice for missing $missing alone names it");
                 update_user_meta($user->ID, $missing, $before);
+                if ('' !== $ordered) {
+                    update_user_meta($user->ID, 'billing_first_name', $ordered);
+                }
             }
             $fields['account_email'] = $new;
             $answer = t155_http($url, $cookies, [Profile::CARD => 'signin'] + $fields, true);
