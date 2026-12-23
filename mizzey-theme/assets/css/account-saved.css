@@ -16,6 +16,12 @@
 	cursor: default;
 }
 
+/* WooCommerce sizes every picture of its account pages (.woocommerce-page img) and would draw the box's logo as wide as
+   the box. */
+.mizzey-saved--page .mizzey-saved__logo-image {
+	block-size: var(--mizzey-saved-logo);
+}
+
 .mizzey-saved.mizzey-saved--page::after {
 	content: none;
 }

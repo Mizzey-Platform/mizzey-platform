@@ -84,6 +84,9 @@ async function exercise( browser, lang, width ) {
 		// C1-Account-Saved: the column, the cards in a row, no arrow and no fold of the box, folded at 12 with Show all.
 		assert.equal( await page.locator( 'details.mizzey-saved, .mizzey-saved__chevron' ).count(), 0, 'The box does not fold' );
 		near( ( await box( page, '.mizzey-saved' ) ).w, phone ? 358 : 1272, 'The box' );
+		// WooCommerce's own rule for pictures on account pages must not draw the logo as wide as the box.
+		const logo = page.locator( '.mizzey-saved__logo-image' );
+		if ( await logo.count() ) near( ( await box( page, '.mizzey-saved__logo-image' ) ).h, phone ? 24 : 30, 'The logo inside the box' );
 		const rows = await page.locator( card ).evaluateAll( ( all ) => all.filter( ( el ) => el.offsetParent ).map( ( el ) => Math.round( el.getBoundingClientRect().top ) ) );
 		assert.equal( rows.length, 4, 'Folded: four cards' );
 		assert.equal( new Set( rows ).size, phone ? 4 : 1, phone ? 'One in a row' : 'Four in a row' );
