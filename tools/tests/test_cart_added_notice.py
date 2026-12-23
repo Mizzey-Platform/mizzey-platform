@@ -37,9 +37,11 @@ namespace MizzeySite\Theme\Components { function notice(array $args): string { r
 namespace MizzeySite\Cart {
 final class CartAttention {
     const GONE = 'gone';
+    const CHANGED = 'changed';
+    const OVER = 'over'; const OUT = 'out'; const UNCONFIRMED = 'unconfirmed'; const PRICE = 'price';
     public static function take($at) { return []; }
     public static function listed($state) { return true; }
-    public static function form($listed, $gone, $lowered) { return $gone > 0 ? 'gone' : ''; }
+    public static function form($listed, $gone, $lowered) { $rows = $listed + $gone + $lowered; return $rows > 1 ? 'grouped' : ($gone > 0 ? 'gone' : ''); }
 }
 final class CartMerge {
     const LOWERED = 'lowered';
@@ -53,6 +55,9 @@ define('ABSPATH', __DIR__);
 function __($t, $d = null) { return $t; }
 function add_action(...$a) {}
 function add_filter(...$a) {}
+function esc_html($s) { return $s; }
+function esc_html__($t, $d = null) { return $t; }
+function esc_attr($s) { return $s; }
 function wp_strip_all_tags($s) { return trim(strip_tags((string) $s)); }
 function wc_get_cart_url() { return 'https://shop.test/cart/'; }
 function wc_get_notices($kind) { return $GLOBALS['said'][$kind] ?? []; }
@@ -96,6 +101,31 @@ def added(name: str) -> str:
     return f'&ldquo;{name}&rdquo; has been added to your cart. <a href="https://shop.test/cart/" class="button wc-forward">View cart</a>'
 
 
+# The filter WooCommerce runs over its own sentence for a line it drops because the product changed.
+MODIFIED = r"""
+namespace {
+define('ABSPATH', __DIR__);
+function __($t, $d = null) { return $t; }
+function add_action(...$a) {}
+function add_filter($hook, $call, ...$a) { $GLOBALS['hooks'][$hook] = $call; }
+function wp_strip_all_tags($s) { return trim(strip_tags((string) $s)); }
+function wc_add_notice($text, $kind = 'success', $data = []) { if ($text) { $GLOBALS['said'][$kind][] = ['notice' => $text, 'data' => $data]; } }
+class WC_Product { public function __construct(private string $name) {} public function get_name() { return $this->name; } }
+require $argv[1] . '/Cart/CartAttention.php';
+\MizzeySite\Cart\CartAttention::register();
+$GLOBALS['said'] = ['notice' => [['notice' => 'Note', 'data' => []]]];
+foreach (['Mug', 'Lamp'] as $name) { // As WC_Cart_Session does.
+    wc_add_notice($GLOBALS['hooks']['woocommerce_cart_item_removed_because_modified_message']('WooCommerce says so', new WC_Product($name)), 'notice');
+}
+echo json_encode($GLOBALS['said']);
+}
+"""
+
+# The same notices as text, for the grouped one, whose rows are markup.
+DRAWN = NOTICES.replace("return json_encode($args) . \"\\n\";", "return '<div class=\"mizzey-notice\"><span class=\"mizzey-notice__text\">' . $args['text'] . '</span></div>';") \
+    .replace("namespace MizzeySite\\Cart {", "namespace MizzeySite\\Theme\\Components { function element(string $tag, array $attributes, string $inner = ''): string { return '<' . $tag . (isset($attributes['class']) ? ' class=\"' . $attributes['class'] . '\"' : '') . '>' . $inner . '</' . $tag . '>'; } }\nnamespace MizzeySite\\Cart {", 1) \
+    .replace(re.search(r"\$out\[\] = array_map.*?;\n", NOTICES, re.S).group(0), "$out[] = \\MizzeySite\\Theme\\CartPage\\notices();\n")
+
 ADDED = {"type": "cart", "text": "Added to your cart"}
 UNDO = 'Mug removed. <a href="https://shop.test/cart/?undo_item=1" class="restore-item">Undo?</a>'
 
@@ -129,6 +159,41 @@ class CartAddedNotice(unittest.TestCase):
         ])
         self.assertEqual(["An item is no longer sold and was removed from your cart."], [one["text"] for one in gone])
         self.assertEqual([ADDED], joined)
+
+    def test_undo_is_not_replaced_by_a_plain_message(self) -> None:
+        note, updated, error = php(NOTICES, [
+            {"said": {"success": [UNDO], "notice": ["Note"]}},
+            {"said": {"success": [UNDO, "Cart updated."]}},
+            {"said": {"error": ["Full"], "success": [UNDO]}},
+        ])
+        self.assertEqual([["Mug removed."], ["Mug removed."], ["Full"]], [[one["text"] for one in said] for said in (note, updated, error)])
+
+    def test_beside_the_first_notice_only_an_error_or_undo_stays(self) -> None:
+        gone = {"notice": "gone", "data": {"gone": "Lamp"}}
+        plain, undo, error = php(NOTICES, [
+            {"said": {"success": ["Cart updated."], "notice": [gone, "Note"]}},
+            {"said": {"success": [UNDO, "Cart updated."], "notice": [gone]}},
+            {"said": {"error": ["Full"], "success": [UNDO], "notice": [gone]}},
+        ])
+        first = "An item is no longer sold and was removed from your cart."
+        self.assertEqual([[first], [first, "Mug removed."], [first, "Full"]], [[one["text"] for one in said] for said in (plain, undo, error)])
+
+    def test_an_item_removed_because_it_changed_is_always_said_by_name(self) -> None:
+        changed = [{"notice": f"{name} changed", "data": {"changed": name}} for name in ("Mug", "Lamp")]
+        alone, beside, both = php(DRAWN, [
+            {"said": {"notice": changed[:1]}}, {"said": {"error": ["Full"], "notice": changed[:1]}},
+            {"said": {"error": ["Full"], "notice": [*changed, {"notice": "gone", "data": {"gone": "Vase"}}]}},
+        ])
+        self.assertIn("Mug changed", alone)
+        self.assertIn("Mug changed", beside)
+        self.assertIn("Full", beside)
+        for words in ("Mug", "Lamp", ": changed since you added it, removed", "Vase", ": no longer sold, removed", "Full"):
+            self.assertIn(words, both)
+
+    def test_woocommerces_sentence_for_a_changed_item_gives_way_to_one_with_its_name(self) -> None:
+        said = php(MODIFIED)["notice"]
+        self.assertEqual([[], {"mizzey_changed": "Mug"}, {"mizzey_changed": "Lamp"}], [one["data"] for one in said])
+        self.assertEqual("Mug changed since you added it and was removed from your cart.", said[1]["notice"])
 
     def test_the_summary_beside_the_notice_does_not_stretch_its_row(self) -> None:
         css = (THEME / "assets" / "css" / "cart-only.css").read_text(encoding="utf-8")

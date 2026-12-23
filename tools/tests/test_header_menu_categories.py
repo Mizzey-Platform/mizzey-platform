@@ -25,9 +25,10 @@ eval('namespace MizzeySite\\Storefront; final class CategoryImage { public stati
 $GLOBALS['cats'] = ['en' => [1 => [0, 4], 2 => [0, 0], 3 => [0, 0], 4 => [3, 2]], 'ar' => [11 => [0, 4], 12 => [0, 0], 13 => [0, 0], 14 => [13, 2]]];
 $GLOBALS['language'] = 'en'; $GLOBALS['kept'] = []; $GLOBALS['hooks'] = []; $GLOBALS['vars'] = []; $GLOBALS['options'] = [];
 $GLOBALS['wpdb'] = new class {
-    public $term_taxonomy = 'tt'; public $term_relationships = 'tr'; public $last_error = ''; public $asked = 0; public $fails = false;
+    public $term_taxonomy = 'tt'; public $term_relationships = 'tr'; public $last_error = ''; public $asked = 0; public $fails = false; public $sql = ''; public $during = null;
     public function get_results($sql) {
-        $this->asked++;
+        $this->asked++; $this->sql = $sql;
+        if ($this->during) { ($this->during)(); }
         if ($this->fails) { $this->last_error = 'gone away'; return []; }
         $rows = [];
         foreach ($GLOBALS['cats'][$GLOBALS['language']] as $id => [$parent, $seen]) { $rows[] = (object) ['term_id' => (string) $id, 'parent' => (string) $parent, 'shown' => $seen > 0 ? '1' : '0']; }
@@ -40,7 +41,7 @@ function fire($hook, ...$with) { foreach ($GLOBALS['hooks'][$hook] ?? [] as [$ca
 function apply_filters($hook, $value = null) { return 'wpml_current_language' === $hook ? $GLOBALS['language'] : ('wpml_default_language' === $hook ? '' : $value); }
 function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
 function get_transient($key) { return $GLOBALS['kept'][$key] ?? false; }
-function set_transient($key, $value, $for) { $GLOBALS['kept'][$key] = $value; }
+function set_transient($key, $value, $for = 0) { $GLOBALS['kept'][$key] = $value; }
 function delete_transient($key) { unset($GLOBALS['kept'][$key]); }
 function get_terms($args) { $found = [];
     foreach ($GLOBALS['cats'][$GLOBALS['language']] as $id => [$parent]) { if ($parent === $args['parent']) { $found[] = new WP_Term($id, $parent, "c$id"); } }
@@ -80,6 +81,7 @@ class HeaderMenuCategories(unittest.TestCase):
         for change in (
             "fire('set_object_terms', 5, [2], [2], 'product_cat', false, [])",
             "fire('set_object_terms', 5, ['x'], [71], 'product_visibility', false, [])",
+            "$GLOBALS['options']['woocommerce_hide_out_of_stock_items'] = 'yes'; fire('set_object_terms', 5, ['x'], [73], 'product_visibility', false, [])",
             "fire('deleted_term_relationships', 5, [71], 'product_visibility')",
             "fire('transition_post_status', 'publish', 'draft', (object) ['post_type' => 'product'])",
             "fire('edited_product_cat', 2)", "fire('delete_product_cat', 2)", "fire('wpml_translation_update', [])",
@@ -92,6 +94,9 @@ class HeaderMenuCategories(unittest.TestCase):
         self.assertEqual([1], run("""tree('en');
             fire('set_object_terms', 5, [2], [2], 'product_cat', false, [2]);
             fire('set_object_terms', 5, [8], [8], 'post_tag', false, []);
+            fire('set_object_terms', 5, ['featured', 'rated-5', 'exclude-from-search'], [74, 75, 72], 'product_visibility', false, []);
+            fire('set_object_terms', 5, ['outofstock'], [73], 'product_visibility', false, []);
+            fire('deleted_term_relationships', 5, [73, 74], 'product_visibility');
             fire('transition_post_status', 'publish', 'publish', (object) ['post_type' => 'product']);
             fire('transition_post_status', 'publish', 'draft', (object) ['post_type' => 'post']);
             page(); tree('en'); echo json_encode([$GLOBALS['wpdb']->asked]);"""))
@@ -100,6 +105,27 @@ class HeaderMenuCategories(unittest.TestCase):
         asked = run("""tree('en'); page(); $GLOBALS['kept'] = []; $GLOBALS['options']['woocommerce_hide_out_of_stock_items'] = 'yes'; tree('en');
             echo json_encode(array_map(fn ($v) => [$v['post_type'], $v['post_status'], $v['tax_query'][0]['operator'], $v['tax_query'][0]['terms']], $GLOBALS['vars']));""")
         self.assertEqual([["product", "publish", "NOT IN", [71]], ["product", "publish", "NOT IN", [71, 73]]], asked)
+
+    def test_the_query_names_its_language_so_the_address_cannot(self) -> None:
+        self.assertEqual(["en", "ar"], run("tree('en'); tree('ar'); echo json_encode(array_map(fn ($v) => $v['lang'] ?? null, $GLOBALS['vars']));"))
+
+    def test_the_query_counts_only_the_products_that_can_be_seen_and_only_categories(self) -> None:
+        sql = " ".join(run("tree('en'); echo json_encode([$GLOBALS['wpdb']->sql]);")[0].split())
+        self.assertIn("JOIN (SELECT p.ID FROM p) mzq ON mzq.ID = tr.object_id", sql)
+        self.assertIn("WHERE tt.taxonomy = 'product_cat'", sql)
+        self.assertIn("mzs.id IS NOT NULL AS shown", sql)
+
+    def test_an_answer_with_nothing_to_see_at_all_is_neither_used_nor_kept(self) -> None:
+        self.assertEqual([[1, 2, 3], [1, 3]], run("""$all = $GLOBALS['cats']['en'];
+            foreach ($GLOBALS['cats']['en'] as &$cat) { $cat[1] = 0; } unset($cat);
+            $was = tree('en'); page(); $GLOBALS['cats']['en'] = $all; echo json_encode([$was, tree('en')]);"""))
+
+    def test_one_languages_answer_leaves_the_others_in_place(self) -> None:
+        self.assertEqual([2], run("tree('en'); page(); tree('ar'); page(); tree('en'); page(); tree('ar'); echo json_encode([$GLOBALS['wpdb']->asked]);"))
+
+    def test_an_answer_read_while_a_product_changed_is_not_kept_for_the_next_page(self) -> None:
+        self.assertEqual([[1, 3], [1, 2, 3]], run("""$GLOBALS['wpdb']->during = function () { static $once = 0; $once++ || fire('edited_product_cat', 2); };
+            $was = tree('en'); page(); $GLOBALS['cats']['en'][2][1] = 1; echo json_encode([$was, tree('en')]);"""))
 
     def test_a_failed_read_shows_the_menu_as_it_is_and_is_not_kept(self) -> None:
         self.assertEqual([[1, 2, 3], [1, 3]], run("$GLOBALS['wpdb']->fails = true; $was = tree('en'); page(); $GLOBALS['wpdb']->fails = false; $GLOBALS['wpdb']->last_error = ''; echo json_encode([$was, tree('en')]);"))

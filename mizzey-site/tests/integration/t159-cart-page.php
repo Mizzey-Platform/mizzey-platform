@@ -429,6 +429,30 @@ run(
 		wc_add_notice( 'gone', 'notice', array( \MizzeySite\Cart\CartAttention::GONE => "{$tag} Lamp" ) );
 		$alone = \MizzeySite\Theme\CartPage\notices( array(), $cart );
 		$check( str_contains( $alone, 'An item is no longer sold and was removed from your cart.' ) && str_contains( $alone, 'mizzey-notice__close' ) && ! str_contains( $alone, 'mizzey-cart__notice--grouped' ), 'D4 an item no longer sold, alone, has its own notice with Close' );
+		// An item WooCommerce drops because its product changed since it was added is said by name, however many there are
+		// and whatever is said beside it. WooCommerce loads the lines itself here, each kept with an old mark of its product.
+		$stale = static function () use ( $s, $tag ): string {
+			$session = WC()->session->get( 'cart' );
+			$old     = array();
+			foreach ( array( 'Mug', 'Jar' ) as $name ) {
+				$product = $s->simple_product( "{$tag} {$name}", '50.00', null );
+				$key     = WC()->cart->generate_cart_id( $product->get_id() );
+				$old[ $key ] = array( 'key' => $key, 'product_id' => $product->get_id(), 'variation_id' => 0, 'variation' => array(), 'quantity' => 1, 'data_hash' => 'changed-since' );
+			}
+			wc_clear_notices();
+			WC()->session->set( 'cart', $old );
+			( new \WC_Cart_Session( WC()->cart ) )->get_cart_from_session(); // Every line dropped, so the cart keeps its own.
+			WC()->session->set( 'cart', $session );
+			return implode( '|', array_map( static fn ( $one ): string => (string) ( $one['data'][ \MizzeySite\Cart\CartAttention::CHANGED ] ?? '?' ), (array) wc_get_notices( 'notice' ) ) );
+		};
+		$names = $stale();
+		wc_add_notice( "{$tag} other", 'error' );
+		$dropped = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( "{$tag} Mug|{$tag} Jar" === $names && 1 === substr_count( $dropped, 'mizzey-cart__notice--grouped' ) && str_contains( $dropped, "{$tag} Mug" ) && str_contains( $dropped, "{$tag} Jar" ) && str_contains( $dropped, "{$tag} other" ), "D4 two items removed because their products changed are both named, beside an error too ({$names})" );
+		wc_add_notice( "{$tag} Mug changed", 'notice', array( \MizzeySite\Cart\CartAttention::CHANGED => "{$tag} Mug" ) );
+		wc_add_notice( 'Cart updated.', 'success' );
+		$dropped = \MizzeySite\Theme\CartPage\notices( array(), $cart );
+		$check( str_contains( $dropped, "{$tag} Mug changed" ) && ! str_contains( $dropped, 'Cart updated.' ) && ! str_contains( $dropped, 'mizzey-cart__notice--grouped' ), 'D4 one alone has its own notice, and a plain message does not stand beside it' );
 		wc_clear_notices();
 		$record  = (int) ( $cart->get_cart()[ $lines[0] ]['variation_id'] ?: $cart->get_cart()[ $lines[0] ]['product_id'] );
 		wc_add_notice( 'We lowered the quantity of Toothpaste to what is available.', 'notice', array( \MizzeySite\Cart\CartMerge::LOWERED => array( $record => 'Toothpaste' ) ) );

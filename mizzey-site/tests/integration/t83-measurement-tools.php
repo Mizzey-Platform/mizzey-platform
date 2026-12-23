@@ -180,6 +180,15 @@ run(
 		[ , $feed_ar ] = $page( ProductFeed::url( 'ar' ) );
 		$ar_items = $items( $feed_ar );
 		$check( $ar_id > 0 && isset( $ar_items[ $sku ] ) && str_contains( $ar_items[ $sku ]['link'], '/ar/' ), 'AC-3 the Arabic feed lists the same item, by the same SKU, at its Arabic address' );
+		// The feed built under an address naming the other language's product is kept for everyone: it holds its own language.
+		foreach ( array( 'en' => $ar_id, 'ar' => $en_id ) as $lang => $named ) {
+			ProductFeed::purge();
+			$links = array();
+			foreach ( array( add_query_arg( 'post_id', $named, ProductFeed::url( $lang ) ), ProductFeed::url( $lang ) ) as $address ) {
+				$links[] = $items( $page( $address )[1] )[ $sku ]['link'] ?? '';
+			}
+			$check( array( true, true ) === array_map( static fn ( string $link ): bool => '' !== $link && ( 'ar' === $lang ) === str_contains( $link, '/ar/' ), $links ), "AC-3 [{$lang}] an address naming the other language's product does not change the feed kept (" . implode( ', ', $links ) . ')' );
+		}
 
 		return $ok;
 	}

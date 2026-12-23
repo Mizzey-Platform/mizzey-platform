@@ -225,6 +225,13 @@ run(
 			$ar = $get( $url['cat']['ar'] );
 			$check( array() !== $has( $ar ) && str_contains( $says( $ar )[0], 'أسبوع العافية' ), 'A SSC-12 the Arabic category shows the banner in Arabic' );
 			$check( array() === $has( $get( $link( $other, 'product_cat' ) ) ), 'A another category shows none' );
+			// The first page after a banner changed fills what is kept for a day: an address naming the Arabic banner must not
+			// keep the Arabic ones for the English pages, nor the other way round.
+			foreach ( array( 'en' => array( $one['ar'], $first ), 'ar' => array( $one['en'], 'أسبوع العافية' ) ) as $l => list( $named, $words ) ) {
+				Promotions::forget();
+				$said = array( $says( $get( add_query_arg( 'post_id', $named, $url['cat'][ $l ] ) ) )[0] ?? '', $says( $get( $url['cat'][ $l ] ) )[0] ?? '' );
+				$check( str_contains( $said[0], $words ) && str_contains( $said[1], $words ), "A SSC-12 [{$l}] an address naming the other language's banner does not change the banners kept (" . wp_json_encode( $said, JSON_UNESCAPED_UNICODE ) . ')' );
+			}
 			$shop = $get( (string) wc_get_page_permalink( 'shop' ) );
 			if ( str_contains( $shop, 'mizzey-listing__banner' ) ) {
 				$check( 1 === count( t136_find( $shop, '//*[' . t136_class( 'mizzey-listing__banner' ) . ']/following-sibling::*[1][' . t136_class( 'mizzey-promos' ) . ']' ) ), 'A SSC-09 the shop page: straight after its title card' );

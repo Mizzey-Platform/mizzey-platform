@@ -6,7 +6,6 @@ namespace MizzeySite\Checkout;
 
 use MizzeySite\Account\AddressForm;
 use MizzeySite\Address\AddressDirectory;
-use MizzeySite\Invoices\InvoiceReceipt;
 
 /**
  * What an order's pages, its email and its receipt say from what the order stores, in the language of the page and not
@@ -61,7 +60,7 @@ final class OrderWords
             'state' => $parts['state'], 'city' => trim((string) $order->{"get_{$type}_city"}()),
             'district' => trim((string) $order->get_meta("_wc_{$type}/" . EgyptianAddress::DISTRICT)), 'address_1' => $parts['address_1'],
         ];
-        $once = '' === AddressForm::district($stored) || InvoiceReceipt::repeats($parts['address_1'], $parts['district']);
+        $once = '' === AddressForm::district($stored);
 
         return [CheckoutAddress::street($parts), CheckoutAddress::area($once ? ['district' => ''] + $parts : $parts)];
     }

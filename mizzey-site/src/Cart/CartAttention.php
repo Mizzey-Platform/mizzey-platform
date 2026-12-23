@@ -8,7 +8,8 @@
  * - The price when added is new (FR-007): kept on the cart line under PRICE when the line is first added, without
  *   changing the line's key, and filled on view for a line that came before this record.
  * - An item WooCommerce takes out of the cart because it is no longer sold (D4) is said in the board's sentence, with
- *   its name in the notice's data so the cart page can list it; WooCommerce's own longer sentence goes.
+ *   its name in the notice's data so the cart page can list it; WooCommerce's own longer sentence goes. So is one it
+ *   takes out because the product changed since it was added: each is named, however many there are.
  * - The notice above the lines (D7, the closed 14 December round) is one grouped notice whenever a line needs the
  *   shopper; D4 and F3 are notices of their own only when they come alone.
  */
@@ -33,6 +34,9 @@ final class CartAttention
     /** A notice's data: the name of an item WooCommerce removed because it is no longer sold (D4). */
     public const GONE = 'mizzey_gone';
 
+    /** A notice's data: the name of an item WooCommerce removed because its product changed since it was added. */
+    public const CHANGED = 'mizzey_changed';
+
     /** The session's lines a Store API read lowered, by line key and name, still to be said: 'page' and 'mini'. */
     public const CUT = 'mizzey_cart_cut';
 
@@ -43,6 +47,7 @@ final class CartAttention
     {
         add_action('woocommerce_add_to_cart', [self::class, 'added'], 10, 2);
         add_action('woocommerce_remove_cart_item_from_session', [self::class, 'gone'], 10, 2);
+        add_filter('woocommerce_cart_item_removed_because_modified_message', [self::class, 'modified'], 10, 2);
         add_filter('rest_request_before_callbacks', [self::class, 'asked'], 10, 3);
         add_action('woocommerce_after_cart_item_quantity_update', [self::class, 'cut'], 10, 3);
     }
@@ -152,7 +157,7 @@ final class CartAttention
 
     /**
      * A line WooCommerce dropped while loading the cart. A product deleted or no longer sold is D4; one changed since it
-     * was added keeps WooCommerce's own notice. WooCommerce adds its "no longer be purchased" error just before this
+     * was added is said by modified(). WooCommerce adds its "no longer be purchased" error just before this
      * action, so that error is the last one and gives way to the board's sentence.
      */
     public static function gone($key, $values): void
@@ -173,6 +178,21 @@ final class CartAttention
         }
         $name = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : '';
         wc_add_notice(__('An item is no longer sold and was removed from your cart.', 'mizzey-site'), 'notice', [self::GONE => '' !== $name ? $name : '-']);
+    }
+
+    /**
+     * WooCommerce drops a line whose product changed since it was added, and says so once a line. Ours says it with the
+     * item's name in its data, as gone() does, and WooCommerce adds no notice for an empty sentence.
+     */
+    public static function modified($message, $product = null): string
+    {
+        $name = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_name()) : '';
+        if ('' === $name || ! function_exists('wc_add_notice')) {
+            return (string) $message;
+        }
+        wc_add_notice(sprintf(__('%s changed since you added it and was removed from your cart.', 'mizzey-site'), $name), 'notice', [self::CHANGED => $name]);
+
+        return '';
     }
 
     /**

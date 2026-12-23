@@ -69,7 +69,10 @@ menu". Owned by #253.
 - A category with no products is left out. A top category is judged by what the shopper can see in it and below it, as
   the shop's chips are: products kept out of the catalogue do not count, nor those out of stock where the store hides
   them. WordPress's stored count, which a translated category can keep after its products have gone, does not decide it.
-  One query answers for all categories, kept an hour or until a product, a category or a translation changes.
+  One query answers for all categories, kept an hour or until a product, a category or a translation changes. Of a
+  product's visibility only what decides this clears it: kept out of the catalogue, or out of stock where the store
+  hides those. The query names its language, so an address naming a product of the other language does not decide what
+  is kept, and an answer with nothing to see in any category is neither kept nor used.
 - The setting is kept on the category in the main language, so the Arabic category always follows it.
 
 ## Native coverage

@@ -160,8 +160,11 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   per item, linked to its line on the cart page and to the product's page in the mini cart (a lowered row by its
   product or variation, not its name), with no Close (D7, cart page and mini cart; the mini cart lists no rows for
   lowered lines, the cart page does, the owner's ruling of 21 December 2026); a lone line says it on its line only (as C1-Cart-Desktop D7 draws), and a single removed item
-  (D4) or lowered quantity (F3) has its own notice. WooCommerce's own notices never stack: of several, the last is
-  shown, an error first; beside the grouped notice only an error or an Undo stays.
+  (D4) or lowered quantity (F3) has its own notice. An item WooCommerce removes because its product changed since it
+  was added is said the same way: named in the grouped notice, or alone in its own ("Mug changed since you added it and
+  was removed from your cart."), never lost behind another message. WooCommerce's own notices never stack: of several,
+  an error is shown first, then an Undo, then the last said; beside any of the notices above only an error or an Undo
+  stays.
   An arrival after adding says "Added to your cart" in the Indigo tile with no link, as the shopper is on the cart
   (C1-Notices draws "View cart" on other pages), with or without script, and gives way to any other notice. The lines
   follow the notice at the grid's own gap. WooCommerce's own "not in stock" error is not shown beside them.

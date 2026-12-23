@@ -687,10 +687,11 @@ final class Listing
      */
     private static function bars(array $vars, int $low, int $high): array
     {
-        $search  = '' !== trim((string) ($vars['s'] ?? ''));
-        $key     = 'mizzey_price_bars_' . md5((string) wp_json_encode([self::filters($vars), $low, $high, apply_filters('wpml_current_language', null)]));
-        $version = \WC_Cache_Helper::get_transient_version('product');
-        $kept    = $search ? false : get_transient($key);
+        $search   = '' !== trim((string) ($vars['s'] ?? ''));
+        $language = (string) apply_filters('wpml_current_language', null);
+        $key      = 'mizzey_price_bars_' . md5((string) wp_json_encode([self::filters($vars), $low, $high, $language]));
+        $version  = \WC_Cache_Helper::get_transient_version('product');
+        $kept     = $search ? false : get_transient($key);
         if (is_array($kept) && ($kept['version'] ?? '') === $version && is_array($kept['bars'] ?? null)) {
             return $kept['bars'];
         }
@@ -699,7 +700,8 @@ final class Listing
         add_filter('posts_clauses', [$clauses, 'add_query_clauses'], 10, 2);
         add_filter('posts_pre_query', '__return_empty_array');
         $query = new \WP_Query();
-        $query->query(array_merge($vars, ['no_found_rows' => true, 'posts_per_page' => -1, 'fields' => 'ids', 'paged' => 1]));
+        // The language is named: WPML would else take it from a `post_id` in the address, and the answer is kept.
+        $query->query(array_merge($vars, ['lang' => $language, 'no_found_rows' => true, 'posts_per_page' => -1, 'fields' => 'ids', 'paged' => 1]));
         remove_filter('posts_clauses', [$clauses, 'add_query_clauses'], 10);
         remove_filter('posts_pre_query', '__return_empty_array');
         // As a floating number, so a price on the edge of a bar is in the bar it would be in by PHP's own division.

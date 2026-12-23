@@ -39,6 +39,8 @@ final class HeaderData
     public const HIDDEN = 'mizzey_menu_hidden';
     private const DEPTH = 3;
     private const SEEN = 'mizzey_menu_categories';
+    /** Renewed at every change, so an answer read before one is not kept past it. */
+    private const VERSION = 'mizzey_menu_version';
 
     /** @var array<string,array<int,true>|null> The categories with a product to see, by language, for this request. */
     private static array $seen = [];
@@ -53,9 +55,9 @@ final class HeaderData
         // What the shopper can see in a category changes with a product's categories, visibility, stock or status, with
         // the categories themselves, and with a translation.
         add_action('set_object_terms', static function ($id, $terms, $now, $taxonomy, $append, $was): void {
-            [] !== array_diff((array) $now, (array) $was) && self::forgetFor((string) $taxonomy);
+            self::forgetFor((string) $taxonomy, array_diff((array) $now, (array) $was));
         }, 10, 6);
-        add_action('deleted_term_relationships', static fn ($id, $terms, $taxonomy) => self::forgetFor((string) $taxonomy), 10, 3);
+        add_action('deleted_term_relationships', static fn ($id, $terms, $taxonomy) => self::forgetFor((string) $taxonomy, (array) $terms), 10, 3);
         add_action('transition_post_status', static function ($new, $old, $post): void {
             $new !== $old && 'product' === get_post_type($post) && self::forget();
         }, 10, 3);
@@ -64,15 +66,32 @@ final class HeaderData
         }
     }
 
-    private static function forgetFor(string $taxonomy): void
+    /**
+     * A product gained or lost these terms. Of its visibility only what seen() leaves out counts: a product featured,
+     * rated or, where the store shows those out of stock, sold out changes nothing here.
+     *
+     * @param array<int|string> $changed Term taxonomy ids.
+     */
+    private static function forgetFor(string $taxonomy, array $changed): void
     {
-        in_array($taxonomy, ['product_cat', 'product_visibility'], true) && self::forget();
+        if ([] !== $changed && ('product_cat' === $taxonomy || ('product_visibility' === $taxonomy && [] !== array_intersect(array_map('intval', $changed), self::unseen())))) {
+            self::forget();
+        }
+    }
+
+    /** @return list<int> The visibility terms (term taxonomy ids) that keep a product out of the shop's lists. */
+    private static function unseen(): array
+    {
+        $visibility = wc_get_product_visibility_term_ids();
+
+        return array_map('intval', array_merge([$visibility['exclude-from-catalog']], 'yes' === get_option('woocommerce_hide_out_of_stock_items') ? [$visibility['outofstock']] : []));
     }
 
     public static function forget(): void
     {
         self::$seen = [];
         delete_transient(self::SEEN);
+        set_transient(self::VERSION, uniqid('', true));
     }
 
     public static function routes(): void
@@ -157,7 +176,8 @@ final class HeaderData
     /**
      * The categories, in the request's language, where the shopper can see a product, in them or in one below: what the
      * shop's own list shows. One query for all of them, kept an hour or until something changes. Null when the database
-     * did not answer: the menu then goes by WordPress's counts.
+     * did not answer, or found nothing to see in any category, which is no menu to keep: the menu then goes by
+     * WordPress's counts.
      *
      * @return array<int,true>|null
      */
@@ -167,22 +187,19 @@ final class HeaderData
         if (array_key_exists($language, self::$seen)) {
             return self::$seen[$language];
         }
-        $kept = get_transient(self::SEEN);
-        $kept = is_array($kept) ? $kept : [];
+        $version = (string) get_transient(self::VERSION);
+        $kept    = get_transient(self::SEEN);
+        $kept    = is_array($kept) && ($kept['version'] ?? null) === $version ? $kept : ['version' => $version];
         if (is_array($kept[$language] ?? null)) {
             return self::$seen[$language] = array_fill_keys($kept[$language], true);
         }
         global $wpdb;
-        $visibility = wc_get_product_visibility_term_ids();
-        $hidden     = [(int) $visibility['exclude-from-catalog']];
-        if ('yes' === get_option('woocommerce_hide_out_of_stock_items')) {
-            $hidden[] = (int) $visibility['outofstock'];
-        }
         // WordPress writes the products' query, so WPML's language is in it; it is not run on its own (as Listing::bars()).
+        // The language is named: WPML would else take it from a `post_id` in the address, and the answer is kept.
         add_filter('posts_pre_query', '__return_empty_array');
         $products = new \WP_Query([
-            'post_type' => 'product', 'post_status' => 'publish', 'fields' => 'ids', 'posts_per_page' => -1, 'no_found_rows' => true, 'orderby' => 'none',
-            'tax_query' => [['taxonomy' => 'product_visibility', 'field' => 'term_taxonomy_id', 'terms' => $hidden, 'operator' => 'NOT IN']],
+            'lang' => $language, 'post_type' => 'product', 'post_status' => 'publish', 'fields' => 'ids', 'posts_per_page' => -1, 'no_found_rows' => true, 'orderby' => 'none',
+            'tax_query' => [['taxonomy' => 'product_visibility', 'field' => 'term_taxonomy_id', 'terms' => self::unseen(), 'operator' => 'NOT IN']],
         ]);
         remove_filter('posts_pre_query', '__return_empty_array');
         $rows = $wpdb->get_results("SELECT tt.term_id, tt.parent, mzs.id IS NOT NULL AS shown FROM {$wpdb->term_taxonomy} tt
@@ -197,6 +214,9 @@ final class HeaderData
             for ($id = $row->shown ? (int) $row->term_id : 0; $id > 0 && ! isset($seen[$id]); $id = (int) ($parents[$id] ?? 0)) {
                 $seen[$id] = true;
             }
+        }
+        if ([] === $seen) {
+            return self::$seen[$language] = null;
         }
         set_transient(self::SEEN, [$language => array_keys($seen)] + $kept, HOUR_IN_SECONDS);
 
