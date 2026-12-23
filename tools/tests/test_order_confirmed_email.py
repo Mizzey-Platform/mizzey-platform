@@ -189,8 +189,8 @@ def text(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.replace("&nbsp;", " "))).strip()
 
 
-def opaque_rows(path: Path) -> list[list[tuple[int, ...]]]:
-    """The pixels of an 8 bit PNG that has no clear channel, read with the standard library alone (PNG, sections 9 and 11)."""
+def pixel_rows(path: Path) -> list[list[tuple[int, ...]]]:
+    """The red, green, blue and clear values of an 8 bit PNG, read with the standard library alone (PNG, sections 9 and 11)."""
     data = path.read_bytes()
     width, height, depth, kind, _, _, interlace = struct.unpack(">IIBBBBB", data[16:29])
     at, packed = 8, b""
@@ -200,17 +200,17 @@ def opaque_rows(path: Path) -> list[list[tuple[int, ...]]]:
             raise AssertionError(f"{path.name}: a clear colour")
         packed += data[at + 8:at + 8 + size] if name == b"IDAT" else b""
         at += size + 12
-    if (depth, kind, interlace) != (8, 2, 0):
-        raise AssertionError(f"{path.name}: not plain red, green and blue, so a pixel may be clear")
-    raw, line, above, rows = zlib.decompress(packed), width * 3, bytes(width * 3), []
+    if (depth, kind, interlace) != (8, 6, 0):
+        raise AssertionError(f"{path.name}: not red, green, blue and a clear channel")
+    raw, line, above, rows = zlib.decompress(packed), width * 4, bytes(width * 4), []
     for y in range(height):
         start = y * (line + 1)
         rule, row = raw[start], bytearray(raw[start + 1:start + 1 + line])
         for i in range(line):
-            left, up, corner = row[i - 3] if i > 2 else 0, above[i], above[i - 3] if i > 2 else 0
+            left, up, corner = row[i - 4] if i > 3 else 0, above[i], above[i - 4] if i > 3 else 0
             near = min((left, up, corner), key=lambda one: abs(left + up - corner - one))
             row[i] = (row[i] + (0, left, up, (left + up) // 2, near)[rule]) & 255
-        rows.append([tuple(row[i:i + 3]) for i in range(0, line, 3)])
+        rows.append([tuple(row[i:i + 4]) for i in range(0, line, 4)])
         above = row
     return rows
 
@@ -275,12 +275,19 @@ class OrderConfirmedEmail(unittest.TestCase):
                    **{name: (238, 241, 250) for name in ("box-address", "box-payment", "check", "help-faq", "help-returns", "help-returns-rtl", "help-whatsapp")}}
         for name, ground in grounds.items():
             with self.subTest(picture=name):
-                rows = opaque_rows(folder / f"{name}.png")
-                self.assertEqual({ground}, {rows[y][x] for x in (0, -1) for y in (0, -1)})
+                rows = pixel_rows(folder / f"{name}.png")
+                middle = len(rows) // 2, len(rows[0]) // 2
+                self.assertEqual({(*ground, 255)}, {rows[0][middle[1]], rows[-1][middle[1]], rows[middle[0]][0], rows[middle[0]][-1]})
+                # The ground is a soft chip, as the board's van has: a hard square shows when a program darkens the email.
+                self.assertEqual({0}, {rows[y][x][3] for x in (0, -1) for y in (0, -1)}, "the corners are clear")
+                for row in rows:
+                    for pixel in row:
+                        if pixel[3] < 255:
+                            self.assertEqual(ground, pixel[:3], "only the ground's own edge may be clear, never a line")
         with self.subTest(picture="logo-footer, the room round the artwork"):
-            rows = opaque_rows(folder / "logo-footer.png")
+            rows = pixel_rows(folder / "logo-footer.png")
             self.assertEqual((312, 128), (len(rows[0]), len(rows)))
-            drawn = [(x, y) for y, row in enumerate(rows) for x, pixel in enumerate(row) if min(pixel) < 250]
+            drawn = [(x, y) for y, row in enumerate(rows) for x, pixel in enumerate(row) if min(pixel[:3]) < 250]
             across, down = [x for x, _ in drawn], [y for _, y in drawn]
             self.assertGreaterEqual(min(min(across), min(down), 311 - max(across), 127 - max(down)), 16)
 
