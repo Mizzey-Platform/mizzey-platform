@@ -199,13 +199,17 @@ Every press MUST feel answered at once, whether the next page is put in place or
   when it will not come: Escape, a newer press, or about 15 seconds.
   A newer move on the page (a press on a link that opens in place, on the page shown, or Back within this visit) MUST
   stop a page still on its way in full, by its link or by a change that failed, so that page never lands over the newer
-  one. Two things are never stopped by it. A form on its way to its own page: its answer is the page that opens. And a
+  one. About 15 seconds end the look only: a slower page can still be stopped after them. A search is such a page too. A
+  window (a menu, a panel) that takes its own entry out of the history is no newer move: the page pressed in it, or
+  just after it closed, comes with its press. Two things are never stopped. A form that posts, on its way to its own
+  page: its answer is the page that opens, unless it is stopped with Escape or the browser's own Stop. And a
   request the page may still be saving with: for 15 seconds after any press on a control that is not a link, any field
-  changed or any form sent, nothing is stopped, and the newer page loads in full and takes the first one's place.
+  changed or any form sent, nothing is stopped, and the newer page loads in full and takes the first one's place. After
+  a press on Sign out it is the same with no time limit, also for the page shown, which may be private.
   Known limits: WebKit itself cuts a page's requests the moment another page is asked for in full, with this layer or
-  without it. In the first moments of a page, before going.js has loaded, no load is stopped. A press on Sign out may
-  have signed the shopper out before it is stopped: the next page's answer then says so and loads in full (FR-025), but
-  an answer the server drew before it finished signing out can still show until the next change.
+  without it. In the first moments of a page, before going.js has loaded, no load is stopped. A page
+  the server drew before it finished signing the shopper out can still show until the next change. Back that only closes a
+  window leaves a page on its way in full to come; a window that closes while a change in place loads ends that change.
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
   after 300 ms. No invented progress and no skeleton. Safari draws nothing more once the next page starts to load, so
   there the press is drawn first and the page asked for one frame later; Safari's own bar shows the loading. A link to a file (the invoice) leaves no page: neither.

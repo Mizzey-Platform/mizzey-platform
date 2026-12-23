@@ -82,10 +82,11 @@ const cancel = () => {
 // A move on the page shown ends a change on its way to another page, never a quiet refresh of this one: what it shows
 // may be from before a sign-out.
 let quietly = '';
-const stay = () => {
+const stay = ( own ) => {
 	// A page on its way in full is stopped first, or it would land over this one (going.js, halt). Not in cancel, which
 	// also runs just after a press that leaves. Where it may not be stopped this page loads in its place: true.
-	const halted = router.halt?.();
+	// `own`: an entry of the page shown, as a window's is (overlay-motion.js), which may be on its way out for that page.
+	const halted = ! own && router.halt?.();
 	quietly && ! halted ? press( null ) : cancel();
 	halted && location.reload();
 	return halted;
@@ -283,7 +284,7 @@ if ( mainOf( document ) ) {
 		saveScroll();
 		// An entry of an earlier load of the page: the Interactivity runtime loads it in full, which nothing may stop.
 		const earlier = event.state?.wpInteractivityId && event.state.wpInteractivityId !== session;
-		if ( earlier ? cancel() : stay() ) { return; }
+		if ( earlier ? cancel() : stay( event.state?.navigationKey === shownKey ) ) { return; }
 		key = event.state?.navigationKey || String( Date.now() );
 		// The page shown (also its own entry after an option changed its address), or an entry of an earlier
 		// load of the page (the Interactivity runtime loads it in full).

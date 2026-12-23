@@ -1077,6 +1077,19 @@ async function fallback( { pw, launch }, sites ) {
 	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
 	console.log( 'ok - a change that falls back to a full load keeps the look of the place it goes to until it lands, in both engines' );
 }
+/** The mini cart and the phone menu as the theme renders them (mini-cart.php render(), header.php drawer()). */
+const WINDOWS = `namespace MizzeySite\\Storefront { class Listing { const SALE = 'on_sale'; } } namespace MizzeySite\\Catalogue { class Collections { const TAXONOMY = 'collection'; public static function __callStatic($n, $a) { return null; } } }
+namespace MizzeySite\\Cart { class SavedForLater { static function count(): int { return 0; } } }
+namespace { $GLOBALS['mizzey_preview_locale'] = 'en'; $theme = $argv[1]; require $theme . '/tests/wp-shim.php';
+function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function _x($t, $c, $d = 'default') { return __($t, $d); } function _nx($s, $p, $n, $c, $d = 'default') { return _n($s, $p, $n, $d); }
+function add_action(...$a) {} function add_filter(...$a) {} function esc_url_raw($u) { return $u; } function rest_url($p = '') { return '${ ORIGIN }/wp-json/' . $p; } function wp_create_nonce($a) { return 'nonce'; }
+function is_paged() { return false; } function wp_unslash($v) { return $v; } function wp_parse_url(...$a) { return parse_url(...$a); } function untrailingslashit($p) { return rtrim($p, '/'); } function get_theme_mod($n) { return 0; } function get_bloginfo($n) { return 'Mizzey'; } function is_product_category() { return false; } function is_tax(...$a) { return false; } function is_product() { return false; } function is_front_page() { return false; } function get_current_user_id() { return 7; } function is_user_logged_in() { return true; } function is_admin() { return false; } function home_url($p = '') { return '${ ORIGIN }' . $p; } function get_option($o, $d = '') { return $d; } function WC() { return null; }
+function wc_get_cart_url() { return '${ ORIGIN }/cart/'; } function wc_get_checkout_url() { return '${ ORIGIN }/checkout/'; } function wc_get_page_permalink($p) { return '${ ORIGIN }/shop/'; }
+function get_theme_file_uri($p = '') { return '/' . $p; } function get_theme_file_path($p = '') { return '/none/' . $p; } function wp_enqueue_style(...$a) {} function wp_interactivity_state(...$a) { return []; }
+foreach (['icons', 'components', 'mini-cart', 'account-hub', 'header'] as $file) { require_once $theme . '/inc/' . $file . '.php'; }
+$link = ['label' => 'Deals', 'description' => '', 'url' => '${ ORIGIN }/deals/', 'offer' => true];
+echo \\MizzeySite\\Theme\\MiniCart\\render(), \\MizzeySite\\Theme\\Header\\drawer(['links' => [$link], 'tree' => [], 'language' => ['url' => '${ ORIGIN }/ar/my-account/', 'code' => 'ar', 'short' => 'AR', 'name' => 'Arabic'], 'account' => ['name' => 'Mona', 'url' => '${ ORIGIN }/my-account/'], 'wishlist' => ['url' => '${ ORIGIN }/wishlist/'], 'home' => '${ ORIGIN }/', 'name' => 'Mizzey']); }`;
+
 /**
  * FR-021 and FR-022: the place asked for last is the one that opens, also while a page is on its way in full, and a form
  * or a save on its way is never cut. Pages load slowly here, the layer's own requests fast. Every press is made from
@@ -1087,7 +1100,7 @@ async function overtaken( { pw, launch }, sites ) {
 	const wrong = [];
 	const at = ( name ) => ORIGIN + site.pages[ name ].path;
 	const EXTRA = `<p><a id="x-cart" href="/cart/">Cart</a> <a id="x-saved" href="/cart/#saved">Saved for later</a> <a id="x-out" href="${ at( 'dashboard' ) }customer-logout/?_wpnonce=1">Sign out</a> <button type="button" id="x-save">Save</button></p>
-<form id="x-form" method="post" action="/sent/"><input name="a" value="1"></form>
+<form id="x-form" method="post" action="/sent/"><input name="a" value="1"></form><form id="x-search" action="/search/"><input name="s" value="tea"></form>
 <script>document.querySelector( '#x-save' ).addEventListener( 'click', () => fetch( '/save/', { method: 'POST', body: 'a=1' } ).then( ( got ) => got.text() ).then( ( text ) => { sessionStorage.save = text; }, () => { sessionStorage.save = 'cut'; } ) );</script>`;
 	const cases = [
 		// [ what, the presses and when each comes, the page it ends on, whether that page is this one changed in place ]
@@ -1107,25 +1120,42 @@ async function overtaken( { pw, launch }, sites ) {
 		[ 'a save, the cart, then Addresses', [ [ 0, '#x-save' ], [ 100, '#x-cart' ], [ 300, 'edit-address' ] ], 'edit-address', false, 'saved' ],
 		[ 'a save, the cart, then the page shown', [ [ 0, '#x-save' ], [ 100, '#x-cart' ], [ 300, 'orders' ] ], 'orders', false, 'saved' ],
 		[ 'a save, a fallback, then Addresses', [ [ 0, '#x-save' ], [ 100, 'edit-account' ], [ 500, 'edit-address' ] ], 'edit-address', false, 'saved' ],
+		[ 'a search, then Addresses', [ [ 0, '#x-search' ], [ 400, 'edit-address' ] ], 'edit-address', false ],
+		[ 'cart, a form sent, then a section whose request fails', [ [ 0, '#x-cart' ], [ 200, '#x-form' ], [ 500, 'edit-account' ] ], '/sent/', false ],
+		[ 'sign out, then the page shown', [ [ 0, '#x-out' ], [ 500, 'orders' ] ], 'orders', false, 'signed out' ],
+		[ 'a cart page of 20 s, then Addresses after 16 s', [ [ 0, '#x-cart' ], [ 16000, 'edit-address' ] ], 'edit-address', true, 'slow' ],
+		// A window on a phone has an entry of its own, which it takes back before its page is asked for (overlay-motion.js):
+		// no newer move. `+` opens one, `-` closes it; the real markup and scripts.
+		...[ [ 'Checkout', '#mizzey-mini-cart .mizzey-minicart__checkout', '/checkout/' ], [ 'View cart', '#mizzey-mini-cart .mizzey-minicart__view', '/cart/' ], [ 'the other language in the menu', '#mizzey-menu .mizzey-menu__language', '/ar/my-account/' ] ].flatMap( ( [ name, link, end ] ) => [ false, true ].map( ( busy ) =>
+			[ `window: ${ name }${ busy ? ' after a button' : '' }`, [ [ 0, '+' + link.split( ' ' )[ 0 ] ], ...( busy ? [ [ 600, '#x-any' ] ] : [] ), [ 900, link ] ], end, false, 'look' ] ) ),
+		[ 'window: closed, then the cart at once', [ [ 0, '+#mizzey-mini-cart' ], [ 900, '-#mizzey-mini-cart #x-cart' ] ], '/cart/', false, 'look' ],
+		[ 'window: closed after a button, then the cart at once', [ [ 0, '+#mizzey-mini-cart' ], [ 600, '#x-any' ], [ 900, '-#mizzey-mini-cart #x-cart' ] ], '/cart/', false, 'look' ],
+		[ 'window: the cart, then a section in the menu', [ [ 0, '#x-cart' ], [ 200, '+#mizzey-menu' ], [ 700, '#mizzey-menu .mizzey-menu__account' ] ], 'dashboard', true ],
 		[ 'a request that takes too long', [ [ 0, 'edit-account' ] ], 'edit-account', false, 'timeout' ],
 	];
+	const windows = execFileSync( 'php', [ '-r', WINDOWS, '--', THEME ], { encoding: 'utf8' } );
 	const part = ( process.argv.find( ( one ) => one.startsWith( '--case=' ) ) || '' ).slice( 7 );
 	for ( const engine of [ 'chromium', 'webkit' ] ) {
 		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
 		for ( const [ what, steps, end, inPlace, more ] of cases.filter( ( [ name ] ) => name.includes( part ) ) ) {
-			const context = await browser.newContext( { viewport: { width: 390, height: 900 } } );
+			const phone = what.startsWith( 'window' );
+			const context = await browser.newContext( { viewport: { width: 390, height: 900 }, hasTouch: phone } );
 			const label = `${ engine }: ${ what }`;
 			let away = false, signedIn = true, posts = 0;
+			const docs = [];
+			const dress = ( page ) => ! phone ? page : page.replace( '"imports":{', '"imports":{"mizzey-theme/overlay-motion":"/assets/js/overlay-motion.js",' ).replace( '<dialog id="mizzey-mini-cart"></dialog>', windows + '<button type="button" id="x-any">Any</button>' ).replace( '</head>', '<link rel="stylesheet" href="/assets/css/mini-cart.css"></head>' ).replace( '</body>', '<script type="module" src="/assets/js/ui.js"></script></body>' );
 			await serve( context, async ( pathname, route ) => {
 				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
 				const whole = 'document' === route.request().resourceType();
 				if ( 'POST' === route.request().method() ) posts++;
+				away && whole && docs.push( pathname );
+				if ( 'slow' === more && '/cart/' === pathname ) await new Promise( ( done ) => setTimeout( done, 20000 ) );
 				// Signed out on the server the moment it is asked, long before its answer.
 				if ( pathname.includes( 'customer-logout' ) ) signedIn = false;
 				if ( '/save/' === pathname ) { await new Promise( ( done ) => setTimeout( done, 900 ) ); return route.fulfill( { contentType: 'text/plain', body: 'saved' } ).catch( () => {} ); }
 				if ( away && ! whole && 'edit-account' === name ) return 'timeout' === more ? null : route.abort();
 				away && await new Promise( ( done ) => setTimeout( done, whole ? ( 'timeout' === more ? 500 : 1300 ) : 150 ) );
-				return name ? html_( route, document_( site, 'en', name, signedIn ).replace( '<footer>', EXTRA + '<footer>' ) ) : html_( route, `<!doctype html><title>${ pathname }</title>` );
+				return name ? html_( route, dress( document_( site, 'en', name, signedIn ).replace( '<footer>', EXTRA + '<footer>' ) ) ) : html_( route, `<!doctype html><title>${ pathname }</title>` );
 			} );
 			const tab = await context.newPage();
 			await tab.goto( at( 'dashboard' ) );
@@ -1136,11 +1166,31 @@ async function overtaken( { pw, launch }, sites ) {
 			await rest();
 			const booted = await tab.evaluate( () => window.booted );
 			away = true;
-			await tab.evaluate( ( [ all, late ] ) => {
-				all.forEach( ( [ ms, query ] ) => setTimeout( () => {
+			await tab.evaluate( ( [ all, late, look ] ) => {
+				all.forEach( ( [ ms, query ], i ) => setTimeout( async () => {
 					if ( 'back' === query ) return history.back();
+					if ( '+' === query[ 0 ] ) return document.querySelector( query.slice( 1 ) ).showModal();
+					if ( '-' === query[ 0 ] ) {
+						const [ open, next ] = query.slice( 1 ).split( ' ' );
+						document.querySelector( open ).close();
+						await null; // its entry is on its way out, not gone yet
+						query = next;
+						sessionStorage.entry = history.state.mizzeyOverlay;
+					}
 					const el = document.querySelector( query );
 					el.requestSubmit ? el.requestSubmit() : el.click();
+					// The last press keeps its look, and the line once it shows, until this page is left.
+					if ( ! look || i < all.length - 1 ) return;
+					const from = performance.now();
+					let over = false, samples = 0, line = false, lost = '';
+					addEventListener( 'pagehide', () => { over = true; }, true );
+					setInterval( () => {
+						if ( over ) return;
+						const now = document.documentElement.classList.contains( 'mizzey-nav' );
+						lost ||= ! el.classList.contains( 'is-pressed' ) ? `the look after ${ Math.round( performance.now() - from ) } ms` : line && ! now ? `the line after ${ Math.round( performance.now() - from ) } ms` : '';
+						line ||= now;
+						sessionStorage.look = JSON.stringify( { samples: ++samples, line, lost } );
+					}, 20 );
 				}, ms ) );
 				if ( ! late ) return;
 				// From the moment the wait shows until this page is left, every part of it stays.
@@ -1151,9 +1201,9 @@ async function overtaken( { pw, launch }, sites ) {
 					shown ||= now.every( Boolean );
 					if ( shown && ! over ) sessionStorage.wait = JSON.stringify( { samples: 1 + ( JSON.parse( sessionStorage.wait || '{}' ).samples || 0 ), missing: sessionStorage.wait && JSON.parse( sessionStorage.wait ).missing || ( now.every( Boolean ) ? '' : `line ${ now[ 0 ] }, busy ${ now[ 1 ] }, placeholder ${ now[ 2 ] }` ) } );
 				}, 20 );
-			}, [ steps.map( ( [ ms, query ] ) => [ ms, site.pages[ query ] ? `${ PILLS } a[href="${ at( query ) }"]` : query ] ), 'timeout' === more ] );
-			await tab.waitForTimeout( 3600 );
-			const got = await tab.evaluate( () => ( { path: location.pathname, booted: window.booted, signedOut: !! document.querySelector( '#sign-in-card' ), save: sessionStorage.save, wait: JSON.parse( sessionStorage.wait || 'null' ), busy: document.querySelectorAll( '.is-pressed, .is-chosen, .is-left, [aria-busy="true"]' ).length, line: document.documentElement.classList.contains( 'mizzey-nav' ), state: document.documentElement.dataset.navigationState } ) );
+			}, [ steps.map( ( [ ms, query ] ) => [ ms, site.pages[ query ] ? `${ PILLS } a[href="${ at( query ) }"]` : query ] ), 'timeout' === more, 'look' === more ] );
+			await tab.waitForTimeout( 'slow' === more ? 22500 : 3600 );
+			const got = await tab.evaluate( () => ( { path: location.pathname, booted: window.booted, signedOut: !! document.querySelector( '#sign-in-card' ), save: sessionStorage.save, entry: sessionStorage.entry, look: JSON.parse( sessionStorage.look || 'null' ), wait: JSON.parse( sessionStorage.wait || 'null' ), busy: document.querySelectorAll( '.is-pressed, .is-chosen, .is-left, [aria-busy="true"]' ).length, line: document.documentElement.classList.contains( 'mizzey-nav' ), state: document.documentElement.dataset.navigationState } ) );
 			const want = site.pages[ end ]?.path || end;
 			const say = ( text ) => wrong.push( `${ label }: ${ text }` );
 			if ( got.path !== want ) say( `ends on ${ got.path }, not ${ want }` );
@@ -1164,13 +1214,16 @@ async function overtaken( { pw, launch }, sites ) {
 			if ( 'saved' === more && ( cut ? 'cut' : 'saved' ) !== got.save ) say( `the save is ${ got.save }` );
 			if ( 'saved' === more && 1 !== posts ) say( `the save was sent ${ posts } times` );
 			if ( what.includes( 'form' ) && 1 !== posts ) say( `the form was sent ${ posts } times` );
+			if ( 'look' === more && ( ! ( got.look?.samples > 10 ) || got.look.lost ) ) say( `the press lost ${ got.look?.lost } (${ JSON.stringify( got.look ) })` );
+			if ( 'look' === more && docs.join() !== want ) say( `asked for ${ docs.join() }` );
+			if ( what.includes( 'closed' ) && '1' !== got.entry ) say( `the window's entry was gone before the press: ${ got.entry }` );
 			if ( 'timeout' === more && ( ! ( got.wait?.samples > 10 ) || got.wait.missing ) ) say( `the wait: ${ JSON.stringify( got.wait ) }` );
 			await context.close();
 		}
 		await browser.close();
 	}
 	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
-	console.log( 'ok - the place asked for last opens, also over a page on its way in full, and the layer never cuts a form or a save, in both engines' );
+	console.log( 'ok - the place asked for last opens, also over a page on its way in full, and the layer never cuts a form that posts or a save, and a window keeps its press, in both engines' );
 }
 /** How far from its placeholder a page may land, where the cards and links that stay are in the way (FR-026, Known limits). */
 const LANDS = {

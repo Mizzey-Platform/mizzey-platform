@@ -56,7 +56,7 @@ async function fixture( options = {} ) {
 		URL, AbortController, HTMLAnchorElement: Anchor, location, history, scrollY: options.scroll || 0,
 		document: { documentElement: html, readyState: 'loading', querySelector: ( selector ) => selector === 'main' ? main : null, querySelectorAll: () => [], createElement: () => new Anchor(), head: { append() {} }, addEventListener: on, dispatchEvent: () => true, getElementById: () => null },
 		addEventListener: on, stop() { stops.push( location.href ); }, scrollTo( x, y ) { sandbox.scrollY = y; },
-		removeEventListener: off,
+		removeEventListener: off, navigation: { addEventListener: on },
 		// No overlay holds an entry unless a test says so: the leave event is not cancelled.
 		CustomEvent: class { constructor( type, init ) { Object.assign( this, { type }, init ); } },
 		setTimeout( callback, ms ) { const id = setTimeout( () => { timers.delete( id ); callback(); }, ms ); timers.add( id ); return id; },
@@ -1026,7 +1026,7 @@ test( 'FR-021 the page shown and Back stop a change that failed and loads in ful
 		press( links[ 1 ] );
 		await pause( 15 );
 		assert.deepEqual( [ f.assigned.length, f.stops.length, look() ], [ 1, 0, MOVED ] );
-		if ( back ) { f.event( 'popstate', { state: { navigationKey: 'product', wpInteractivityId: 'session' } } ); } else { press( links[ 0 ] ); }
+		if ( back ) { f.event( 'popstate', { state: { navigationKey: 'before', wpInteractivityId: 'session' } } ); } else { press( links[ 0 ] ); }
 		await pause( 10 );
 		assert.deepEqual( [ f.stops.length, f.router.busy(), look() ], [ 1, false, REST ], back ? 'Back' : 'the page shown' );
 	}
@@ -1065,6 +1065,69 @@ test( 'FR-021 a form on its way to its own page is never stopped, nor loaded ove
 	assert.deepEqual( [ f.stops, f.assigned, f.router.busy() ], [ [], [], false ] );
 } );
 
+test( 'FR-021 the entry of a window on this page is no newer move: the page on its way comes, with its look', async ( t ) => {
+	for ( const busy of [ false, true ] ) {
+		const { f, links, press, look } = await slowPage( t );
+		busy && f.event( 'click', { target: { closest: () => null } } );
+		press( links[ 2 ] );
+		await pause( 5 );
+		f.event( 'popstate', { state: { navigationKey: 'product', wpInteractivityId: 'session', mizzeyOverlay: 0 } } );
+		await pause( 10 );
+		assert.deepEqual( [ f.stops, f.assigned, look()[ 2 ] ], [ [], [], 'is-chosen is-pressed' ] );
+	}
+} );
+
+test( 'FR-021 a search gives way to a newer press, as a link does', async ( t ) => {
+	for ( const way of [ { target: { method: 'get' } }, { target: { method: 'post' }, submitter: { formMethod: 'get' } } ] ) {
+		const { f, links, press } = await slowPage( t );
+		f.event( 'submit', { defaultPrevented: false, ...way } );
+		await pause( 5 );
+		press( links[ 1 ] );
+		await pause( 10 );
+		assert.deepEqual( [ f.stops, f.assigned ], [ [], [ 'https://store.test/orders/' ] ] );
+	}
+	// One that posts does not, nor does a dialog's own form count as either.
+	const { f, links, press } = await slowPage( t );
+	f.event( 'submit', { defaultPrevented: false, target: { method: 'dialog' } } );
+	f.router.take = async () => { throw new TypeError( 'Load failed' ); };
+	press( links[ 1 ] );
+	await pause( 15 );
+	assert.deepEqual( f.assigned, [ 'https://store.test/orders/' ] );
+} );
+
+test( 'FR-021 a form that takes the place of a link\'s page keeps its own guard; Escape and the browser\'s Stop end it', async ( t ) => {
+	const ends = {
+		'its own replacement': [ ( f ) => f.event( 'navigateerror', {} ), [] ],
+		Escape: [ ( f ) => f.event( 'keydown', { key: 'Escape' } ), [ 'https://store.test/orders/' ] ],
+		Stop: [ async ( f ) => { await pause( 120 ); f.event( 'navigateerror', {} ); }, [ 'https://store.test/orders/' ] ],
+	};
+	for ( const [ name, [ end, assigned ] ] of Object.entries( ends ) ) {
+		const { f, links, press } = await slowPage( t );
+		press( links[ 2 ] );
+		await pause( 120 );
+		f.event( 'submit', { defaultPrevented: false, target: { method: 'post' } } );
+		await pause( 5 );
+		await end( f );
+		f.router.take = async () => { throw new TypeError( 'Load failed' ); };
+		press( links[ 1 ] );
+		await pause( 15 );
+		assert.deepEqual( f.assigned, assigned, name );
+	}
+} );
+
+test( 'FR-021 after a sign-out the page shown is loaded again, also when the sign-out was stopped', async ( t ) => {
+	for ( const stop of [ false, true ] ) {
+		const { f, links, press } = await slowPage( t );
+		links[ 2 ].href = 'https://store.test/my-account/customer-logout/?_wpnonce=1';
+		press( links[ 2 ] );
+		await pause( stop ? 120 : 5 );
+		stop && f.event( 'navigateerror', {} );
+		press( links[ 0 ] );
+		await pause( 10 );
+		assert.deepEqual( [ f.stops.length, f.reloads.length ], [ 0, 1 ] );
+	}
+} );
+
 test( 'an entry of an earlier load of the page, which the runtime loads in full, is never stopped', async ( t ) => {
 	const { f, links, press } = await slowPage( t );
 	press( links[ 2 ] );
@@ -1094,6 +1157,17 @@ test( 'a page shown again from the browser\'s cache has its true look', async ( 
 	assert.deepEqual( look(), MOVED );
 	f.event( 'pageshow', { persisted: true } );
 	assert.deepEqual( look(), REST );
+} );
+
+test( 'FR-021 a page shown again from the browser\'s cache has no page left to stop', async ( t ) => {
+	const { f, links, press, order } = await slowPage( t );
+	press( links[ 2 ] );
+	await pause( 5 );
+	f.event( 'pageshow', { persisted: true } );
+	f.router.cancel();
+	press( links[ 1 ] );
+	await pause( 10 );
+	assert.deepEqual( [ f.stops, order.at( -1 ) ], [ [], 'fetch 0' ] );
 } );
 
 test( 'FR-022 a link that loads in full ends the change in flight by its press (an iPhone tells nothing of the leaving)', async ( t ) => {

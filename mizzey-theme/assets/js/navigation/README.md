@@ -273,9 +273,11 @@ already shown page. Waiting for an unabortable prefetch is itself abortable.
 
 A page on its way in full is not a request of the layer, so the theme tells it (going.js) by two optional functions on
 `router`. `halt()` is called before a newer change, a move on the page shown and Back: it stops that load, or returns true
-where stopping could cut a save, and the newer page then loads in full. `sent()` is true while a form is on its way to its
-own page: a change that fails then loads nothing over it. `cancel()` never stops a load: it also runs just after a press
-that leaves. An entry of an earlier load of the page is never stopped either: the Interactivity runtime loads it.
+where stopping could cut a save or a sign-out, and the newer page then loads in full. It is not called when the entry
+reached has the key of the page shown: that is a window's own (overlay-motion), on its way out perhaps for the very page
+asked for. `sent()` is true while a form that posts is on its way to its own page: a change that fails then loads
+nothing over it. `cancel()` never stops a load: it also runs just after a press that leaves. An entry of an earlier
+load of the page is never stopped either: the Interactivity runtime loads it.
 
 ## Page views and consent
 

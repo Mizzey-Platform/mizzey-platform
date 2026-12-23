@@ -131,8 +131,13 @@ function returning() {
 /** Once the pressed look has been painted. */
 const painted = ( then ) => requestAnimationFrame( () => setTimeout( then ) );
 
+/** When a page was last asked for in full, by a link, a search or a change that failed; 0 when none is on its way. It
+    outlasts the look, which ends after a while: a slow page may still land. */
+let coming = 0;
+
 function take( link, full ) {
 	release();
+	full && ( coming = performance.now() );
 	letGo(); // the short press of header.js ends here, and this one goes on
 	link.classList.add( 'is-pressed' );
 	const mine = held = { link, full, at: performance.now(), timer: full ? setTimeout( stopped, GIVE_UP ) : 0 };
@@ -218,20 +223,26 @@ export function start( end ) {
 	let acted = -GIVE_UP;
 	let sent = -GIVE_UP;
 	const lately = ( at ) => performance.now() - at < GIVE_UP;
-	const act = () => { acted = performance.now(); };
+	const act = () => { acted = Math.max( acted, performance.now() ); };
 	[ 'submit', 'change' ].forEach( ( name ) => addEventListener( name, act, true ) );
 	addEventListener( 'submit', ( event ) => {
 		if ( event.defaultPrevented || ( event.target?.target && '_self' !== event.target.target ) ) {
 			return;
 		}
-		// It takes the place of a link's page on its way, and no later press may stop it.
-		sent = performance.now();
+		// It takes the place of a link's page on its way. One that posts may save, so no later press stops it; a search is
+		// a page asked for like any other.
+		const method = event.submitter?.formMethod || event.target?.method;
+		if ( 'dialog' === method ) {
+			return;
+		}
+		const now = performance.now();
+		[ sent, coming ] = 'get' === method ? [ sent, now ] : [ now, 0 ];
 		clear();
 		giveWay();
 	} );
 	// A change that failed and loads in full keeps its look (navigation/router.js) until that load is stopped.
 	let fallback = 0;
-	document.addEventListener( 'navigation:failed', ( { detail } ) => { fallback = detail.full ? performance.now() : 0; } );
+	document.addEventListener( 'navigation:failed', ( { detail } ) => { fallback = detail.full ? coming = performance.now() : 0; } );
 	const halted = () => {
 		// Not when a newer change is what stopped it: that one says so (the observer below) before this runs.
 		const at = fallback;
@@ -246,7 +257,7 @@ export function start( end ) {
 	 * in full, which takes the first one's place.
 	 */
 	const halt = () => {
-		if ( ! held?.full && ! fallback ) {
+		if ( ! coming ) {
 			return false;
 		}
 		if ( lately( acted ) ) {
@@ -254,7 +265,7 @@ export function start( end ) {
 			asked = null;
 			return true;
 		}
-		fallback = 0;
+		fallback = coming = 0;
 		if ( held ) {
 			clearTimeout( held.timer );
 			held.full = false;
@@ -275,6 +286,9 @@ export function start( end ) {
 		if ( asked && ! event.defaultPrevented ) {
 			const { link } = asked;
 			take( link, true );
+			sent = -GIVE_UP;
+			// A sign-out (its link has WordPress's nonce): what this page shows may be private, so it is not kept again.
+			acted = /[?&]_wpnonce=/.test( link.search ) ? Infinity : acted;
 			giveWay();
 			asked = null;
 			if ( FREEZES ) {
@@ -308,9 +322,15 @@ export function start( end ) {
 		if ( event.persisted ) {
 			clear();
 			acted = sent = -GIVE_UP;
+			coming = 0;
 		}
 	} );
 	addEventListener( 'keydown', ( event ) => 'Escape' === event.key && halted() );
-	// The browser's own Stop. A second press ends the first load too, and is on its way itself by then.
-	window.navigation?.addEventListener( 'navigateerror', () => performance.now() - Math.max( fallback, held?.at || 0 ) > 100 && halted() );
+	// The browser's own Stop. A second press, or a form, ends the first load too, and is on its way itself by then.
+	window.navigation?.addEventListener( 'navigateerror', () => {
+		if ( performance.now() - Math.max( coming, held?.at || 0, sent ) > 100 ) {
+			coming = Infinity === acted ? coming : 0;
+			halted();
+		}
+	} );
 }
