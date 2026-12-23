@@ -1,7 +1,616 @@
-/* The cart page's own rules over cart-page.css (specs/072; C1-Cart-Desktop, C1-Cart-Phone): the lines that need the
-   shopper (D1 to D8, F1 to F3) and the free delivery box (B1 to B4). Enqueued on the cart page only: the checkout
-   loads cart-page.css for the code and the sums, not these, nor the saved list (specs/076). Every value is a token;
-   every side is logical. */
+/* The cart page's own rules over cart-page.css (specs/072; C1-Cart-Desktop, C1-Cart-Phone): the page itself, its lines,
+   the summary, the Checkout bar and the empty cart (first below), the lines that need the shopper (D1 to D8, F1 to F3)
+   and the free delivery box (B1 to B4). Enqueued on the cart page only, right after cart-page.css: the checkout loads
+   cart-page.css for the code and the sums, not these, nor the saved list (specs/076). Every value is a token; every
+   side is logical. */
+
+/* The cart page (specs/072 slice 1; C1-Cart-Desktop, C1-Cart-Phone, C1-Cart-Arabic, C1-Cart-Widths, groups A and G).
+   Phone first: the lines, then the totals without a card, and the Checkout bar at the foot of the screen below 1024.
+   From 768 the totals sit in the Order summary card; from 1024 the card stands beside the lines, sticky, and the bar
+   goes. The rails ("Add to your order", "Popular now") are the shared rail and keep their own page margins. */
+
+.mizzey-cart-page {
+	--mizzey-cart-margin: var(--mizzey-layout-margin-phone);
+	margin-block-start: 0;
+	padding-block-start: 0;
+}
+
+/* The empty cart keeps its own space under the header. */
+.mizzey-cart-page.mizzey-cart-page:has(.mizzey-cart--empty) {
+	padding-block-start: 0;
+}
+
+.mizzey-cart > :not(.mizzey-products, .mizzey-cart-bar) {
+	inline-size: min(100% - var(--mizzey-cart-margin) * 2, var(--mizzey-layout-content-width));
+	margin-inline: auto;
+}
+
+/* ---- The head: Your cart and the count beside it, on one baseline. */
+
+.mizzey-cart__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--mizzey-space-2);
+	box-sizing: border-box;
+	min-block-size: calc(var(--mizzey-space-5) * 2);
+	padding-block-start: var(--mizzey-space-2);
+}
+
+/* The Arabic title is taller (35 high), so the drawn head is 52, not 48. */
+@media (max-width: 767.98px) {
+	:lang(ar) .mizzey-cart__head {
+		min-block-size: calc(var(--mizzey-space-5) * 2 + var(--mizzey-space-1));
+	}
+}
+
+.mizzey-cart__title {
+	margin: 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-cart-title-phone);
+	letter-spacing: var(--mizzey-type-cart-title-phone-letter-spacing);
+}
+
+.mizzey-cart__count {
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-label);
+}
+
+/* WooCommerce's notices, drawn as the site's notice (the no-script changes, a stock recheck). */
+.mizzey-cart__notices {
+	display: grid;
+	gap: var(--mizzey-space-2);
+	margin-block-start: var(--mizzey-space-4);
+}
+
+/* The phone's lines, or its free delivery box, 8 under the head (C1-Cart-Phone A1, B4). */
+.mizzey-cart__grid {
+	margin-block-start: var(--mizzey-space-2);
+}
+
+/* ---- The lines. */
+
+.mizzey-cart__form {
+	margin: 0;
+}
+
+.mizzey-cart__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mizzey-cart__line {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-3);
+	padding-block: var(--mizzey-space-4);
+	border-block-end: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border);
+}
+
+.mizzey-cart__tile {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-cart-tile-phone);
+	block-size: var(--mizzey-control-cart-tile-phone);
+	border-radius: var(--mizzey-radius-field);
+	background-color: var(--mizzey-color-role-surface);
+	box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
+	overflow: hidden;
+}
+
+.mizzey-cart__image {
+	display: block;
+	inline-size: var(--mizzey-control-cart-tile-image-phone);
+	block-size: var(--mizzey-control-cart-tile-image-phone);
+	object-fit: contain;
+}
+
+.mizzey-cart__main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--mizzey-space-1);
+	min-inline-size: 0;
+}
+
+/* The whole name, never cut. */
+.mizzey-cart__name {
+	display: flex;
+	align-items: center;
+	min-block-size: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-label);
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+	a.mizzey-cart__name:hover {
+		text-decoration: underline;
+		text-underline-offset: var(--mizzey-border-indicator);
+	}
+}
+
+.mizzey-cart__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--mizzey-space-3);
+	margin-block-start: var(--mizzey-space-1);
+}
+
+/* The quantity: 140 by 52 on a raised pill, minus on the tint, plus in Indigo (as in the mini cart). */
+.mizzey-cart .mizzey-stepper {
+	display: inline-flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	inline-size: var(--mizzey-control-stepper-inline);
+	block-size: var(--mizzey-control-stepper-block);
+	padding: var(--mizzey-space-1);
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-brand-white);
+	box-shadow: var(--mizzey-elevation-1);
+}
+
+.mizzey-cart .mizzey-stepper__button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	inline-size: var(--mizzey-control-stepper-button);
+	block-size: var(--mizzey-control-stepper-button);
+	padding: 0;
+	border: 0;
+	border-radius: var(--mizzey-radius-pill);
+	background-color: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-role-primary);
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
+}
+
+.mizzey-cart .mizzey-cart__more {
+	background-color: var(--mizzey-color-role-primary);
+	color: var(--mizzey-color-role-on-primary);
+}
+
+.mizzey-cart .mizzey-stepper__button.is-pressed:not(:disabled) {
+	transform: scale(var(--mizzey-motion-scale-press-icon));
+	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
+}
+
+.mizzey-cart .mizzey-stepper__button:disabled {
+	background-color: var(--mizzey-color-indigo-50);
+	color: var(--mizzey-color-indigo-300);
+	cursor: default;
+}
+
+.mizzey-cart .mizzey-stepper__value {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 1;
+	font: var(--mizzey-type-body-strong);
+	font-variant-numeric: tabular-nums;
+}
+
+.mizzey-cart__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--mizzey-space-4);
+}
+
+.mizzey-cart__link {
+	display: inline-flex;
+	align-items: center;
+	block-size: var(--mizzey-control-target-min);
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-cart-link);
+	text-underline-offset: var(--mizzey-border-indicator);
+	white-space: nowrap;
+}
+
+/* The phone board draws no Continue shopping link: the header and the bar carry the way back. */
+.mizzey-cart__continue {
+	display: none;
+	align-items: center;
+	gap: var(--mizzey-space-1);
+	block-size: var(--mizzey-control-button-large);
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-body-strong);
+	text-decoration: none;
+}
+
+.mizzey-cart__continue svg {
+	flex-shrink: 0;
+}
+
+[dir="rtl"] .mizzey-cart__continue svg {
+	transform: scaleX(-1);
+}
+
+/* ---- The totals: on a phone without a card, a heading or Checkout (the bar carries it). The code row sits 16 below
+   the last line's divider and 24 above the subtotal. */
+
+.mizzey-cart__summary {
+	margin-block-start: var(--mizzey-space-4);
+}
+
+@media (max-width: 767.98px) {
+	.mizzey-cart__summary > .mizzey-cart__code {
+		margin-block-end: var(--mizzey-space-5);
+	}
+}
+
+.mizzey-cart__summary-title,
+.mizzey-cart__summary .mizzey-cart__checkout {
+	display: none;
+}
+
+.mizzey-cart__summary-title {
+	margin: 0;
+	font: var(--mizzey-type-cart-summary-title);
+}
+
+/* ---- The Checkout bar, fixed to the foot of the screen below 1024. */
+
+body:has(.mizzey-cart-bar) {
+	--mizzey-bottom-bar: calc(var(--mizzey-control-cart-bar-top) * 2 + var(--mizzey-control-button-regular) + env(safe-area-inset-bottom));
+}
+
+.mizzey-cart:has(.mizzey-cart-bar) {
+	padding-block-end: calc(var(--mizzey-bottom-bar) + var(--mizzey-space-5));
+}
+
+.mizzey-cart-bar {
+	position: fixed;
+	z-index: 19;
+	inset-inline: 0;
+	inset-block-end: 0;
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-4);
+	box-sizing: border-box;
+	padding-block: var(--mizzey-control-cart-bar-top) calc(var(--mizzey-control-cart-bar-top) + env(safe-area-inset-bottom));
+	padding-inline: calc(var(--mizzey-space-4) + var(--mizzey-safe-inline, 0px));
+	border-start-start-radius: var(--mizzey-radius-card);
+	border-start-end-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-role-surface);
+	box-shadow: var(--mizzey-elevation-bar-up);
+}
+
+.mizzey-cart-bar__sum {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	flex-shrink: 0;
+	block-size: var(--mizzey-control-button-regular);
+}
+
+.mizzey-cart-bar__label {
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-caption);
+}
+
+.mizzey-cart-bar__amount {
+	color: var(--mizzey-color-role-primary);
+	font: var(--mizzey-type-price);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.mizzey-cart-bar__checkout {
+	flex: 1;
+}
+
+/* ---- The empty cart: the disc, the heading, one sentence and Start shopping, then "Popular now". */
+
+.mizzey-cart__empty {
+	gap: var(--mizzey-space-2);
+	padding: var(--mizzey-space-6) var(--mizzey-space-4);
+}
+
+.mizzey-cart__empty-title {
+	margin: var(--mizzey-space-5) 0 0;
+	font: var(--mizzey-type-cart-heading-phone);
+	white-space: normal;
+}
+
+.mizzey-cart__empty-text {
+	max-inline-size: var(--mizzey-control-cart-empty-text-phone);
+	margin: 0 0 var(--mizzey-space-2);
+	color: var(--mizzey-color-role-text-muted);
+	font: var(--mizzey-type-body);
+}
+
+.mizzey-cart .mizzey-cart__start {
+	block-size: var(--mizzey-control-button-regular);
+}
+
+/* ---- The rails under the cart: 40 under the totals on a phone, the heading 19/25. */
+
+.mizzey-cart .mizzey-products {
+	margin-block: var(--mizzey-space-7) 0;
+}
+
+.mizzey-cart--empty .mizzey-products {
+	margin-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-cart .mizzey-products__heading {
+	font: var(--mizzey-type-cart-heading-phone);
+	letter-spacing: var(--mizzey-type-cart-heading-phone-letter-spacing);
+}
+
+/* ---- Keyboard focus only: a tap leaves no ring and no stuck highlight. */
+
+.mizzey-cart a,
+.mizzey-cart button {
+	-webkit-tap-highlight-color: transparent;
+}
+
+.mizzey-cart :is(a, button):focus:not(:focus-visible) {
+	outline: none;
+}
+
+.mizzey-cart :is(.mizzey-cart__name, .mizzey-cart__link, .mizzey-cart__continue, .mizzey-stepper__button):focus-visible {
+	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
+	outline-offset: var(--mizzey-focus-offset);
+	border-radius: var(--mizzey-radius-xs);
+}
+
+.mizzey-cart .mizzey-stepper__button:focus-visible {
+	border-radius: var(--mizzey-radius-pill);
+}
+
+/* ---- 600: the tablet margin. */
+
+@media (min-width: 600px) {
+	.mizzey-cart-page {
+		--mizzey-cart-margin: var(--mizzey-layout-margin-tablet);
+	}
+}
+
+/* ---- 768 (C1-Cart-Widths): the 32 margin, the 96 tile, the lines under a hairline, the summary in its card with two
+   columns, the totals and Checkout at the end. */
+
+@media (min-width: 768px) {
+	.mizzey-cart-page {
+		--mizzey-cart-margin: var(--mizzey-layout-margin-desktop);
+		padding-block-start: var(--mizzey-space-5);
+	}
+	.mizzey-cart__continue {
+		display: inline-flex;
+	}
+
+	.mizzey-cart__head {
+		gap: var(--mizzey-space-4);
+		min-block-size: 0;
+		padding-block-start: 0;
+	}
+
+	.mizzey-cart__title {
+		font: var(--mizzey-type-cart-title-tablet);
+		letter-spacing: var(--mizzey-type-cart-title-tablet-letter-spacing);
+	}
+
+	.mizzey-cart__grid {
+		margin-block-start: var(--mizzey-space-5);
+	}
+
+	.mizzey-cart__lines {
+		border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border);
+	}
+
+	.mizzey-cart__line {
+		gap: var(--mizzey-space-4);
+	}
+
+	.mizzey-cart__tile {
+		inline-size: var(--mizzey-control-cart-tile);
+		block-size: var(--mizzey-control-cart-tile);
+	}
+
+	.mizzey-cart__image {
+		inline-size: var(--mizzey-control-cart-tile-image);
+		block-size: var(--mizzey-control-cart-tile-image);
+	}
+
+	.mizzey-cart__name {
+		font: var(--mizzey-type-body-strong);
+	}
+
+	.mizzey-cart__summary {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: var(--mizzey-space-5);
+		row-gap: var(--mizzey-space-4);
+		align-items: start;
+		margin-block-start: var(--mizzey-space-2);
+		padding: var(--mizzey-space-5);
+		border-radius: var(--mizzey-radius-card);
+		background-color: var(--mizzey-color-role-surface);
+		box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border);
+	}
+
+	.mizzey-cart__summary-title {
+		display: block;
+		grid-column: 1 / -1;
+	}
+
+	.mizzey-cart__summary .mizzey-cart__sums,
+	.mizzey-cart__summary .mizzey-cart__checkout {
+		grid-column: 2;
+	}
+
+	.mizzey-cart__summary .mizzey-cart__checkout {
+		display: inline-flex;
+	}
+
+	.mizzey-cart .mizzey-products {
+		margin-block-start: var(--mizzey-space-8);
+	}
+
+	.mizzey-cart__empty {
+		margin-block-start: var(--mizzey-space-8);
+		padding: 0;
+	}
+
+	.mizzey-cart__empty-title {
+		font: var(--mizzey-type-cart-title);
+		letter-spacing: var(--mizzey-type-cart-title-letter-spacing);
+	}
+
+	.mizzey-cart__empty-text {
+		max-inline-size: var(--mizzey-control-cart-empty-text);
+		margin-block-end: var(--mizzey-space-4);
+	}
+
+	.mizzey-cart .mizzey-cart__start {
+		block-size: var(--mizzey-control-button-large);
+		min-inline-size: var(--mizzey-control-cart-start);
+	}
+
+	.mizzey-cart--empty .mizzey-products {
+		margin-block-start: var(--mizzey-space-9);
+	}
+}
+
+/* ---- 1024: the summary 336 wide beside the lines, sticky 24 under the header; no Checkout bar. */
+
+@media (min-width: 1024px) {
+	.mizzey-cart-page {
+		padding-block-start: var(--mizzey-space-6);
+	}
+	.mizzey-cart__count {
+		font: var(--mizzey-type-body-strong);
+	}
+
+	.mizzey-cart__grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) var(--mizzey-control-cart-summary);
+		gap: var(--mizzey-space-5);
+		align-items: start;
+	}
+
+	.mizzey-cart__summary {
+		position: sticky;
+		inset-block-start: calc(var(--mizzey-header-visible-bottom, var(--mizzey-control-header-desktop)) + var(--mizzey-space-5));
+		transition: inset-block-start var(--mizzey-motion-duration-4) var(--mizzey-motion-easing-out);
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: var(--mizzey-space-4);
+		margin-block-start: 0;
+	}
+
+	/* Taller than the window holds under the header: it scrolls with the page (header-lazy.js marks it). */
+	.mizzey-cart__summary.is-too-tall {
+		position: relative;
+		inset-block-start: auto;
+	}
+
+	.mizzey-cart .mizzey-products {
+		margin-block-start: var(--mizzey-space-9);
+	}
+
+	.mizzey-cart .mizzey-products__heading {
+		font: var(--mizzey-type-cart-title);
+		letter-spacing: var(--mizzey-type-cart-title-letter-spacing);
+	}
+
+	body:has(.mizzey-cart-bar) {
+		--mizzey-bottom-bar: 0px;
+	}
+
+	.mizzey-cart:has(.mizzey-cart-bar) {
+		padding-block-end: 0;
+	}
+
+	.mizzey-cart-bar {
+		display: none;
+	}
+}
+
+/* ---- 1280 (C1-Cart-Desktop at 1440): Your cart at 39, the lines on eight of twelve columns, the summary on four. */
+
+@media (min-width: 1280px) {
+	.mizzey-cart__title {
+		font: var(--mizzey-type-cart-title);
+		letter-spacing: var(--mizzey-type-cart-title-letter-spacing);
+	}
+	.mizzey-cart__grid {
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+	}
+
+	.mizzey-cart__lines {
+		grid-column: span 8;
+	}
+
+	.mizzey-cart__summary {
+		grid-column: span 4;
+	}
+}
+
+/* ---- Arabic: the drawn Arabic sizes carry no tracking. */
+
+.mizzey-cart:lang(ar) :is(.mizzey-cart__title, .mizzey-cart__empty-title, .mizzey-products__heading) {
+	letter-spacing: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mizzey-cart .mizzey-stepper__button,
+	.mizzey-cart .mizzey-stepper__button.is-pressed:not(:disabled) {
+		transform: none;
+		transition: none;
+	}
+}
+
+/* The list actions share the drawn text button, including the form fallback. */
+.mizzey-cart button.mizzey-cart__link {
+	appearance: none;
+	padding: 0;
+	background: none;
+	border: 0;
+	text-decoration: underline;
+	cursor: pointer;
+}
+.mizzey-cart__line[hidden],
+.mizzey-cart > .mizzey-products[hidden],
+.mizzey-cart__qty:not([hidden]) + .mizzey-loader {
+	display: none;
+}
+.mizzey-cart__stepper .mizzey-loader {
+	inline-size: var(--mizzey-space-5);
+}
+.mizzey-cart__error {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--mizzey-space-1);
+	margin: 0;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-cart-meta);
+}
+.mizzey-cart__error svg {
+	color: var(--mizzey-color-role-danger);
+	flex-shrink: 0;
+}
+@media (scripting: none) {
+	.mizzey-cart .mizzey-card__action:not(.mizzey-card__action--post) {
+		display: none;
+	}
+}
+
+/* A picture that fails to load: the no-picture tile (components.css) at the picture's place, 80 in the 96 box. */
+.mizzey-cart__tile {
+	position: relative;
+}
+
 
 /* The notices about the lines (072 D4, D7, F2, F3) take the lines' width, not the notice's 400. */
 .mizzey-cart__notices > .mizzey-cart__notice {

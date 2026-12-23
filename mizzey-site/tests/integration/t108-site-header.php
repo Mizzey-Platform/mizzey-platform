@@ -398,7 +398,12 @@ run(
 			);
 			return array_filter( $pages( $lang ) + $more );
 		};
-		$numbers = t108_board( array( 'part' => 'header', 'urls' => array( 'en' => $en['home'], 'ar' => $ar['home'], 'consent' => array( 'name' => 'mizzey_consent', 'value' => 'denied' ), 'pages' => array( 'en' => $pages( 'en' ), 'ar' => $pages( 'ar' ) ), 'edges' => array( 'en' => $edges( 'en' ), 'ar' => $edges( 'ar' ) ) ) ) );
+		// The product the board's visitor adds, to see the cart and the checkout with a line.
+		$add = array(
+			'en' => $products[0]->get_id(),
+			'ar' => (int) apply_filters( 'wpml_object_id', $products[0]->get_id(), 'product', true, 'ar' ),
+		);
+		$numbers = t108_board( array( 'part' => 'header', 'urls' => array( 'add' => $add, 'en' => $en['home'], 'ar' => $ar['home'], 'consent' => array( 'name' => 'mizzey_consent', 'value' => 'denied' ), 'pages' => array( 'en' => $pages( 'en' ), 'ar' => $pages( 'ar' ) ), 'edges' => array( 'en' => $edges( 'en' ), 'ar' => $edges( 'ar' ) ) ) ) );
 		$check( empty( $numbers['error'] ), 'board: the browser ran' . ( empty( $numbers['error'] ) ? '' : ': ' . substr( (string) $numbers['error'], 0, 1500 ) ) );
 		foreach ( (array) ( $numbers['checks'] ?? array() ) as $row ) {
 			$check( true === $row['ok'], 'board: ' . (string) $row['what'] );

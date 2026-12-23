@@ -79,7 +79,8 @@ class TheAttentionLookIsInNoPagesLoad(unittest.TestCase):
         self.assertIn("assets/css/cart-only.css", (THEME / "inc" / "cart-page.php").read_text(encoding="utf-8"))
         self.assertNotIn("cart-only.css", (THEME / "inc" / "checkout-page.php").read_text(encoding="utf-8"))
         page = (THEME / "assets" / "css" / "cart-page.css").read_text(encoding="utf-8")
-        for selector in (".mizzey-cart__says", ".mizzey-cart__attention", ".mizzey-cart__delivery", ".mizzey-cart-bar--note"):
+        for selector in (".mizzey-cart__says", ".mizzey-cart__attention", ".mizzey-cart__delivery", ".mizzey-cart-bar", ".mizzey-cart-page",
+                         ".mizzey-cart__line", ".mizzey-cart__summary", ".mizzey-cart__empty", ".mizzey-cart__continue", ".mizzey-stepper"):
             self.assertNotIn(selector, page)
 
 

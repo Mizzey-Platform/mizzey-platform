@@ -45,13 +45,13 @@
 	pointer-events: auto;
 }
 
-.mizzey-look-open:active {
+.mizzey-look-open:is(:active, .is-pressed) {
 	transform: scale(var(--mizzey-motion-scale-press-button));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
 
 /* The card gives to a press on itself, not on its control; as its "+" and its heart. */
-.mizzey-card:has(.mizzey-look-open:active) {
+.mizzey-card:has(.mizzey-look-open:is(:active, .is-pressed)) {
 	scale: none !important;
 }
 
@@ -104,7 +104,7 @@
 	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
-.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):active {
+.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):is(:active, .is-pressed) {
 	transform: scale(var(--mizzey-motion-scale-press-icon));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -552,8 +552,8 @@
 
 /* Reduced motion: no press and no spring back, the controls stay still (C1-System: every motion has a still one) */
 @media (prefers-reduced-motion: reduce) {
-	.mizzey-look-open:active,
-	.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):active {
+	.mizzey-look-open:is(:active, .is-pressed),
+	.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):is(:active, .is-pressed) {
 		transform: none;
 	}
 }

@@ -294,6 +294,10 @@ function marks( doc ) {
 router.typed = [ ...mainOf( document )?.querySelectorAll( 'input[type="text"], input[type="email"], input[type="tel"], textarea' ) || [] ].some( ( field ) => field.value !== field.defaultValue );
 addEventListener( 'input', ( event ) => ( router.typed ||= !! mainOf( document )?.contains( event.target ) ), true );
 addEventListener( 'pageshow', () => ( router.typed = false ) );
+// Nor one whose form has had a button pressed while it was asked for: an option chosen and not yet in the address.
+let chosen = false;
+addEventListener( 'click', ( event ) => ( chosen ||= !! mainOf( document )?.contains( event.target.closest?.( 'form button' ) ) ), true );
+addEventListener( 'pageshow', () => ( chosen = false ) );
 
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
@@ -304,7 +308,8 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const next = mainOf( doc );
 	const all = [ ...doc.scripts ];
 	await styles( doc );
-	if ( ! current() || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
+	// A quiet refresh is dropped too once the page changed its own address meanwhile (an option chosen or cleared).
+	if ( ! current() || ( quiet && ( url.search !== location.search || chosen || router.typed || document.querySelector( 'dialog[open]' ) || ( document.activeElement?.closest?.( 'input, select, textarea' ) && old.contains( document.activeElement ) ) ) ) ) { return null; }
 	// A quiet refresh keeps the shopper where they have scrolled to by now (read first: the emptied islands shorten the page).
 	if ( quiet ) { scroll = scrollY; }
 	emit( 'before-leave', { root: old, url: location.href } );
@@ -322,7 +327,7 @@ async function swap( doc, url, scroll, current, commit, quiet ) {
 	const fresh = document.adoptNode( next );
 	fresh.id ||= old.id;
 	old.replaceWith( fresh );
-	router.typed = false;
+	router.typed = chosen = false;
 	marks( doc );
 	document.title = doc.title;
 	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );

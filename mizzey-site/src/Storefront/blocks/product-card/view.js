@@ -261,7 +261,7 @@ const { state } = store( 'mizzey/card', {
 					throw new Error( String( response.status ) );
 				}
 				// A page kept by the in-place navigation (spec 071) must not show the heart as it was.
-				document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
+				document.dispatchEvent( new CustomEvent( 'mizzey-wishlist-changed', { detail: ! was } ) );
 			} catch ( e ) {
 				context.wished = was;
 				context.wishLabel = was ? context.labels.wished : context.labels.wish;

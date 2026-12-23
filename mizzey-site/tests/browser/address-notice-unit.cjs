@@ -8,6 +8,8 @@
  *   life has ended while held, it leaves when the pointer or the focus goes.
  * - After a save it takes the focus, by a tap on Save or by the phone keyboard's Go alike without a ring, and its life
  *   starts once it is fully shown (C1-Motion-Moments 4.5: the card drops first).
+ * - A link to a form in place (Edit) waits as busy at once; the loading line comes after 300 ms, finishes and goes, and
+ *   a line that the page layer shows is left alone (specs/071 FR-022, FR-023).
  * - Every other notice (toast.js): a mouse and the focus hold its line and its life; after a tap it leaves on time.
  *
  * Chromium and WebKit, a phone with touch (390 by 844) and 1440 wide, English and Arabic. Served by Playwright's request
@@ -32,6 +34,8 @@ const root = ( body ) => `<div class="mizzey-addresses" data-title="Addresses" d
 const saved = root( `<div class="mizzey-addresses__notice" tabindex="-1">${ notice }</div>` );
 const form = root( `<form class="mizzey-addresses__form" data-address-form method="post" action="${ ORIGIN }/my-account/addresses/">
 <input type="hidden" name="state" value="C"><input type="hidden" name="city" value="nasr"><p><input name="first_name" aria-label="First name"></p><button type="submit">Save address</button></form>` );
+const edit = root( `<p><a href="${ ORIGIN }/my-account/addresses/?edit=1" data-address-nav>Edit</a></p>` );
+const SLOW = 800;
 // The answer to a save: the notice, and the card it is about.
 const answer = { ok: true, url: ORIGIN + '/my-account/addresses/', html: root( `<div class="mizzey-addresses__notice" tabindex="-1">${ notice }</div>
 <article class="mizzey-addresses__card" data-address-saved><p>12 Abbas El Akkad</p></article>` ) };
@@ -67,7 +71,11 @@ ${ body }
 		const open = async ( phone, lang, body = saved ) => {
 			const context = await browser.newContext( phone ? { hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } } : { viewport: { width: 1440, height: 900 } } );
 			const page = await context.newPage();
-			await page.route( ORIGIN + '/**', ( route ) => {
+			await page.route( ORIGIN + '/**', async ( route ) => {
+				if ( route.request().url().endsWith( '?edit=1' ) ) {
+					await new Promise( ( resolve ) => setTimeout( resolve, SLOW ) );
+					return route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: pageOf( lang, form ) } );
+				}
 				const script = SCRIPTS[ new URL( route.request().url() ).pathname ];
 				if ( script ) {
 					return route.fulfill( { status: 200, contentType: 'text/javascript', body: script } );
@@ -86,6 +94,35 @@ ${ body }
 		/** The end of the life while the notice is held (a hold that came with its last frame). */
 		const end = ( page ) => page.evaluate( () => document.querySelector( '.mizzey-addresses__notice .mizzey-notice__life' ).getAnimations().forEach( ( a ) => a.finish() ) );
 
+		/** The link's busy state and the loading line, on the press, once the line is due, on the answer and at the end. */
+		const steps = ( page, before = () => {} ) => page.evaluate( async ( prepare ) => {
+			const html = document.documentElement;
+			const link = document.querySelector( '[data-address-nav]' );
+			const wait = ( ms ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
+			const look = () => [ link.getAttribute( 'aria-busy' ), html.classList.contains( 'mizzey-nav' ), html.classList.contains( 'mizzey-nav-done' ) ];
+			( 0, eval )( `( ${ prepare } )` )();
+			link.click();
+			const seen = [ look() ];
+			await wait( 450 );
+			seen.push( look() );
+			while ( ! document.querySelector( '[data-address-form]' ) ) { await wait( 10 ); }
+			seen.push( look() );
+			await wait( 600 );
+			seen.push( look() );
+			return seen;
+		}, before.toString() );
+		await check( 'a link to a form in place is busy from the press; its line comes when the answer is slow, finishes and goes', async () => {
+			const { page, close } = await open( true, 'en', edit );
+			assert.deepEqual( await steps( page ), [ [ 'true', false, false ], [ 'true', true, false ], [ null, true, true ], [ null, false, false ] ] );
+			await close();
+		} );
+		await check( 'a loading line that was there, or that the page layer shows, is not taken away by the form', async () => {
+			for ( const before of [ () => document.documentElement.classList.add( 'mizzey-nav' ), () => { document.documentElement.dataset.navigationState = 'loading'; } ] ) {
+				const { page, close } = await open( true, 'en', edit );
+				assert.deepEqual( ( await steps( page, before ) ).slice( 1 ), [ [ 'true', true, false ], [ null, true, false ], [ null, true, false ] ], before.toString() );
+				await close();
+			}
+		} );
 		for ( const lang of [ 'en', 'ar' ] ) {
 			for ( const [ what, target ] of [ [ 'Undo', '.mizzey-notice__action' ], [ 'the notice itself', '.mizzey-notice__text' ] ] ) {
 				await check( `390 touch ${ lang }: after a tap on ${ what } the notice leaves at the end of its life, though :hover and the focus stay on it; the focus goes to the title, with no ring`, async () => {

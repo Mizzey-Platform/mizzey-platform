@@ -33,15 +33,15 @@
 @media (hover: hover) {
     .mizzey-orders__card:hover { transform: translateY(calc(var(--mizzey-motion-distance-1) * -1)); box-shadow: var(--mizzey-elevation-2), 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-neutral-hairline); }
 }
-.mizzey-orders__card:active { transform: scale(var(--mizzey-motion-scale-press-button)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+.mizzey-orders__card:is(:active, .is-pressed) { transform: scale(var(--mizzey-motion-scale-press-button)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
 /* The board's .pr: Next, Previous and Start shopping press to .96. */
-.mizzey-orders__page-links .mizzey-button:active, .mizzey-orders .mizzey-empty .mizzey-button:active { transform: scale(var(--mizzey-motion-scale-press-account-action)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
+.mizzey-orders__page-links .mizzey-button:is(:active, .is-pressed), .mizzey-orders .mizzey-empty .mizzey-button:is(:active, .is-pressed) { transform: scale(var(--mizzey-motion-scale-press-account-action)); transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-account-press); }
 @media (min-width: 1024px) {
     .mizzey-orders__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mizzey-space-5); }
     .mizzey-orders__paging { inline-size: min(100%, var(--mizzey-control-account-orders-paging-desktop)); margin-inline: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .mizzey-orders__card:is(:hover, :active), .mizzey-orders .mizzey-button:active { transform: none; }
+    .mizzey-orders__card:is(:hover, :active, .is-pressed), .mizzey-orders .mizzey-button:is(:active, .is-pressed) { transform: none; }
 }
 
 /* The board sets the date and count digits in proportional figures, and in Tajawal on an Arabic page. */
