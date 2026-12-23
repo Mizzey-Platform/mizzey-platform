@@ -14,6 +14,7 @@ use MizzeySite\Orders\CustomerStatus;
 use function MizzeySite\Theme\AccountHub\order_meta;
 use function MizzeySite\Theme\AccountHub\order_number;
 use function MizzeySite\Theme\AccountHub\order_pictures;
+use function MizzeySite\Theme\AccountHub\order_title;
 use function MizzeySite\Theme\Components\element;
 use function MizzeySite\Theme\Components\empty_state;
 use function MizzeySite\Theme\OrderStatus\status_label;
@@ -46,7 +47,7 @@ function order_card(\WC_Order $order): string
         . element('span', ['class' => 'mizzey-orders__amount'],
             wp_kses_post(wc_price($order->get_total(), ['currency' => $order->get_currency()]))));
     return element('li', ['class' => 'mizzey-orders__item', 'data-order-id' => $order->get_id()],
-        element('a', ['class' => 'mizzey-orders__card', 'href' => esc_url($order->get_view_order_url())],
+        element('a', ['class' => 'mizzey-orders__card', 'href' => esc_url($order->get_view_order_url()), 'data-title' => order_title($order)],
             $head . element('span', ['class' => 'mizzey-orders__meta'], numeric_meta($order))
             . order_pictures($order) . $total));
 }

@@ -239,14 +239,24 @@ Every press MUST feel answered at once, whether the next page is put in place or
   line (Profile's in Arabic on a phone) takes it at the press. Where the page left keeps its title in its own section
   (the Wishlist), the title shows with the placeholder. A change that is given up puts the old words back, and Back or
   Forward during a change names the section it goes to.
+  A destination whose title stands elsewhere (the Wishlist, the Overview, one order) MUST NOT write it in the old head:
+  the words come with the placeholder, where the page lands them, and nothing moves at the press. The Overview's greeting
+  and an order's number are known from the page left and the link pressed. Where the words are not known, a bar stands.
+- **FR-025, leaving My Account in full**: a link from My Account that loads its page in full (the cart, the checkout, sign
+  out) MUST leave the console clean, so the page transition of the store is skipped there.
 - **FR-025 and FR-026, the landing on a phone**: The row of section links MUST wait at the scroll the real row lands
   with, and not move after the landing. Between the placeholder and the page no frame may show neither, in WebKit as
   in Chromium, no placeholder may start once the page left is fading, and the header has the landed page's form from its
   first frame, also while the placeholder goes.
 - **FR-026, the sizes**: The account placeholders land within 4 px of the page, in English and in Arabic, and draw a
-  place for a notice the server knows will show. Orders and Addresses are as long as the shopper's own lists.
+  place for a notice the server knows will show, at 390, 768 and 1440. Orders and Addresses are as long as the shopper's
+  own lists. The row of links has the links of the page's own row, "Saved for later" (specs/076) with them, never a fixed
+  list.
   Known limit: where the length is not known, the placeholder keeps the height of the screen, so on a short page the
   footer comes up at the landing. That is a change from a page outside My Account, an empty list, and the Wishlist.
+  Known limits: a card whose height follows its data can differ (an address with more lines, 24 to 48 px; the footer then
+  16 to 71 px), and the text bars in a card stand up to 24 px from the nearest line. From a page outside My Account the
+  row is the one the server printed with that page, so a saved item added or removed since then shows at the landing.
 
 ## Delivery stage
 

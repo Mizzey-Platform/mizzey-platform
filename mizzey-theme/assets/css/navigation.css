@@ -268,22 +268,34 @@ main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
 	--mizzey-skeleton-inline: min(60%, calc(var(--mizzey-space-9) * 3));
 	--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height));
 	overflow: hidden;
-	color: transparent;
+	color: var(--mizzey-color-role-text);
+	font: var(--mizzey-type-account-inner-heading-phone);
+	letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing);
+}
+
+/* A title that is known shows as the words it is, as high as they are; one that is not stays a bar. */
+.mizzey-nav-skeleton .mizzey-nav-skeleton__account-title:not(:empty) {
+	--mizzey-skeleton-inline: auto;
+	--mizzey-skeleton-block: auto;
+	background: none;
+	animation: none;
 }
 
 /* The Overview greets in larger type. */
 .mizzey-nav-skeleton__greeting > .mizzey-nav-skeleton__account-title {
 	--mizzey-skeleton-block: calc(var(--mizzey-type-account-heading-phone-font-size) * var(--mizzey-type-account-heading-phone-line-height));
+	font: var(--mizzey-type-account-heading-phone);
+	letter-spacing: var(--mizzey-type-account-heading-phone-letter-spacing);
+	overflow-wrap: anywhere;
 }
 
-/* Where the panel shows the head itself (from the Wishlist), the section's name is a title, not a bone. */
-.mizzey-nav-skeleton--panel .mizzey-nav-skeleton__account-title {
-	--mizzey-skeleton-inline: auto;
-	background: none;
-	color: var(--mizzey-color-role-text);
-	font: var(--mizzey-type-account-inner-heading-phone);
-	letter-spacing: var(--mizzey-type-account-inner-heading-phone-letter-spacing);
-	animation: none;
+/* A number in a section link, in the brackets the account's own row has (account-hub.css). */
+.mizzey-nav-skeleton__pill bdi::before {
+	content: "(";
+}
+
+.mizzey-nav-skeleton__pill bdi::after {
+	content: ")";
 }
 
 /* The pressed section's name is in the head already, held at the old title's height until this stands under it. */
@@ -662,6 +674,7 @@ main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
 .mizzey-nav-skeleton__wishlist .mizzey-nav-skeleton__foot {
 	box-sizing: border-box;
 	min-block-size: calc(var(--mizzey-control-target-min) + var(--mizzey-space-3));
+	align-items: end;
 	margin-block-start: auto;
 	padding-inline: 0;
 }
@@ -776,6 +789,10 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-4));
 	}
 
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel[data-type="wishlist"] {
+		margin-block-start: 0;
+	}
+
 	.mizzey-nav-skeleton[data-type="overview"] {
 		gap: var(--mizzey-space-account-head);
 	}
@@ -785,11 +802,18 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 	}
 }
 
-/* The Arabic title of Profile takes a second line on a phone narrower than this: where the placeholder shows the
-   title, it has both lines. */
-@media (max-width: 450px) {
-	.mizzey-nav-skeleton[data-type="profile"]:lang(ar) .mizzey-nav-skeleton__account-title {
-		--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-phone-font-size) * var(--mizzey-type-account-inner-heading-phone-line-height) * 2);
+/* Between the phone and the wide page the lines of help take one line, not two (Profile). */
+@media (min-width: 600px) and (max-width: 1023px) {
+	.mizzey-nav-skeleton__profile-card--signin:not(:lang(ar)) > .mizzey-nav-skeleton__field:nth-last-child(2) {
+		margin-block-start: calc(var(--mizzey-space-6) + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__profile-card--news {
+		min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-5) + var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton__profile-card--news:lang(ar) {
+		min-block-size: calc(var(--mizzey-space-9) * 3 - var(--mizzey-space-2));
 	}
 }
 
@@ -903,15 +927,14 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 
 	.mizzey-nav-skeleton__account-title {
 		--mizzey-skeleton-block: calc(var(--mizzey-type-account-inner-heading-font-size) * var(--mizzey-type-account-inner-heading-line-height));
+		font: var(--mizzey-type-account-inner-heading);
+		letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing);
 	}
 
 	.mizzey-nav-skeleton__greeting > .mizzey-nav-skeleton__account-title {
 		--mizzey-skeleton-block: calc(var(--mizzey-type-account-heading-font-size) * var(--mizzey-type-account-heading-line-height));
-	}
-
-	.mizzey-nav-skeleton--panel .mizzey-nav-skeleton__account-title {
-		font: var(--mizzey-type-account-inner-heading);
-		letter-spacing: var(--mizzey-type-account-inner-heading-letter-spacing);
+		font: var(--mizzey-type-account-heading);
+		letter-spacing: var(--mizzey-type-account-heading-letter-spacing);
 	}
 
 	.mizzey-nav-skeleton__pills {

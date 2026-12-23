@@ -81,7 +81,8 @@ function choose( link, full ) {
 /**
  * From one section of the account to another the head names the new one at once (specs/071 FR-025): its words in the
  * place they have, kept as high as it is until the placeholder stands under it (navigation.css): the breadcrumb its
- * name, as its link has it, and the H1 its page's title (`data-title`). The Overview has a head of its own, so to it
+ * name, as its link has it, and the H1 its page's title (`data-title`). The Wishlist's title stands elsewhere, so its
+ * link has none and the H1 keeps its words until the placeholder is here. The Overview has a head of its own, so to it
  * nothing changes.
  */
 let named = [];
@@ -94,7 +95,7 @@ function name( link ) {
 	named.forEach( ( { el } ) => {
 		const title = 'H1' === el.tagName;
 		title && ( el.style.minBlockSize = `${ el.offsetHeight }px` );
-		el.textContent = ( title && to.dataset.title ) || to.textContent;
+		el.textContent = title ? to.dataset.title || el.textContent : to.textContent;
 	} );
 }
 
@@ -227,6 +228,14 @@ export function start( end ) {
 	} ).observe( html, { attributes: true, attributeFilter: [ 'data-navigation-state' ] } );
 	document.addEventListener( 'mizzey-wishlist-changed', saved );
 	addEventListener( 'pageshow', ( event ) => event.persisted && clear() );
+	// My Account left in full: no page transition. Chromium writes an error in the next page's console when that page has
+	// none (base.css), and only ending it here, with its promises answered, prevents that (specs/071 FR-025).
+	addEventListener( 'pageswap', ( { viewTransition } ) => {
+		if ( viewTransition && document.querySelector( '.mizzey-account' ) ) {
+			[ 'ready', 'finished', 'updateCallbackDone' ].forEach( ( key ) => viewTransition[ key ]?.catch( () => {} ) );
+			viewTransition.skipTransition();
+		}
+	} );
 	addEventListener( 'keydown', ( event ) => 'Escape' === event.key && stopped() );
 	// The browser's own Stop. A second press ends the first load too, and is on its way itself by then.
 	window.navigation?.addEventListener( 'navigateerror', () => held && performance.now() - held.at > 100 && stopped() );

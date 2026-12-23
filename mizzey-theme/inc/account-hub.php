@@ -75,13 +75,15 @@ function navigation(): string
 }
 
 /** Every account section, the current one marked. Inner pages and the Overview (owner's ruling, 7 Dec 2026) share it.
-    `data-title` is what the head shows as its link is pressed (going.js). */
+    `data-title` is the title of its page, which the head shows as its link is pressed (going.js), or the placeholder
+    where the title stands elsewhere, as the Overview's does (swap.js). The Wishlist's comes with its placeholder. */
 function section_links(string $current): string
 {
     $links = '';
+    $titles = ['dashboard' => greeting(wp_get_current_user()), 'wishlist' => null];
     foreach (sections() as $endpoint => $label) {
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
-            'data-title' => page_title($endpoint), 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
+            'data-title' => array_key_exists($endpoint, $titles) ? $titles[$endpoint] : page_title($endpoint), 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
 }
@@ -165,14 +167,19 @@ function greeting_name(\WP_User $customer): string
     return '' === $name ? trim((string) get_user_meta($customer->ID, 'billing_first_name', true)) : $name;
 }
 
-function page_head(\WP_User $customer, ?\WC_Order $latest): string
+/** The Overview's title. */
+function greeting(\WP_User $customer): string
 {
     $name = greeting_name($customer);
     /* translators: %s: the customer's account first name, or billing first name. Never the email-derived display name. */
-    $greeting = '' === $name ? __('Hello', 'mizzey-site') : sprintf(__('Hello, %s', 'mizzey-site'), $name);
+    return '' === $name ? __('Hello', 'mizzey-site') : sprintf(__('Hello, %s', 'mizzey-site'), $name);
+}
+
+function page_head(\WP_User $customer, ?\WC_Order $latest): string
+{
     return element('div', ['class' => 'mizzey-hub__head'], member_card($customer)
         . element('div', ['class' => 'mizzey-hub__greeting'],
-            element('h1', ['class' => 'mizzey-hub__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html($greeting))
+            element('h1', ['class' => 'mizzey-hub__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html(greeting($customer)))
             . element('p', [], esc_html(account_line($latest)))));
 }
 
@@ -203,6 +210,13 @@ function order_number(\WC_Order $order): string
     return sprintf(esc_html__('Order %s', 'mizzey-site'), element('bdi', ['dir' => 'ltr'], esc_html('#' . $order->get_order_number())));
 }
 
+/** The same as plain text: the title of the order's own page, on every link to it (`data-title`, specs/071 FR-025). */
+function order_title(\WC_Order $order): string
+{
+    /* translators: %s: the order number, isolated left to right. */
+    return sprintf(__('Order %s', 'mizzey-site'), "\u{2066}#" . $order->get_order_number() . "\u{2069}");
+}
+
 function order_meta(\WC_Order $order): string
 {
     $count = $order->get_item_count();
@@ -216,13 +230,14 @@ function order_meta(\WC_Order $order): string
 function latest_order(\WC_Order $order): string
 {
     $url = $order->get_view_order_url();
+    $title = ['data-title' => order_title($order)];
     $status = CustomerStatus::view($order)['status'];
     $summary = element('div', ['class' => 'mizzey-hub__order-foot'], order_pictures($order)
         . element('span', ['class' => 'mizzey-hub__total'], wp_kses_post(wc_price($order->get_total(), ['currency' => $order->get_currency()]))));
-    $actions = button(['label' => __('View order', 'mizzey-site'), 'url' => $url]);
+    $actions = button(['label' => __('View order', 'mizzey-site'), 'url' => $url, 'attrs' => $title]);
     if (in_array($status, CustomerStatus::ROUTE, true) && 'completed' !== $status) {
         $actions .= element('span', ['class' => 'mizzey-hub__track'], button(['label' => __('Track your parcel', 'mizzey-site'),
-            'url' => $url, 'variant' => 'secondary']));
+            'url' => $url, 'variant' => 'secondary', 'attrs' => $title]));
     }
     return element('section', ['class' => implode(' ', ['mizzey-hub__tile', 'mizzey-hub__latest']), 'data-order-id' => $order->get_id(), 'aria-label' => __('Your latest order', 'mizzey-site')],
         order_head($order) . status_timeline($order) . $summary . element('div', ['class' => 'mizzey-hub__actions'], $actions));
@@ -298,7 +313,7 @@ function orders_tile(array $orders, int $count): string
     $summary = 0 === $count ? '' : sprintf(_n('%d order', '%d orders', $count, 'mizzey-site'), $count);
     $body = 0 === $count ? element('p', ['class' => 'mizzey-hub__summary'], esc_html__('No orders yet.', 'mizzey-site')) : '';
     foreach ($orders as $order) {
-        $body .= element('a', ['class' => 'mizzey-hub__recent', 'href' => esc_url($order->get_view_order_url())],
+        $body .= element('a', ['class' => 'mizzey-hub__recent', 'href' => esc_url($order->get_view_order_url()), 'data-title' => order_title($order)],
             element('span', ['class' => 'mizzey-hub__recent-text'], element('span', [], order_number($order))
                 . element('span', ['class' => 'mizzey-hub__note'], order_meta($order))) . status_label($order));
     }

@@ -182,12 +182,14 @@ overtaken. A new look replaces `progress.js` and keeps these two calls. The regi
 - `done()` takes the skeleton, the busy class and `aria-busy` away, and the root takes `<class>-done` for the
   durations in `progress.fade`, added up, then neither class.
 
-`progress.panel` (optional, `{ selector, types, frame, untitled, row }`) is for pages that share a head and links: from a page with
+`progress.panel` (optional, `{ selector, types, frame, untitled, row, title }`) is for pages that share a head and links: from a page with
 the panel to one of its `types` only the panel shows the skeleton (`<class>-skeleton--panel`) and moves; from any other
 page the shape is `frame[ type ]`, then the type's own. A panel that matches `untitled` (its page's title stands in it, not in
 the head) takes `frame` too, and the site's stylesheet hides what the page still shows of it. `row` (a selector) names the row of
 links, the page's and the skeleton's: one that scrolls sideways stays where it was, moved only so far that its current
-link shows whole.
+link shows whole, and the skeleton's row takes the links the page left has on screen (their words, widths and number).
+`title` (a selector in the shape) is filled with the pressed link's `data-title`, or that of the row's link to the same
+address; without one it stays a bar.
 
 The header that shows over a skeleton is drawn in the form the next page gives it (`form`; `navigation.css`), so the
 content under it does not move when the page lands. The exception is a page with the chips row (the home page, a drawn

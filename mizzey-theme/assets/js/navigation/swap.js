@@ -162,6 +162,25 @@ function settle( row, at = 0 ) {
 	}
 }
 
+/** What a row of links shows: what is in each, and its width. */
+const shownIn = ( row ) => [ ...( row.querySelector( 'a' ) ? row.querySelectorAll( 'a' ) : row.children ) ].filter( ( one ) => one.getClientRects().length )
+	.map( ( one ) => ( { words: one.textContent, parts: one.cloneNode( true ).childNodes, width: one.getBoundingClientRect().width, current: one.matches( '[aria-current], [class*="--current"]' ) } ) );
+
+/** The placeholder's row has the links that the page left has, one that came later too, each as wide as it is there. */
+function sameLinks( row, links ) {
+	const current = row?.querySelector( '[class*="--current"]' );
+	const other = current && [ ...row.children ].find( ( one ) => one !== current );
+	if ( ! other || ! links.some( ( one ) => one.words === current.textContent ) ) { return; }
+	row.replaceChildren( ...links.map( ( one ) => {
+		const its = one.words === current.textContent;
+		const pill = ( its ? current : other ).cloneNode();
+		pill.append( ...one.parts );
+		// The current link's letters are heavier: a link that starts or stops being it takes the width of its words.
+		its === one.current && ( pill.style.inlineSize = `${ one.width }px` );
+		return pill;
+	} ) );
+}
+
 /**
  * The loading look's skeleton (progress.js draws the line and keeps the time): the region (config.region) shows a
  * skeleton of the page an address goes to in place of its children (hidden, <class>-busy), aria-busy="true", and
@@ -173,11 +192,16 @@ function settle( row, at = 0 ) {
  * from a page with the panel (selector, in the region) to one of its types, only the panel shows the skeleton. From any
  * other page the region shows it, with frame[type] (a shape: the shared head and links) before the shape. So does the
  * panel when it matches untitled (a selector: the page being left keeps its title in the panel, so the head has none to
- * show). row (a selector) is the row of links, the page's and the placeholder's: it stays scrolled where it was.
+ * show). row (a selector) is the row of links, the page's and the placeholder's: it stays scrolled where it was, and
+ * the placeholder's has the links the page's has. title (a selector) is the shape's title: it takes the words of the
+ * link's data-title, or of the link to the same address in the row.
  */
 export function skeleton( href = '', link = null ) {
 	const status = document.getElementById( 'navigation-status' );
-	const at = rowOf( document )?.scrollLeft;
+	const row = rowOf( document );
+	const at = row?.scrollLeft;
+	const links = row ? shownIn( row ) : [];
+	const words = link?.dataset.title || [ ...row?.querySelectorAll( 'a[data-title]' ) || [] ].find( ( one ) => one.href === href )?.dataset.title;
 	clearTimeout( saying );
 	covered?.querySelector( ':scope > .' + bone )?.remove();
 	covered?.classList.remove( skin.class + '-busy' );
@@ -199,7 +223,10 @@ export function skeleton( href = '', link = null ) {
 	bones.dataset.type = type;
 	bones.setAttribute( 'aria-hidden', 'true' );
 	main.setAttribute( 'aria-busy', 'true' );
+	const title = words && skin.panel?.title && bones.querySelector( skin.panel.title );
+	title && ( title.textContent = words );
 	main.prepend( bones );
+	sameLinks( rowOf( bones ), links );
 	settle( rowOf( bones ), at );
 	// Its words may be the first in their letters: the row again once those are here.
 	document.fonts?.ready.then( () => settle( rowOf( bones ), at ) );
