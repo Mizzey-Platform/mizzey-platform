@@ -18,7 +18,8 @@ defined('ABSPATH') || exit;
  * till's do not read their switch.
  *
  * Two of WordPress's staff notices are off the same way: a shopper's changed password, which the shopper is told of, and
- * a new review that is already published, since staff hear of each one that waits for them (StaffNotices).
+ * a new review that is already published, since staff hear of each one that waits for them (StaffNotices). A note in
+ * the block editor and a comment on an ordinary post keep WordPress's own email.
  *
  * Register ids: NOTF-08, AUTH-05. See specs/077-emails-invoice-as-drawn, slice 6 (S6-8).
  */
@@ -37,7 +38,15 @@ final class HeldOffEmails
         remove_action('after_password_reset', 'wp_password_change_notification');
         add_filter('woocommerce_disable_password_change_notification', '__return_true', PHP_INT_MAX);
         add_filter('wp_password_change_notification_email', static fn ($mail) => is_array($mail) ? ['to' => ''] + $mail : $mail, PHP_INT_MAX);
-        add_filter('notify_post_author', '__return_false', PHP_INT_MAX);
-        add_filter('comment_notification_recipients', '__return_empty_array', PHP_INT_MAX);
+        add_filter('notify_post_author', static fn ($notify, $comment = 0) => self::onProduct($comment) ? false : $notify, PHP_INT_MAX, 2);
+        add_filter('comment_notification_recipients', static fn ($people, $comment = 0) => self::onProduct($comment) ? [] : $people, PHP_INT_MAX, 2);
+    }
+
+    /** Whether a comment is one on a product. A note staff leave each other in the block editor is not one. */
+    private static function onProduct(mixed $id): bool
+    {
+        $comment = get_comment((int) $id);
+
+        return $comment instanceof \WP_Comment && 'note' !== $comment->comment_type && 'product' === get_post_type((int) $comment->comment_post_ID);
     }
 }

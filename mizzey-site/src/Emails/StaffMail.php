@@ -8,17 +8,19 @@ declare(strict_types=1);
 
 namespace MizzeySite\Emails;
 
+use MizzeySite\Accounts\VerificationOnRegistration;
 use MizzeySite\I18n\LanguagePreference;
 use MizzeySite\Security\StaffActivityLog;
 use MizzeySite\Signups\Welcome;
+use MizzeySite\Stock\StockFeedRoute;
 
 defined('ABSPATH') || exit;
 
 /**
  * Every notice the store sends to its own team, in one shape (board Email-Staff): what happened, what to do, one button,
  * then the facts, with a plain part holding the same. Each person gets it in the language of their WordPress profile,
- * an address without an account in the store's default language, and an address that belongs to a shopper's account
- * never gets one. What each notice says is StaffWords.
+ * an address without an account in the store's default language, and an address a shopper confirmed as their own never
+ * gets one. What each notice says is StaffWords.
  *
  * Register ids: NOTF-05, NOTF-13. See specs/077-emails-invoice-as-drawn, slice 6 (S6-6, S6-7, S6-10, S6-11).
  */
@@ -66,7 +68,7 @@ final class StaffMail
     public static function deliver(string|array $to, string $kind, callable $facts, string $subject = '', string|array $headers = [], array $attachments = []): array
     {
         $sent = [];
-        foreach ((array) SafeSend::attempt(static fn (): array => self::people($to), []) as $language => $people) {
+        foreach ((array) SafeSend::attempt(static fn (): array => self::people($to, $kind), []) as $language => $people) {
             $sent[] = (bool) SafeSend::attempt(static function () use ($sent, $people, $language, $kind, $facts, $subject, $headers, $attachments): bool {
                 [$line, $html] = self::build($kind, $facts, (string) $language);
 
@@ -78,12 +80,12 @@ final class StaffMail
     }
 
     /**
-     * The people a notice may go to, by language. An address whose account is not staff is left out, and recorded.
+     * The people a notice may go to, by language. A shopper's address is left out, and recorded with the kind of notice.
      *
      * @param string|list<string> $to
      * @return array<string, list<string>>
      */
-    public static function people(string|array $to): array
+    public static function people(string|array $to, string $kind): array
     {
         $people = [];
         $seen   = [];
@@ -94,7 +96,7 @@ final class StaffMail
             }
             $seen[strtolower($address)] = true;
             if (! self::staff($address)) {
-                SafeSend::record(new \RuntimeException('a staff notice was not sent to a customer account'));
+                self::log("a staff notice ({$kind}) was not sent to a customer account");
                 continue;
             }
             $people[self::languageOf($address)][] = $address;
@@ -103,19 +105,36 @@ final class StaffMail
         return $people;
     }
 
-    /** Whether a staff notice may go to an address: it has no account here, or its account is staff's. */
+    /** One line in the mail log, for whoever looks after the store. It never carries an address. */
+    private static function log(string $line): void
+    {
+        SafeSend::record(new \RuntimeException($line));
+    }
+
+    /**
+     * Whether a staff notice may go to an address: every one but a shopper's own. Anyone can make an account for an
+     * address they do not own, so an account counts as a shopper's only once its owner confirmed the address. One that
+     * never did, one from before addresses were confirmed included, stops no notice and has no say in its language.
+     */
     public static function staff(string $address): bool
     {
         $user = get_user_by('email', self::address($address));
 
-        return ! $user instanceof \WP_User || StaffActivityLog::isStaff($user) || user_can($user, 'manage_options');
+        return ! $user instanceof \WP_User || self::team($user) || ! VerificationOnRegistration::verified((int) $user->ID);
     }
 
+    /** Whether an account is the team's, or the ERP's own. */
+    private static function team(\WP_User $user): bool
+    {
+        return StaffActivityLog::isStaff($user) || user_can($user, 'manage_options') || user_can($user, StockFeedRoute::CAP);
+    }
+
+    /** The language a notice to an address is written in: the profile's of an account of the team, else the store's. */
     public static function languageOf(string $address): string
     {
         $user = get_user_by('email', self::address($address));
 
-        return self::language($user instanceof \WP_User ? $user : null);
+        return self::language($user instanceof \WP_User && self::team($user) ? $user : null);
     }
 
     /** The address in "Name <address>", or the one given. */
@@ -178,7 +197,8 @@ final class StaffMail
 
     /**
      * The headers a sender gave, always as HTML, whatever the type WooCommerce's setting names. Someone in copy gets the
-     * notice once, with the first language it is sent in, and never a customer's account.
+     * notice once, with the first language it is sent in, and never a customer's account. A new order is the exception:
+     * the multilingual plugin triggers that email once for each recipient, so someone in copy gets it each time.
      *
      * @param string|list<string> $headers
      * @return list<string>
@@ -266,8 +286,8 @@ final class StaffMail
         foreach ($n['parts'] as [$part, $value]) {
             $lines = [];
             if ($part === 'facts') {
-                foreach ($value as [$label, $values]) {
-                    $lines[] = $label . ': ' . implode("\n  ", array_map([self::class, 'inert'], $values));
+                foreach ($value as $fact) {
+                    $lines[] = $fact[0] . ': ' . implode("\n  ", empty($fact[2]) ? array_map([self::class, 'inert'], $fact[1]) : $fact[1]);
                 }
             } elseif ($part === 'table') {
                 foreach ($value['rows'] as $row) {
@@ -275,7 +295,7 @@ final class StaffMail
                     foreach (array_slice($row, 1) as $i => $cell) {
                         $cells[] = $value['head'][$i + 1][0] . ': ' . $cell;
                     }
-                    $lines[] = '- ' . self::inert(implode(' | ', array_filter($row[0]))) . "\n  " . implode(' | ', $cells);
+                    $lines[] = '- ' . implode(' | ', array_filter([self::inert((string) $row[0][0]), (string) ($row[0][1] ?? '')])) . "\n  " . implode(' | ', $cells);
                 }
                 foreach ($value['foot'] ?? [] as [$label, $amount]) {
                     $lines[] = $label . ': ' . $amount;
@@ -300,10 +320,10 @@ final class StaffMail
         return $ar ? '13px;line-height:20px' : '12px;line-height:18px';
     }
 
-    /** Words as text only: escaped, no address in them turned into a link, and Latin runs kept whole inside Arabic. */
-    private static function words(string $text, bool $ar): string
+    /** Words as text only: escaped, no address in them turned into a link, and Latin runs kept whole inside Arabic. An item code is copied into a search, so it carries no mark. */
+    private static function words(string $text, bool $ar, bool $code = false): string
     {
-        $text = self::inert($text);
+        $text = $code ? $text : self::inert($text);
         if (! $ar) {
             return esc_html($text);
         }
@@ -324,21 +344,22 @@ final class StaffMail
         return is_email($text) ? $text : (string) preg_replace('~:(?=//)|(?<=[\p{L}\p{N}])\.(?=[A-Za-z]{2,}(?![\p{L}\p{N}]))~u', "$0\u{200C}", $text);
     }
 
-    /** @param list<array{0: string, 1: list<string>}> $facts */
+    /** @param list<array{0: string, 1: list<string>, 2?: bool}> $facts Label, values, and whether they are item codes. */
     private static function facts(array $facts, bool $ar): string
     {
         $start = $ar ? 'right' : 'left';
         $rule  = '1px solid #E3E7F0';
         $rows  = '';
-        foreach ($facts as [$label, $values]) {
+        foreach ($facts as $fact) {
+            [$label, $values] = $fact;
             $rows .= sprintf('<tr><td class="mz-muted mz-bd" width="34%%" style="padding:8px 0;border-top:%1$s;font-size:14px;line-height:20px;color:%2$s;text-align:%3$s;vertical-align:top;">%4$s</td>', $rule, Layout::MUTED, $start, self::words($label, $ar))
-                . sprintf('<td class="mz-ink mz-bd" style="padding:8px 0;padding-%1$s:12px;border-top:%2$s;font-size:14px;line-height:20px;color:%3$s;text-align:%1$s;vertical-align:top;word-break:break-word;">%4$s</td></tr>', $start, $rule, Layout::INK, implode('<br>', array_map(static fn (string $v): string => self::words($v, $ar), $values)));
+                . sprintf('<td class="mz-ink mz-bd" style="padding:8px 0;padding-%1$s:12px;border-top:%2$s;font-size:14px;line-height:20px;color:%3$s;text-align:%1$s;vertical-align:top;word-break:break-word;">%4$s</td></tr>', $start, $rule, Layout::INK, implode('<br>', array_map(static fn (string $v): string => self::words($v, $ar, ! empty($fact[2])), $values)));
         }
 
         return sprintf('<table role="presentation" class="mz-bd" width="100%%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;border-collapse:collapse;border-bottom:%s;">%s</table>', $rule, $rows);
     }
 
-    /** @param array{head: list<array{0: string, 1: int}>, rows: list<list<mixed>>, foot?: list<array{0: string, 1: string}>} $t */
+    /** A row starts with a name and its item code, or the code alone. @param array{head: list<array{0: string, 1: int}>, rows: list<list<mixed>>, foot?: list<array{0: string, 1: string}>} $t */
     private static function table(array $t, bool $ar): string
     {
         $start = $ar ? 'right' : 'left';
@@ -358,7 +379,8 @@ final class StaffMail
             $rows .= '<tr>';
             foreach ($row as $i => $value) {
                 if ($i === 0) {
-                    $rows .= sprintf('<th scope="row" class="mz-ink mz-bd" style="padding:8px;%sword-break:break-word;">%s%s</th>', $rule . sprintf($cell, 'normal', Layout::INK, $start), self::words((string) $value[0], $ar), ($value[1] ?? '') !== '' ? sprintf('<br><span class="mz-muted" style="color:%s;">%s</span>', Layout::MUTED, self::words((string) $value[1], $ar)) : '');
+                    [$name, $sku] = [self::words((string) $value[0], $ar), self::words((string) ($value[1] ?? ''), $ar, true)];
+                    $rows .= sprintf('<th scope="row" class="mz-ink mz-bd" style="padding:8px;%sword-break:break-word;">%s%s</th>', $rule . sprintf($cell, 'normal', Layout::INK, $start), $name === '' ? $sku : $name, $name !== '' && $sku !== '' ? sprintf('<br><span class="mz-muted" style="color:%s;">%s</span>', Layout::MUTED, $sku) : '');
                 } else {
                     $rows .= sprintf('<td class="mz-ink mz-bd" style="padding:8px;%swhite-space:nowrap;">%s</td>', $rule . sprintf($cell, 'normal', Layout::INK, $end), self::words((string) $value, $ar));
                 }

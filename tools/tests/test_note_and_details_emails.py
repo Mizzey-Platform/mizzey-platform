@@ -196,6 +196,22 @@ class DetailsPayment(unittest.TestCase):
             self.assertIn(part, plain)
         self.assertNotIn("Pay EGP 10,540", text(html) + plain)
 
+    def test_m1_cash_lowered_and_then_cancelled_asks_for_nothing(self) -> None:
+        for status in ("cancelled", "refunded"):
+            f = said(f"$order->status = '{status}'; $order->refunds = [new WC_Order_Refund(8, 400.0, 1766500000)];")
+            self.assertEqual((f["payment"], f["unpaid"], f["owed"], f["net"], f["pay"]), ("other", True, None, None, ""), status)
+        facts = {**ROWS, "unpaid": True, "partial": True, "net": None, "owed": None, "payment": "other", "refunds": [{"date": "2 December 2026", "amount": 940}]}
+        for language, method, taken, asks in (("en", "Cash on delivery", "Taken off, 2 December 2026", ("To pay on delivery", "when it arrives", "9,600")),
+                                              ("ar", "الدفع عند الاستلام", "2 December 2026", ("المطلوب عند الاستلام", "9,600"))):
+            html, plain = render("details", language, pay="", **{**facts, "method_title": method})
+            for part, words in (("html", text(html)), ("plain", plain)):
+                with self.subTest(language=language, part=part):
+                    self.assertIn(taken, words)
+                    self.assertIn(method, words)
+                    self.assertIn("940", words)
+                    for ask in asks:
+                        self.assertNotIn(ask, words)
+
 
 if __name__ == "__main__":
     unittest.main()

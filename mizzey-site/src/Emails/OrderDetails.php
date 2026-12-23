@@ -67,7 +67,7 @@ final class OrderDetails
     /** The Payment box says the payment only, and for cash what is still to be paid: the board leaves the delivery method out of it. @param array<string, mixed> $f @return array<string, mixed> */
     private static function quiet(array $f): array
     {
-        return ['delivery_lines' => []] + (! empty($f['unpaid']) ? ['total' => $f['owed']] : []) + $f;
+        return ['delivery_lines' => []] + (! empty($f['unpaid']) && null !== ($f['owed'] ?? null) ? ['total' => $f['owed']] : []) + $f;
     }
 
     /** @param array<string, mixed> $f */

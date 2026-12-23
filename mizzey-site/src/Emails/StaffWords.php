@@ -170,11 +170,15 @@ final class StaffWords
             /* translators: 1: order number, 2: amount. */
             sprintf(_x('New order %1$s, %2$s', 'staff email', 'mizzey-site'), $number, $total),
             /* translators: 1: customer, 2: "4 items", 3: payment method, as in "cash on delivery". */
-            sprintf(_x('%1$s, %2$s, %3$s.', 'staff email', 'mizzey-site'), $name, $items, $by),
+            $by !== '' ? sprintf(_x('%1$s, %2$s, %3$s.', 'staff email', 'mizzey-site'), $name, $items, $by)
+                /* translators: 1: customer, 2: "4 items". For an order with no payment method. */
+                : sprintf(_x('%1$s, %2$s.', 'staff email', 'mizzey-site'), $name, $items),
             /* translators: 1: order number, 2: amount. */
             sprintf(_x('Order %1$s, %2$s', 'staff email', 'mizzey-site'), $number, $total),
             /* translators: 1: customer, 2: "4 items", 3: payment method, as in "cash on delivery". */
-            [sprintf(_x('%1$s ordered %2$s. Payment: %3$s.', 'staff email', 'mizzey-site'), $name, $items, $by)],
+            [$by !== '' ? sprintf(_x('%1$s ordered %2$s. Payment: %3$s.', 'staff email', 'mizzey-site'), $name, $items, $by)
+                /* translators: 1: customer, 2: "4 items". For an order with no payment method. */
+                : sprintf(_x('%1$s ordered %2$s.', 'staff email', 'mizzey-site'), $name, $items)],
             $button,
             $parts
         );
@@ -204,7 +208,7 @@ final class StaffWords
     {
         $product = StaffMail::clean((string) $f['product'], self::PRODUCT);
         $sku     = StaffMail::clean((string) $f['sku'], self::SKU);
-        $facts   = $sku !== '' ? [[_x('SKU', 'staff email', 'mizzey-site'), [$sku]]] : [];
+        $facts   = $sku !== '' ? [[_x('SKU', 'staff email', 'mizzey-site'), [$sku], true]] : [];
         $button  = [_x('Open the product', 'staff email', 'mizzey-site'), (string) $f['url']];
 
         if ($f['kind'] === 'low-stock') {
@@ -361,7 +365,7 @@ final class StaffWords
         foreach ((array) $f['rows'] as $row) {
             $name   = StaffMail::clean((string) $row['name'], self::PRODUCT);
             $sku    = StaffMail::clean((string) $row['sku'], self::SKU);
-            $rows[] = [$name !== '' ? [$name, $sku] : [$sku, ''], number_format((int) $row['store']), (string) $row['erp'], number_format((int) $row['waiting'])];
+            $rows[] = [[$name, $sku], number_format((int) $row['store']), (string) $row['erp'], number_format((int) $row['waiting'])];
         }
         $parts = [['table', ['head' => [[_x('Item', 'staff email', 'mizzey-site'), 52], [_x('Store', 'staff email', 'mizzey-site'), 16], [_x('ERP', 'staff email table header', 'mizzey-site'), 16], [_x('Waiting', 'staff email', 'mizzey-site'), 16]], 'rows' => $rows]]];
         if ($count > count($rows)) {

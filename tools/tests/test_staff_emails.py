@@ -191,6 +191,21 @@ class StaffEmails(unittest.TestCase):
                         if part == "html" or value not in FIRST_COLUMN:
                             self.assertIn(value, whole, part)
 
+    def test_l1_an_order_with_no_payment_method_names_none(self) -> None:
+        """An order covered in full by a code has no method: no empty place is left for it."""
+        order = {**inventory()["facts"]["staff_order"], "kind": "new-order", "payment": "other", "method_title": ""}
+        cases = [{"language": language, "html": ["MizzeySite\\Emails\\StaffMail::html", facts], "plain": ["MizzeySite\\Emails\\StaffMail::plain", facts], "from": ["MizzeySite\\Emails\\StaffMail::subject", facts]}
+                 for language in ("en", "ar") for facts in [{**in_language(order, language, inventory()["facts"]), "language": language}]]
+        run = subprocess.run([shutil.which("php") or "php", "-r", "namespace {" + DRAW, "--", SITE.as_posix(), "", "en"], input=json.dumps(cases), capture_output=True, text=True, encoding="utf-8")
+        for case, mail in zip(cases, json.loads(run.stdout)):
+            text, preview, payment = {"en": ("Mariam Hassan ordered 4 items.", "Mariam Hassan, 4 items.", "Payment"), "ar": ("طلب جديد من مريم حسن: 4 منتجات.", "مريم حسن، 4 منتجات.", "الدفع")}[case["language"]]
+            for part, words in (("html", flat(shown(mail["html"]))), ("plain", flat(mail["plain"]))):
+                with self.subTest(language=case["language"], part=part):
+                    self.assertIn(text, words)
+                    self.assertNotIn(payment, words)
+                    self.assertNotRegex(words, r"[,:،] ?\.")
+            self.assertIn(preview, flat(re.sub(r"<[^>]+>", "", mail["html"])))
+
     def test_a6_9_one_button_and_its_address_is_in_the_plain_part(self) -> None:
         for case in staff():
             with self.subTest(email=case["case"], language=case["language"]):

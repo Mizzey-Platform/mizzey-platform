@@ -263,6 +263,8 @@ final class OrderUpdates
             $f = self::refundFacts($order, $f, $left > 0, null);
             // Net paid is told only of money known to have been paid.
             $f['net'] = in_array($f['payment'], ['cod', 'paid'], true) ? $f['net'] : null;
+            // An order that is over asks for nothing on delivery either.
+            $f['owed'] = $over ? null : $f['owed'];
         }
         $f['pay'] = ! $over && $order->needs_payment() ? (string) $order->get_checkout_payment_url() : '';
         if ('' !== $f['pay']) {
@@ -628,7 +630,9 @@ final class OrderUpdates
                 /* translators: %s: the day an amount was taken off an order not yet paid, as in "2 December 2026". */
                 $rows[] = [sprintf(_x('Taken off, %s', 'amount taken off an unpaid order and its date', 'mizzey-site'), (string) $refund['date']), OrderConfirmed::money($f, (float) $refund['amount'], $html, true), 0 === $index ? 'first' : ''];
             }
-            $rows[] = [__('To pay on delivery', 'mizzey-site'), OrderConfirmed::money($f, (float) ($f['owed'] ?? 0), $html), 'net'];
+            if (null !== ($f['owed'] ?? null)) {
+                $rows[] = [__('To pay on delivery', 'mizzey-site'), OrderConfirmed::money($f, (float) $f['owed'], $html), 'net'];
+            }
 
             return $rows;
         }
