@@ -104,4 +104,13 @@ function loadPlaywright() {
 	return null;
 }
 
-module.exports = { serve, loadPlaywright, REPO, THEME };
+/**
+ * Take WPML's own strip off a loaded page. WPML prints it after the footer (about 80 high) on a site whose key is a
+ * development one, as a test site's is, and never with a production key. It is not the store's, and a check of where
+ * the page ends would read it as a band under the footer. Anything else under the footer stays and is caught.
+ */
+async function withoutWpmlStrip( page ) {
+	await page.evaluate( () => document.querySelectorAll( 'body > .otgs-development-site-front-end' ).forEach( ( el ) => el.remove() ) );
+}
+
+module.exports = { serve, loadPlaywright, withoutWpmlStrip, REPO, THEME };
