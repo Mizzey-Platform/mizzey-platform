@@ -363,6 +363,7 @@ function add_filter($hook, $callback, ...$a) { $GLOBALS['mz']['added'][$hook] = 
 function add_action(...$a) {}
 function doing_action($a) { return in_array($a, $GLOBALS['mz']['doing'], true); }
 function wc_get_product($id) { return new WC_Product((int) $id); }
+function get_option($key, $default = false) { return $default; }
 function get_permalink($id) { return 'https://store.test/p/' . $id . '/'; }
 function wp_get_attachment_image_url() { return ''; }
 function date_i18n($format, $time) { return gmdate('Y-m-d', (int) $time); }
@@ -377,6 +378,8 @@ class WC_Email { public $partial_refund = false;
     public function get_headers() { return ''; }
     public function get_attachments() { return []; }
     public function get_option($k, $d = '') { return $this->settings[$k] ?? $d; }
+    public $plugin_id = 'woocommerce_';
+    public function get_option_key() { return $this->plugin_id . $this->id . '_settings'; }
     public function get_default_subject() { return 'WooCommerce default'; }
     public function send($to, $subject, $content, $headers, $attachments) { $GLOBALS['mz']['sent'][] = $subject; return true; }
 }
@@ -423,6 +426,7 @@ require $argv[1] . '/src/Shipping/BostaCarrier.php';
 require $argv[1] . '/src/Emails/LanguageWords.php';
 require $argv[1] . '/src/Emails/SafeSend.php';
 require $argv[1] . '/src/Emails/OrderLanguage.php';
+require $argv[1] . '/src/Emails/SavedSubject.php';
 require $argv[1] . '/src/Emails/OrderSubjects.php';
 require $argv[1] . '/src/Reviews/ReviewInvitationEmail.php';
 require $argv[1] . '/src/Reviews/ReviewInvitation.php';

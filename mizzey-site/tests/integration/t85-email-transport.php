@@ -108,7 +108,7 @@ run(
 		remove_filter( 'wp_redirect', $catch, 1 );
 		$_REQUEST = array();
 		$_POST    = array();
-		$check( 1 === count( $sent ) && "{$tag}adm@example.invalid" === ( $sent[0]['to'] ?? '' ) && str_contains( $redirect, 'mizzey_test=sent' ), 'AC-3 the test button sends one message to the person asking' );
+		$check( 1 === count( $sent ) && array( "{$tag}adm@example.invalid" ) === (array) ( $sent[0]['to'] ?? '' ) && str_contains( $redirect, 'mizzey_test=sent' ), 'AC-3 the test button sends one message to the person asking' );
 		$editor = (int) wp_insert_user( array( 'user_login' => "{$tag}ed", 'user_pass' => wp_generate_password( 24 ), 'user_email' => "{$tag}ed@example.invalid", 'role' => 'shop_manager' ) );
 		$s->track_user( $editor );
 		wp_set_current_user( $editor );

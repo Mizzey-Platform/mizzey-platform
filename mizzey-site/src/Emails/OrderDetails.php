@@ -30,7 +30,7 @@ final class OrderDetails
             . Layout::text($l, self::lead($f), 'lead', 12, 0, 0)
             . Layout::pill($l, OrderUpdates::pillLine($f))
             . OrderConfirmed::items($f)
-            . OrderConfirmed::totals($f)
+            . OrderUpdates::summary($f)
             . OrderConfirmed::boxes(self::quiet($f))
             . ('' !== $url ? Layout::button($l, $label, $url) : '');
     }
@@ -49,7 +49,7 @@ final class OrderDetails
     public static function plain(array $f): array
     {
         [$label, $url] = self::action($f);
-        $lines   = array_merge([self::title(), '', self::lead($f), OrderUpdates::pillLine($f, false), ''], OrderUpdates::itemsPlain($f), OrderUpdates::rowsPlain(OrderConfirmed::rows($f, false)));
+        $lines   = array_merge([self::title(), '', self::lead($f), OrderUpdates::pillLine($f, false), ''], OrderUpdates::itemsPlain($f), OrderUpdates::summaryPlain($f));
         $address = OrderConfirmed::addressLines($f);
         if ([] !== $address) {
             array_push($lines, __('Delivery address', 'mizzey-site'), ...$address);
@@ -64,10 +64,10 @@ final class OrderDetails
         return array_merge($lines, '' !== $url ? [Layout::plainLink($label, $url)] : []);
     }
 
-    /** The Payment box says the payment only: the board leaves the delivery method out of it. @param array<string, mixed> $f @return array<string, mixed> */
+    /** The Payment box says the payment only, and for cash what is still to be paid: the board leaves the delivery method out of it. @param array<string, mixed> $f @return array<string, mixed> */
     private static function quiet(array $f): array
     {
-        return ['delivery_lines' => []] + $f;
+        return ['delivery_lines' => []] + (! empty($f['unpaid']) ? ['total' => $f['owed']] : []) + $f;
     }
 
     /** @param array<string, mixed> $f */

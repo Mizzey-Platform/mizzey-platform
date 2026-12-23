@@ -5,8 +5,11 @@ and Arabic (A6-1), and compares the senders the code really holds with the rows 
 new email cannot appear unseen. The integration scenario t191 reads the same list on a running store: what WooCommerce's
 mailer registers there, and whether each email is on or off.
 
-To add an email: add its row, and its `draw` cases when this store builds it. A row marked `due` is not built yet; it is
-named by `test_a6_1_rows_not_built_yet_are_marked` and is drawn as soon as the mark is taken away.
+The list's `sends` gives, for each file, how many places in it send mail, so a second email in a file already named is
+noticed too.
+
+To add an email: add its row, and its `draw` cases when this store builds it. A row marked `due` is not built yet, and
+`test_a6_1_nothing_in_the_list_is_open` fails until it is.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import re
 import shutil
 import subprocess
 import unittest
+from collections import Counter
 from functools import lru_cache
 from html import unescape
 
@@ -28,10 +32,25 @@ NUMBER = "MZ-10482"
 STATES = ("on", "off", "setting", "cannot send", "left")
 SENDERS = ("wc_email", "call", "wordpress", "option", "feature", "platform")
 
+# Dates and addresses as WordPress reads them, for the notices that hold a time.
+STAFF_STUBS = r"""
+function is_email($t) { return filter_var((string) $t, FILTER_VALIDATE_EMAIL) ? $t : false; }
+function wp_date($format, $time) {
+    $months = ['December' => 'ديسمبر', 'November' => 'نوفمبر', 'January' => 'يناير'];
+    return $GLOBALS['mz_lang'] === 'ar' ? strtr(gmdate($format, $time), $months) : gmdate($format, $time);
+}
+function _nx($single, $plural, $n, $c, $d = '') {
+    $found = $GLOBALS['mz_lang'] === 'ar' ? ($GLOBALS['mz_ar'][$c . "\4" . $single] ?? null) : null;
+    if ($found === null) { return $n == 1 ? $single : $plural; }
+    $forms = is_array($found) ? $found : explode("\0", $found);
+    return $forms[mz_ar_form($n)] ?? $forms[0];
+}
+"""
+
 # One PHP run draws every case: the classes are found by name, so a row needs no code of its own here.
 DRAW = (
     RUN.split("namespace MizzeySite\\Storefront {")[0].replace(
-        "function get_theme_file_uri($f) { return 'https://store.test/theme/' . $f; }\n", PLURAL + NOTE_STUBS
+        "function get_theme_file_uri($f) { return 'https://store.test/theme/' . $f; }\n", PLURAL + NOTE_STUBS + STAFF_STUBS
     )
     + r"""
 namespace MizzeySite\Storefront {
@@ -69,8 +88,18 @@ echo json_encode($out);
 """
 )
 
-# A send: WordPress's and WooCommerce's mail functions, PHP's own, and a mailer's send method.
-SEND = re.compile(r"(?<![\w>:$])\\?(?:wp_mail|wc_mail|mail)\s*\(|mailer\(\)\s*->\s*send\s*\(|new\s+\\?PHPMailer\b")
+# A send: WordPress's and WooCommerce's mail functions, PHP's own, a mailer's send method, and this store's two helpers.
+SEND = re.compile(
+    r"(?<![\w>:$])(?<!function )\\?(?:wp_mail|wc_mail|mail)\s*\(|\bLetterMail::send\s*\(|\bStaffMail::(?:send|deliver)\s*\("
+    r"|(?:mailer|WC_Emails::instance)\(\)\s*(?:->\s*send\s*\(|,\s*['\"]send['\"])|new\s+\\?PHPMailer\b"
+)
+# The one place every staff notice goes out through: its callers are the emails, so no row names it.
+CARRIER = "src/Emails/StaffMail.php"
+# The same, by name: a mail function handed over as text. A hook of that name, or asking whether it exists, sends nothing.
+NAMED = re.compile(r"(?<![\w\[])(\w*)\s*(\(|=|,|=>|\?|:|\[)\s*(['\"])\\{0,2}(wp_mail|wc_mail|mail)\3")
+NO_SEND = re.compile(r"^(?:(?:add|remove|has|do|did|doing|apply)_(?:filter|action)s?|function_exists|is_callable)$")
+CALLS_BACK = re.compile(r"^(?:call_user_func(?:_array)?|array_(?:map|walk|filter))$")
+MAILER = re.compile(r"(\$\w+)\s*=[^;=]*(?:mailer|WC_Emails::instance)\(\)\s*;")
 EMAIL_CLASS = re.compile(r"\bclass\s+(\w+)\s+extends\s+\\?(WC_Email\w*)\b")
 
 
@@ -128,13 +157,23 @@ def without_comments(source: str) -> str:
     return re.sub(r"/\*.*?\*/|(?<![:'\"])//[^\n]*", " ", source, flags=re.S)
 
 
-def found_senders(sources: dict[str, str]) -> tuple[set[str], set[str]]:
-    """The files that send mail themselves, and the ids of our own WooCommerce email classes."""
-    calls, ids = set(), set()
+def sends(code: str) -> int:
+    """How many places in a file send mail, written out, through a variable, or by the function's name."""
+    named = 0
+    for before, _, _, name in NAMED.findall(code):
+        # 'mail' alone is an ordinary word: it counts only where a function is called by name.
+        named += not NO_SEND.match(before) and (name != "mail" or bool(CALLS_BACK.match(before)))
+    held = sum(len(re.findall(re.escape(name) + r"\s*(?:->\s*send\s*\(|,\s*['\"]send['\"])", code)) for name in set(MAILER.findall(code)))
+    return len(SEND.findall(code)) + named + held
+
+
+def found_senders(sources: dict[str, str]) -> tuple[Counter[str], set[str]]:
+    """The files that send mail themselves, each with its number of sends, and the ids of our own WooCommerce email classes."""
+    calls, ids = Counter(), set()
     for name, source in sources.items():
         code = without_comments(source)
-        if SEND.search(code):
-            calls.add(name)
+        if count := sends(code):
+            calls[name] = count
         if EMAIL_CLASS.search(code):
             const = re.search(r"const ID\s*=\s*(?:'([^']+)'|(\w+)::ID)", code)
             if const and const.group(2):
@@ -164,6 +203,7 @@ def shown(html: str, language_runs: bool = True) -> str:
     """What the email says, with the parts set left to right (names, codes, numbers, addresses) taken out when asked."""
     html = re.sub(r"<(style|title)\b.*?</\1>", " ", html, flags=re.S)
     if not language_runs:
+        html = re.sub(r'<div class="mz-pre".*?</div>', " ", html, flags=re.S)  # the inbox shows this line, as plain text
         html = re.sub(r'<(\w+)[^>]*\bdir="ltr"[^>]*>.*?</\1>', " ", html, flags=re.S)
     return unescape(re.sub(r"<[^>]+>", " ", html))
 
@@ -187,7 +227,7 @@ class EveryEmail(unittest.TestCase):
     def test_a6_1_every_email_this_store_builds_is_drawn(self) -> None:
         for row in inventory()["emails"]:
             with self.subTest(row=row["id"]):
-                if row["state"] == "on" and "due" not in row:
+                if row["state"] in ("on", "setting"):
                     self.assertTrue(row.get("draw"), "this email has no draw case")
         self.assertGreaterEqual(len(drawn()), 50)
 
@@ -227,13 +267,8 @@ class EveryEmail(unittest.TestCase):
                 preview = re.search(r'<div class="mz-pre"[^>]*>(.*?)</div>', case["html"], flags=re.S)
                 self.assertEqual(case["preview_expected"], re.split(r"[\u034f\u200c\u00a0]", unescape(preview.group(1)))[0].strip() if preview else None)
 
-    def test_a6_1_rows_not_built_yet_are_marked(self) -> None:
-        for row in inventory()["emails"]:
-            with self.subTest(row=row["id"]):
-                self.assertFalse("due" in row and "draw" in row, "built: take the due mark away")
-                self.assertIn(row.get("due", "6b"), ("6b",))
-                if "due" in row:
-                    self.assertEqual("staff", row["audience"])
+    def test_a6_1_nothing_in_the_list_is_open(self) -> None:
+        self.assertEqual([], [row["id"] for row in inventory()["emails"] if "due" in row])
 
 
 class EverySender(unittest.TestCase):
@@ -243,30 +278,42 @@ class EverySender(unittest.TestCase):
         rows = inventory()["emails"]
         calls, ids = found_senders(sources())
         self.assertGreaterEqual(len(calls), 5)
-        self.assertEqual(set(), calls - named(rows, "call"), "sends mail and no row names it")
+        self.assertEqual(set(), set(calls) - named(rows, "call") - {CARRIER}, "sends mail and no row names it")
         self.assertEqual(set(), ids - named(rows, "wc_email"), "an email class no row names")
+
+    def test_a6_2_a_second_send_in_a_named_file_is_seen(self) -> None:
+        found = sources()
+        self.assertEqual(inventory()["sends"], dict(found_senders(found)[0]), "a send came or went: name its email in a row, then change `sends`")
+        file = "src/Emails/Transport.php"
+        found[file] += "\n$another = static fn () => wp_mail($to, 'New', 'x');\n"
+        self.assertEqual(inventory()["sends"][file] + 1, found_senders(found)[0][file])
 
     def test_a6_2_no_row_names_a_sender_that_is_gone(self) -> None:
         rows = inventory()["emails"]
         calls, ids = found_senders(sources())
-        self.assertEqual(set(), named(rows, "call") - calls)
+        self.assertEqual(set(), named(rows, "call") - set(calls))
         self.assertEqual(set(), {name for name in named(rows, "wc_email") if name.startswith("mizzey_")} - ids)
 
     def test_a6_2_a_new_send_is_seen_wherever_it_is_written(self) -> None:
         for code in (
             "wp_mail($to, 'New', 'x');", "\\wp_mail ($to, 'New', 'x');", "return wc_mail($to, 'New', 'x');",
             "WC()->mailer()->send($to, 'New', 'x');", "mail($to, 'New', 'x');", "$m = new PHPMailer(true);",
+            "$m = WC()->mailer(); $m->send($to, 'New', 'x');", "$mailer = \\WC_Emails::instance();\n$mailer->send($to, 'New', 'x');",
+            "call_user_func('wp_mail', $to, 'New', 'x');", "call_user_func_array(\"\\\\wp_mail\", $args);", "array_map('wp_mail', $people);",
+            "$send = 'wp_mail'; $send($to, 'New', 'x');", "call_user_func([WC()->mailer(), 'send'], $to);", "array_map('mail', $people);",
+            "LetterMail::send($to, 'New', 'kind', [], 'en');", "\\MizzeySite\\Emails\\StaffMail::send($to, 'kind', $facts);", "StaffMail::deliver($to, 'kind', $facts);",
         ):
             with self.subTest(code=code):
-                self.assertEqual({"src/New.php"}, found_senders({"src/New.php": f"<?php {code}"})[0])
+                self.assertEqual({"src/New.php": 1}, dict(found_senders({"src/New.php": f"<?php {code}"})[0]))
         self.assertEqual({"mizzey_new"}, found_senders({"src/New.php": "<?php final class New extends \\WC_Email { public const ID = 'mizzey_new'; }"})[1])
-        for code in ("// wp_mail($to)", "/* wp_mail() */", "add_filter('pre_wp_mail', $f);", "$this->mail($to);", "pre_wp_mail($x);"):
+        for code in ("// wp_mail($to)", "/* wp_mail() */", "add_filter('pre_wp_mail', $f);", "$this->mail($to);", "pre_wp_mail($x);",
+                     "add_filter('wp_mail', $f);", "function_exists('wp_mail');", "$row['mail'] = 'mail';", "private function mail(array $news): bool {}", "$emails = WC()->mailer()->get_emails();", "$driver->send($code);"):
             with self.subTest(code=code):
-                self.assertEqual(set(), found_senders({"src/New.php": f"<?php {code}\n"})[0])
+                self.assertEqual({}, found_senders({"src/New.php": f"<?php {code}\n"})[0])
 
     def test_a6_2_every_row_is_complete(self) -> None:
         rows = inventory()["emails"]
-        self.assertEqual(len(rows), len({row["id"] for row in rows}))
+        self.assertEqual([f"C{n}" for n in range(1, 31)] + [f"S{n}" for n in range(1, 23)], [row["id"] for row in rows], "a row came or went: change this list on purpose")
         for row in rows:
             with self.subTest(row=row["id"]):
                 self.assertIn(row["audience"], ("customer", "staff"))

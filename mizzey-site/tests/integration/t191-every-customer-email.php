@@ -9,7 +9,7 @@
  * unsubscribe header on any of them (A6-8), the emails kept off (A6-10), and a mail program that throws or refuses while
  * an order is placed, paid, noted, shipped, refunded and cancelled (A6-11).
  *
- * The staff rows marked "due" in the list are named as open, not proved. Mails are caught at wp_mail's own short
+ * The staff rows are named and their state is checked here; t192 sends them. Mails are caught at wp_mail's own short
  * circuit, so nothing leaves the machine. No setting is written. Every order, product and customer is removed.
  *
  * @package MizzeySite\Tests\Integration
@@ -103,7 +103,6 @@ run(
 		$named   = array();
 		$wrong   = array();
 		$letters = 0;
-		$open    = array();
 		$ours    = static function ( string $hook ): bool {
 			foreach ( (array) ( $GLOBALS['wp_filter'][ $hook ]->callbacks ?? array() ) as $callbacks ) {
 				foreach ( $callbacks as $callback ) {
@@ -116,23 +115,19 @@ run(
 		};
 		$person = array( 'ID' => 0, 'user_email' => 't191@example.test', 'user_login' => 't191' );
 		foreach ( $rows as $row ) {
-			$due = isset( $row['due'] );
-			if ( $due ) {
-				$open[] = $row['id'];
-			}
 			foreach ( isset( $row['sender'][0] ) ? $row['sender'] : array( $row['sender'] ) as $sender ) {
 				if ( isset( $sender['wc_email'] ) ) {
 					$id           = $sender['wc_email'];
 					$named[ $id ] = true;
 					$on           = isset( $by_id[ $id ] ) && $by_id[ $id ]->is_enabled();
-					if ( ! $due && ( 'on' === $row['state'] ) !== $on ) {
+					if ( ( 'on' === $row['state'] ) !== $on ) {
 						$wrong[] = "{$row['id']} {$id} is " . ( $on ? 'on' : ( isset( $by_id[ $id ] ) ? 'off' : 'not registered' ) ) . ", the list says {$row['state']}";
 					}
 				} elseif ( isset( $sender['feature'] ) && class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' ) ) {
 					if ( \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled( $sender['feature'] ) ) {
 						$wrong[] = "{$row['id']} the feature {$sender['feature']} is on";
 					}
-				} elseif ( isset( $sender['wordpress'] ) && ! $due ) {
+				} elseif ( isset( $sender['wordpress'] ) && 'staff' !== $row['audience'] ) {
 					++$letters;
 					$sends = ! isset( $sender['switch'] ) || (bool) apply_filters( $sender['switch'], true, 'wp_send_new_user_notification_to_user' === $sender['switch'] ? new \WP_User() : $person, $person );
 					if ( ! $sends || ! $ours( $sender['wordpress'] ) ) {
@@ -143,8 +138,7 @@ run(
 		}
 		$missed = array_values( array_diff( array_keys( $by_id ), array_keys( $named ) ) );
 		$check( count( $by_id ) > 15 && array() === $missed, 'A6-2 every email registered in WooCommerce here is in the list (' . count( $by_id ) . ' registered; missing: ' . ( implode( ', ', $missed ) ?: 'none' ) . ')' );
-		$check( $letters > 5 && array() === $wrong, "A6-2 every customer row is in the state the list gives, and WordPress's {$letters} letters are ours (" . ( implode( '; ', $wrong ) ?: 'all right' ) . ')' );
-		$s->note( 'OPEN  staff rows not built yet, named in the list and not proved here: ' . ( implode( ', ', $open ) ?: 'none' ) );
+		$check( $letters > 5 && array() === $wrong, "A6-2 every row is in the state the list gives, and WordPress's {$letters} letters are ours (" . ( implode( '; ', $wrong ) ?: 'all right' ) . ')' );
 
 		$product = new \WC_Product_Simple();
 		$product->set_name( 't191 Peach Perfect Creatine' );
@@ -249,10 +243,56 @@ run(
 			$check( 1 === count( $sent ) && $words( 'C8', 'Refund, whole order', $language, (string) $order->get_order_number() )[0] === $subject( $sent ), "A6-6 {$language}: a refunded card order has its subject (" . $subject( $sent ) . ')' );
 		}
 		if ( $processing instanceof \WC_Email ) {
+			// Read as WordPress would after staff saved it; nothing is stored.
+			$option  = 'option_' . $processing->get_option_key();
+			$default = "default_{$option}";
+			$saved   = static fn ( mixed $value ): array => array( 'subject' => 'Our own words, {order_number}' ) + ( is_array( $value ) ? $value : array() );
 			$set( $processing, array( 'subject' => 'Our own words, {order_number}' ) );
+			add_filter( $option, $saved );
+			add_filter( $default, $saved );
 			$order = $order_for( 'cod', 'en' );
 			$sent  = $sent_for( static fn () => $order->update_status( 'processing' ) );
+			remove_filter( $option, $saved );
+			remove_filter( $default, $saved );
 			$check( 'Our own words, ' . $order->get_order_number() === $subject( $sent ), 'A6-6 a subject written in the settings wins (' . $subject( $sent ) . ')' );
+			list( $values, $enabled ) = array( $settings[ count( $settings ) - 1 ][1], $settings[ count( $settings ) - 1 ][2] );
+			$processing->settings     = $values;
+			$processing->enabled      = $enabled;
+		}
+
+		// A6-6: staff whose profile is Arabic work on English orders, every status, the note and the order details in one
+		// request: each email keeps this store's English subject, never WooCommerce's own.
+		$worker = wp_insert_user( array( 'user_login' => 't191-staff-' . wp_generate_password( 6, false ), 'user_email' => 't191-staff@example.test', 'user_pass' => wp_generate_password( 24 ), 'role' => 'shop_manager', 'locale' => 'ar' ) );
+		$check( ! is_wp_error( $worker ), 'the staff member with an Arabic profile was created' );
+		if ( ! is_wp_error( $worker ) ) {
+			$s->track_user( (int) $worker );
+			$before = get_current_user_id();
+			wp_set_current_user( (int) $worker );
+			switch_to_user_locale( (int) $worker );
+			foreach ( $by_id as $email ) {
+				$email->get_subject(); // The settings screen and WooCommerce's own checks do this: the Arabic default is now in memory.
+			}
+			$cash  = $order_for( 'cod', 'en' );
+			$held  = $order_for( $card, 'en' );
+			$lost  = $order_for( $card, 'en' );
+			$paid  = $order_for( $card, 'en' );
+			$moves = array(
+				array( 'C1', 'Order confirmed', $cash, static fn () => $cash->update_status( 'processing' ) ),
+				array( 'C12', 'Note', $cash, static fn () => $cash->add_order_note( 'We updated your delivery address.', 1 ) ),
+				array( 'C13', 'Order details', $cash, static fn () => WC()->mailer()->customer_invoice( wc_get_order( $cash->get_id() ) ) ),
+				array( 'C6', 'Delivered', $cash, static fn () => $cash->update_status( 'completed' ) ),
+				array( 'C2', 'Order received', $held, static fn () => $held->update_status( 'on-hold' ) ),
+				array( 'C3', 'Payment failed', $lost, static fn () => $lost->update_status( 'failed' ) ),
+				array( 'C1', 'Order confirmed', $paid, static fn () => $paid->payment_complete( 't191-staff' ) ),
+				array( 'C8', 'Refund, whole order', $paid, static fn () => wc_create_refund( array( 'order_id' => $paid->get_id(), 'amount' => (string) $paid->get_total(), 'reason' => 't191' ) ) ),
+			);
+			foreach ( $moves as list( $id, $case, $order, $move ) ) {
+				$sent = $sent_for( $move );
+				$want = $words( $id, $case, 'en', (string) $order->get_order_number() )[0];
+				$check( 1 === count( $sent ) && $want === $subject( $sent ) && str_contains( $html( $sent ), 'dir="ltr"' ), "A6-6 Arabic staff, English order: {$case} keeps its subject (" . $subject( $sent ) . ')' );
+			}
+			restore_previous_locale();
+			wp_set_current_user( $before );
 		}
 
 		// A6-7: the code email, HTML and plain text, for both purposes in both languages.

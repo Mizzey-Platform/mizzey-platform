@@ -56,6 +56,7 @@ final class SafeSend
             return $drawn;
         } catch (\Throwable $why) {
             self::$broken[$email] = true;
+            self::finished($email);
             self::record($why);
 
             return '';
@@ -78,12 +79,30 @@ final class SafeSend
         return static function (...$mail) use ($callback, $email): bool {
             if (is_object($email) && isset(self::$broken[$email])) {
                 unset(self::$broken[$email]);
+                self::finished($email);
 
                 return false;
             }
-
-            return (bool) self::attempt(static fn () => $callback(...$mail), false);
+            try {
+                return (bool) self::attempt(static fn () => $callback(...$mail), false);
+            } finally {
+                self::finished($email);
+            }
         };
+    }
+
+    /**
+     * WooCommerce marks an email as being sent when it is drawn, and only a mail that reaches the mailer clears the
+     * mark by taking the email's plain part. Left on after a failure, the next mail of the same request took it, and
+     * one customer's order went out as the plain part of another person's email.
+     *
+     * @param mixed $email
+     */
+    private static function finished($email): void
+    {
+        if ($email instanceof \WC_Email) {
+            $email->sending = false;
+        }
     }
 
     /** Recorded as Transport records a refused mail (it masks the addresses); a link and a code are masked here. */

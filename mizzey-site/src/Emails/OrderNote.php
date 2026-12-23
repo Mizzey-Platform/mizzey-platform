@@ -98,6 +98,8 @@ final class OrderNote
         $text = (string) preg_replace(['/\s*\n\s*/', '/<br\b[^>]*>\s*/i', '/<li>/i', '/<\/li>/i', '/<\/(?:p|ul|ol)>/i'], [' ', "\n", '- ', "\n", "\n\n"], $text);
         $text = html_entity_decode(wp_strip_all_tags($text), ENT_QUOTES, 'UTF-8');
 
-        return trim((string) preg_replace(['/[ \t]*\n[ \t]*/', '/\n{3,}/'], ["\n", "\n\n"], $text));
+        // WooCommerce takes the tags out of the plain part once more and then reads its entities: a bare "<" would cut
+        // everything after it, the links and the footer included.
+        return str_replace('<', '&lt;', trim((string) preg_replace(['/[ \t]*\n[ \t]*/', '/\n{3,}/'], ["\n", "\n\n"], $text)));
     }
 }

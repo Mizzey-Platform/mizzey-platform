@@ -24,6 +24,7 @@ function __($t, $d = '') { return 'ar' === $GLOBALS['mz_lang'] ? ($GLOBALS['mz_a
 function _x($t, $c, $d = '') { return 'ar' === $GLOBALS['mz_lang'] ? ($GLOBALS['mz_ar'][$c . "\4" . $t] ?? $t) : $t; }
 function add_filter($h, $f, $p = 10, $n = 1) { $GLOBALS['mz_hook'][$h][$p][] = [$f, $n]; }
 function add_action($h, $f, $p = 10, $n = 1) { add_filter($h, $f, $p, $n); }
+function remove_action($h, $f, $p = 10) { $GLOBALS['mz_removed'][] = [$h, $f, $p]; }
 function apply_filters($h, ...$a) {
     $all = $GLOBALS['mz_hook'][$h] ?? [];
     ksort($all);
@@ -31,10 +32,13 @@ function apply_filters($h, ...$a) {
     return $a[0];
 }
 function wp_strip_all_tags($t) { return strip_tags((string) $t); }
-function get_option($k, $d = false) { return $d; }
+function get_option($k, $d = false) { return $GLOBALS['mz_saved'][$k] ?? $d; }
+function get_transient($k) { return $GLOBALS['mz_typed'][$k] ?? false; }
 class MzLogger { public function error($m, $c = []) { $GLOBALS['mz_log'][] = [$c['source'] ?? '', $m]; } }
 function wc_get_logger() { return new MzLogger(); }
-function wp_mail($to, $subject, $html) { if ($GLOBALS['mz_throw'] ?? false) { throw new \Error('refused for mariam@example.test'); } $GLOBALS['mz_sent'][] = $subject; return true; }
+function wp_mail($to, $subject, $html) { if ($GLOBALS['mz_throw'] ?? false) { throw new \Error('refused for mariam@example.test'); } $m = new stdClass(); $m->AltBody = ''; foreach ($GLOBALS['mz_emails'] ?? [] as $e) { $e->handle_multipart($m); }
+    if (in_array($to, $GLOBALS['mz_refuse'] ?? [], true)) { return false; }
+    $GLOBALS['mz_sent'][] = $subject; $GLOBALS['mz_alt'][] = [$to, $m->AltBody]; return true; }
 class WP_Error { public function __construct(public string $c, public string $m) {} public function get_error_message() { return $this->m; } }
 class WC_Order {
     public string $lang = 'en'; public string $method = 'paytabs_all'; public array $meta = [];
@@ -42,15 +46,35 @@ class WC_Order {
     public function get_payment_method() { return $this->method; }
     public function get_meta($k) { return $this->meta[$k] ?? ''; }
 }
+// WooCommerce's email as it is: an empty setting becomes the default in memory, in the language of that moment, and
+// `sending` stays up from the drawing until a mail takes its plain part.
 class WC_Email {
-    public $id = ''; public $object = null; public array $own = []; public bool $on = true; public $partial_refund = false;
-    public $body = null; public string $default = 'default #{order_number}';
-    public function get_default_subject() { return $this->default; }
-    public function get_option($k, $d = null) { return $this->own[$k] ?? ''; }
-    public function get_subject() { return apply_filters('woocommerce_email_subject_' . $this->id, $this->own['subject'] ?? $this->default, $this->object, $this); }
+    public $id = ''; public $object = null; public array $settings = []; public bool $on = true; public $partial_refund = false; public $plugin_id = 'woocommerce_';
+    public $body = null; public string $plain = 'words'; public $sending = false; public string $to = 'mariam@example.test';
+    public function __construct() { $GLOBALS['mz_emails'][] = $this; }
+    public function get_default_subject($variant = false) { return ('ar' === $GLOBALS['mz_lang'] ? 'الطلب' : 'default') . ($variant ? ' variant' : '') . ' #{order_number}'; }
+    public function get_option_key() { return $this->plugin_id . $this->id . '_settings'; }
+    public function get_option($k, $d = null) {
+        $this->settings[$k] ??= get_option($this->get_option_key(), [])[$k] ?? '';
+        if (null !== $d && '' === $this->settings[$k]) { $this->settings[$k] = $d; }
+        return $this->settings[$k];
+    }
+    public function get_subject() {
+        [$key, $variant] = match (true) {
+            'customer_invoice_paid' === $this->filter() => ['subject_paid', true],
+            'customer_refunded_order' === $this->filter() => $this->partial_refund ? ['subject_partial', true] : ['subject_full', false],
+            default => ['subject', false],
+        };
+        $words = $this->get_option($key, $this->get_default_subject($variant));
+        $typed = apply_filters('woocommerce_is_email_preview', false) ? get_transient($this->plugin_id . $this->id . '_' . $key) : false;
+        return apply_filters('woocommerce_email_subject_' . $this->filter(), $typed ?: $words, $this->object, $this);
+    }
+    private function filter() { return 'customer_partially_refunded_order' === $this->id ? 'customer_refunded_order' : $this->id; }
     public function is_enabled() { return apply_filters('woocommerce_email_enabled_' . $this->id, $this->on, $this->object, $this); }
-    public function get_recipient() { return apply_filters('woocommerce_email_recipient_' . $this->id, 'mariam@example.test', $this->object, $this); }
+    public function get_recipient() { return apply_filters('woocommerce_email_recipient_' . $this->id, $this->to, $this->object, $this); }
+    public function handle_multipart($mailer) { if ($this->sending) { $mailer->AltBody = $this->plain; $this->sending = false; } return $mailer; }
     public function send() {
+        $this->sending = true;
         $html = $this->body ? \MizzeySite\Emails\SafeSend::draw($this->body, $this) : 'words';
         $call = apply_filters('woocommerce_mail_callback', 'wp_mail', $this);
         return $call($this->get_recipient(), $this->get_subject(), $html);
@@ -61,11 +85,15 @@ namespace MizzeySite\Emails {
 final class OrderLanguage { public static function during($order, callable $w) { $was = $GLOBALS['mz_lang']; $GLOBALS['mz_lang'] = $order->lang; try { return $w(); } finally { $GLOBALS['mz_lang'] = $was; } } }
 final class OrderUpdates { public static function uncollected($order): bool { return 'cod' === $order->get_payment_method() && '' === $order->get_meta('collected'); } }
 }
+namespace MizzeySite\Signups {
+final class Welcome { public static function during(string $l, callable $w) { $was = $GLOBALS['mz_lang']; $GLOBALS['mz_lang'] = $l; try { return $w(); } finally { $GLOBALS['mz_lang'] = $was; } } }
+}
 namespace {
-foreach (['Transport', 'SafeSend', 'OrderSubjects', 'HeldOffEmails'] as $class) { require $argv[1] . '/src/Emails/' . $class . '.php'; }
+foreach (['Transport', 'SafeSend', 'SavedSubject', 'OrderSubjects', 'HeldOffEmails'] as $class) { require $argv[1] . '/src/Emails/' . $class . '.php'; }
 \MizzeySite\Emails\SafeSend::register();
 \MizzeySite\Emails\OrderSubjects::register();
 \MizzeySite\Emails\HeldOffEmails::register();
+function saved($id, $values) { $GLOBALS['mz_saved']['woocommerce_' . $id . '_settings'] = $values; }
 function email($id, $lang = 'en') { $e = new WC_Email(); $e->id = $id; $e->object = new WC_Order(); $e->object->lang = $lang; return $e; }
 echo json_encode((static function () { %s })());
 }
@@ -111,11 +139,35 @@ class Subjects(unittest.TestCase):
                          "Order MZ-10482 has been refunded")
 
     def test_a6_6_a_subject_staff_wrote_in_the_settings_wins(self) -> None:
-        self.assertEqual(store("$e = email('customer_note'); $e->own['subject'] = 'Staff words'; return $e->get_subject();"), "Staff words")
-        self.assertEqual(store("$e = email('customer_refunded_order'); $e->own = ['subject_full' => 'Staff words', 'subject' => 'Staff words']; return $e->get_subject();"), "Staff words")
-        self.assertEqual(store("$e = email('customer_invoice_paid'); $e->own = ['subject_paid' => 'Paid words', 'subject' => 'Paid words']; return $e->get_subject();"), "Paid words")
-        # WooCommerce keeps its own default in the setting once staff save the screen: that is not staff's subject.
-        self.assertEqual(store("$e = email('customer_note'); $e->own['subject'] = $e->default; return $e->get_subject();"), "A note about order MZ-10482")
+        self.assertEqual(store("saved('customer_note', ['subject' => 'Staff words']); return email('customer_note')->get_subject();"), "Staff words")
+        self.assertEqual(store("saved('customer_refunded_order', ['subject_full' => 'Full words', 'subject_partial' => 'Part words']); $e = email('customer_refunded_order'); $p = email('customer_partially_refunded_order');"
+                               " $p->partial_refund = true; $p->settings = ['subject_partial' => 'Part words']; return [$e->get_subject(), $p->get_subject()];"), ["Full words", "Part words"])
+        self.assertEqual(store("saved('customer_invoice_paid', ['subject_paid' => 'Paid words']); return email('customer_invoice_paid')->get_subject();"), "Paid words")
+
+    def test_a6_6_woocommerces_default_in_the_setting_is_not_staffs_in_either_language(self) -> None:
+        for default in ("default #{order_number}", "الطلب #{order_number}"):
+            for lang, want in (("en", "A note about order MZ-10482"), ("ar", "ملاحظة بخصوص الطلب MZ-10482")):
+                self.assertEqual(store(f"saved('customer_note', ['subject' => '{default}']); return email('customer_note', '{lang}')->get_subject();"), want, (default, lang))
+
+    def test_a6_6_an_arabic_admin_profile_does_not_make_the_default_staffs_subject(self) -> None:
+        # The subject is read once with the admin's language, which leaves the Arabic default in the email's memory; the
+        # order's own language is opened after that.
+        for kind, english, arabic in SUBJECTS:
+            for lang, want in (("en", english), ("ar", arabic)):
+                for admin in ("en", "ar"):
+                    self.assertEqual(store(f"$GLOBALS['mz_lang'] = '{admin}'; $e = email('{kind}', '{lang}'); $e->get_subject(); $GLOBALS['mz_lang'] = '{lang}'; return $e->get_subject();"), want, (kind, lang, admin))
+
+    def test_a6_6_a_subject_typed_and_not_saved_shows_in_the_live_preview_only(self) -> None:
+        typed = "add_filter('woocommerce_is_email_preview', fn () => %s); $GLOBALS['mz_typed']['woocommerce_customer_note_subject'] = '%s'; return email('customer_note')->get_subject();"
+        self.assertEqual(store(typed % ("true", "Typed words")), "Typed words")
+        self.assertEqual(store(typed % ("true", "")), "A note about order MZ-10482")
+        self.assertEqual(store(typed % ("false", "Typed words")), "A note about order MZ-10482")
+
+    def test_a6_6_every_subject_of_woocommerces_asks_what_was_saved(self) -> None:
+        for name in ("OrderSubjects.php", "AccountWelcome.php", "LetterMail.php"):
+            source = (SITE / "src/Emails" / name).read_text(encoding="utf-8")
+            self.assertIn("SavedSubject::written(", source, name)
+            self.assertNotIn("get_option('subject'", source, name)
 
     def test_a6_6_the_stores_own_emails_take_theirs_from_the_same_table(self) -> None:
         line = r"\MizzeySite\Emails\OrderSubjects::line"
@@ -152,6 +204,13 @@ class SafeSends(unittest.TestCase):
     def test_a6_11_the_next_email_goes_after_a_failed_one(self) -> None:
         self.assertEqual(store("$e = email('customer_note'); $e->body = static function () { throw new \\RuntimeException('no'); }; $e->send();"
                                " $e->body = static fn () => 'drawn'; return [$e->send(), count($GLOBALS['mz_sent'])];"), [True, 1])
+
+    def test_a6_11_a_failed_email_leaves_no_plain_part_for_the_next_one(self) -> None:
+        for fails in ("$a->body = static function () { throw new \\RuntimeException('no'); };", "$GLOBALS['mz_throw'] = true;"):
+            # WooCommerce asks its emails in the order they were made, and the last to answer wins: the next one is made first.
+            alt = store("$b = email('customer_completed_order'); $b->to = 'omar@example.test'; $b->plain = 'the order of Omar'; $a = email('customer_note'); $a->plain = 'the order of Mariam';"
+                        f" {fails} $a->send(); $GLOBALS['mz_throw'] = false; $left = $a->sending; $b->send(); return [$left, $GLOBALS['mz_alt']];")
+            self.assertEqual(alt, [False, [["omar@example.test", "the order of Omar"]]], fails)
 
     def test_a6_11_any_work_is_guarded_with_its_fallback(self) -> None:
         self.assertEqual(store(r"return [\MizzeySite\Emails\SafeSend::attempt(static fn () => 5, 0), \MizzeySite\Emails\SafeSend::attempt(static function () { throw new \Error('x'); }, 0)];"), [5, 0])

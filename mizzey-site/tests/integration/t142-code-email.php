@@ -133,7 +133,7 @@ run(
 		$code2 = $issued ? $issued[ count( $issued ) - 1 ]['code'] : '';
 		$m2    = $mails[1] ?? array();
 		$body2 = (string) ( $m2['message'] ?? '' );
-		$check( is_string( $t2 ) && 2 === count( $mails ) && 'تأكيد بريدك في ميزي' === (string) ( $m2['subject'] ?? '' ), 'FR-005, FR-010 an Arabic registration is sent the Arabic subject "تأكيد بريدك في ميزي" (' . (string) ( $m2['subject'] ?? '' ) . ')' );
+		$check( is_string( $t2 ) && 2 === count( $mails ) && 'رمز التحقق من ميزي' === (string) ( $m2['subject'] ?? '' ), 'FR-005, FR-010 an Arabic registration is sent the Arabic subject "رمز التحقق من ميزي" (' . (string) ( $m2['subject'] ?? '' ) . ')' );
 		$ar   = array( 'رمز التأكيد من ميزي', 'أدخل هذا الرمز لتأكيد بريدك الإلكتروني.', "يعمل الرمز لمدة {$minutes} دقائق.", 'إذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة.', 'تحتاج مساعدة؟', 'تصلك هذه الرسالة لأن تأكيدًا طُلب لبريد حساب في ميزي.' );
 		$miss = array_values( array_filter( $ar, static fn ( $w ) => false === strpos( $body2, esc_html( $w ) ) ) );
 		$check( array() === $miss && false !== strpos( $body2, 'dir="rtl"' ) && false !== strpos( $body2, 'lang="ar"' ) && 1 === preg_match( '/dir="ltr"[^>]*>\s*<span[^>]*>\s*' . preg_quote( $code2, '/' ) . '</', $body2 ), 'FR-005, K-2 the Arabic email is right to left with lang="ar", carries the drawn Arabic words, and keeps the six digits left to right (missing: ' . wp_json_encode( $miss ) . ')' );

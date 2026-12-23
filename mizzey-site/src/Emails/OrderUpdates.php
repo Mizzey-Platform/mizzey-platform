@@ -237,36 +237,77 @@ final class OrderUpdates
                 $f['note'] = $note;
                 break;
             case 'details':
-                $f['pay'] = $order->needs_payment() ? (string) $order->get_checkout_payment_url() : '';
-                if ('' !== $f['pay']) {
-                    $f['payment'] = 'unpaid';
-                }
+                $f = self::detailsPayment($order, $f);
                 break;
             case 'refunded':
-                $refunds = array_reverse($order->get_refunds());
-                // The refund WooCommerce sends this email for; the newest one when it names none (a resend).
-                $last    = $refund ?? end($refunds);
-                // A cash order refunded before its cash was collected paid nothing: no Net paid is claimed, and the
-                // email says the order was cancelled or lowered, never that money was returned (slice 2 follow-up).
-                // Once collected, an amount taken off before collection is still not a refund: its row says Taken
-                // off and it is left out of what the lead says was refunded.
-                $cash           = 'cod' === $f['payment'];
-                $collected      = $cash ? self::collectedAt($order) : null;
-                $f['unpaid']    = $cash && null === $collected;
-                $f['partial']   = $partial;
-                $f['refunds']   = array_map(static function (\WC_Order_Refund $refund) use ($format, $collected): array {
-                    $date = $refund->get_date_created();
-                    $row  = ['date' => $date ? (string) date_i18n($format, $date->getOffsetTimestamp()) : '', 'amount' => (float) $refund->get_amount()];
-
-                    return null !== $collected && $date && $date->getTimestamp() < $collected ? $row + ['taken' => true] : $row;
-                }, $refunds);
-                $taken          = array_sum(array_map(static fn (array $row): float => empty($row['taken']) ? 0.0 : $row['amount'], $f['refunds']));
-                $f['refunded']  = $partial && $last instanceof \WC_Order_Refund ? (float) $last->get_amount() : max(0.0, (float) $order->get_total_refunded() - $taken);
-                $f['owed']      = max(0.0, (float) $order->get_total() - (float) $order->get_total_refunded());
-                $f['net']       = $f['unpaid'] ? null : (float) $order->get_total() - (float) $order->get_total_refunded();
-                $f['reference'] = $last instanceof \WC_Order_Refund ? (string) RefundReference::of($last)['reference'] : '';
+                $f = self::refundFacts($order, $f, $partial, $refund);
                 break;
         }
+
+        return $f;
+    }
+
+    /**
+     * What Order details says of the payment (slice 6, S6-3): a refund is shown in the summary as the refund email shows
+     * it, collected cash reads as the Delivered email says it, and an order that is cancelled or has nothing left to pay
+     * names its method only. Nothing asks for money that is not owed.
+     *
+     * @param array<string, mixed> $f
+     * @return array<string, mixed>
+     */
+    private static function detailsPayment(\WC_Order $order, array $f): array
+    {
+        $left = (float) $order->get_total() - (float) $order->get_total_refunded();
+        $over = in_array($order->get_status(), ['cancelled', 'refunded'], true) || $left <= 0;
+        if ([] !== $order->get_refunds()) {
+            $f = self::refundFacts($order, $f, $left > 0, null);
+            // Net paid is told only of money known to have been paid.
+            $f['net'] = in_array($f['payment'], ['cod', 'paid'], true) ? $f['net'] : null;
+        }
+        $f['pay'] = ! $over && $order->needs_payment() ? (string) $order->get_checkout_payment_url() : '';
+        if ('' !== $f['pay']) {
+            $f['payment'] = 'unpaid';
+        } elseif ('cod' === $f['payment'] && null !== self::collectedAt($order) && $left > 0) {
+            $f['method_title'] = self::payText($f);
+            $f['payment']      = 'other';
+        } elseif ($over && ('paid' !== $f['payment'] || $left <= 0)) {
+            $f['payment'] = 'other';
+        }
+
+        return $f;
+    }
+
+    /**
+     * The refunds of an order and what they leave.
+     *
+     * @param array<string, mixed> $f
+     * @return array<string, mixed>
+     */
+    private static function refundFacts(\WC_Order $order, array $f, bool $partial, ?\WC_Order_Refund $refund): array
+    {
+        $format  = _x('j F Y', 'order email date format, PHP date letters', 'mizzey-site');
+        $refunds = array_reverse($order->get_refunds());
+        // The refund WooCommerce sends this email for; the newest one when it names none (a resend).
+        $last    = $refund ?? end($refunds);
+        // A cash order refunded before its cash was collected paid nothing: no Net paid is claimed, and the
+        // email says the order was cancelled or lowered, never that money was returned (slice 2 follow-up).
+        // Once collected, an amount taken off before collection is still not a refund: its row says Taken
+        // off and it is left out of what the lead says was refunded.
+        $cash           = 'cod' === $f['payment'];
+        $collected      = $cash ? self::collectedAt($order) : null;
+        $f['unpaid']    = $cash && null === $collected;
+        $f['partial']   = $partial;
+        $f['refunds']   = array_map(static function (\WC_Order_Refund $refund) use ($format, $collected): array {
+            $date = $refund->get_date_created();
+            $row  = ['date' => $date ? (string) date_i18n($format, $date->getOffsetTimestamp()) : '', 'amount' => (float) $refund->get_amount()];
+
+            return null !== $collected && $date && $date->getTimestamp() < $collected ? $row + ['taken' => true] : $row;
+        }, $refunds);
+        $taken          = array_sum(array_map(static fn (array $row): float => empty($row['taken']) ? 0.0 : $row['amount'], $f['refunds']));
+        $f['refunded']  = $partial && $last instanceof \WC_Order_Refund ? (float) $last->get_amount() : max(0.0, (float) $order->get_total_refunded() - $taken);
+        $f['owed']      = max(0.0, (float) $order->get_total() - (float) $order->get_total_refunded());
+        $f['net']       = $f['unpaid'] ? null : (float) $order->get_total() - (float) $order->get_total_refunded();
+        $f['reference'] = $last instanceof \WC_Order_Refund ? (string) RefundReference::of($last)['reference'] : '';
 
         return $f;
     }
@@ -607,6 +648,18 @@ final class OrderUpdates
         }
 
         return $rows;
+    }
+
+    /** The totals of an order, with its refunds when it has any. @param array<string, mixed> $f */
+    public static function summary(array $f): string
+    {
+        return empty($f['refunds']) ? OrderConfirmed::totals($f) : self::panel((string) $f['language'], self::table((string) $f['language'], self::refundRows($f, true), true), 16, 20);
+    }
+
+    /** @param array<string, mixed> $f @return list<string> */
+    public static function summaryPlain(array $f): array
+    {
+        return self::rowsPlain(self::refundRows($f, false));
     }
 
     /** @param list<array{0:string,1:string,2:string,3?:bool}> $rows Label (text), value (markup), kind, and whether a long value may break (a code: no widening at 375). */

@@ -322,6 +322,7 @@ require_once __DIR__ . '/src/Performance/PageCachePurge.php';
 require_once __DIR__ . '/src/Emails/OrderLanguage.php';
 require_once __DIR__ . '/src/Emails/SafeSend.php';
 require_once __DIR__ . '/src/Emails/HeldOffEmails.php';
+require_once __DIR__ . '/src/Emails/SavedSubject.php';
 require_once __DIR__ . '/src/Emails/OrderSubjects.php';
 require_once __DIR__ . '/src/Emails/LanguageWords.php';
 require_once __DIR__ . '/src/Emails/Shipped.php';
@@ -335,6 +336,9 @@ require_once __DIR__ . '/src/Emails/OrderDetails.php';
 require_once __DIR__ . '/src/Emails/AccountLetters.php';
 require_once __DIR__ . '/src/Emails/AccountWelcome.php';
 require_once __DIR__ . '/src/Emails/LetterMail.php';
+require_once __DIR__ . '/src/Emails/StaffWords.php';
+require_once __DIR__ . '/src/Emails/StaffMail.php';
+require_once __DIR__ . '/src/Emails/StaffNotices.php';
 require_once __DIR__ . '/src/Address/DirectorySource.php';
 require_once __DIR__ . '/src/Address/BostaZoningSource.php';
 require_once __DIR__ . '/src/Address/SeedSource.php';
@@ -693,6 +697,10 @@ MizzeySite\Emails\AccountWelcome::register();
 // The account letters: reset and set password, password and email address changed, the privacy emails, drawn the
 // same way (the sign-in link and Stay in touch send through them too). NOTF-01, AUTH-05, AUTH-08, specs/077 slice 5.
 MizzeySite\Emails\LetterMail::register();
+// Every email to staff, WooCommerce's and WordPress's included, in the one staff layout. NOTF-05, NOTF-13, specs/077
+// slice 6.
+MizzeySite\Emails\StaffMail::register();
+MizzeySite\Emails\StaffNotices::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Address\AddressDirectory::register();

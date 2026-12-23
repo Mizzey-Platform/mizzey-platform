@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Stock\Erp;
 
+use MizzeySite\Emails\StaffMail;
 use MizzeySite\Stock\StockSourceUnavailable;
 
 defined('ABSPATH') || exit;
@@ -142,39 +143,18 @@ final class ErpAlert
         if ($to === []) {
             return false;
         }
-        $subjects = [
-            self::LATE    => __('Stock changes are waiting to reach the ERP', 'mizzey-site'),
-            self::PARKED  => __('The ERP refused stock changes', 'mizzey-site'),
-            self::DRAINED => __('Stock changes are reaching the ERP again', 'mizzey-site'),
-        ];
-        $lines = [];
-        if (in_array(self::LATE, $news, true)) {
-            $lines[] = sprintf(
-                /* translators: 1: number of changes, 2: date and time the oldest was made. */
-                __('%1$d stock changes have not reached the ERP yet. The oldest was made on %2$s. The store keeps selling and sends them as soon as the ERP answers.', 'mizzey-site'),
-                $counts['waiting'],
-                ErpSettings::when($counts['oldest'])
-            );
-            $until = ErpOutbox::state()['until'];
-            if ($until > time()) {
-                /* translators: %s: date and time. */
-                $lines[] = sprintf(__('The ERP did not answer; the store tries again at %s.', 'mizzey-site'), ErpSettings::when($until));
-            }
-        }
-        if (in_array(self::PARKED, $news, true)) {
-            /* translators: %d: number of changes. */
-            $lines[] = sprintf(__('The ERP refused %d stock changes. They are kept aside: check them, then choose Retry parked or Discard on the settings screen.', 'mizzey-site'), $counts['parked']);
-        }
-        if (in_array(self::DRAINED, $news, true)) {
-            $lines[] = $counts['waiting'] === 0
-                ? __('Every waiting stock change has reached the ERP. Nothing is waiting now.', 'mizzey-site')
-                /* translators: %d: number of changes. */
-                : sprintf(_n('Stock changes are reaching the ERP again. %d recent change is still on its way.', 'Stock changes are reaching the ERP again. %d recent changes are still on their way.', $counts['waiting'], 'mizzey-site'), $counts['waiting']);
-        }
-        /* translators: %s: link to the settings screen. */
-        $lines[] = sprintf(__('Details: %s', 'mizzey-site'), admin_url(ErpSettings::SCREEN));
+        return StaffMail::send($to, 'erp', static function () use ($news, $counts): array {
+            $until = (int) ErpOutbox::state()['until'];
 
-        return (bool) wp_mail($to, $subjects[$news[0]], implode("\n\n", $lines));
+            return [
+                'news'    => $news,
+                'waiting' => $counts['waiting'],
+                'parked'  => $counts['parked'],
+                'oldest'  => $counts['oldest'],
+                'retry'   => $until > time() ? $until : 0,
+                'url'     => admin_url(ErpSettings::SCREEN),
+            ];
+        });
     }
 
     private static function log(string $level, string $line): void

@@ -220,7 +220,8 @@ async function check( label, run ) {
 					assert.equal( blocked.scroll, width );
 					assert.equal( blocked.height, withPictures.height, 'as tall as with pictures' );
 					// Dark mode may set a picture's size (the van on its chip): blocked, each keeps the box it has with pictures.
-					assert.deepEqual( blocked.pictures.map( ( p ) => [ p.name, p.x, p.y, p.w, p.h ] ), withPictures.pictures.map( ( p ) => [ p.name, p.x, p.y, p.w, p.h ] ), 'each blocked picture keeps its dark box' );
+					// The status glyph alone has no drawn height: blocked, it takes no room, and its disc (a holder, below) keeps its box.
+					assert.deepEqual( blocked.pictures.map( ( p ) => [ p.name, p.x, p.y, p.w, p.h ] ), withPictures.pictures.map( ( p ) => [ p.name, p.x, p.y, p.w, p.drawn[ 1 ] ? p.h : 0 ] ), 'each blocked picture keeps its dark box' );
 					assert.deepEqual( blocked.holders, withPictures.holders, 'each box that holds a picture keeps its box' );
 				} );
 			}

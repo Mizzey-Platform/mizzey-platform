@@ -55,10 +55,26 @@ final class Layout
      */
     public static function html(string $language, string $title, string $body, string $reason = '', bool $trust = true, string $preview = ''): string
     {
+        $font = self::font($language);
+        $card = sprintf('<tr><td class="mz-strip" align="center" bgcolor="%1$s" style="padding:24px;border-radius:24px 24px 0 0;background-color:%1$s;background-image:linear-gradient(135deg,%2$s 0%%,%1$s 55%%,%3$s 100%%);text-align:center;">', self::INDIGO, self::INDIGO_700, self::INDIGO_500)
+            . sprintf('<img src="%s" width="112" height="38" alt="%s" style="display:block;margin:0 auto;width:112px;max-width:112px;height:38px;border:0;white-space:nowrap;font-family:%s;font-size:20px;line-height:38px;font-weight:bold;color:%s;text-align:center;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), $font, self::WHITE)
+            . '</td></tr>'
+            . sprintf('<tr><td class="mz-in mz-line" style="padding:32px 39px 32px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;text-align:center;font-family:%3$s;">', self::WHITE, self::INDIGO_100, $font)
+            . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . ($trust ? self::rule(24, 0, 16) . self::promises($language) : '')
+            . '</td></tr>'
+            . sprintf('<tr><td class="mz-foot mz-line" style="padding:32px 39px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;border-bottom:1px solid %2$s;border-top:1px solid %3$s;border-radius:0 0 24px 24px;text-align:center;">', self::WHITE, self::INDIGO_100, self::HAIRLINE)
+            . self::footer($language, $reason)
+            . '</td></tr>';
+
+        return self::frame($language, $title, $card, $preview);
+    }
+
+    /** The page around a card's rows: head, styles, hidden preview line, page and card tables. The staff notices use it too. */
+    public static function frame(string $language, string $title, string $card, string $preview = ''): string
+    {
         $rtl  = self::rtl($language);
         $lang = $rtl ? 'ar' : 'en';
         $dir  = $rtl ? 'rtl' : 'ltr';
-        $font = self::font($language);
 
         return sprintf('<!DOCTYPE html><html lang="%s" dir="%s">', $lang, $dir)
             . '<head><meta charset="utf-8">'
@@ -70,15 +86,7 @@ final class Layout
             . sprintf('<table role="presentation" class="mz-bg" width="100%%" cellpadding="0" cellspacing="0" border="0" dir="%s" style="border-collapse:collapse;background:%s;">', $dir, self::WHITE)
             . '<tr><td class="mz-page" align="center" style="padding:24px 12px;word-break:normal;overflow-wrap:break-word;">'
             . '<table role="presentation" class="mz-card" width="552" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:552px;border-collapse:separate;border-spacing:0;">'
-            . sprintf('<tr><td class="mz-strip" align="center" bgcolor="%1$s" style="padding:24px;border-radius:24px 24px 0 0;background-color:%1$s;background-image:linear-gradient(135deg,%2$s 0%%,%1$s 55%%,%3$s 100%%);text-align:center;">', self::INDIGO, self::INDIGO_700, self::INDIGO_500)
-            . sprintf('<img src="%s" width="112" height="38" alt="%s" style="display:block;margin:0 auto;width:112px;max-width:112px;height:38px;border:0;white-space:nowrap;font-family:%s;font-size:20px;line-height:38px;font-weight:bold;color:%s;text-align:center;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), $font, self::WHITE)
-            . '</td></tr>'
-            . sprintf('<tr><td class="mz-in mz-line" style="padding:32px 39px 32px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;text-align:center;font-family:%3$s;">', self::WHITE, self::INDIGO_100, $font)
-            . $body . (self::links($language) !== [] ? self::rule(24, 0) . self::help($language) : '') . ($trust ? self::rule(24, 0, 16) . self::promises($language) : '')
-            . '</td></tr>'
-            . sprintf('<tr><td class="mz-foot mz-line" style="padding:32px 39px;background:%1$s;border-left:1px solid %2$s;border-right:1px solid %2$s;border-bottom:1px solid %2$s;border-top:1px solid %3$s;border-radius:0 0 24px 24px;text-align:center;">', self::WHITE, self::INDIGO_100, self::HAIRLINE)
-            . self::footer($language, $reason)
-            . '</td></tr></table>'
+            . $card . '</table>'
             . '</td></tr></table></body></html>';
     }
 
@@ -319,10 +327,11 @@ final class Layout
     {
         $address = self::address($language);
 
-        // In dark mode the White logo, straight on the dark footer, as the strip shows it.
-        return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:48px;border:0;max-width:140px;max-height:48px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:48px;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'), self::INK, self::font($language))
-            . sprintf('<img class="mz-dk" src="%s" width="140" height="47" alt="%s" style="display:none;width:140px;height:47px;border:0;margin:0 auto;mso-hide:all;max-width:140px;max-height:47px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:47px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), self::WHITE, self::font($language))
-            . sprintf('<p class="mz-lift" style="margin:16px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
+        // In dark mode the White logo, straight on the dark footer, as the strip shows it. Both are aligned by their middle,
+        // so a blocked logo, whose alt text has another baseline, leaves the lines under it where they are.
+        return sprintf('<img class="mz-lt" src="%s" width="140" height="48" alt="%s" style="display:inline-block;width:140px;height:48px;border:0;vertical-align:middle;max-width:140px;max-height:48px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:48px;">', esc_url(self::image('logo-footer')), esc_attr__('Mizzey', 'mizzey-site'), self::INK, self::font($language))
+            . sprintf('<img class="mz-dk" src="%s" width="140" height="47" alt="%s" style="display:none;width:140px;height:47px;border:0;vertical-align:middle;margin:0 auto;mso-hide:all;max-width:140px;max-height:47px;white-space:nowrap;color:%s;font-family:%s;font-size:16px;font-weight:bold;line-height:47px;">', esc_url(self::image('logo-white')), esc_attr__('Mizzey', 'mizzey-site'), self::WHITE, self::font($language))
+            . sprintf('<p class="mz-lift" style="margin:20px 0 0;font-family:%s;font-size:12px;line-height:18px;color:%s;">', self::font($language), self::INDIGO)
             . esc_html('' !== $reason ? $reason : __('You get this email because you have an account or an order at Mizzey.', 'mizzey-site'))
             . ($address !== '' ? '<br>' . esc_html($address) : '') . '</p>';
     }

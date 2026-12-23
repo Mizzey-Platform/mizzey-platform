@@ -52,6 +52,10 @@ final class LanguagePreference {
     public static function current(): string { return 'en'; }
 }
 }
+namespace MizzeySite\Emails {
+// What staff saved for the reset email; any other option as the other harnesses answer it.
+function get_option($key, $default = false) { return 'mz_staff_settings' === $key ? ['subject' => 'Staff words'] : ('mz_unsaved_settings' === $key ? $default : \get_option($key, $default)); }
+}
 namespace MizzeySite\Security {
 // PrivateDoor's own rules are in test_private_door.py: here only that a letter carries the link it answers.
 final class PrivateDoor {
@@ -67,6 +71,7 @@ namespace {
 require $argv[1] . '/src/Emails/SafeSend.php';
 require $argv[1] . '/src/Emails/Layout.php';
 require $argv[1] . '/src/Emails/AccountLetters.php';
+require $argv[1] . '/src/Emails/SavedSubject.php';
 require $argv[1] . '/src/Emails/LetterMail.php';
 use MizzeySite\Emails\LetterMail;
 function mz_alt($html) { $m = new stdClass(); $m->Body = $html; $m->AltBody = ''; LetterMail::alternative($m); return $m->AltBody; }
@@ -100,7 +105,7 @@ foreach ([[7, 'export_personal_data'], [8, 'export_personal_data'], [7, 'remove_
     $out['subjects'][] = [LetterMail::requestSubject('core', 'Mizzey', $req), LetterMail::exportSubject('core', 'Mizzey', $req), LetterMail::erasedSubject('core', 'Mizzey', $req)];
 }
 // Like WooCommerce, an unset subject reads as the email's default subject, not as empty.
-class MzWcEmail extends WC_Email { public $id = 'customer_reset_password'; public $opts = []; public function get_default_subject() { return 'Reset your password for {site_title}'; } public function get_option($k, $d = null) { return $this->opts[$k] ?? ('subject' === $k ? $this->get_default_subject() : $d); } }
+class MzWcEmail extends WC_Email { public $id = 'customer_reset_password'; public $plugin_id = 'woocommerce_'; public $opts = []; public function get_option_key() { return $this->opts ? 'mz_staff_settings' : 'mz_unsaved_settings'; } public function get_default_subject() { return 'Reset your password for {site_title}'; } public function get_option($k, $d = null) { return $this->opts[$k] ?? ('subject' === $k ? $this->get_default_subject() : $d); } }
 $wc = new MzWcEmail(); $staff = new MzWcEmail(); $staff->opts['subject'] = 'Staff words'; $other = new MzWcEmail(); $other->id = 'customer_note';
 $out['wc_subject'] = [LetterMail::wcResetSubject('core', new WP_User(8), $wc), LetterMail::wcResetSubject('Staff words', new WP_User(8), $staff), LetterMail::wcResetSubject('core', new WP_User(8), $other), LetterMail::wcResetSubject('core', new WP_User(7), $wc)];
 $out['lang_after'] = $GLOBALS['mz_lang'];

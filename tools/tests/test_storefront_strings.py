@@ -116,6 +116,25 @@ KEYS_NEVER_PRINTED = {
         'Confirm new password',
         'Save Password',
     }),
+    # Not words: patterns, inline styles, a font list, a mail header and the markup a link gets in the emails (specs/077).
+    "mizzey-site/src/Emails/OrderNote.php": frozenset({
+        '12px 0 0',
+        '/<a (?=href=)/',
+        '<a class="mz-amt" style="color:%s;font-weight:bold;text-decoration:underline;" ',
+        '/<a [^>]*href=(["\\\'])(.*?)\\1[^>]*>(.*?)<\\/a>/is',
+        '/[ \\t]*\\n[ \\t]*/',
+    }),
+    "mizzey-site/src/Emails/StaffMail.php": frozenset({
+        'Content-Type: text/html; charset=UTF-8',
+        '/(\\+?[A-Za-z0-9\\x{00C0}-\\x{024F}](?:(?:[^\\x{0600}-\\x{06FF}\\x{00A0}«»:\\r\\n]|:(?! ))*[A-Za-z0-9\\x{00C0}-\\x{024F})%])?)/u',
+        '/[\\p{Cc}\\p{Zl}\\p{Zp}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069} ]+/u',
+        'content-type:',
+        "Inter,'Arial Black',Arial,sans-serif",
+        '1px solid #E3E7F0',
+        'border-bottom:1px solid #E3E7F0;',
+        '8px 8px 2px',
+        '2px 8px',
+    }),
     # Not words at all, found when a `//` inside a URL stopped hiding the lines after it (22 Dec 2026). Each is
     # code written as a string: a pattern, a style sheet, a script, SQL, markup with placeholders, or a joining
     # template whose parts are translated where they are made. Allowed only as these exact strings in these files.

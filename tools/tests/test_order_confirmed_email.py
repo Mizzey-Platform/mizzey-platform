@@ -233,7 +233,7 @@ class OrderConfirmedEmail(unittest.TestCase):
                 self.assertNotIn(gone, source, f"{gone} in {path.name}")
         css = (SITE / "assets" / "email" / "email.css").read_text(encoding="utf-8")
         for rule in (".mz-page{padding:12px 12px !important}", ".mz-in{padding:24px 23px 32px !important}", ".mz-foot{padding:32px 23px !important}",
-                     ".mz-bg{background:#0F1730 !important}", ".mz-in,.mz-foot{background:#1B2444 !important}", ".mz-line{border-color:#2A3561 !important}"):
+                     ".mz-bg{background:#0F1730 !important}", ".mz-in,.mz-foot,.mz-sin,.mz-sfoot{background:#1B2444 !important}", ".mz-line{border-color:#2A3561 !important}"):
             self.assertIn(rule, css)
 
     def test_fr001_the_order_parts_at_their_drawn_sizes(self) -> None:

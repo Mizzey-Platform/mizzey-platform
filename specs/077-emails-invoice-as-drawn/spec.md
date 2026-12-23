@@ -441,6 +441,12 @@ and subjects that differ from the brief on C4, C5 and C7 to C11.
   gets the to-be-paid line and "Pay for this order", linked to its own pay page; any other gets "View your order".
   Sent by the staff order action, in the order's language. The store's setting for it is switched on by this slice,
   because it is now drawn.
+  **What the Payment box says (review of slice 6a).** It never asks for money that is not owed. Cash already collected
+  reads "Cash on delivery, paid", as the Delivered email says it. An order that is cancelled, or has nothing left to
+  pay, names its method only and has no pay button; a card payment that was taken and not returned still reads as paid.
+  An order with refunds shows them in the summary with the refund email's own rows (Refund or Taken off, Net paid or To
+  pay on delivery, the reference), so a card order refunded in full never reads as simply paid, and cash lowered
+  before delivery asks for what is left. No new wording.
 - **S6-4, subjects and previews.** The table below replaces WooCommerce's defaults and our own earlier ones, in the
   email's language. This departs from the Assumption above that WooCommerce's own subjects stay. A subject staff
   have written in WooCommerce's settings still wins, as in slice 5 (NOTF-14 is not built here). The order number is
@@ -518,7 +524,7 @@ Email-Staff closed.
 | A6-2 | The same check compares the store's real senders with the inventory and fails on an email missing from it: every class WooCommerce's mailer registers on the test site, every `wp_mail` and `wc_mail` call site in `mizzey-site` and `mizzey-theme`, and the on or off state of every row against the state the inventory expects |
 | A6-3 | Arabic note on an Arabic order: no English word outside the note's own text and data; the four phrases reported ("Pay in cash when your order arrives", "Delivery", "District or neighbourhood", "Type of place") are absent |
 | A6-4 | Note of one line and of 600 characters with a link, English 600 and Arabic 375, match their frames; the link works; the preview is the note's first words |
-| A6-5 | Order details for a paid order shows View your order; for an order that needs payment shows the to-be-paid line and Pay for this order, opening that order's pay page; both match their frames in both languages |
+| A6-5 | Order details for a paid order shows View your order; for an order that needs payment shows the to-be-paid line and Pay for this order, opening that order's pay page; both match their frames in both languages. Collected cash reads as paid; a cancelled order or one with nothing left to pay names its method only, with no pay button; refunds are in the summary, in both parts |
 | A6-6 | Each subject and preview of the table is what the captured email carries, in both languages; the Delivered subject no longer says the order is on its way; the Arabic Welcome subject is Arabic; a subject written in the settings wins |
 | A6-7 | The code email: captured at the mailer it has an HTML part and a plain-text part; both hold the agreed sentence with the six digits unbroken; the subject and every header are free of the code; both purposes, both languages |
 | A6-8 | The store itself adds no List-Unsubscribe header to any email except Stay in touch (C25) |

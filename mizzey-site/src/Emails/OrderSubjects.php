@@ -87,19 +87,10 @@ final class OrderSubjects
         $part       = 'refunded' === $kind && ! empty($email->partial_refund);
         $uncharged  = 'refunded' === $kind && OrderUpdates::uncollected($order);
         $kind       = $uncharged ? ($part ? 'updated' : 'cancelled') : ($part ? 'part' : $kind);
-        if (! $uncharged && self::written($email, $part ? 'subject_partial' : $setting, $part || 'subject_paid' === $setting)) {
+        if (! $uncharged && SavedSubject::written($email, $part ? 'subject_partial' : $setting, $part || 'subject_paid' === $setting)) {
             return $subject;
         }
 
         return OrderLanguage::during($order, static fn (): string => self::line($kind, (string) $order->get_order_number()));
-    }
-
-    /** WooCommerce saves its own default into the setting too, so staff wrote one only when it differs from that. */
-    private static function written(\WC_Email $email, string $setting, bool $variant): bool
-    {
-        $words = trim((string) $email->get_option($setting, ''));
-
-        // The refund and the Order details emails have two defaults and take which one as an argument.
-        return '' !== $words && $words !== trim((string) $email->get_default_subject($variant));
     }
 }

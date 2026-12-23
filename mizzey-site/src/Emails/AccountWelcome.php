@@ -88,8 +88,7 @@ final class AccountWelcome
      */
     public static function subject($subject, $user = null, $email = null)
     {
-        $written = self::ours($email) ? trim((string) $email->get_option('subject', '')) : '';
-        if (! self::ours($email) || ! $user instanceof \WP_User || ('' !== $written && $written !== trim((string) $email->get_default_subject()))) {
+        if (! self::ours($email) || ! $user instanceof \WP_User || SavedSubject::written($email)) {
             return $subject;
         }
 

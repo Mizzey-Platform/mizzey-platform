@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Stock\Erp;
 
+use MizzeySite\Emails\StaffMail;
 use MizzeySite\Stock\StockIdentity;
 use MizzeySite\Stock\StockMode;
 use MizzeySite\Stock\StockSourceUnavailable;
@@ -341,35 +342,27 @@ final class ErpComparison
         if ($to === []) {
             return false;
         }
-        $lines = [];
-        if ($failed) {
-            $subject = __('The nightly stock comparison with the ERP failed', 'mizzey-site');
-            /* translators: 1: what went wrong, 2: date and time. */
-            $lines[] = sprintf(__('The comparison could not be completed: %1$s. Nothing was changed. The comparison runs again at %2$s.', 'mizzey-site'), $result['answer'], ErpSettings::when(self::nextNight(time())));
-        } else {
-            $count   = (int) $result['difference_count'];
-            /* translators: %d: number of differences. */
-            $subject = sprintf(_n('The nightly stock comparison found %d difference with the ERP', 'The nightly stock comparison found %d differences with the ERP', $count, 'mizzey-site'), $count);
-            /* translators: %d: number of items compared. */
-            $lines[] = sprintf(__('%d items were compared. Nothing was changed: the figures below are for staff to check.', 'mizzey-site'), $result['compared']);
-            $list = [];
-            foreach (array_slice($result['differences'], 0, self::MAIL_MAX) as $row) {
-                /* translators: 1: SKU and product, 2: the store's figure, 3: the ERP's figure, 4: changes still waiting to reach the ERP. */
-                $list[] = sprintf(__('%1$s: store %2$d, ERP %3$s, waiting %4$d', 'mizzey-site'), self::label($row), $row['store'], self::erpFigure($row), $row['waiting']);
-            }
-            if ($count > self::MAIL_MAX) {
-                /* translators: %d: number of differences not listed. */
-                $list[] = sprintf(__('and %d more', 'mizzey-site'), $count - self::MAIL_MAX);
-            }
-            $lines[] = implode("\n", $list);
-            if ($result['not_in_erp_count'] > 0 || $result['not_in_store_count'] > 0) {
-                /* translators: 1: number of store SKUs the ERP does not know, 2: number of ERP SKUs the store does not have. */
-                $lines[] = sprintf(__('%1$d store SKUs are not in the ERP, and %2$d ERP SKUs are not in the store.', 'mizzey-site'), $result['not_in_erp_count'], $result['not_in_store_count']);
-            }
-        }
-        /* translators: %s: link to the settings screen. */
-        $lines[] = sprintf(__('The last comparison is on the ERP settings screen: %s', 'mizzey-site'), admin_url(ErpSettings::SCREEN));
-        if (! wp_mail($to, $subject, implode("\n\n", $lines))) {
+        $sent = $failed
+            ? StaffMail::send($to, 'erp-failed', static fn (): array => [
+                'answer' => self::answer((string) $result['answer']),
+                'again'  => self::nextNight(time()),
+                'url'    => admin_url(ErpSettings::SCREEN),
+            ])
+            : StaffMail::send($to, 'erp-differences', static fn (): array => [
+                'count'        => (int) $result['difference_count'],
+                'compared'     => (int) $result['compared'],
+                'rows'         => array_map(static fn (array $row): array => [
+                    'name'    => (string) ($row['name'] ?? ''),
+                    'sku'     => ErpAnswer::clean((string) $row['sku'], self::SKU_MAX),
+                    'store'   => (int) $row['store'],
+                    'erp'     => self::erpFigure($row),
+                    'waiting' => (int) $row['waiting'],
+                ], array_slice($result['differences'], 0, self::MAIL_MAX)),
+                'not_in_erp'   => (int) $result['not_in_erp_count'],
+                'not_in_store' => (int) $result['not_in_store_count'],
+                'url'          => admin_url(ErpSettings::SCREEN),
+            ]);
+        if (! $sent) {
             self::log('warning', 'the erp comparison email could not be sent');
 
             return false;
@@ -378,18 +371,20 @@ final class ErpComparison
         return true;
     }
 
-    /**
-     * A difference's SKU with its product, as plain text.
-     *
-     * @param array<string, mixed> $row
-     */
-    private static function label(array $row): string
+    /** What went wrong, in the reader's language: the sentence is kept as it was written, with its number in it. */
+    private static function answer(string $kept): string
     {
-        $sku  = ErpAnswer::clean((string) $row['sku'], self::SKU_MAX);
-        $name = (string) ($row['name'] ?? '');
+        // phpcs:disable WordPress.WP.I18n -- one of this plugin's own sentences, found again by its words.
+        if (preg_match('/\d+/', $kept, $number) === 1) {
+            $sentence = str_replace($number[0], '%d', $kept);
+            $found    = translate($sentence, 'mizzey-site');
+            if ($found !== $sentence) {
+                return str_replace('%d', $number[0], $found);
+            }
+        }
 
-        /* translators: 1: SKU, 2: product name. */
-        return $name === '' ? $sku : sprintf(__('%1$s (%2$s)', 'mizzey-site'), $sku, $name);
+        return (string) translate($kept, 'mizzey-site');
+        // phpcs:enable WordPress.WP.I18n
     }
 
     /**

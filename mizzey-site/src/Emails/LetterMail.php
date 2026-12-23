@@ -296,9 +296,7 @@ final class LetterMail
      */
     public static function wcResetSubject($subject, $user = null, $email = null)
     {
-        // WooCommerce reads an unset subject as its own default subject, so staff wrote one only when it differs from that.
-        $written = self::ours($email) ? trim((string) $email->get_option('subject', '')) : '';
-        if (! self::ours($email) || ! $user instanceof \WP_User || ('' !== $written && $written !== trim((string) $email->get_default_subject()))) {
+        if (! self::ours($email) || ! $user instanceof \WP_User || SavedSubject::written($email)) {
             return $subject;
         }
 

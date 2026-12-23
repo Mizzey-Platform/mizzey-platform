@@ -1,5 +1,5 @@
 {
- "about": "Every email this store can send (specs/077-emails-invoice-as-drawn, slice 6, S6-9): the one list tools/tests/test_email_inventory.py and the integration scenario t191 read. A row names its senders, the state expected (on, off, setting, cannot send, left) and its board or reason. A row with 'draw' is drawn in both languages by the check: a value {en, ar} is read in the email's language, {lang} is that language, 'use' starts from a shared set of facts and {n} is the order number. 'due' marks a row that is not built yet: take it away when its draw cases are written.",
+ "about": "Every email this store can send (specs/077-emails-invoice-as-drawn, slice 6, S6-9): the one list tools/tests/test_email_inventory.py and the integration scenario t191 read. A row names its senders, the state expected (on, off, setting, cannot send, left) and its board or reason. A row with 'draw' is drawn in both languages by the check: a value {en, ar} is read in the email's language, {lang} is that language, 'use' starts from a shared set of facts and {n} is the order number. 'sends' gives, for each file, how many places in it send mail.",
  "facts": {
   "order": {
    "first_name": {
@@ -80,7 +80,105 @@
     ],
     "phone": "+20 100 000 0000"
    }
+  },
+  "staff_order": {
+   "language": "{lang}",
+   "kind": "new-order",
+   "number": "412292",
+   "customer": {
+    "en": "Mariam Hassan",
+    "ar": "مريم حسن"
+   },
+   "email": "mariam@example.com",
+   "phone": "+20 100 000 0000",
+   "currency": {
+    "en": "EGP",
+    "ar": "ج.م"
+   },
+   "decimals": 0,
+   "items": [
+    {
+     "name": {
+      "en": "Amber Shores Hair Perfume, 50 ml",
+      "ar": "عطر الشعر أمبر شورز، 50 مل"
+     },
+     "options": "",
+     "quantity": 1,
+     "amount": 1650
+    },
+    {
+     "name": {
+      "en": "Bandini Berberine 1000 mg with Chromium and Black Pepper",
+      "ar": "بانديني بربرين 1000 ملجم مع الكروم والفلفل الأسود"
+     },
+     "options": "",
+     "quantity": 2,
+     "amount": 5170
+    },
+    {
+     "name": {
+      "en": "Gritin LED Neck Reading Light",
+      "ar": "مصباح القراءة للرقبة جريتين LED"
+     },
+     "options": "",
+     "quantity": 1,
+     "amount": 2415
+    }
+   ],
+   "skus": [
+    "SHOWCASE-B",
+    "D-B0DSQ5994S",
+    "D-B0CBMKLC84"
+   ],
+   "subtotal": 9235,
+   "saved": 0,
+   "discounts": [],
+   "delivery": 0,
+   "fees": [],
+   "total": 9235,
+   "payment": "cod",
+   "method_title": {
+    "en": "Cash on delivery",
+    "ar": "الدفع عند الاستلام"
+   },
+   "method": {
+    "en": "Standard delivery",
+    "ar": "توصيل عادي"
+   },
+   "placed": {
+    "en": "22 December 2026, 14:20",
+    "ar": "22 ديسمبر 2026، 14:20"
+   },
+   "note": "",
+   "address": {
+    "name": {
+     "en": "Mariam Hassan",
+     "ar": "مريم حسن"
+    },
+    "phone": "+20 100 000 0000",
+    "lines": [
+     {
+      "en": "12 Sample Street, floor 3, apartment 8",
+      "ar": "12 شارع تجريبي، الدور 3، شقة 8"
+     },
+     {
+      "en": "Sheikh Zayed, Giza",
+      "ar": "الشيخ زايد، الجيزة"
+     }
+    ]
+   },
+   "url": "https://store.test/wp-admin/admin.php?page=wc-orders&action=edit&id=412292"
   }
+ },
+ "sends": {
+  "src/Accounts/SignInLink.php": 1,
+  "src/Emails/LetterMail.php": 1,
+  "src/Emails/StaffMail.php": 1,
+  "src/Emails/StaffNotices.php": 4,
+  "src/Emails/Transport.php": 1,
+  "src/Security/SecurityAlerts.php": 1,
+  "src/Stock/Erp/ErpAlert.php": 1,
+  "src/Stock/Erp/ErpComparison.php": 2
  },
  "emails": [
   {
@@ -1036,9 +1134,14 @@
    "id": "C17",
    "name": "Sign-in link",
    "audience": "customer",
-   "sender": {
-    "call": "src/Emails/LetterMail.php"
-   },
+   "sender": [
+    {
+     "call": "src/Emails/LetterMail.php"
+    },
+    {
+     "call": "src/Accounts/SignInLink.php"
+    }
+   ],
    "state": "on",
    "note": "Email-Letters",
    "draw": [
@@ -1500,14 +1603,9 @@
    "id": "C25",
    "name": "Stay in touch",
    "audience": "customer",
-   "sender": [
-    {
-     "wc_email": "mizzey_signup_welcome"
-    },
-    {
-     "call": "src/Signups/Welcome.php"
-    }
-   ],
+   "sender": {
+    "wc_email": "mizzey_signup_welcome"
+   },
    "state": "on",
    "note": "Email-Stay-In-Touch",
    "draw": [
@@ -1640,90 +1738,538 @@
    "id": "S1",
    "name": "New order",
    "audience": "staff",
-   "sender": {
-    "wc_email": "new_order"
-   },
+   "sender": [
+    {
+     "wc_email": "new_order"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "New order",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "use": "staff_order"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "use": "staff_order"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "use": "staff_order"
+       }
+      ],
+      "en": "New order 412292, EGP 9,235",
+      "ar": "طلب جديد 412292 بقيمة 9,235 ج.م"
+     },
+     "preview": {
+      "en": "Mariam Hassan, 4 items, cash on delivery.",
+      "ar": "مريم حسن، 4 منتجات، الدفع عند الاستلام."
+     }
+    }
+   ]
   },
   {
    "id": "S2",
    "name": "Cancelled order",
    "audience": "staff",
-   "sender": {
-    "wc_email": "cancelled_order"
-   },
+   "sender": [
+    {
+     "wc_email": "cancelled_order"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "Order cancelled",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "use": "staff_order",
+       "kind": "cancelled",
+       "payment": "other"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "use": "staff_order",
+       "kind": "cancelled",
+       "payment": "other"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "use": "staff_order",
+        "kind": "cancelled",
+        "payment": "other"
+       }
+      ],
+      "en": "Order 412292 was cancelled",
+      "ar": "تم إلغاء الطلب 412292"
+     },
+     "preview": {
+      "en": "Do not pack or ship it.",
+      "ar": "يُرجى عدم تجهيزه أو شحنه."
+     }
+    }
+   ]
   },
   {
    "id": "S3",
    "name": "Failed order",
    "audience": "staff",
-   "sender": {
-    "wc_email": "failed_order"
-   },
+   "sender": [
+    {
+     "wc_email": "failed_order"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "Order payment failed",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "use": "staff_order",
+       "kind": "failed",
+       "number": "412298",
+       "payment": "waiting",
+       "method_title": {
+        "en": "Card",
+        "ar": "بطاقة"
+       }
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "use": "staff_order",
+       "kind": "failed",
+       "number": "412298",
+       "payment": "waiting",
+       "method_title": {
+        "en": "Card",
+        "ar": "بطاقة"
+       }
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "use": "staff_order",
+        "kind": "failed",
+        "number": "412298",
+        "payment": "waiting",
+        "method_title": {
+         "en": "Card",
+         "ar": "بطاقة"
+        }
+       }
+      ],
+      "en": "Payment failed for order 412298",
+      "ar": "فشل الدفع للطلب 412298"
+     },
+     "preview": {
+      "en": "Do not pack or ship it until it is paid.",
+      "ar": "يُرجى عدم تجهيزه أو شحنه قبل إتمام الدفع."
+     }
+    }
+   ]
   },
   {
    "id": "S4",
    "name": "Payment method switched on",
    "audience": "staff",
-   "sender": {
-    "wc_email": "admin_payment_gateway_enabled"
-   },
+   "sender": [
+    {
+     "wc_email": "admin_payment_gateway_enabled"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "A payment method was switched on",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "payment-method",
+       "title": {
+        "en": "Cash on delivery",
+        "ar": "الدفع عند الاستلام"
+       },
+       "when": 1798022940,
+       "url": "https://store.test/wp-admin/admin.php?page=wc-settings&tab=checkout"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "payment-method",
+       "title": {
+        "en": "Cash on delivery",
+        "ar": "الدفع عند الاستلام"
+       },
+       "when": 1798022940,
+       "url": "https://store.test/wp-admin/admin.php?page=wc-settings&tab=checkout"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "payment-method",
+        "title": {
+         "en": "Cash on delivery",
+         "ar": "الدفع عند الاستلام"
+        },
+        "when": 1798022940,
+        "url": "https://store.test/wp-admin/admin.php?page=wc-settings&tab=checkout"
+       }
+      ],
+      "en": "A payment method was switched on: Cash on delivery",
+      "ar": "تم تفعيل طريقة دفع: الدفع عند الاستلام"
+     },
+     "preview": {
+      "en": "Shoppers can now choose it at checkout.",
+      "ar": "أصبحت متاحة للعملاء عند إتمام الطلب."
+     }
+    }
+   ]
   },
   {
    "id": "S5",
    "name": "Low stock",
    "audience": "staff",
-   "sender": {
-    "option": "woocommerce_notify_low_stock"
-   },
+   "sender": [
+    {
+     "option": "woocommerce_notify_low_stock"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "Low stock",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "low-stock",
+       "product": {
+        "en": "Amber Shores Hair Perfume, 50 ml",
+        "ar": "عطر الشعر أمبر شورز، 50 مل"
+       },
+       "sku": "SHOWCASE-B",
+       "left": 24,
+       "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "low-stock",
+       "product": {
+        "en": "Amber Shores Hair Perfume, 50 ml",
+        "ar": "عطر الشعر أمبر شورز، 50 مل"
+       },
+       "sku": "SHOWCASE-B",
+       "left": 24,
+       "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "low-stock",
+        "product": {
+         "en": "Amber Shores Hair Perfume, 50 ml",
+         "ar": "عطر الشعر أمبر شورز، 50 مل"
+        },
+        "sku": "SHOWCASE-B",
+        "left": 24,
+        "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+       }
+      ],
+      "en": "Low stock: Amber Shores Hair Perfume, 50 ml, 24 left",
+      "ar": "مخزون منخفض: عطر الشعر أمبر شورز، 50 مل، المتبقي 24"
+     },
+     "preview": {
+      "en": "This product has reached its low stock level.",
+      "ar": "وصل هذا المنتج إلى حد المخزون المنخفض."
+     }
+    }
+   ]
   },
   {
    "id": "S6",
    "name": "Out of stock",
    "audience": "staff",
-   "sender": {
-    "option": "woocommerce_notify_no_stock"
-   },
+   "sender": [
+    {
+     "option": "woocommerce_notify_no_stock"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "Out of stock",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "no-stock",
+       "product": {
+        "en": "Amber Shores Hair Perfume, 50 ml",
+        "ar": "عطر الشعر أمبر شورز، 50 مل"
+       },
+       "sku": "SHOWCASE-B",
+       "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "no-stock",
+       "product": {
+        "en": "Amber Shores Hair Perfume, 50 ml",
+        "ar": "عطر الشعر أمبر شورز، 50 مل"
+       },
+       "sku": "SHOWCASE-B",
+       "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "no-stock",
+        "product": {
+         "en": "Amber Shores Hair Perfume, 50 ml",
+         "ar": "عطر الشعر أمبر شورز، 50 مل"
+        },
+        "sku": "SHOWCASE-B",
+        "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+       }
+      ],
+      "en": "Out of stock: Amber Shores Hair Perfume, 50 ml",
+      "ar": "نفد المخزون: عطر الشعر أمبر شورز، 50 مل"
+     },
+     "preview": {
+      "en": "Shoppers cannot order it until new stock is recorded.",
+      "ar": "لا يمكن طلبه حتى يُسجَّل مخزون جديد."
+     }
+    }
+   ]
   },
   {
    "id": "S7",
    "name": "Product on backorder",
    "audience": "staff",
-   "sender": {
-    "option": "woocommerce_notify_backorder"
-   },
+   "sender": [
+    {
+     "option": "woocommerce_notify_backorder"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "setting",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "Product on backorder",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "backorder",
+       "product": {
+        "en": "Amber Shores Hair Perfume, 50 ml",
+        "ar": "عطر الشعر أمبر شورز، 50 مل"
+       },
+       "sku": "SHOWCASE-B",
+       "order": "412292",
+       "quantity": 2,
+       "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "backorder",
+       "product": {
+        "en": "Amber Shores Hair Perfume, 50 ml",
+        "ar": "عطر الشعر أمبر شورز، 50 مل"
+       },
+       "sku": "SHOWCASE-B",
+       "order": "412292",
+       "quantity": 2,
+       "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "backorder",
+        "product": {
+         "en": "Amber Shores Hair Perfume, 50 ml",
+         "ar": "عطر الشعر أمبر شورز، 50 مل"
+        },
+        "sku": "SHOWCASE-B",
+        "order": "412292",
+        "quantity": 2,
+        "url": "https://store.test/wp-admin/post.php?post=31&action=edit"
+       }
+      ],
+      "en": "On backorder: Amber Shores Hair Perfume, 50 ml, 2 in order 412292",
+      "ar": "طلب مسبق: عطر الشعر أمبر شورز، 50 مل، الكمية 2 في الطلب 412292"
+     },
+     "preview": {
+      "en": "Ship them when the stock arrives.",
+      "ar": "تُشحن عند وصول المخزون."
+     }
+    }
+   ]
   },
   {
    "id": "S8",
    "name": "A review waits for approval",
    "audience": "staff",
-   "sender": {
-    "wordpress": "comment_moderation_text",
-    "switch": "notify_moderator"
-   },
+   "sender": [
+    {
+     "wordpress": "comment_moderation_text",
+     "switch": "notify_moderator"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "setting",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "A review waits for approval",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "review",
+       "product": {
+        "en": "Amber Shores Hair Perfume, 50 ml",
+        "ar": "عطر الشعر أمبر شورز، 50 مل"
+       },
+       "reviewer": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "rating": 5,
+       "review": {
+        "en": "Arrived quickly and works as described.",
+        "ar": "وصل سريعًا ويعمل كما هو موصوف."
+       },
+       "waiting": 4,
+       "url": "https://store.test/wp-admin/edit.php?post_type=product&page=product-reviews&comment_status=moderated"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "review",
+       "product": {
+        "en": "Amber Shores Hair Perfume, 50 ml",
+        "ar": "عطر الشعر أمبر شورز، 50 مل"
+       },
+       "reviewer": {
+        "en": "Mariam",
+        "ar": "مريم"
+       },
+       "rating": 5,
+       "review": {
+        "en": "Arrived quickly and works as described.",
+        "ar": "وصل سريعًا ويعمل كما هو موصوف."
+       },
+       "waiting": 4,
+       "url": "https://store.test/wp-admin/edit.php?post_type=product&page=product-reviews&comment_status=moderated"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "review",
+        "product": {
+         "en": "Amber Shores Hair Perfume, 50 ml",
+         "ar": "عطر الشعر أمبر شورز، 50 مل"
+        },
+        "reviewer": {
+         "en": "Mariam",
+         "ar": "مريم"
+        },
+        "rating": 5,
+        "review": {
+         "en": "Arrived quickly and works as described.",
+         "ar": "وصل سريعًا ويعمل كما هو موصوف."
+        },
+        "waiting": 4,
+        "url": "https://store.test/wp-admin/edit.php?post_type=product&page=product-reviews&comment_status=moderated"
+       }
+      ],
+      "en": "A review is waiting for approval: Amber Shores Hair Perfume, 50 ml",
+      "ar": "تقييم بانتظار الموافقة: عطر الشعر أمبر شورز، 50 مل"
+     },
+     "preview": {
+      "en": "It does not show in the store until it is approved.",
+      "ar": "لن يظهر في المتجر قبل الموافقة عليه."
+     }
+    }
+   ]
   },
   {
    "id": "S9",
@@ -1734,7 +2280,64 @@
    },
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "ERP: stock changes waiting",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "erp",
+       "news": [
+        "late"
+       ],
+       "waiting": 14,
+       "parked": 0,
+       "oldest": 1798022940,
+       "retry": 0,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "erp",
+       "news": [
+        "late"
+       ],
+       "waiting": 14,
+       "parked": 0,
+       "oldest": 1798022940,
+       "retry": 0,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "erp",
+        "news": [
+         "late"
+        ],
+        "waiting": 14,
+        "parked": 0,
+        "oldest": 1798022940,
+        "retry": 0,
+        "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+       }
+      ],
+      "en": "Stock changes are waiting to reach the ERP",
+      "ar": "تغييرات مخزون بانتظار الوصول إلى نظام ERP"
+     },
+     "preview": {
+      "en": "The store keeps selling and sends them as soon as the ERP answers.",
+      "ar": "يستمر المتجر في البيع ويرسلها فور استجابة نظام ERP."
+     }
+    }
+   ]
   },
   {
    "id": "S10",
@@ -1745,7 +2348,64 @@
    },
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "ERP: stock changes refused",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "erp",
+       "news": [
+        "parked"
+       ],
+       "waiting": 0,
+       "parked": 3,
+       "oldest": 1798022940,
+       "retry": 0,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "erp",
+       "news": [
+        "parked"
+       ],
+       "waiting": 0,
+       "parked": 3,
+       "oldest": 1798022940,
+       "retry": 0,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "erp",
+        "news": [
+         "parked"
+        ],
+        "waiting": 0,
+        "parked": 3,
+        "oldest": 1798022940,
+        "retry": 0,
+        "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+       }
+      ],
+      "en": "The ERP refused stock changes",
+      "ar": "رفض نظام ERP تغييرات في المخزون"
+     },
+     "preview": {
+      "en": "They are kept aside for the team to check.",
+      "ar": "تم حفظها جانبًا لمراجعة الفريق."
+     }
+    }
+   ]
   },
   {
    "id": "S11",
@@ -1756,7 +2416,64 @@
    },
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "ERP: working again",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "erp",
+       "news": [
+        "drained"
+       ],
+       "waiting": 0,
+       "parked": 0,
+       "oldest": 1798022940,
+       "retry": 0,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "erp",
+       "news": [
+        "drained"
+       ],
+       "waiting": 0,
+       "parked": 0,
+       "oldest": 1798022940,
+       "retry": 0,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "erp",
+        "news": [
+         "drained"
+        ],
+        "waiting": 0,
+        "parked": 0,
+        "oldest": 1798022940,
+        "retry": 0,
+        "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+       }
+      ],
+      "en": "Stock changes are reaching the ERP again",
+      "ar": "تغييرات المخزون تصل إلى نظام ERP من جديد"
+     },
+     "preview": {
+      "en": "Nothing is waiting now.",
+      "ar": "لا يوجد شيء في الانتظار الآن."
+     }
+    }
+   ]
   },
   {
    "id": "S12",
@@ -1767,7 +2484,121 @@
    },
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "ERP: nightly comparison found differences",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "erp-differences",
+       "count": 2,
+       "compared": 1573,
+       "rows": [
+        {
+         "name": {
+          "en": "Gritin LED Neck Reading Light",
+          "ar": "مصباح القراءة للرقبة جريتين LED"
+         },
+         "sku": "MZ-1001",
+         "store": 12,
+         "erp": "9",
+         "waiting": 0
+        },
+        {
+         "name": {
+          "en": "Amber Shores Hair Perfume, 50 ml",
+          "ar": "عطر الشعر أمبر شورز، 50 مل"
+         },
+         "sku": "MZ-1002",
+         "store": 4,
+         "erp": "6",
+         "waiting": 2
+        }
+       ],
+       "not_in_erp": 3,
+       "not_in_store": 5,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "erp-differences",
+       "count": 2,
+       "compared": 1573,
+       "rows": [
+        {
+         "name": {
+          "en": "Gritin LED Neck Reading Light",
+          "ar": "مصباح القراءة للرقبة جريتين LED"
+         },
+         "sku": "MZ-1001",
+         "store": 12,
+         "erp": "9",
+         "waiting": 0
+        },
+        {
+         "name": {
+          "en": "Amber Shores Hair Perfume, 50 ml",
+          "ar": "عطر الشعر أمبر شورز، 50 مل"
+         },
+         "sku": "MZ-1002",
+         "store": 4,
+         "erp": "6",
+         "waiting": 2
+        }
+       ],
+       "not_in_erp": 3,
+       "not_in_store": 5,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "erp-differences",
+        "count": 2,
+        "compared": 1573,
+        "rows": [
+         {
+          "name": {
+           "en": "Gritin LED Neck Reading Light",
+           "ar": "مصباح القراءة للرقبة جريتين LED"
+          },
+          "sku": "MZ-1001",
+          "store": 12,
+          "erp": "9",
+          "waiting": 0
+         },
+         {
+          "name": {
+           "en": "Amber Shores Hair Perfume, 50 ml",
+           "ar": "عطر الشعر أمبر شورز، 50 مل"
+          },
+          "sku": "MZ-1002",
+          "store": 4,
+          "erp": "6",
+          "waiting": 2
+         }
+        ],
+        "not_in_erp": 3,
+        "not_in_store": 5,
+        "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+       }
+      ],
+      "en": "The nightly stock comparison found 2 differences with the ERP",
+      "ar": "فروق في مقارنة المخزون الليلية مع نظام ERP: 2"
+     },
+     "preview": {
+      "en": "Nothing was changed. The figures are for the team to check.",
+      "ar": "لم يتغير شيء. الأرقام للمراجعة فقط."
+     }
+    }
+   ]
   },
   {
    "id": "S13",
@@ -1778,7 +2609,58 @@
    },
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "ERP: nightly comparison failed",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "erp-failed",
+       "answer": {
+        "en": "The ERP did not answer.",
+        "ar": "لم يستجب نظام ERP."
+       },
+       "again": 1798081200,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "erp-failed",
+       "answer": {
+        "en": "The ERP did not answer.",
+        "ar": "لم يستجب نظام ERP."
+       },
+       "again": 1798081200,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "erp-failed",
+        "answer": {
+         "en": "The ERP did not answer.",
+         "ar": "لم يستجب نظام ERP."
+        },
+        "again": 1798081200,
+        "url": "https://store.test/wp-admin/admin.php?page=mizzey-erp"
+       }
+      ],
+      "en": "The nightly stock comparison with the ERP failed",
+      "ar": "فشلت مقارنة المخزون الليلية مع نظام ERP"
+     },
+     "preview": {
+      "en": "Nothing was changed. It runs again tomorrow night.",
+      "ar": "لم يتغير شيء. تُعاد المقارنة في الليلة التالية."
+     }
+    }
+   ]
   },
   {
    "id": "S14",
@@ -1789,7 +2671,61 @@
    },
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "Security: many requests refused",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "burst",
+       "limit": {
+        "en": "Sign-in",
+        "ar": "تسجيل الدخول"
+       },
+       "number": 100,
+       "minutes": 10,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "burst",
+       "limit": {
+        "en": "Sign-in",
+        "ar": "تسجيل الدخول"
+       },
+       "number": 100,
+       "minutes": 10,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "burst",
+        "limit": {
+         "en": "Sign-in",
+         "ar": "تسجيل الدخول"
+        },
+        "number": 100,
+        "minutes": 10,
+        "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+       }
+      ],
+      "en": "Many requests refused: Sign-in",
+      "ar": "محاولات كثيرة مرفوضة: تسجيل الدخول"
+     },
+     "preview": {
+      "en": "The store keeps refusing them while they go on.",
+      "ar": "يستمر المتجر في رفضها ما دامت مستمرة."
+     }
+    }
+   ]
   },
   {
    "id": "S15",
@@ -1800,7 +2736,121 @@
    },
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "Security: daily summary",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "summary",
+       "from": 1797941940,
+       "to": 1798028340,
+       "limits": [
+        {
+         "label": {
+          "en": "Turnstile check failed",
+          "ar": "فشل فحص Turnstile"
+         },
+         "refusals": 51,
+         "peak": 33
+        },
+        {
+         "label": {
+          "en": "Sign-in",
+          "ar": "تسجيل الدخول"
+         },
+         "refusals": 0,
+         "peak": 0
+        }
+       ],
+       "networks": 0,
+       "accounts": 0,
+       "more": false,
+       "failed": 51,
+       "open": 0,
+       "last": 0,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "summary",
+       "from": 1797941940,
+       "to": 1798028340,
+       "limits": [
+        {
+         "label": {
+          "en": "Turnstile check failed",
+          "ar": "فشل فحص Turnstile"
+         },
+         "refusals": 51,
+         "peak": 33
+        },
+        {
+         "label": {
+          "en": "Sign-in",
+          "ar": "تسجيل الدخول"
+         },
+         "refusals": 0,
+         "peak": 0
+        }
+       ],
+       "networks": 0,
+       "accounts": 0,
+       "more": false,
+       "failed": 51,
+       "open": 0,
+       "last": 0,
+       "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "summary",
+        "from": 1797941940,
+        "to": 1798028340,
+        "limits": [
+         {
+          "label": {
+           "en": "Turnstile check failed",
+           "ar": "فشل فحص Turnstile"
+          },
+          "refusals": 51,
+          "peak": 33
+         },
+         {
+          "label": {
+           "en": "Sign-in",
+           "ar": "تسجيل الدخول"
+          },
+          "refusals": 0,
+          "peak": 0
+         }
+        ],
+        "networks": 0,
+        "accounts": 0,
+        "more": false,
+        "failed": 51,
+        "open": 0,
+        "last": 0,
+        "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+       }
+      ],
+      "en": "Store limits: daily summary, 23 December 2026",
+      "ar": "حدود المتجر: الملخص اليومي، 23 ديسمبر 2026"
+     },
+     "preview": {
+      "en": "51 requests refused in the last day.",
+      "ar": "المحاولات المرفوضة خلال آخر يوم: 51"
+     }
+    }
+   ]
   },
   {
    "id": "S16",
@@ -1811,7 +2861,43 @@
    },
    "state": "on",
    "note": "Email-Staff",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "Email delivery test",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "test",
+       "url": "https://store.test/wp-admin/options-general.php?page=mizzey-email-delivery"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "test",
+       "url": "https://store.test/wp-admin/options-general.php?page=mizzey-email-delivery"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "test",
+        "url": "https://store.test/wp-admin/options-general.php?page=mizzey-email-delivery"
+       }
+      ],
+      "en": "Mizzey: email delivery test",
+      "ar": "ميزي: اختبار إرسال البريد"
+     },
+     "preview": {
+      "en": "Email is working.",
+      "ar": "البريد يعمل."
+     }
+    }
+   ]
   },
   {
    "id": "S17",
@@ -1823,7 +2909,49 @@
    },
    "state": "on",
    "note": "Email-Staff, general frame",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "A new account was made",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "new-user",
+       "username": "mariam.hassan",
+       "email": "mariam@example.com",
+       "url": "https://store.test/wp-admin/user-edit.php?user_id=9"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "new-user",
+       "username": "mariam.hassan",
+       "email": "mariam@example.com",
+       "url": "https://store.test/wp-admin/user-edit.php?user_id=9"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "new-user",
+        "username": "mariam.hassan",
+        "email": "mariam@example.com",
+        "url": "https://store.test/wp-admin/user-edit.php?user_id=9"
+       }
+      ],
+      "en": "A new account was made: mariam.hassan",
+      "ar": "تم إنشاء حساب جديد: mariam.hassan"
+     },
+     "preview": {
+      "en": "An account was added to the store.",
+      "ar": "أُضيف حساب إلى المتجر."
+     }
+    }
+   ]
   },
   {
    "id": "S18",
@@ -1834,7 +2962,58 @@
    },
    "state": "on",
    "note": "Email-Staff, general frame",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "A customer confirmed a personal data request",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "data-request",
+       "request": {
+        "en": "Export personal data",
+        "ar": "تصدير البيانات الشخصية"
+       },
+       "email": "mariam@example.com",
+       "url": "https://store.test/wp-admin/export-personal-data.php"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "data-request",
+       "request": {
+        "en": "Export personal data",
+        "ar": "تصدير البيانات الشخصية"
+       },
+       "email": "mariam@example.com",
+       "url": "https://store.test/wp-admin/export-personal-data.php"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "data-request",
+        "request": {
+         "en": "Export personal data",
+         "ar": "تصدير البيانات الشخصية"
+        },
+        "email": "mariam@example.com",
+        "url": "https://store.test/wp-admin/export-personal-data.php"
+       }
+      ],
+      "en": "A customer confirmed a personal data request",
+      "ar": "أكّد أحد العملاء طلبًا يخص بياناته الشخصية"
+     },
+     "preview": {
+      "en": "It is waiting for the team to complete it.",
+      "ar": "الطلب بانتظار إتمامه من الفريق."
+     }
+    }
+   ]
   },
   {
    "id": "S19",
@@ -1844,8 +3023,7 @@
     "wordpress": "wp_password_change_notification_email"
    },
    "state": "off",
-   "note": "Noise at shop scale; the shopper gets C20.",
-   "due": "6b"
+   "note": "Noise at shop scale; the shopper gets C20."
   },
   {
    "id": "S20",
@@ -1856,19 +3034,71 @@
     "switch": "notify_post_author"
    },
    "state": "off",
-   "note": "S8 already tells staff.",
-   "due": "6b"
+   "note": "S8 already tells staff."
   },
   {
    "id": "S21",
    "name": "Report export ready",
    "audience": "staff",
-   "sender": {
-    "wc_email": "admin_report_export_download"
-   },
+   "sender": [
+    {
+     "wc_email": "admin_report_export_download"
+    },
+    {
+     "call": "src/Emails/StaffNotices.php"
+    }
+   ],
    "state": "on",
    "note": "Email-Staff, general frame",
-   "due": "6b"
+   "draw": [
+    {
+     "case": "A report export is ready",
+     "html": [
+      "MizzeySite\\Emails\\StaffMail::html",
+      {
+       "language": "{lang}",
+       "kind": "report",
+       "name": {
+        "en": "Orders",
+        "ar": "الطلبات"
+       },
+       "url": "https://store.test/wp-admin/?action=woocommerce_admin_download_report_csv&filename=orders"
+      }
+     ],
+     "plain": [
+      "MizzeySite\\Emails\\StaffMail::plain",
+      {
+       "language": "{lang}",
+       "kind": "report",
+       "name": {
+        "en": "Orders",
+        "ar": "الطلبات"
+       },
+       "url": "https://store.test/wp-admin/?action=woocommerce_admin_download_report_csv&filename=orders"
+      }
+     ],
+     "subject": {
+      "from": [
+       "MizzeySite\\Emails\\StaffMail::subject",
+       {
+        "language": "{lang}",
+        "kind": "report",
+        "name": {
+         "en": "Orders",
+         "ar": "الطلبات"
+        },
+        "url": "https://store.test/wp-admin/?action=woocommerce_admin_download_report_csv&filename=orders"
+       }
+      ],
+      "en": "Your report is ready to download: Orders",
+      "ar": "تقريرك جاهز للتنزيل: الطلبات"
+     },
+     "preview": {
+      "en": "The export you asked for is ready.",
+      "ar": "التصدير المطلوب جاهز."
+     }
+    }
+   ]
   },
   {
    "id": "S22",

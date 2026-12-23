@@ -16,6 +16,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from tools.tests.staff_mail_php import REAL_STAFF_MAIL
+
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "mizzey-site"
 SECURITY = SITE / "src" / "Security"
@@ -41,7 +43,7 @@ function admin_url($path = '') { return 'https://store.invalid/wp-admin/' . $pat
 function is_email($address) { return str_contains((string) $address, '@'); }
 function wp_timezone() { return new DateTimeZone($GLOBALS['zone']); }
 function wp_date($format, $time) { return (new DateTimeImmutable('@' . $time))->setTimezone(wp_timezone())->format($format); }
-function wp_mail($to, $subject, $body) { $GLOBALS['mails'][] = [$to, $subject, $body]; return $GLOBALS['mail_works']; }
+function wp_mail($to, $subject, $body) { $GLOBALS['mails'][] = [$to, $subject, mz_plain($body)]; return $GLOBALS['mail_works']; }
 function wp_next_scheduled($hook, $args = []) { return $GLOBALS['events'][$hook . ($args === [] ? '' : json_encode($args))][0] ?? false; }
 function wp_schedule_event($time, $every, $hook) { $GLOBALS['events'][$hook][] = $time; return true; }
 function wp_clear_scheduled_hook($hook) { unset($GLOBALS['events'][$hook]); return 1; }
@@ -124,10 +126,11 @@ require $argv[1] . '/../Accounts/SignInLink.php';
 foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'RequestLimits', 'RequestCounts', 'LimitSettings', 'Limiter', 'LimitsScreen', 'SecurityAlerts', 'RefusalBurst', 'SecuritySummary'] as $file) {
     require $argv[1] . '/' . $file . '.php';
 }
+REAL_STAFF_MAIL
 use MizzeySite\Security\{Limiter, LimitsScreen, RefusalBurst, RefusalLog, SecurityAlerts, SecuritySummary, WindowCounter};
 SecurityAlerts::$sink = function (array $entry, array $people) { $GLOBALS['told'][] = $entry + ['people' => $people]; return true; };
 $input = json_decode(file_get_contents('php://stdin'), true);
-"""
+""".replace("REAL_STAFF_MAIL", REAL_STAFF_MAIL)
 
 
 def run(body: str, payload: object = None) -> object:
@@ -286,7 +289,7 @@ class Fr014DailyRun(unittest.TestCase):
         # The run is almost a day late, so the try falls after the next eight o'clock and still sends its own day.
         out = run(self.RETRIES + f" SecuritySummary::run({EIGHT} + 86400 - 600); $GLOBALS['mail_works'] = true;"
                   f" $sent = $fire(); echo json_encode([$sent, $pending(), end($GLOBALS['mails'])[1], SecuritySummary::run({EIGHT} + 86400 - 5)]);")
-        self.assertEqual([True, [], "Store limits: daily summary, 2026-12-22", False], out)
+        self.assertEqual([True, [], "Store limits: daily summary, 22 December 2026", False], out)
 
     def test_fr014_the_tries_go_with_the_plugin_and_outlast_a_moved_event(self) -> None:
         out = run(self.RETRIES + f" SecuritySummary::run({EIGHT}); $GLOBALS['events'][SecuritySummary::EVENT] = [{EIGHT} + 90000];"
@@ -298,14 +301,14 @@ class Fr014DailyRun(unittest.TestCase):
         out = run(f"RefusalLog::$minutes = ['email_sends' => [{EIGHT} => 4]]; foreach ([0, 1, 4, 5] as $day) {{ SecuritySummary::run({EIGHT} + $day * 86400 + 7); }}"
                   " echo json_encode(array_column($GLOBALS['mails'], 2));")
         self.assertEqual([False, False, True, False], ["not in any summary" in body for body in out])
-        self.assertRegex(out[2], r"covers one day only, from 2026-12-25 08:00 to 2026-12-26 08:00\. .*from 2026-12-23 08:00 to 2026-12-25 08:00")
+        self.assertRegex(out[2], r"From 25 December 2026, 08:00 to 26 December 2026, 08:00\.\n.*from 23 December 2026, 08:00 to 25 December 2026, 08:00")
 
     def test_fr014_a_day_nobody_was_told_of_is_named_in_the_next_summary(self) -> None:
         out = run(self.RETRIES + f" SecuritySummary::run({EIGHT} - 86400 * 2); $GLOBALS['mail_works'] = true; SecuritySummary::run({EIGHT} - 86400);"
                   " $GLOBALS['mail_works'] = false;"
                   f" SecuritySummary::run({EIGHT}); $GLOBALS['mail_works'] = true; SecuritySummary::run({EIGHT} + 86400);"
                   " echo json_encode(end($GLOBALS['mails'])[2]);")
-        self.assertIn("from 2026-12-21 08:00 to 2026-12-22 08:00", out)
+        self.assertIn("from 21 December 2026, 08:00 to 22 December 2026, 08:00", out)
 
     def test_fr014_the_event_is_at_eight_in_the_site_time_zone_and_is_scheduled_once(self) -> None:
         out = run(f"SecuritySummary::schedule({EIGHT} - 60); SecuritySummary::schedule({EIGHT} - 30);"
@@ -429,14 +432,17 @@ class Fr014WhoIsTold(unittest.TestCase):
         self.assertEqual(subject, told["title"])
         self.assertNotIn("@", json.dumps(told["body"]))
 
-    BOTH = ("SecurityAlerts::save(['administrator', 'shop_manager']); $sent = SecurityAlerts::send('summary', 'T', ['Figures'], 'k');"
+    BOTH = ("SecurityAlerts::save(['administrator', 'shop_manager']); $sent = SecurityAlerts::send('burst', 'T', ['Figures'], 'k', fn () => ['limit' => 'Sign-in', 'number' => 100, 'minutes' => 10]);"
             " echo json_encode([$sent, $GLOBALS['mails'], $GLOBALS['told'], $GLOBALS['logged']]);")
 
+    LINK = "Open the store limits:\nhttps://store.invalid/wp-admin/admin.php?page=mizzey-limits"
+
     def test_fr014_only_people_who_can_open_the_limits_screen_get_its_link(self) -> None:
-        link = "Details: https://store.invalid/wp-admin/admin.php?page=mizzey-limits"
         sent, mails, _, _ = run(self.BOTH)
         self.assertTrue(sent)
-        self.assertEqual([[["owner@example.invalid"], "T", "Figures\n\n" + link], [["manager@example.invalid"], "T", "Figures"]], mails)
+        self.assertEqual([["owner@example.invalid"], ["manager@example.invalid"]], [mail[0] for mail in mails])
+        self.assertEqual([True, False], [self.LINK in mail[2] for mail in mails])
+        self.assertNotIn("http", mails[1][2])
         # CoreX shows a notification's action only to people with its ability.
         self.assertRegex(source("src/Security/SecurityAlerts.php"), r"NotificationAction::to\([^;]*self::screen\(\), LimitsScreen::CAP,")
 
@@ -449,7 +455,8 @@ class Fr014WhoIsTold(unittest.TestCase):
 
     def test_fr014_with_nobody_in_the_role_the_site_address_is_told_and_linked_only_if_it_can_open_it(self) -> None:
         body = "$GLOBALS['users'] = []; $GLOBALS['options']['admin_email'] = 'site@example.invalid';"
-        self.assertEqual([[["site@example.invalid"], "T", "Figures"]], run(body + self.BOTH)[1])
+        [[to, _, text]] = run(body + self.BOTH)[1]
+        self.assertEqual((["site@example.invalid"], False), (to, "http" in text))
         body += " $GLOBALS['by_email']['site@example.invalid'] = (object) ['ID' => 5]; $GLOBALS['can'][5] = ['manage_options'];"
         self.assertIn("page=mizzey-limits", run(body + self.BOTH)[1][0][2])
 
