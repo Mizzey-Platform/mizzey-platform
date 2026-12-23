@@ -10,13 +10,41 @@
  *   26 November 2026): one bar slides to the item under the pointer or in focus and settles back on the page's own
  *   item when they leave, on the soft spring (header.css); it fades where the page has no item of its own; reduced
  *   motion moves it without sliding. Until then the page's own item keeps its static bar.
- * - Once the page has loaded, the way to another page (going.js, specs/071 FR-020).
+ * - Once the page has loaded, the way to another page (going.js, specs/071 FR-020), and the numbers the product cards
+ *   show, kept through a change in place.
  */
 import { start } from 'mizzey-theme/going';
 
 import { store } from '@wordpress/interactivity';
 
 const visible = ( el ) => el.getClientRects().length > 0;
+
+/* A page's cards are drawn without the number in the cart, which their script adds: a card that showed it on the page
+   left would blink without it, on the quiet refresh after Back above all. The new card starts with the old one's words,
+   in its context too, and the cart's answer has the last word (product-card/view.js). */
+let counted = [];
+document.addEventListener( 'navigation:before-leave', ( { detail } ) => {
+	counted = [ ...detail.root.querySelectorAll( '.mizzey-card.has-qty' ) ].map( ( card ) => [ card.dataset.productId, [ '.mizzey-card__bubble', '.mizzey-card__qty' ].map( ( part ) => card.querySelector( part )?.textContent || '' ) ] );
+} );
+document.addEventListener( 'navigation:swapped', ( { detail } ) => {
+	const words = new Map( counted );
+	counted = [];
+	words.size && detail.root.querySelectorAll( '.mizzey-card[data-wp-context]' ).forEach( ( card ) => {
+		const [ qtyText, qtyLine ] = words.get( card.dataset.productId ) || [];
+		const bubble = card.querySelector( '.mizzey-card__bubble' );
+		if ( ! qtyText || ! bubble ) {
+			return;
+		}
+		const context = JSON.parse( card.dataset.wpContext );
+		const addLabel = context.labels.added;
+		card.dataset.wpContext = JSON.stringify( { ...context, qty: parseInt( qtyText, 10 ), qtyText, qtyLine, addLabel } );
+		card.classList.add( 'has-qty' );
+		bubble.hidden = false;
+		bubble.textContent = qtyText;
+		card.querySelector( '.mizzey-card__qty' )?.replaceChildren( qtyLine );
+		card.querySelector( '.mizzey-card__add' )?.setAttribute( 'aria-label', addLabel );
+	} );
+} );
 const isRtl = ( el ) => getComputedStyle( el ).direction === 'rtl';
 
 function rowIndicator( row ) {

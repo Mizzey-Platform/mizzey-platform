@@ -123,6 +123,8 @@ run(
 			$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
 			$ok = $ok && $condition;
 		};
+		// The real-request parts below run only on a local test site: anywhere else this fails, it does not skip them.
+		$check( is_local_test_site(), 'the real-request parts need a local test site' );
 		sign_in_options(
 			$s,
 			array(
@@ -781,7 +783,7 @@ run(
 
 		// B2: WooCommerce's own AJAX cart writes and the wishlist's move to cart share the limit (real requests, so the
 		// status and Retry-After are the ones sent; the window of the guest session they share is full).
-		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+		if ( is_local_test_site() ) {
 			$loop = array();
 			// A real request reads its stock from the fixture source, as the checkout link's below.
 			$fixture_was = get_option( FixtureStockSource::OPTION );
@@ -1282,7 +1284,7 @@ run(
 		foreach ( array_merge( $code_keys, array( $session ) ) as $bucket ) {
 			WindowCounter::forget( $bucket );
 		}
-		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+		if ( is_local_test_site() ) {
 			$loop = array();
 			foreach ( array( '127.0.0.1', '::1' ) as $address ) {
 				$bucket          = CartLimits::key( 'code_address_' . MINUTE_IN_SECONDS, $address );
@@ -1307,7 +1309,7 @@ run(
 
 		// WooCommerce's shareable checkout link applies ?coupon= on template_redirect: charged and settled as the form is.
 		$check( false !== has_action( 'template_redirect', array( CartLimits::class, 'checkoutLink' ) ) && has_action( 'template_redirect', array( CartLimits::class, 'checkoutLink' ) ) < 10, 'Checkout link: the code check runs before WooCommerce serves the link' );
-		if ( 'mizzey.local' === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+		if ( is_local_test_site() ) {
 			$loop = array();
 			foreach ( array( '127.0.0.1', '::1' ) as $address ) {
 				foreach ( array( MINUTE_IN_SECONDS, HOUR_IN_SECONDS ) as $length ) {

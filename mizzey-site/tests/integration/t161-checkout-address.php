@@ -348,9 +348,9 @@ run(
 		$check( str_contains( $edit, 'address_view=edit' ) && str_contains( $edit, 'address_id=' . rawurlencode( $home ) ) && str_contains( $edit, 'mizzey_return=checkout' ), 'finding 12: Edit opens the address\'s own edit form with a way back' );
 		wp_set_current_user( 0 );
 
-		// The browser (owner rulings 1, 6 and 7): checkout-address.cjs on mizzey.local.
-		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			$check( false, 'the browser part needs mizzey.local' );
+		// The browser (owner rulings 1, 6 and 7): checkout-address.cjs on a local test site.
+		if ( ! is_local_test_site() ) {
+			$check( false, 'the browser part needs a local test site' );
 			return false;
 		}
 		global $sitepress;

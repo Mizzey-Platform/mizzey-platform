@@ -11,6 +11,8 @@ const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const { say, fail } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.checkout );
 const { pw, launch } = loadPlaywright();
 
 async function seed( context, lang ) {
@@ -131,7 +133,7 @@ const refused = {
 async function exercise( browser, lang, width ) {
 	const phone = width === 390;
 	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	const errors = [];
@@ -358,7 +360,7 @@ async function noScript( browser, context, lang ) {
 	let change = null;
 	await page.route( /^https?:\/\//, async ( route ) => {
 		const request = route.request();
-		if ( ! /^https?:\/\/mizzey\.local\//.test( request.url() ) ) return route.abort();
+		if ( site.outside.test( request.url() ) ) return route.abort();
 		if ( change && request.method() === 'POST' && ( request.postData() || '' ).includes( change[ 0 ] ) ) {
 			return route.continue( { postData: request.postData().replace( change[ 1 ], change[ 2 ] ) } );
 		}
@@ -431,7 +433,7 @@ async function noScript( browser, context, lang ) {
 let retried = 0;
 async function retry( browser ) {
 	const context = await browser.newContext( { viewport: { width: 1440, height: 900 } } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	await context.addCookies( plan.retry.cookies );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
@@ -468,7 +470,7 @@ async function retry( browser ) {
 let cashless = 0;
 async function refusedCash( browser, lang ) {
 	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	const tap = ( locator ) => locator.tap();

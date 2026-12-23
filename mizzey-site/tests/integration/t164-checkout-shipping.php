@@ -312,9 +312,9 @@ run(
 		restore_previous_locale();
 		$check( ! str_contains( $ar, 'Continue to payment' ) && ! str_contains( $ar, 'Order summary' ) && ! str_contains( $ar, 'Shipping method' ), 'Arabic: the step and the summary are translated' );
 
-		// The browser: checkout-shipping.cjs on mizzey.local.
-		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			$check( false, 'the browser part needs mizzey.local' );
+		// The browser: checkout-shipping.cjs on a local test site.
+		if ( ! is_local_test_site() ) {
+			$check( false, 'the browser part needs a local test site' );
 			return false;
 		}
 		$plan = array( 'rest' => rest_url( 'wc/store/v1/cart' ), 'code' => $good, 'state' => 'EG-02', 'city' => 'Abu Yousef' );

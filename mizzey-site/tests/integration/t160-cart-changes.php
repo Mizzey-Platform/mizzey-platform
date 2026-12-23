@@ -16,8 +16,8 @@ run(
 	new Scenario( 't160-cart-changes', '072 A9 A10 E1 to E6, FR-003: the cart changes without navigating' ),
 	static function ( Scenario $s ): bool {
 		global $sitepress;
-		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			throw new \RuntimeException( 'The browser fixtures require mizzey.local.' );
+		if ( ! is_local_test_site() ) {
+			throw new \RuntimeException( 'The browser fixtures require a local test site.' );
 		}
 		sign_in_options( $s, array( FixtureStockSource::OPTION => 'yes' ) );
 		$tag = 't160-' . wp_rand( 100000, 999999 );
