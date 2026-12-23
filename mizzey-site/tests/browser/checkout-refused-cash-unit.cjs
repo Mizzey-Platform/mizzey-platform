@@ -4,7 +4,7 @@
  * - Continue on Address answers with the closed Payment step the server draws for the phone and email just saved, and
  *   the page puts it in place of the one it had: the cash option is dimmed, off, and says why.
  * - Place order refused for the same reason brings the same Payment step, then opens it with the sentence.
- * - The dimming stays on the method's mark, icon and name; the sentence is at full strength in its own colour, and the
+ * - An unavailable method wears the board's colours (never a fade); the sentence is at full strength in its own colour, and the
  *   group of methods is described by it, since a screen reader skips a switched off option.
  *
  * payment() and parts() are the theme's own (inc/checkout-page.php), printed by the PHP command line through the theme's
@@ -107,6 +107,8 @@ const cash = ( tab ) => tab.evaluate( () => {
 	return { hidden: panel.hidden, off: radio.disabled, dimmed: card.classList.contains( 'is-unavailable' ), says: line.textContent.trim(),
 		described: ( group.getAttribute( 'aria-describedby' ) || '' ).split( ' ' ).map( ( id ) => document.getElementById( id )?.textContent.trim() ?? '' ).join( ' ' ),
 		strength: Object.fromEntries( [ 'dot', 'icon', 'name', 'estimate', 'input' ].map( ( part ) => [ part, seen( card.querySelector( `.mizzey-checkout__method-${ part }` ) ) ] ) ),
+		drawn: { card: getComputedStyle( card ).backgroundColor, dot: getComputedStyle( card.querySelector( '.mizzey-checkout__method-dot' ) ).backgroundColor, ring: getComputedStyle( card.querySelector( '.mizzey-checkout__method-dot' ) ).borderTopColor,
+			icon: getComputedStyle( card.querySelector( '.mizzey-checkout__method-icon' ) ).color, name: getComputedStyle( card.querySelector( '.mizzey-checkout__method-name' ) ).color },
 		colour: getComputedStyle( line ).color === getComputedStyle( other ).color, cursors: [ card, radio ].map( ( el ) => getComputedStyle( el ).cursor ),
 		alert: panel.querySelector( '[data-checkout-said]' )?.textContent.trim() ?? null, panels: document.querySelectorAll( '[data-checkout-payment]' ).length };
 } );
@@ -156,12 +158,13 @@ const cash = ( tab ) => tab.evaluate( () => {
 			assert.deepEqual( errors, [] );
 			await context.close();
 		} );
-		await check( `[${ lang }] the sentence is at full strength and describes the group; the mark, the icon and the name are dimmed`, async () => {
+		await check( `[${ lang }] the sentence is at full strength and describes the group; the card, the radio, the icon and the name wear the drawn colours (point 7)`, async () => {
 			const { context, tab } = await open( browser, lang, html, 'review' );
 			await tab.click( '[data-checkout-place]' );
 			await tab.waitForSelector( '[data-checkout-payment]:not([hidden]) [data-checkout-said]' );
 			const after = await cash( tab );
-			assert.deepEqual( after.strength, { dot: 0.5, icon: 0.5, name: 0.5, estimate: 1, input: 0 } );
+			assert.deepEqual( after.strength, { dot: 1, icon: 1, name: 1, estimate: 1, input: 0 } );
+			assert.deepEqual( after.drawn, { card: 'rgb(244, 246, 252)', dot: 'rgb(238, 241, 250)', ring: 'rgb(186, 192, 210)', icon: 'rgb(123, 132, 160)', name: 'rgb(91, 100, 128)' } );
 			assert.equal( after.colour, true, 'the colour is the one an offered method has' );
 			assert.deepEqual( after.cursors, [ 'not-allowed', 'not-allowed' ] );
 			assert.equal( after.described, html.said );

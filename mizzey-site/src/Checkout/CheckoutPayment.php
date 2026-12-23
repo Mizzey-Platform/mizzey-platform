@@ -153,10 +153,7 @@ final class CheckoutPayment
         $input = (array) wp_unslash($_POST); // phpcs:ignore WordPress.Security.NonceVerification -- submit() verifies the nonce.
         $answer = self::submit($input);
         if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
-            foreach ($answer['headers'] as $name => $value) {
-                header($name . ': ' . $value);
-            }
-            wp_send_json($answer['body'], $answer['status']);
+            CheckoutAddress::reply($answer);
         }
         self::$answer = $answer;
         if (200 === $answer['status']) {

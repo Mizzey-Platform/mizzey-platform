@@ -23,7 +23,9 @@ SRC = ROOT / "mizzey-site" / "src"
 PX = 96 / 72
 
 RUN = r"""
-namespace MizzeySite\Checkout { final class EgyptianAddress { public const DISTRICT = 'mizzey/district'; } }
+namespace MizzeySite\Checkout { final class EgyptianAddress { public const DISTRICT = 'mizzey/district'; }
+    final class CheckoutAddress { public static function street(array $p): string { return $p['building'] . ' ' . $p['address_1']; } }
+    final class OrderWords { public static ?array $parts = null; public static function parts($o, string $t = ''): ?array { return self::$parts; } } }
 namespace MizzeySite\Payments\PayTabs { final class PayTabsProvider { public const ID = 'mizzey_paytabs'; } }
 namespace MizzeySite\Orders { final class StatusModel { public static function isCash($o): bool { return $o->get_payment_method() === 'cod'; } public static function isDelivered($o): bool { return $o->get_status() === 'cod-collected'; } } }
 namespace MizzeySite\Emails { final class OrderLanguage { public static function during($o, callable $work) { $GLOBALS['lang'] = str_starts_with((string) $o->get_meta('wpml_language'), 'ar') ? 'ar' : 'en'; $r = $work(); $GLOBALS['lang'] = 'en'; return $r; } } }

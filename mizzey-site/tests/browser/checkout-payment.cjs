@@ -105,7 +105,8 @@ async function address( page, lang, width, tap, number = '' ) {
 	await page.locator( '#mizzey-checkout-city-search' ).click();
 	await page.locator( `#mizzey-checkout-city-list [data-value="${ plan.city }"]` ).click();
 	await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
-	await page.locator( '#mizzey-checkout-district' ).fill( plan[ lang ].district.slice( 0, 4 ) );
+	await page.locator( '#mizzey-checkout-district' ).click();
+	await page.locator( '#mizzey-checkout-district-popup [role="combobox"]' ).fill( plan[ lang ].district.slice( 0, 4 ) );
 	await page.keyboard.press( 'ArrowDown' );
 	await page.keyboard.press( 'Enter' );
 	await tap( page.locator( 'label.mizzey-checkout__chip:has(input[value="apartment"])' ) );
@@ -489,7 +490,7 @@ async function refusedCash( browser, lang ) {
 			const group = input.closest( '[role="radiogroup"]' );
 			return {
 				off: input.disabled && card.classList.contains( 'is-unavailable' ),
-				dimmed: getComputedStyle( card.querySelector( '.mizzey-checkout__method-name' ) ).opacity,
+				muted: getComputedStyle( card.querySelector( '.mizzey-checkout__method-name' ) ).color,
 				strength: getComputedStyle( line ).opacity,
 				line: line.textContent.trim(),
 				// The group is described by the line; with no other method to use there is no group, and the notice says it.
@@ -498,7 +499,7 @@ async function refusedCash( browser, lang ) {
 				another: Boolean( document.querySelector( '[data-checkout-payment] input[name="method"]:not(:disabled)' ) ),
 			};
 		} );
-		assert.deepEqual( drawn, { off: true, dimmed: '0.5', strength: '1', line: plan[ lang ].refused[ drawn.another ? 'another' : 'alone' ], heard: true, another: drawn.another }, 'Three open cash orders: cash is dimmed and says why' );
+		assert.deepEqual( drawn, { off: true, muted: 'rgb(91, 100, 128)', strength: '1', line: plan[ lang ].refused[ drawn.another ? 'another' : 'alone' ], heard: true, another: drawn.another }, 'Three open cash orders: cash is dimmed and says why' );
 		assert.equal( loads, 0, 'The Payment step came in place' );
 		cashless++;
 	} catch ( error ) {
