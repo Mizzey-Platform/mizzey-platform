@@ -79,7 +79,7 @@ namespace InPlaceNavigation {
                 'languages'  => [],
             ],
             'prefetch'    => ['hover' => 65, 'concurrent' => 2, 'idle' => '', 'bytes' => 400000, 'exclude' => []],
-            'cache'       => ['entries' => 10, 'ttl' => 300000, 'fresh' => 0, 'once' => 10000, 'private' => 'logged-in', 'clear' => []],
+            'cache'       => ['entries' => 10, 'ttl' => 300000, 'fresh' => 0, 'once' => 10000, 'private' => 'logged-in', 'who' => '', 'clear' => []],
             'speculation' => ['eagerness' => 'moderate', 'exclude' => []],
             'modules'     => [],
         ];
@@ -151,7 +151,7 @@ namespace InPlaceNavigation {
             // The router where pages change in place; the swap, prefetch and the memory cache come after the page, on
             // idle, or at the first change (dynamic).
             module(MODULE . '/progress', 'progress.js', $static(MODULE, MODULE . '/events', MODULE . '/swap'));
-            module(MODULE . '/swap', 'swap.js', $static(MODULE, MODULE . '/lifecycle', MODULE . '/events'));
+            module(MODULE . '/swap', 'swap.js', $static('@wordpress/interactivity', MODULE, MODULE . '/lifecycle', MODULE . '/events'));
             module(MODULE . '/cache', 'cache.js', $static(MODULE));
             module(MODULE . '/prefetch', 'prefetch.js', $static(MODULE, MODULE . '/cache'));
             module(MODULE . '/router', 'router.js', array_merge(
@@ -173,14 +173,18 @@ namespace InPlaceNavigation {
 
 namespace MizzeySite\Theme\Navigation {
 
+    use MizzeySite\Accounts\CodeStep;
+    use MizzeySite\Accounts\CompleteProfile;
+
     /**
      * This site's values for the layer (FR-006, FR-013): its regions, the parts the header follows the page in, its
      * loading look, and the one list of what always loads in full.
      *
      * - fullLoad.paths: the administration, the sign-in, the account pages, the cart and the checkout (with the
      *   payment step and the pages the payment provider sends a shopper back to).
-     * - fullLoad.except: the account Wishlist (specs/069 FR-014), a page of lists that changes in place; private, so
-     *   prefetch.exclude keeps it, and the storefront Wishlist page, from being asked for ahead (specs/071 FR-011).
+     * - fullLoad.except: the account Wishlist (specs/069 FR-014), and for a signed-in shopper every section of the
+     *   account (account_routes(), specs/071 FR-025). They are private, so prefetch.exclude keeps them, the rest of the
+     *   account and the storefront Wishlist page from being asked for ahead (specs/071 FR-011).
      * - fullLoad.params: a language choice, a nonce, a cart action, a sign-out.
      * - fullLoad.languages: the addresses of another language load in full.
      */
@@ -194,6 +198,11 @@ namespace MizzeySite\Theme\Navigation {
                 }
             }
             $except = function_exists('wc_get_account_endpoint_url') ? [(string) wp_parse_url(wc_get_account_endpoint_url('wishlist'), PHP_URL_PATH)] : [];
+            $account = [];
+            if (is_user_logged_in()) {
+                $except  = array_merge($except, ...array_values(account_routes()));
+                $account = [...encodings(account_path()), ...$except];
+            }
             // The storefront Wishlist page, in the language shown, is as private as the account's.
             $saved  = get_page_by_path('wishlist');
             $shown  = $saved ? (int) apply_filters('wpml_object_id', $saved->ID, 'page', true) : 0;
@@ -208,12 +217,16 @@ namespace MizzeySite\Theme\Navigation {
             $list['paths']      = array_values(array_unique(array_filter(array_merge($list['paths'], $paths), static fn(string $path): bool => '' !== $path && '/' !== $path)));
             $list['params']     = array_merge($list['params'], ['mizzey_language', 'lang', 'add-to-cart', 'wc-ajax', 'customer-logout', 'pay_for_order']);
             $list['languages']  = $languages;
-            $list['except']     = array_values(array_filter($except, static fn(string $path): bool => '' !== $path && '/' !== $path));
+            $list['except']     = array_values(array_filter(array_unique($except), static fn(string $path): bool => '' !== $path && '/' !== $path));
             $motion             = static fn(string $name): string => '--mizzey-motion-' . $name;
 
             return array_merge($config, [
                 'persist'    => '.wp-site-blocks>header',
-                'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
+                'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-item,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
+                // The home page's chips row, and the search row a product page keeps behind a control (inc/header.php);
+                // a header printed without that control takes the form without it. The tab bar and its
+                // Categories panel, which a product's header is printed without, come and go with the page.
+                'form'       => ['root' => '.mizzey-header', 'prefix' => 'mizzey-header--form-', 'part' => '.mizzey-header__chips', 'needs' => '.mizzey-header__search-toggle', 'without' => 'listing', 'beside' => '.mizzey-tabbar,.mizzey-categories'],
                 'links'      => 'a[href*="mizzey_language="]',
                 'hidden'     => 'mizzey-visually-hidden',
                 'analytics'  => 'mizzeyNavigationPageView',
@@ -230,18 +243,85 @@ namespace MizzeySite\Theme\Navigation {
                     \InPlaceNavigation\runs_here() ? loading_look() : []
                 ),
                 'fullLoad'   => $list,
-                'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a', 'exclude' => array_values(array_unique(array_filter(array_merge($list['except'], [$own]), static fn(string $path): bool => '' !== $path && '/' !== $path)))]),
+                'prefetch'   => array_merge($config['prefetch'], ['idle' => 'a.mizzey-header__link,.mizzey-card__name>a', 'exclude' => array_values(array_unique(array_filter(array_merge($list['except'], $account, [$own]), static fn(string $path): bool => '' !== $path && '/' !== $path)))]),
                 'modules'    => array_merge((array) $config['modules'], named_modules()),
-                'cache'      => array_merge($config['cache'], ['clear' => ['mizzey-wishlist-changed', 'mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
+                'cache'      => array_merge($config['cache'], ['who' => '.mizzey-header__account-email', 'clear' => ['mizzey-wishlist-changed', 'mizzey-cart-changed', 'wc-blocks_added_to_cart', 'wc-blocks_removed_from_cart', 'added_to_cart', 'removed_from_cart', 'wc_fragments_refreshed']]),
             ]);
         }
     );
+
+    /** The account page's path in the language shown, with its last slash, or ''. */
+    function account_path(): string
+    {
+        $path = function_exists('wc_get_page_permalink') ? (string) wp_parse_url(wc_get_page_permalink('myaccount'), PHP_URL_PATH) : '';
+        return '' === trim($path, '/') ? '' : trailingslashit($path);
+    }
+
+    /**
+     * A path as WordPress writes it and as a browser may: an Arabic slug's percent codes in small and in capital letters.
+     *
+     * @return list<string>
+     */
+    function encodings(string $path): array
+    {
+        $in = static fn(callable $case): string => (string) preg_replace_callback('/%[0-9a-f]{2}/i', static fn(array $m): string => $case($m[0]), $path);
+        return array_values(array_unique([$in('strtolower'), $in('strtoupper')]));
+    }
+
+    /**
+     * The account's sections that change in place for a signed-in shopper (specs/071 FR-025), each with the paths it
+     * answers at: its slug in the language shown, the shop's own slug and WooCommerce's name of it, since WPML serves
+     * the English address under /ar/ too. The Overview is the account's address alone ('$' ends it), so what is not
+     * named here (sign out, a lost password, a payment) keeps loading in full.
+     *
+     * @return array<string,list<string>>
+     */
+    function account_routes(): array
+    {
+        $account = account_path();
+        if ('' === $account || ! function_exists('WC') || ! WC()->query) {
+            return [];
+        }
+        $slugs  = WC()->query->get_query_vars();
+        $routes = [];
+        foreach (['order' => 'view-order', 'orders' => 'orders', 'addresses' => 'edit-address', 'profile' => 'edit-account', 'wishlist' => 'wishlist'] as $type => $key) {
+            $paths = [];
+            foreach ([(string) ($slugs[$key] ?? ''), (string) get_option('woocommerce_myaccount_' . str_replace('-', '_', $key) . '_endpoint', ''), $key] as $slug) {
+                if ('' !== $slug) {
+                    // An Arabic slug may be kept decoded: the browser writes it in capitals after a page slug in small.
+                    foreach (encodings($account) as $page) {
+                        foreach (encodings(1 === preg_match('/[^\x00-\x7F]/', $slug) ? rawurlencode($slug) : $slug) as $end) {
+                            $paths[] = $page . $end . '/';
+                        }
+                    }
+                }
+            }
+            $routes[$type] = array_values(array_unique($paths));
+        }
+        $routes['overview'] = array_map(static fn(string $path): string => $path . '$', encodings($account));
+        return $routes;
+    }
+
+    /**
+     * Whether the page shown is one of those sections, for a signed-in shopper. Not the "Complete your profile" step or
+     * the confirmed moment, which the account page shows signed in on its way to a section.
+     */
+    function account_section(): bool
+    {
+        if (! function_exists('is_account_page') || ! is_account_page() || ! is_user_logged_in()
+            || ! in_array((string) WC()->query->get_current_endpoint(), ['', 'orders', 'view-order', 'edit-address', 'edit-account', 'wishlist'], true)) {
+            return false;
+        }
+        return ! class_exists(CompleteProfile::class) || ! class_exists(CodeStep::class)
+            || (null === CompleteProfile::refused() && null === CodeStep::confirmed());
+    }
 
     /**
      * The loading look's skeletons (assets/js/navigation/README.md, "The loading look"), printed only where pages change
      * in place: the page types and the parts of an address each is known by (a listing: a category, a tag, a brand, a
      * collection, the shop, a search; a product; the account and the wishlist), the shapes progress.js builds for each
-     * type, drawn by assets/css/navigation.css, and the one word said while a page loads.
+     * type, drawn by assets/css/navigation.css, and the one word said while a page loads. A signed-in shopper's page also
+     * has a shape for each section of the account, and the panel its inner sections share (specs/071 FR-025).
      *
      * @return array<string,mixed>
      */
@@ -256,7 +336,7 @@ namespace MizzeySite\Theme\Navigation {
         $saved = get_page_by_path('wishlist');
         $file  = 'assets/css/navigation.css';
 
-        return [
+        $look = [
             'style'  => add_query_arg('ver', (string) filemtime(get_theme_file_path($file)), get_theme_file_uri($file)),
             'label'  => __('Loading', 'mizzey-site'),
             'types'  => [
@@ -281,10 +361,79 @@ namespace MizzeySite\Theme\Navigation {
                 'page'    => ['head', 'line*6', 'line short'],
             ],
         ];
+        // The account's shapes hold its section links (account-hub.php, which functions.php always loads): this file loaded
+        // by itself gives every account page the plain account shape.
+        $routes = is_user_logged_in() && function_exists('MizzeySite\\Theme\\AccountHub\\page_title') ? account_routes() : [];
+        if ([] === $routes) {
+            return $look;
+        }
+        $types = [];
+        foreach (array_diff_key($routes, ['overview' => true]) as $type => $paths) {
+            $types[$type] = ['paths' => $paths];
+        }
+        $look['types']  = array_merge(
+            ['listing' => $look['types']['listing'], 'product' => $look['types']['product']],
+            $types,
+            // The storefront Wishlist, then every other address of the account: its Overview.
+            ['account' => ['paths' => $list($saved ? $path(get_permalink($saved)) : '')], 'overview' => ['paths' => encodings(account_path())]]
+        );
+        // A card with bones in it is drawn as the real card is (navigation.css); only the words in it are skeletons.
+        $look['parts']  = array_merge($look['parts'], array_fill_keys(['member', 'pill', 'hub-tile', 'field', 'action', 'picture', 'banner'], 'mizzey-skeleton mizzey-skeleton--block'));
+        $look['parts']['banner-title'] = '';
+        // The section links hold their real words, so each is as wide as it will be, and the row can scroll as it will.
+        // They are read from the row the account prints, whatever joins the sections in it.
+        $names = \MizzeySite\Theme\AccountHub\sections();
+        $links = account_links(\MizzeySite\Theme\AccountHub\section_links(''));
+        $where = ['overview' => 'dashboard', 'orders' => 'orders', 'order' => 'orders', 'addresses' => 'edit-address', 'wishlist' => 'wishlist', 'profile' => 'edit-account'];
+        $pills = static fn(string $type): array => ['pills', ...array_map(static fn(string $name): string => ($name === $names[$where[$type]] ? 'pill current' : 'pill') . '|' . $name, $links)];
+        $nav   = static fn(string $type): array => ['account-nav', 'member', $pills($type)];
+        $frame = static fn(string $type): array => [$nav($type), ['account-heading', 'crumb', 'account-title|' . \MizzeySite\Theme\AccountHub\page_title($where[$type])]];
+        // How many cards a list has, where the server knows: on a page of the account. Then the placeholder is as long
+        // as the page that lands; elsewhere it keeps the screen's height (specs/071, Known limits).
+        $on     = function_exists('is_account_page') && is_account_page();
+        $orders = $on && function_exists('wc_get_orders') ? (int) wc_get_orders(['limit' => 1, 'return' => 'ids'] + \MizzeySite\Theme\AccountOrders\order_query([]))->total : 0;
+        $places = $on ? count(\MizzeySite\Account\AddressBook::all(get_current_user_id())) : 0;
+        $notes  = count(\MizzeySite\Theme\AccountHub\profile_prompts(wp_get_current_user()));
+        $look['shapes'] = array_merge($look['shapes'], [
+            'overview'  => [['hub-head', 'member', ['greeting', 'account-title|' . \MizzeySite\Theme\AccountHub\greeting(wp_get_current_user()), 'text']], $pills('overview'), ...($notes ? [['notes', 'note*' . $notes]] : []), ['hub', 'hub-tile wide', 'hub-tile*4', 'hub-tile full']],
+            'orders'    => [[$orders ? 'orders known' : 'orders', ['order-card*' . ($orders ? min($orders, 10) : 4), 'text', 'text short', ['pictures', 'picture*3'], 'text']]],
+            // One order has a way back above its head, and its date under the title. Its panels in the page's order.
+            'order'     => ['back', $nav('order'), ['account-heading', 'crumb', 'account-title', 'text short'], ['order', ['order-panel status', 'text short', 'text*3', 'text short'], ['order-panel tracking', 'text short', 'text'], ['order-panel totals', 'text short', 'text*4', 'text short'], ['order-panel address', 'text short', 'text*2', 'text short'], ['order-panel invoice', 'text short', 'text']]],
+            'addresses' => [[$places ? 'addresses known' : 'addresses', 'action', ['address-list', ['address-card*' . ($places ?: 2), 'text short', 'text*3', 'text short']]]],
+            'profile'   => [['profile', ['profile-card', 'card-title', 'text', ['pair', 'field*2'], 'field', 'action'], ['profile-card signin', 'card-title', 'text', 'field*2', 'action'], ['profile-card news', 'card-title', 'text'], ['profile-card short', 'card-title', 'text']]],
+            // The blank card stands alone when the page already knows that nothing is saved (navigation.css).
+            'wishlist'  => [['wishlist', 'banner', 'banner-title|' . $names['wishlist'], ['grid', ['card*8', 'well', 'name', 'name short', 'meta', ['foot', 'price']]], ['blank', 'picture', 'text', 'text short']]],
+        ]);
+        // From one inner section to another only the panel under the heading and the links changes. The Wishlist's title
+        // stands in its panel, so from there the panel shows the next section's title too.
+        $look['panel']  = [
+            'selector' => '.mizzey-account__head~.woocommerce-MyAccount-content',
+            'untitled' => '.mizzey-account__head:not(:has(h1))~.woocommerce-MyAccount-content',
+            'types'    => ['orders', 'addresses', 'profile', 'wishlist'],
+            'frame'    => ['orders' => $frame('orders'), 'addresses' => $frame('addresses'), 'profile' => $frame('profile'), 'wishlist' => $frame('wishlist')],
+            // The row of links scrolls sideways on a phone: the placeholder's and the page's stand at the same place.
+            'row'      => '.mizzey-nav-skeleton__pills, .mizzey-account-nav__links',
+            // The Overview and one order have their own places for the member card and the links: those on the screen stay
+            // where they are until the page lands, and all the rest gives way to the placeholder.
+            'around'   => '.mizzey-hub, .mizzey-account:has(.mizzey-account-nav__links)',
+            'fades'    => '.mizzey-account > :not(.mizzey-account-nav, :has(.mizzey-hub)), .mizzey-hub > :not(.mizzey-hub__head, .mizzey-account-nav__links), .mizzey-hub__greeting',
+            // One order's number is known from the link to it.
+            'title'    => '.mizzey-nav-skeleton__account-title',
+        ];
+        return $look;
     }
 
-    // The checkout, the account pages and the cart leave in full; the account Wishlist changes in place.
-    add_filter('in_place_navigation_runs', static fn(bool $runs): bool => $runs && ! (function_exists('is_checkout') && (is_checkout() || (is_account_page() && ! is_wc_endpoint_url('wishlist')) || is_cart())));
+    /** The words of every link that shows in a printed row, its number in the brackets that account-hub.css draws. @return list<string> */
+    function account_links(string $row): array
+    {
+        preg_match_all('~<li([^>]*)>\s*<a [^>]*>(.*?)</a>~s', $row, $found, PREG_SET_ORDER);
+        $shown = array_filter($found, static fn(array $link): bool => ! preg_match('~\shidden(?=[\s=>]|$)~', $link[1]));
+        return array_values(array_map(static fn(array $link): string => trim(html_entity_decode(wp_strip_all_tags((string) preg_replace('~<bdi[^>]*>(.*?)</bdi>~s', '($1)', $link[2])), ENT_QUOTES | ENT_HTML5, 'UTF-8')), $shown));
+    }
+
+    // The checkout, the cart and the account leave in full; the account Wishlist and, signed in, its sections
+    // (specs/071 FR-025) change in place.
+    add_filter('in_place_navigation_runs', static fn(bool $runs): bool => $runs && ! (function_exists('is_checkout') && (is_checkout() || (is_account_page() && ! is_wc_endpoint_url('wishlist') && ! account_section()) || is_cart())));
 
     /**
      * The script modules a store page can need, named in every page's import map: a page reached in place keeps the

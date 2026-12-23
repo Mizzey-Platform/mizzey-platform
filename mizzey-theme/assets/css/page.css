@@ -181,7 +181,7 @@
 }
 
 /* The Wishlist's card as C1-Wishlist draws it (the shared card elsewhere is untouched): the picture 104 in a 124 well
-   on a phone, 176 in 200 from 1024; the heart's icon 4 (8 from 1024) in from the well's corner; the name, then the price with its one
+   on a phone, 176 in 200 from 1024; the heart's icon 4 in from the well's corner (from 1024 its button is 8 in from the card's); the name, then the price with its one
    line under it (the options or the stock), then the struck price's row, then Move to cart. Every card keeps every
    row, so a row of cards stands even. */
 .mizzey-wishlist__item > .mizzey-card {
@@ -652,7 +652,7 @@
 		--mizzey-wishlist-well: var(--mizzey-control-wishlist-card-well);
 		--mizzey-wishlist-picture: var(--mizzey-control-wishlist-card-picture);
 		--mizzey-wishlist-heart-icon: var(--mizzey-control-icon);
-		--mizzey-wishlist-heart-gap: var(--mizzey-space-2);
+		--mizzey-wishlist-heart-gap: calc(var(--mizzey-space-2) - var(--mizzey-space-4) + (var(--mizzey-control-target-min) - var(--mizzey-control-icon)) / 2);
 		padding: var(--mizzey-space-4);
 		border-radius: var(--mizzey-radius-tile);
 	}

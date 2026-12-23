@@ -182,7 +182,7 @@ async function scenario(browser, entry, width) {
     await choices;
     let answer = waitForPost(page);
     await page.locator(`${form} [type="submit"]`).click();
-    await answer;
+    assert.equal((await answer).status(), 200, 'fields to put right are an answer: a refused status prints in the console');
     await page.locator(`${form} [name="phone"][aria-invalid="true"]`).waitFor();
     assert.equal(await page.locator(`${form} [name="phone"]`).evaluate((el) => el === document.activeElement), true);
     assert.equal(await page.locator(`${form} [name="first_name"]`).inputValue(), plan.address.first_name);
@@ -194,7 +194,7 @@ async function scenario(browser, entry, width) {
         const b = el.querySelector('.mizzey-field__status').getBoundingClientRect();
         return { gap: Math.max(a.x, b.x) - Math.min(a.right, b.right), padding: parseFloat(getComputedStyle(el.querySelector('.mizzey-picker__control')).paddingInlineEnd) };
     });
-    assert.equal(icons.gap, 8, 'the invalid governorate icons have the board gap');
+    assert.equal(Math.round(icons.gap * 100) / 100, 8, 'the invalid governorate icons have the board gap');
     assert.equal(icons.padding, 88, 'invalid select text reserves both icons and the shared text gap');
     choices = waitForPost(page);
     await pick(page.locator(`${form} [name="state"]`), plan.address.state);
@@ -303,7 +303,9 @@ async function scenario(browser, entry, width) {
     // A second tab may already have deleted the open confirmation's address. The real 404 closes and refreshes.
     const create = await context.request.post(entry.url, { headers: { Accept: 'application/json' },
         form: { ...plan.address, mizzey_address_action: 'add', use_default: '', _wpnonce: nonce } });
+    // A refused save answers 200 too: the body says whether the address was added.
     assert.equal(create.status(), 200);
+    assert.equal((await create.json()).ok, true, 'the address was added');
     await page.locator(`${root} > [data-address-nav]`).click();
     await page.locator(form).waitFor();
     await page.locator(`${form} [data-address-nav]`).click();

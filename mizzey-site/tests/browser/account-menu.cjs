@@ -365,6 +365,24 @@ const moreLook = ( page ) => page.evaluate( () => {
 			check( pathOf( pp.url() ) === pathOf( l.place ) && phone.loads.count === loads, `${ lang } 390 FR-014 the Wishlist tab opens the account's Wishlist in place (${ phone.loads.count - loads } new documents)` );
 			check( pathOf( tabbed.current || l.home ) === pathOf( l.place ) && pathOf( tabbed.pill || l.home ) === pathOf( l.place ), `${ lang } 390 FR-014 the Wishlist tab and the Wishlist pill are current there` );
 			check( ! tabbed.ring, `${ lang } 390 no focus ring on the tab after a tap` );
+			// Every other section of the account, from the pills, then Back: the same document (specs/071 FR-025).
+			// "Saved for later" is in the row but hidden while nothing is saved, and opens the cart (specs/076): not a section.
+			const rail = await pp.locator( '.mizzey-account-nav__links li:not([data-saved-way]) a:not([aria-current])' ).evaluateAll( ( all ) => all.map( ( el ) => el.href ) );
+			check( rail.length >= 4, `${ lang } 390 FR-025 the pills name the other sections (${ rail.length })` );
+			for ( const href of rail ) {
+				// The Overview draws its own strip and hides the inner pages' one (owner's ruling, 7 Dec 2026): the one shown.
+				await pp.locator( `.mizzey-account-nav__links a[href="${ href }"]:visible` ).first().tap();
+				await pp.waitForFunction( ( place ) => document.querySelector( '.mizzey-account-nav__links [aria-current="page"]' )?.href === place && ! document.querySelector( '.mizzey-nav-skeleton' ), href, { timeout: 20000 } ).catch( () => {} );
+				await ready( pp ); // The focus moves last, once the page's scripts have run.
+				const seen = await pp.evaluate( () => ( { pill: document.querySelector( '.mizzey-account-nav__links [aria-current="page"]' )?.href || '', heading: document.activeElement?.matches( 'main h1' ) } ) );
+				check( seen.pill === href && phone.loads.count === loads, `${ lang } 390 FR-025 ${ pathOf( href ) } opens in place, its pill current (${ phone.loads.count - loads } new documents)` );
+				check( seen.heading, `${ lang } 390 FR-025 ${ pathOf( href ) }: the focus is on the page's heading` );
+			}
+			if ( rail.length > 1 ) {
+				await pp.goBack();
+				await pp.waitForFunction( ( place ) => document.querySelector( '.mizzey-account-nav__links [aria-current="page"]' )?.href === place, rail[ rail.length - 2 ], { timeout: 20000 } ).catch( () => {} );
+				check( phone.loads.count === loads && pathOf( pp.url() ) === pathOf( rail[ rail.length - 2 ] ), `${ lang } 390 FR-025 Back shows the section before in place` );
+			}
 			await phone.context.close();
 		}
 

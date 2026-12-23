@@ -295,3 +295,14 @@
 		display: grid;
 	}
 }
+
+/* A long product name in a sentence: two lines, then an ellipsis; the words around it
+   are always seen. Here for the cart and the checkout, the pages that name one in a notice (components.php's sentence()). */
+.mizzey-notice__name {
+	display: -webkit-inline-box;
+	max-inline-size: 100%;
+	overflow: hidden;
+	vertical-align: bottom;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}

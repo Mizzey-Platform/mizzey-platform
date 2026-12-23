@@ -56,11 +56,6 @@ for ( const type of [ 'focusin', 'pointerdown', 'submit' ] ) {
 
 // What a part does when the browser shows this page again from its memory (Back): set up again with each swap.
 const shownAgain = new Set();
-window.addEventListener( 'pageshow', ( event ) => {
-	if ( event.persisted ) {
-		shownAgain.forEach( ( again ) => again() );
-	}
-} );
 
 // A screen that ends a step (password changed, a link that can't be used, sign-in required): its heading takes the
 // focus, as the boards note, so a screen reader starts there. No ring shows: the heading is not a control.
@@ -1267,15 +1262,12 @@ const region = () => {
 };
 // The last way the shopper used the page: a tap or a click moves the focus with no ring (K-5), keys show it.
 let pointer = false;
-document.addEventListener( 'pointerdown', () => {
-	pointer = true;
-}, true );
 // The last key pressed: the code row is ringed only when Tab brought the focus, not when the page gives it back.
 let lastKey = '';
-document.addEventListener( 'keydown', ( event ) => {
-	pointer = false;
-	lastKey = event.key;
-}, true );
+// This visit to the page (mount, at the end): aborted when the shopper leaves it in place, so no answer that comes
+// later moves them back.
+let visit = null;
+const never = () => new Promise( () => {} );
 
 // The address the card stands at, without the part after '#', to tell a step of history from a jump on the page.
 const place = ( address ) => {
@@ -1283,11 +1275,12 @@ const place = ( address ) => {
 	url.hash = '';
 	return url.href;
 };
-let here = place( window.location.href );
+let here = '';
 
 const ask = ( address, init ) => {
 	const stop = new AbortController();
 	const timer = window.setTimeout( () => stop.abort(), LIMIT );
+	const { signal } = visit;
 	return window.fetch( address, {
 		credentials: 'same-origin',
 		redirect: 'follow',
@@ -1300,7 +1293,10 @@ const ask = ( address, init ) => {
 			throw new Error( String( response.status ) );
 		}
 		return response.json();
-	} ).finally( () => window.clearTimeout( timer ) );
+	} ).finally( () => window.clearTimeout( timer ) ).then(
+		( answer ) => ( signal.aborted ? never() : answer ),
+		( error ) => ( signal.aborted ? never() : Promise.reject( error ) )
+	);
 };
 
 // What an in-place answer puts in may hold a way back to the saved list: header-lazy.js keeps every one in step
@@ -1421,17 +1417,14 @@ const swap = ( answer, history ) => {
 const again = ( address ) => {
 	ask( address, { method: 'GET' } ).then( ( answer ) => swap( answer, 'replace' ), () => window.location.replace( address ) );
 };
-// Only where the sign-in screens are: another account page (the address book) keeps its own history and answers.
-window.addEventListener( 'popstate', () => {
-	if ( ! region() || place( window.location.href ) === here ) {
+// Only where the sign-in screens are: another account page (the address book) keeps its own history and answers. A
+// page the store's in-place navigation is bringing belongs to it, never asked for again here: it says so ('loading')
+// in its own listener, so this one looks after every listener of the event has run.
+const back = () => window.setTimeout( () => {
+	if ( visit.signal.aborted || 'loading' === document.documentElement.dataset.navigationState || ! region() || place( window.location.href ) === here ) {
 		return;
 	}
 	here = place( window.location.href );
-	// No card of this script on screen (a page the store's in-place navigation shows, such as the account's Wishlist,
-	// specs/069 FR-014): Back and Forward belong to that navigation, never asked for again here.
-	if ( ! region() ) {
-		return;
-	}
 	again( window.location.href );
 } );
 
@@ -1491,8 +1484,12 @@ const inPlace = ( form, options = {} ) => {
 		const action = form.getAttribute( 'action' );
 		const address = action ? new URL( action, window.location.href ).href : window.location.href;
 		const kept = options.keep ? options.keep( form ) : null;
+		const { signal } = visit;
 		ask( address, { method: 'POST', body: fields } ).then( ( answer ) => {
 			const show = () => {
+				if ( signal.aborted ) {
+					return;
+				}
 				swap( answer, 'push' );
 				if ( options.restore ) {
 					options.restore( kept );
@@ -1839,8 +1836,6 @@ const enhance = ( scope ) => {
 	find( 'form[data-mizzey-code]' ).forEach( codeStep );
 };
 
-enhance( document.body );
-
 // A link to one Profile field (the Overview's note: "#billing_phone") puts the cursor in it once the page opens
 // (specs/069, the C1-Account board). Only a field of the profile form, and never over a field the server marked.
 const linkedField = () => {
@@ -1858,4 +1853,44 @@ const linkedField = () => {
 		field.scrollIntoView( { block: 'center' } );
 	}
 };
-linkedField();
+
+// Sets the page up, and gives back what takes it down again: these listeners on the page and the window go, and an
+// answer still on its way is dropped (specs/071 FR-025). What is set up inside the card leaves with the card. The bot
+// check above stays: it is added once, the same lines in every form's script, and does nothing without its slot.
+const mount = ( scope ) => {
+	const stop = new AbortController();
+	const { signal } = stop;
+	visit = stop;
+	here = place( window.location.href );
+	document.addEventListener( 'pointerdown', () => {
+		pointer = true;
+	}, { capture: true, signal } );
+	document.addEventListener( 'keydown', ( event ) => {
+		pointer = false;
+		lastKey = event.key;
+	}, { capture: true, signal } );
+	window.addEventListener( 'pageshow', ( event ) => {
+		if ( event.persisted ) {
+			shownAgain.forEach( ( show ) => show() );
+		}
+	}, { signal } );
+	window.addEventListener( 'popstate', back, { signal } );
+	enhance( scope );
+	linkedField();
+	return () => {
+		stop.abort();
+		shownAgain.clear();
+	};
+};
+
+// The page the browser opened is set up at once, with or without the page layer; the layer then starts and stops the
+// script with every account page it shows in place (navigation/README.md, "Page scripts").
+const layer = ( stop ) => ( {
+	mount: ( root, { first } ) => ( first ? stop || mount( root ) : root.querySelector( '[data-mizzey-profile]' ) && mount( root ) ),
+} );
+if ( window.inPlaceNavigation && window.inPlaceNavigation.register ) {
+	window.inPlaceNavigation.register( 'account', layer( null ) );
+} else {
+	const stop = mount( document.body );
+	( window.inPlaceNavigation = window.inPlaceNavigation || [] ).push( ( navigation ) => navigation.register( 'account', layer( stop ) ) );
+}

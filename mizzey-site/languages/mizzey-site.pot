@@ -6171,7 +6171,7 @@ msgid "Remove all"
 msgstr ""
 
 #: mizzey-theme/inc/cart-page.php
-msgid "All items removed."
+msgid "Your cart is empty."
 msgstr ""
 
 #: mizzey-theme/inc/cart-page.php
@@ -8391,6 +8391,11 @@ msgstr ""
 msgid "An item is no longer sold and was removed from your cart."
 msgstr ""
 
+#: mizzey-site/src/Cart/CartAttention.php
+#, php-format
+msgid "%s changed since you added it and was removed from your cart."
+msgstr ""
+
 #: mizzey-theme/inc/cart-page.php
 msgid "Your saved cart and the items you just added are together here."
 msgstr ""
@@ -8428,6 +8433,10 @@ msgstr ""
 
 #: mizzey-theme/inc/cart-page.php
 msgid ": no longer sold, removed"
+msgstr ""
+
+#: mizzey-theme/inc/cart-page.php
+msgid ": changed since you added it, removed"
 msgstr ""
 
 #: mizzey-theme/inc/cart-page.php

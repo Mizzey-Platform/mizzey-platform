@@ -17,6 +17,8 @@
  * - **Emoji.** WordPress's emoji detection script and styles are not printed on the storefront.
  * - **The navigation line.** The same inline script marks a navigation to another page of the store; base.css
  *   draws a thin line at the top while the next page loads (the owner's design addition).
+ * - **The page transition.** The page's opt-in to it (base.css draws it) is printed before every other style. Chromium
+ *   ends the transition, with an error in the console, when it reads the page's styles before the opt-in is there.
  *
  * Register ids: NFR-04 (performance, D-21). See specs/066-stage-2-shop-front, the checks every slice passes (K-6).
  *
@@ -34,6 +36,9 @@ const CLASSIC_SCRIPTS = ['wc-add-to-cart', 'woocommerce', 'wc-jquery-blockui', '
 
 /** Loaded after the page's load event on a lean page. */
 const AFTER_LOAD = ['sourcebuster-js', 'wc-order-attribution'];
+
+/** The opt-in to the page transition. WebKit is left out: base.css says why, beside the transition's own rules. */
+const PAGE_TRANSITION = '@supports not (background:-webkit-named-image(i)){@view-transition{navigation:auto}}';
 
 /** Classic blocks that print WooCommerce's classic templates. */
 const CLASSIC_BLOCKS = ['woocommerce/classic-shortcode', 'woocommerce/legacy-template'];
@@ -107,6 +112,7 @@ function script(string $name): string
 add_action(
     'wp_head',
     static function (): void {
+        echo '<style>' . PAGE_TRANSITION . "</style>\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- a constant.
         $script = script('early-taps.js');
         if ('' !== $script) {
             wp_print_inline_script_tag($script, ['id' => 'mizzey-early-taps']);

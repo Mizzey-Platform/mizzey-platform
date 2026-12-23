@@ -308,6 +308,9 @@ Provisional: automated tests check the criteria. Acceptance follows manual testi
   The governorate is in the same language as the city beside it, and in Arabic it is spelled in full ("الإسكندرية")
   wherever a shopper reads or chooses it, the courier still being sent its own list's name. A street typed with its building's number in front
   ("12 Road 9" for building 12) says the number once (a street named after a date, "26 July Street", is not one), and a district named as its city is said once.
+  A street that is the district itself, in either language, names the area once too: the rule of My Account's address
+  card (specs/071 FR-024) is in `OrderWords::address()`, so Order confirmed, the order emails and My Account's order
+  page all follow it.
 - **FR-020**: The delivery method's name MUST read in the language of the page, on an order placed in the other
   language too: Free, Standard and Express delivery are the store's own words, and any other name is the one staff
   gave it, with its WPML translation. A product's name is printed without its options, and the options once in the

@@ -16,6 +16,7 @@ use MizzeySite\Accounts\CustomerKey;
 use MizzeySite\Accounts\RegistrationForm;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Cart\CartAttention;
+use MizzeySite\Cart\CartMerge;
 use MizzeySite\Cart\CartStock;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
@@ -27,6 +28,7 @@ use MizzeySite\Security\Turnstile;
 
 use function MizzeySite\Theme\CartPage\code_field;
 use function MizzeySite\Theme\CartPage\codes;
+use function MizzeySite\Theme\CartPage\isolated;
 use function MizzeySite\Theme\CartPage\line_total;
 use function MizzeySite\Theme\CartPage\money;
 use function MizzeySite\Theme\CartPage\options;
@@ -192,6 +194,7 @@ function render(): string
         $body .= element('div', ['class' => 'mizzey-checkout__steps', 'data-checkout-steps' => $name, 'hidden' => $name !== $step], steps($labels, $i + 1));
     }
     $body .= element('h1', ['class' => 'mizzey-checkout__title'], esc_html_x('Checkout', 'checkout page title', 'mizzey-site'))
+        . left_out()
         . problem('' === $named ? $refused : [])
         . ($page['guest'] ? who() : contact($page))
         . address($page, $open)
@@ -410,16 +413,17 @@ function first_error(string $html): string
 function joined(bool $open = true): string
 {
     // Kept until the Address step is the step shown, so a return to another step (?step=shipping) never spends it unseen.
-    if (! $open || ! function_exists('WC') || ! WC()->session || ! WC()->cart) {
+    // A page fetched ahead may never be seen: the note waits for one that is.
+    if (! $open || CartAttention::ahead() || ! function_exists('WC') || ! WC()->session || ! WC()->cart) {
         return '';
     }
-    $ids = array_values(array_filter(array_map('intval', (array) WC()->session->get(\MizzeySite\Cart\CartMerge::JOINED, []))));
+    $ids = array_values(array_filter(array_map('intval', (array) WC()->session->get(CartMerge::JOINED, []))));
     if ([] === $ids) {
         return '';
     }
-    WC()->session->set(\MizzeySite\Cart\CartMerge::JOINED, null);
+    WC()->session->set(CartMerge::JOINED, null);
     // Said here, the joined carts are not said again on the cart page (072 F2).
-    WC()->session->set(\MizzeySite\Cart\CartMerge::TOGETHER, null);
+    WC()->session->set(CartMerge::TOGETHER, null);
     // Each record in the page's language, so a line added in English is named in Arabic on the Arabic checkout.
     $here = static fn (int $id): int => (int) apply_filters('wpml_object_id', $id, get_post_type($id) ?: 'product', true);
     $lines = [];
@@ -443,7 +447,32 @@ function joined(bool $open = true): string
         /* translators: 1: how many items, 2: their names, as in "A and B" */
         : sprintf(_n('We added the %1$d item from your saved cart: %2$s.', 'We added the %1$d items from your saved cart: %2$s.', $count, 'mizzey-site'), $count, wp_sprintf_l('%l', $names));
 
-    return element('p', ['class' => 'mizzey-checkout__joined', 'role' => 'status'], element('span', ['class' => 'mizzey-checkout__joined-icon', 'aria-hidden' => 'true'], icon('info', ['size' => 16])) . element('span', [], esc_html($text)));
+    return said_quietly($text);
+}
+
+/**
+ * An item WooCommerce dropped (072 D4), or a quantity lowered when the carts joined (F3), said here when the shopper came
+ * to the checkout before the cart: the cart page's sentence in the checkout's own quiet note, above the steps, once for
+ * each item. joined() names only what the saved cart added, so neither says the other's.
+ */
+function left_out(): string
+{
+    if (! class_exists(CartAttention::class)) {
+        return '';
+    }
+    $dropped = CartAttention::dropped();
+    /* translators: %s: a product's name. */
+    $said = array_map(static fn (string $name): string => sprintf(__('%s changed since you added it and was removed from your cart.', 'mizzey-site'), isolated($name)), $dropped['changed']);
+    $gone = [] === $dropped['gone'] ? [] : array_fill(0, count($dropped['gone']), __('An item is no longer sold and was removed from your cart.', 'mizzey-site'));
+    $cut  = array_map(static fn (array $one): string => sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), isolated($one[1])), class_exists(CartMerge::class) ? CartMerge::lowered() : []);
+
+    return implode('', array_map(said_quietly(...), [...$said, ...$gone, ...$cut]));
+}
+
+/** The checkout's quiet note: the 16 info mark and one sentence. */
+function said_quietly(string $text): string
+{
+    return element('p', ['class' => 'mizzey-checkout__joined', 'role' => 'status'], element('span', ['class' => 'mizzey-checkout__joined-icon', 'aria-hidden' => 'true'], icon('info', ['size' => 16])) . element('span', [], \MizzeySite\Theme\Components\sentence($text)));
 }
 
 /** @param array<string,mixed> $page */

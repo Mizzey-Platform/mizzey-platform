@@ -85,9 +85,9 @@ function playwright() {
 		await box.check( { force: true } );
 		await after( second, 'a filter choice', `categories=${ value }` );
 
-		// Paging: page 2.
+		// Paging: page 2, by its path or parameter: a site's own address may hold a 2 (mizzey2, port 8082).
 		const third = await open();
-		await page.locator( '.mizzey-pagination a[href*="2"]' ).first().click();
+		await page.locator( '.mizzey-pagination a:is([href*="/page/2"], [href*="paged=2"])' ).first().click();
 		await after( third, 'paging', '(paged=2|/page/2)' );
 
 		// A product link; with the toolbar, its Edit link follows the page.

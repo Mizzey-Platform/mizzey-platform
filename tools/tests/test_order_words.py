@@ -29,9 +29,13 @@ class WC_Order extends Bag {} class WC_Order_Item_Product extends Bag {}
 class WC_Product extends Bag {} class WC_Product_Variation extends WC_Product {}
 eval('namespace MizzeySite\Address; final class AddressDirectory { public static function shown(string $s, string $c, string $d): array {
     $ar = ["Sheikh Zayed" => "الشيخ زايد", "7th district" => "الحي السابع"]; return $GLOBALS["ar"] ? [$ar[$c] ?? $c, $ar[$d] ?? $d] : [$c, $d]; }
-    public static function stateName(string $s): string { return ["EG-GZ" => $GLOBALS["ar"] ? "الجيزة" : "Giza"][$s] ?? $s; } }');
+    public static function stateName(string $s): string { return ["EG-GZ" => $GLOBALS["ar"] ? "الجيزة" : "Giza"][$s] ?? $s; }
+    public static function names(array $a): array { return ["district" => "Sheikh Zayed" === $a["city"] ? ["7th district" => "7th district|الحي السابع"] : []]; }
+    public static function locations(array $a): array { return ["city" => [], "district" => []]; } }');
+eval('namespace MizzeySite\Invoices; final class InvoiceDocument {}');
 eval('namespace MizzeySite\Accounts; final class CustomerKey { public static function phone($p) { return null; } public static function national($p) { return $p; } }');
 foreach (['EgyptianAddress', 'CheckoutAddress', 'OrderWords'] as $file) { require $root . '/src/Checkout/' . $file . '.php'; }
+require $root . '/src/Invoices/InvoiceReceipt.php'; require $root . '/src/Account/AddressForm.php';
 use MizzeySite\Checkout\OrderWords;
 function order(array $parts, array $set = [], string $type = 'shipping'): WC_Order {
     $meta = []; foreach ($parts as $k => $v) { $meta["_wc_$type/mizzey/$k"] = $v; }
@@ -89,6 +93,22 @@ class OrderWords(unittest.TestCase):
         self.assertEqual("15 May, Giza", say(area % "15 May"))
         self.assertEqual("15 May, Giza", say(area % "15  may "))
         self.assertEqual("15 May City, 15 May, Giza", say(area % "15 May City"))
+
+    def test_an_area_the_street_line_already_is_is_said_once(self):
+        """FR-022: every reader of address() (Order confirmed, the order email, My Account's order page) follows."""
+        lines = lambda street, language, type="shipping": say(
+            f"return OrderWords::address(order($flat, ['get_{type}_address_1' => '{street}'], '{type}'), '{type}');", language)
+        self.assertEqual(["14 7th District, floor 3, apartment 8", "Sheikh Zayed, Giza"], lines("7th District", "en"))
+        self.assertEqual("Sheikh Zayed, Giza", lines("7th district", "en", "billing")[1])
+        # Written in one language, read in the other.
+        self.assertEqual("الشيخ زايد، الجيزة", lines("7th district", "ar")[1])
+        self.assertEqual("Sheikh Zayed, Giza", lines("الحي السابع", "en")[1])
+        self.assertEqual("7th district, Sheikh Zayed, Giza", lines("7th district road", "en")[1])
+
+    def test_the_account_order_page_keeps_no_copy_of_the_rule(self):
+        page = (SITE.parent / "mizzey-theme" / "inc" / "account-order.php").read_text(encoding="utf-8")
+        self.assertIn("OrderWords::address($order, $type)", page)
+        self.assertNotIn("OrderWords::parts(", page)
 
     def test_the_parts_the_order_keeps_are_not_changed(self):
         parts = say("return OrderWords::parts(order(['district' => 'Sheikh Zayed', 'building' => '12'] + $flat, ['get_shipping_address_1' => '12 Road 9']));")
@@ -164,10 +184,6 @@ class OrderWords(unittest.TestCase):
             function esc_html($t) { return htmlspecialchars((string) $t, ENT_QUOTES); }
             function add_action(...$a) {} function add_filter(...$a) {}
             eval('namespace MizzeySite\Theme\Components; function element($t, $a = [], ...$c) { return "<$t>" . implode("", $c) . "</$t>"; }');
-            eval('namespace MizzeySite\Invoices; final class InvoiceDocument {}');
-            require $GLOBALS['root'] . '/src/Invoices/InvoiceReceipt.php';
-            eval('namespace MizzeySite\Account; final class AddressForm { public static function locations(array $a): array { return ["city" => [], "district" => []]; }
-                public static function district(array $a): string { return \MizzeySite\Invoices\InvoiceReceipt::repeats($a["address_1"], $a["district"], "الحي السابع") ? "" : $a["district"]; } }');
             require dirname($GLOBALS['root']) . '/mizzey-theme/inc/account-order.php';
             $order = new class(order($flat)->d) extends WC_Order { public function get_address($t = '') {
                 return ['first_name' => 'Mona', 'last_name' => '', 'address_1' => $this->d['get_shipping_address_1'], 'address_2' => $this->d['get_shipping_address_2'],

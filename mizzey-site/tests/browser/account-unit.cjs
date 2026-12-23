@@ -164,7 +164,7 @@ const PROFILE = `<!doctype html><html lang="en"><body><div class="woocommerce">
 			const page1 = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${ TOKENS }</style></head><body><h1 class="mizzey-account__title">Add an address</h1>
 ${ shell( `<form class="mizzey-addresses__form" data-address-form action="${ ORIGIN }/my-account/addresses/" method="post">
 <input name="state" value="GZ"><input name="city" value="zayed"><button type="submit">Save address</button></form>` ) }
-<script src="/addresses.js"></script></body></html>`;
+<script>window.inPlaceNavigation={push:(add)=>add({register:(name,script)=>document.querySelector(script.selector)&&script.mount(document.body,{first:true})})}</script><script src="/addresses.js"></script></body></html>`;
 			await page.route( ORIGIN + '/**', ( route ) => {
 				const request = route.request();
 				if ( new URL( request.url() ).pathname === '/addresses.js' ) {
