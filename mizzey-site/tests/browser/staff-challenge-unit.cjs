@@ -172,14 +172,14 @@ const server = http.createServer( ( request, reply ) => {
  */
 const frames = ( page ) => page.evaluate( () => {
 	document.getAnimations().forEach( ( animation ) => animation.finish() );
-	const others = [ '.mizzey-staff-bar', '#login', '.mizzey-staff-head', '#authcode', '#wp-submit', '.mizzey-staff-aside' ];
+	const others = [ '.mizzey-staff-bar', '#login', '.mizzey-staff-head', '#authcode', '#wp-submit' ];
 	const rects = () => JSON.stringify( others.filter( ( selector ) => document.querySelector( selector ) ).map( ( selector ) => {
 		const rect = document.querySelector( selector ).getBoundingClientRect();
 		return [ selector ].concat( [ rect.left, rect.top, rect.width, rect.height ].map( ( n ) => Math.round( n * 10 ) / 10 ) );
 	} ).concat( [ [ document.documentElement.scrollWidth, document.documentElement.scrollHeight ] ] ) );
 	const rest = rects();
 	const card = document.querySelector( '.mizzey-staff-card' );
-	const reader = document.querySelector( '.mizzey-staff-reader' );
+	const reader = document.querySelector( '.mizzey-staff-reader' ); // drawn in the aside, which carries its motion
 	document.documentElement.classList.remove( 'mizzey-staff-arriving' );
 	document.documentElement.classList.add( 'mizzey-staff-welcome' );
 	const playing = document.getAnimations().filter( ( animation ) => /welcome/.test( animation.animationName ) );
@@ -198,7 +198,7 @@ const frames = ( page ) => page.evaluate( () => {
 		}
 		if ( 250 === at || 500 === at ) {
 			out.card[ at ] = shift( card );
-			out.reader[ at ] = shift( reader );
+			out.reader[ at ] = shift( reader.closest( '.mizzey-staff-aside' ) );
 		}
 	}
 	return out;
@@ -210,12 +210,13 @@ function scaled( seen, rtl ) {
 	const dir = rtl ? -1 : 1;
 	assert.deepEqual( seen.names, [ 'mizzey-staff-reader-welcome', 'mizzey-staff-welcome' ], 'the card and the reader each play the welcome' );
 	assert.deepEqual( seen.moved, [], 'no other element moves at any frame' );
-	// The card's edge runs just past the reader's edge at each end: half the width difference plus 10 on a 200 card.
-	const run = ( seen.readerWidth - W ) / 2 + 0.05 * W;
-	near( seen.card[ 250 ][ 0 ], -run * dir, 'the swipe out ends just past the reader\'s edge' );
-	near( seen.card[ 500 ][ 0 ], run * dir, 'the swipe across ends just past the reader\'s edge' );
-	near( seen.card[ 250 ][ 1 ], 0.1 * W, 'the card drops 10% of its width' );
-	near( seen.reader[ 250 ][ 1 ], -0.1 * W, 'the reader rises 10% of the card width' );
+	// The card's edge meets the reader's edge at each end (specs/078, the last fix of 21 December). The card's drop and the
+	// reader's rise share the depth into the slot, a few pixels each; staff-door-unit.cjs holds their exact sizes.
+	const run = ( seen.readerWidth - W ) / 2;
+	near( seen.card[ 250 ][ 0 ], -run * dir, 'the swipe out ends on the reader\'s edge' );
+	near( seen.card[ 500 ][ 0 ], run * dir, 'the swipe across ends on the reader\'s edge' );
+	assert.ok( seen.reader[ 250 ][ 1 ] <= -2 && seen.reader[ 250 ][ 1 ] >= -5, `the reader rises a little to meet the card: ${ seen.reader[ 250 ][ 1 ] }` );
+	assert.ok( Math.abs( seen.card[ 250 ][ 1 ] + 2 * seen.reader[ 250 ][ 1 ] ) <= 0.2, 'the card, drawn inside the rising group, drops as much as the reader rises' );
 	return `card ${ W } on reader ${ seen.readerWidth }: swipe ${ seen.card[ 250 ][ 0 ] }/${ seen.card[ 500 ][ 0 ] }, drop ${ seen.card[ 250 ][ 1 ] }, reader ${ seen.reader[ 250 ][ 1 ] }; ${ seen.count } frames, none moved anything else`;
 }
 
