@@ -5,7 +5,7 @@
 .mizzey-addresses .mizzey-button { block-size: var(--mizzey-control-button-regular); min-block-size: var(--mizzey-control-button-regular); font: var(--mizzey-type-button); }
 .mizzey-addresses__list { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--mizzey-space-4); margin: 0; padding: 0; list-style: none; }
 .mizzey-addresses__list > li { min-inline-size: 0; }
-.mizzey-addresses__card { display: flex; flex-direction: column; gap: var(--mizzey-space-1); padding: var(--mizzey-space-4); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); }
+.mizzey-addresses__card { display: flex; flex-direction: column; gap: var(--mizzey-space-1); --mizzey-card-space: var(--mizzey-space-5); padding: var(--mizzey-card-space); border-radius: var(--mizzey-radius-card); background: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); }
 .mizzey-addresses__card-head { display: flex; align-items: start; justify-content: space-between; gap: var(--mizzey-space-3); }
 .mizzey-addresses__text { display: flex; flex-direction: column; gap: var(--mizzey-border-control); min-inline-size: 0; overflow-wrap: anywhere; }
 .mizzey-addresses__text strong { font-weight: var(--mizzey-font-weight-bold); }
@@ -13,7 +13,9 @@
 .mizzey-addresses__text .mizzey-addresses__landmark { color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); }
 .mizzey-addresses__phone { align-self: start; color: var(--mizzey-color-role-text-muted); font: var(--mizzey-type-form-label); font-weight: var(--mizzey-font-weight-regular); font-family: var(--mizzey-font-family-numeric); white-space: nowrap; unicode-bidi: isolate; }
 .mizzey-addresses__tag { flex-shrink: 0; display: inline-flex; align-items: center; block-size: var(--mizzey-control-icon); padding-inline: var(--mizzey-control-radio-dot); border-radius: var(--mizzey-radius-pill); background: var(--mizzey-color-role-surface-quiet); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-account-member-label); font-weight: var(--mizzey-font-weight-bold); }
-.mizzey-addresses__actions { display: flex; gap: var(--mizzey-space-4); margin-block-start: var(--mizzey-space-1); }
+.mizzey-addresses :is([data-address-nav], [data-address-keep])[aria-busy="true"] { opacity: .6; transition: none; }
+/* The links' 44 target is taller than their words: the half of it below them is part of the card's space, not added to it. */
+.mizzey-addresses__actions { display: flex; gap: var(--mizzey-space-4); margin-block: var(--mizzey-space-1) calc((1lh - var(--mizzey-control-target-min)) / 2); font: var(--mizzey-type-button); }
 .mizzey-addresses__actions a { display: inline-flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-button); text-underline-offset: var(--mizzey-border-indicator); }
 .mizzey-addresses__empty { display: flex; flex-direction: column; align-items: center; gap: var(--mizzey-space-2); padding: var(--mizzey-space-6) var(--mizzey-space-5); border: 0; box-shadow: inset 0 0 0 var(--mizzey-border-hairline) var(--mizzey-color-role-border); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface-raised); text-align: center; }
 .mizzey-addresses__empty-icon { display: flex; align-items: center; justify-content: center; inline-size: var(--mizzey-control-disc); block-size: var(--mizzey-control-disc); border-radius: var(--mizzey-radius-pill); color: var(--mizzey-color-role-primary); background: var(--mizzey-color-role-surface-quiet); }
@@ -55,13 +57,28 @@
 .mizzey-addresses__error, .mizzey-addresses .mizzey-addresses__request-error { color: var(--mizzey-color-role-danger); font: var(--mizzey-type-form-label); }
 .mizzey-addresses input[dir="ltr"] { font-family: var(--mizzey-font-family-numeric); }
 @media (min-width: 1024px) {
+    .mizzey-addresses__card { --mizzey-card-space: var(--mizzey-space-6); }
     .mizzey-addresses { gap: var(--mizzey-space-5); }
     .mizzey-addresses > .mizzey-button { align-self: start; inline-size: auto; }
     .mizzey-addresses__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mizzey-space-5); }
     .mizzey-addresses__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--mizzey-space-4); }
-    .mizzey-addresses__field:not([data-field="first_name"]):not([data-field="last_name"]):not([data-field="floor"]):not([data-field="apartment"]) { grid-column: 1 / -1; }
+    .mizzey-addresses__field:not([data-field="first_name"]):not([data-field="last_name"]):not([data-field="city"]):not([data-field="district"]):not([data-field="floor"]):not([data-field="apartment"]) { grid-column: 1 / -1; }
     .mizzey-addresses__form-actions, .mizzey-addresses__delete-actions { flex-direction: row; }
+    .mizzey-addresses__form-actions { gap: var(--mizzey-space-2); }
     .mizzey-addresses__form-actions .mizzey-button { inline-size: auto; }
+    .mizzey-addresses__form-actions [data-address-nav] { min-inline-size: 0; padding-inline: var(--mizzey-space-3); background: none; box-shadow: none; }
+    /* C1-Addresses, add and edit: one 640 card with the page's title in it. The title stays in the page's head, for the
+       script and for the skeleton; the grid lays it over the card's first line. */
+    .mizzey-account:has(.mizzey-addresses__form):not(:has(.mizzey-nav-skeleton)) {
+        --mizzey-address-title: calc(var(--mizzey-type-wishlist-title-phone-font-size) * var(--mizzey-type-wishlist-title-phone-line-height));
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        > .mizzey-account__head { display: contents; }
+        > .mizzey-account-nav { grid-row: 1; }
+        .mizzey-account__crumbs { grid-row: 2; margin-block-end: calc(var(--mizzey-space-5) - var(--mizzey-space-6)); }
+        .mizzey-account__title { grid-area: 3 / 1; z-index: 1; align-self: start; max-inline-size: var(--mizzey-layout-measure-body); margin: var(--mizzey-space-7); font: var(--mizzey-type-wishlist-title-phone); letter-spacing: var(--mizzey-type-wishlist-title-phone-letter-spacing); }
+        > .woocommerce-MyAccount-content { grid-area: 3 / 1; max-inline-size: calc(var(--mizzey-layout-measure-body) + var(--mizzey-space-7) * 2); padding: var(--mizzey-space-7); padding-block-start: calc(var(--mizzey-space-7) + var(--mizzey-address-title) + var(--mizzey-space-4)); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-color-role-surface-raised); box-shadow: var(--mizzey-elevation-1); }
+    }
     .mizzey-addresses__delete-actions { gap: var(--mizzey-space-2); }
     .mizzey-addresses__delete-actions .mizzey-button { flex: 1; min-inline-size: 0; }
     .mizzey-addresses__dialog h2 { margin: 0; }

@@ -11,6 +11,8 @@ const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const { say, fail } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.checkout );
 const { pw, launch } = loadPlaywright();
 
 async function seed( context, lang ) {
@@ -105,7 +107,8 @@ async function address( page, lang, width, tap, number = '' ) {
 	await page.locator( '#mizzey-checkout-city-search' ).click();
 	await page.locator( `#mizzey-checkout-city-list [data-value="${ plan.city }"]` ).click();
 	await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
-	await page.locator( '#mizzey-checkout-district' ).fill( plan[ lang ].district.slice( 0, 4 ) );
+	await page.locator( '#mizzey-checkout-district' ).click();
+	await page.locator( '#mizzey-checkout-district-popup [role="combobox"]' ).fill( plan[ lang ].district.slice( 0, 4 ) );
 	await page.keyboard.press( 'ArrowDown' );
 	await page.keyboard.press( 'Enter' );
 	await tap( page.locator( 'label.mizzey-checkout__chip:has(input[value="apartment"])' ) );
@@ -130,7 +133,7 @@ const refused = {
 async function exercise( browser, lang, width ) {
 	const phone = width === 390;
 	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	const errors = [];
@@ -357,7 +360,7 @@ async function noScript( browser, context, lang ) {
 	let change = null;
 	await page.route( /^https?:\/\//, async ( route ) => {
 		const request = route.request();
-		if ( ! /^https?:\/\/mizzey\.local\//.test( request.url() ) ) return route.abort();
+		if ( site.outside.test( request.url() ) ) return route.abort();
 		if ( change && request.method() === 'POST' && ( request.postData() || '' ).includes( change[ 0 ] ) ) {
 			return route.continue( { postData: request.postData().replace( change[ 1 ], change[ 2 ] ) } );
 		}
@@ -430,7 +433,7 @@ async function noScript( browser, context, lang ) {
 let retried = 0;
 async function retry( browser ) {
 	const context = await browser.newContext( { viewport: { width: 1440, height: 900 } } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	await context.addCookies( plan.retry.cookies );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
@@ -467,7 +470,7 @@ async function retry( browser ) {
 let cashless = 0;
 async function refusedCash( browser, lang ) {
 	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	const tap = ( locator ) => locator.tap();
@@ -489,7 +492,7 @@ async function refusedCash( browser, lang ) {
 			const group = input.closest( '[role="radiogroup"]' );
 			return {
 				off: input.disabled && card.classList.contains( 'is-unavailable' ),
-				dimmed: getComputedStyle( card.querySelector( '.mizzey-checkout__method-name' ) ).opacity,
+				muted: getComputedStyle( card.querySelector( '.mizzey-checkout__method-name' ) ).color,
 				strength: getComputedStyle( line ).opacity,
 				line: line.textContent.trim(),
 				// The group is described by the line; with no other method to use there is no group, and the notice says it.
@@ -498,7 +501,7 @@ async function refusedCash( browser, lang ) {
 				another: Boolean( document.querySelector( '[data-checkout-payment] input[name="method"]:not(:disabled)' ) ),
 			};
 		} );
-		assert.deepEqual( drawn, { off: true, dimmed: '0.5', strength: '1', line: plan[ lang ].refused[ drawn.another ? 'another' : 'alone' ], heard: true, another: drawn.another }, 'Three open cash orders: cash is dimmed and says why' );
+		assert.deepEqual( drawn, { off: true, muted: 'rgb(91, 100, 128)', strength: '1', line: plan[ lang ].refused[ drawn.another ? 'another' : 'alone' ], heard: true, another: drawn.another }, 'Three open cash orders: cash is dimmed and says why' );
 		assert.equal( loads, 0, 'The Payment step came in place' );
 		cashless++;
 	} catch ( error ) {

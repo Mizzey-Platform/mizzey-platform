@@ -12,8 +12,8 @@ const DESKTOP = '(min-width: 1024px)';
 if ( typeof document !== 'undefined' && ! document.documentElement.dataset.mizzeyInput ) {
 	const root = document.documentElement;
 	root.dataset.mizzeyInput = 'pointer';
-	window.addEventListener( 'pointerdown', () => ( root.dataset.mizzeyInput = 'pointer' ), true );
-	window.addEventListener( 'keydown', ( event ) => {
+	addEventListener( 'pointerdown', () => ( root.dataset.mizzeyInput = 'pointer' ), true );
+	addEventListener( 'keydown', ( event ) => {
 		if ( ! event.metaKey && ! event.ctrlKey && ! event.altKey ) {
 			root.dataset.mizzeyInput = 'keyboard';
 		}
@@ -101,7 +101,7 @@ function refresh( root, ctx ) {
 		const want = { ...ctx.chosen, [ key ]: button.dataset.value };
 		const available = ctx.variations.some( ( v ) => v.state !== 'out' && fits( v, want, true ) );
 		const checked = ctx.chosen[ key ] === button.dataset.value;
-		button.setAttribute( 'aria-checked', checked ? 'true' : 'false' );
+		button.setAttribute( 'aria-checked', checked );
 		button.classList.toggle( 'is-out', ! available );
 	} );
 	qa( root, '.mizzey-buy__group' ).forEach( ( group ) => {
@@ -110,7 +110,7 @@ function refresh( root, ctx ) {
 		buttons.forEach( ( b ) => ( b.tabIndex = b === on ? 0 : -1 ) );
 		const key = group.dataset.key;
 		const attribute = ctx.attributes.find( ( a ) => a.key === key );
-		const option = attribute && attribute.options.find( ( o ) => o.value === ctx.chosen[ key ] );
+		const option = attribute?.options.find( ( o ) => o.value === ctx.chosen[ key ] );
 		q( group, '.mizzey-buy__legend-value' ).textContent = option ? ` ${ option.label }` : '';
 		q( group, 'input' ).value = ctx.chosen[ key ] || '';
 		const clear = q( group, '.mizzey-buy__clear' );
@@ -270,7 +270,7 @@ function buyNow( root, ctx ) {
 	const ok = done && variation && variation.state !== 'out';
 	// Nothing chosen: no Buy Now at all (E4); a chosen variant sold out or not made: shown, and off.
 	link.hidden = ctx.variable && ! done;
-	const url = new URL( ctx.buyNow, window.location.href );
+	const url = new URL( ctx.buyNow, location.href );
 	url.searchParams.set( 'quantity', String( ctx.qty ) );
 	if ( ctx.variable && variation ) {
 		url.searchParams.set( 'variation_id', String( variation.id ) );
@@ -290,12 +290,12 @@ function address( ctx ) {
 	if ( ctx.quick ) {
 		return;
 	}
-	const url = new URL( window.location.href );
+	const url = new URL( location.href );
 	[ ...url.searchParams.keys() ].filter( ( k ) => /^(attribute_.*|add-to-cart|variation_id|quantity|mizzey_buy_now)$/.test( k ) ).forEach( ( k ) => url.searchParams.delete( k ) );
 	if ( current( ctx ).variation ) {
 		Object.entries( ctx.chosen ).forEach( ( [ key, value ] ) => url.searchParams.set( key, value ) );
 	}
-	window.history.replaceState( window.history.state, '', url );
+	history.replaceState( history.state, '', url );
 }
 
 /** The list of what the gallery shows now: the set's photos, then the video. */
@@ -338,7 +338,7 @@ function load( slide ) {
 }
 
 const slideAt = ( root, key ) => q( root, `.mizzey-gallery__slide[data-index="${ key }"]` );
-const phone = () => ! window.matchMedia( DESKTOP ).matches;
+const phone = () => ! matchMedia( DESKTOP ).matches;
 
 /** On a phone, the photos either side of the shown one, so a swipe never uncovers an empty well. */
 function neighbours( root, ctx ) {
@@ -451,16 +451,13 @@ function show( root, ctx, from = '' ) {
 	qa( root, '.mizzey-gallery__thumb, .mizzey-zoom__thumb' ).forEach( ( thumb ) => {
 		const index = thumb.dataset.index;
 		thumb.hidden = ! items.includes( index );
-		thumb.setAttribute( 'aria-current', index === key ? 'true' : 'false' );
+		thumb.setAttribute( 'aria-current', index === key );
 		if ( index !== 'video' && thumb.classList.contains( 'mizzey-gallery__thumb' ) ) {
 			const n = items.indexOf( index ) + 1;
 			thumb.setAttribute( 'aria-label', fill( index === key ? state.words.photoShown : state.words.photo, n ) );
 		}
 	} );
-	const label = q( root, '.mizzey-gallery__video-label' );
-	if ( label ) {
-		label.hidden = false;
-	}
+	q( root, '.mizzey-gallery__video-label' )?.removeAttribute( 'hidden' );
 	counter( root, ctx );
 	if ( phone() ) {
 		neighbours( root, ctx );
@@ -567,7 +564,7 @@ function gallery( root, ctx, signal ) {
 	if ( document.readyState === 'complete' ) {
 		early();
 	} else {
-		window.addEventListener( 'load', early, { once: true, signal } );
+		addEventListener( 'load', early, { once: true, signal } );
 	}
 	// The direction is read after a few pixels. Sideways at either end there is nothing to move: that pull is held, so
 	// the browser does not take it for Back; an upward drag is always the page's.
@@ -592,12 +589,12 @@ function gallery( root, ctx, signal ) {
 		}
 		const back = getComputedStyle( row ).direction === 'rtl' ? dx < 0 : dx > 0;
 		const at = Math.abs( row.scrollLeft );
-		if ( ( back && at <= 1 ) || ( ! back && at >= row.scrollWidth - row.clientWidth - 1 ) ) {
+		if ( back ? at <= 1 : at >= row.scrollWidth - row.clientWidth - 1 ) {
 			e.preventDefault();
 		}
 	}, { passive: false } );
 	// Back from the desktop layout (a turned tablet, a resized window): the shown photo goes back in the frame.
-	window.matchMedia( DESKTOP ).addEventListener( 'change', () => {
+	matchMedia( DESKTOP ).addEventListener( 'change', () => {
 		reach();
 		align( root, ctx, true );
 	}, { signal } );
@@ -613,13 +610,13 @@ function bar( root, signal ) {
 	let queued = false;
 	const update = () => {
 		queued = false;
-		const up = add.getBoundingClientRect().bottom < 0 && ! window.matchMedia( DESKTOP ).matches;
+		const up = add.getBoundingClientRect().bottom < 0 && phone();
 		if ( up === el.classList.contains( 'is-shown' ) ) {
 			return;
 		}
 		el.classList.toggle( 'is-shown', up );
 		el.inert = ! up;
-		el.setAttribute( 'aria-hidden', up ? 'false' : 'true' );
+		el.setAttribute( 'aria-hidden', ! up );
 		document.body.classList.toggle( 'has-buy-bar', up );
 	};
 	const ask = () => {
@@ -628,8 +625,8 @@ function bar( root, signal ) {
 			requestAnimationFrame( update );
 		}
 	};
-	window.addEventListener( 'scroll', ask, { passive: true, signal } );
-	window.addEventListener( 'resize', ask, { signal } );
+	addEventListener( 'scroll', ask, { passive: true, signal } );
+	addEventListener( 'resize', ask, { signal } );
 	update();
 }
 
@@ -652,7 +649,7 @@ async function send( root, ctx, button ) {
 			prompt.hidden = false;
 		}
 		if ( option ) {
-			option.scrollIntoView( { block: 'center', behavior: window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'auto' : 'smooth' } );
+			option.scrollIntoView( { block: 'center', behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'auto' : 'smooth' } );
 			// After the press: a tap focuses the pressed button after its handlers.
 			setTimeout( () => option.focus( { preventScroll: true } ), 0 );
 		}
@@ -696,22 +693,21 @@ async function send( root, ctx, button ) {
 			feel( 'no' );
 			return;
 		}
+		// A guest's first add begins their session, and the wishlist's nonce follows it: the answer has the new one.
+		state.wishNonce = answer.extensions?.mizzey?.wishlist_nonce || state.wishNonce;
 		button.classList.add( 'is-done' );
 		feel( 'done' );
-		const cartLink = q( root, '.mizzey-buy-bar__cart' );
-		if ( cartLink ) {
-			cartLink.hidden = false;
-		}
+		q( root, '.mizzey-buy-bar__cart' )?.removeAttribute( 'hidden' );
 		// The answer names the form it came from (the Quick Look panel takes only its own). From an open Quick Look the
 		// header count lands at 600 ms, as the panel becomes the cart (FR-009); at once under reduced motion, or when the
 		// panel closed before the answer (its form is gone). Nothing flies from Quick Look.
 		const detail = { count: Number( answer.items_count ), cart: answer, source: root };
-		if ( ctx.quick && root.isConnected && ! window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
+		if ( ctx.quick && root.isConnected && ! matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) {
 			detail.landing = 600;
 		}
 		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail } ) );
 		document.body.dispatchEvent( new CustomEvent( 'wc-blocks_added_to_cart', { bubbles: true } ) );
-		if ( window.matchMedia( DESKTOP ).matches ) {
+		if ( ! phone() ) {
 			if ( ! ctx.quick ) {
 				motionModule().then( ( m ) => m.fly( root ) );
 			}
@@ -733,7 +729,7 @@ async function wishlist( ctx, root, on ) {
 	const button = q( root, '.mizzey-buy__wish' );
 	const set = ( value ) => {
 		ctx.wished = value;
-		button.setAttribute( 'aria-pressed', value ? 'true' : 'false' );
+		button.setAttribute( 'aria-pressed', !! value );
 		q( button, '.mizzey-buy__wish-label' ).textContent = value ? state.words.wished : state.words.wish;
 	};
 	set( on );
@@ -743,7 +739,7 @@ async function wishlist( ctx, root, on ) {
 		if ( ! response.ok ) {
 			throw new Error( String( response.status ) );
 		}
-		document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
+		document.dispatchEvent( new CustomEvent( 'mizzey-wishlist-changed', { detail: on } ) );
 		if ( ! on ) {
 			toast( 'removed', '', () => wishlist( ctx, root, true ) );
 		}
@@ -754,13 +750,32 @@ async function wishlist( ctx, root, on ) {
 	}
 }
 
-/** The gallery and the buying area as they open, on the product page and in Quick Look. */
-export function start( root, ctx = data( root ) ) {
+/** The gallery and the buying area as they open, here and in Quick Look. */
+export function start( root, ctx = data( root ), signal ) {
+	if ( ! signal ) {
+		const stop = new AbortController();
+		root.closest( 'dialog' ).addEventListener( 'close', () => stop.abort(), { once: true } );
+		signal = stop.signal;
+	}
+	magnifier( root, signal );
 	qa( root, '.mizzey-gallery__slide.is-current img' ).forEach( ( img ) => watch( img, img.closest( '.mizzey-gallery__slide' ) ) );
 	refresh( root, ctx );
 	if ( ctx.set ) {
 		show( root, ctx );
 	}
+}
+
+/** The magnifier over the photo (lens.js), for a mouse only. */
+function magnifier( root, signal ) {
+	const stage = q( root, '.mizzey-gallery__stage' );
+	let at, asked;
+	stage?.addEventListener( 'pointermove', ( event ) => {
+		if ( event.pointerType === 'mouse' && matchMedia( '(hover: hover) and (pointer: fine)' ).matches ) {
+			at = event;
+			asked ||= import( state.lensModule ).then( ( m ) => m.lens( stage, signal, at ), () => {} );
+		}
+	}, { signal } );
+	stage?.addEventListener( 'pointerleave', () => ( at = null ), { signal } );
 }
 
 function openDialog( dialog, opener ) {
@@ -837,7 +852,7 @@ const { state } = store( 'mizzey/buy', {
 		more: withSyncEvent( ( event ) => {
 			const button = event.currentTarget;
 			const open = button.getAttribute( 'aria-expanded' ) !== 'true';
-			button.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+			button.setAttribute( 'aria-expanded', !! open );
 			button.textContent = open ? state.words.less : state.words.more;
 			button.closest( '.mizzey-buy' ).querySelector( '.mizzey-buy__name' ).classList.toggle( 'is-open', open );
 		} ),
@@ -903,13 +918,13 @@ const { state } = store( 'mizzey/buy', {
 			const button = event.currentTarget;
 			const root = button.closest( '.mizzey-buy' );
 			const copy = q( root, '.mizzey-share__copy' );
-			if ( ! window.matchMedia( DESKTOP ).matches && navigator.share ) {
-				navigator.share( { title: q( root, '.mizzey-buy__name' ).textContent, url: copy.dataset.url } ).catch( () => {} );
+			if ( phone() && navigator.share ) {
+				navigator.share( { title: q( root, '.mizzey-buy__name' ).textContent, text: copy.dataset.text, url: copy.dataset.url } ).catch( () => {} );
 				return;
 			}
 			const dialog = q( root, 'dialog.mizzey-share' );
 			openDialog( dialog, button );
-			if ( ! window.matchMedia( DESKTOP ).matches ) {
+			if ( phone() ) {
 				copy.focus();
 				return;
 			}
@@ -935,13 +950,13 @@ const { state } = store( 'mizzey/buy', {
 		copy: withSyncEvent( ( event ) => {
 			const button = event.currentTarget;
 			const label = q( button, '.mizzey-share__copy-label' );
-			const said = () => {
-				label.textContent = state.words.copied;
+			const say = ( word ) => () => {
+				label.textContent = state.words[ word ];
 				setTimeout( () => ( label.textContent = state.words.copy ), 2000 );
 			};
-			if ( navigator.clipboard ) {
-				navigator.clipboard.writeText( button.dataset.url ).then( said, () => {} );
-			}
+			// Refused, or no clipboard at all: never "copied".
+			const { text, url } = button.dataset;
+			( navigator.clipboard?.writeText( text + '\n' + url ) || Promise.reject() ).then( say( 'copied' ), say( 'uncopied' ) );
 		} ),
 	},
 	callbacks: {
@@ -952,7 +967,7 @@ const { state } = store( 'mizzey/buy', {
 			// with the name's observer and the bar's mark on the body.
 			const stop = new AbortController();
 			const { signal } = stop;
-			start( root, ctx );
+			start( root, ctx, signal );
 			bar( root, signal );
 			gallery( root, ctx, signal );
 			const sizes = named( root );
@@ -970,8 +985,8 @@ const { state } = store( 'mizzey/buy', {
 				} );
 				refresh( root, ctx );
 			};
-			window.addEventListener( 'pagehide', settle, { signal } );
-			window.addEventListener( 'pageshow', ( event ) => {
+			addEventListener( 'pagehide', settle, { signal } );
+			addEventListener( 'pageshow', ( event ) => {
 				if ( event.persisted ) {
 					settle();
 				}

@@ -79,8 +79,10 @@ class UndoPutsTheLineBackInItsOldPlace(unittest.TestCase):
         self.assertEqual({name: case[4] for name, case in cases.items()}, dict(zip(cases, got)))
 
     def test_only_an_undo_asks_for_the_old_place(self) -> None:
-        moves = (ROOT / "mizzey-theme" / "assets" / "js" / "saved-moves.js").read_text(encoding="utf-8")
-        self.assertRegex(moves, r"kind === 'cart' && token \) body\.undo = true")
+        page = (ROOT / "mizzey-theme" / "assets" / "js" / "cart-page.js").read_text(encoding="utf-8")
+        # A token of 1 is the Undo of a save; a removed card's Undo carries its own token and its own route.
+        self.assertIn("undo: token === 1 }", page)
+        self.assertIn("saved( 'cart', answer.id, undefined, 1 )", page)
         routes = (ROOT / "mizzey-site" / "src" / "Cart" / "SavedRoutes.php").read_text(encoding="utf-8")
         self.assertIn("'undo' => $r['undo']", routes)
 

@@ -156,7 +156,7 @@ final class ProductFeed
         self::put($w, 'description', wp_strip_all_tags((string) get_bloginfo('description')));
         $ids = [];
         for ($page = 1; $page <= 200; $page++) {
-            $batch = wc_get_products(['status' => 'publish', 'visibility' => 'visible', 'type' => ['simple', 'variable'], 'limit' => self::MAX, 'page' => $page, 'return' => 'ids', 'orderby' => 'ID', 'order' => 'ASC']);
+            $batch = wc_get_products(['lang' => $lang, 'status' => 'publish', 'visibility' => 'visible', 'type' => ['simple', 'variable'], 'limit' => self::MAX, 'page' => $page, 'return' => 'ids', 'orderby' => 'ID', 'order' => 'ASC']);
             $ids   = array_merge($ids, (array) $batch);
             if (count((array) $batch) < self::MAX) {
                 break;

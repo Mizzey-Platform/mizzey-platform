@@ -16,7 +16,8 @@ sends; KB is 1024 bytes):
 - **Product**: every page, plus the header and the mini cart's stylesheet, the gallery and buying area (slice 9) and
   the product card and rail its lower part carries (slice 10). The buying area's modules fetched only after a press
   (`zoom.js`, the zoom's gestures, on the first zoom; `motion.js`, the flight to the cart and the share popover's
-  place, on the first press) are not in the page's load. The van in the delivery box is slice 1's image, counted on
+  place, on the first press; `lens.js` with `lens.css`, the magnifier, as a mouse first moves over the photo) are not
+  in the page's load. The van in the delivery box is slice 1's image, counted on
   the home page.
 - **Listing** (slice 6): every page, plus the header and the mini cart's stylesheet, the category listing's stylesheet
   and script, and the product
@@ -46,8 +47,11 @@ sends; KB is 1024 bytes):
   on its own budget only.
 - **Mini cart saves** (specs/076): the saved items' stylesheet under an empty mini cart, added by the mini cart's
   script only when an empty cart has saves, so in no page's load; on its own budget (3 KB).
-- **Saved moves** and **saved refusal** (specs/076): the cart page's saved actions, imported on the first one, and a
-  refused one's module, imported by them only on a refusal; each on its own budget with the runtime (18 KB, 17 KB).
+- **Saved moves**, **saved flight** and **saved refusal** (specs/076): the cart page's saved actions and their motion,
+  imported on the first one, and a refused one's module, imported by them only on a refusal; each on its own budget
+  with the runtime (18 KB, 18 KB, 17 KB).
+- **Cart code** (072 C1 to C4): the discount code's answers on the cart, imported when the code row is opened, typed
+  in or pressed, so in no page's load; on its own budget with the runtime (17 KB).
 - **Password meter**: WordPress's own zxcvbn.min.js (specs/068), fetched on the first focus of a password field, so
   in no page's load; counted on its own budget (406 KB with the runtime) because the meter is ours to load.
 - **Console warning** (specs/085): `console-warning.js`, a script module `ui.js` imports in a timer after the page's
@@ -100,14 +104,29 @@ BUDGETS = {
     "mini cart": {"styles": 20 * KB, "scripts": 25 * KB, "images": 0},
     # specs/076: the saved items under an empty mini cart, a stylesheet mini-cart.js adds only then, in no page's load;
     # measured 14 December 2026 at 1.9 KB (as shipped, without comments).
-    "mini cart saves": {"styles": 3 * KB, "scripts": 17 * KB, "images": 0},  # scripts: the runtime only, counted for every entry
-    # specs/076: the cart page's saved actions, a module cart-page.js imports on the first one, in no page's load;
-    # measured 22 December 2026 at 1.2 KB (as shipped, without comments), on top of the runtime counted for every entry.
+    "mini cart saves": {"styles": 3 * KB, "scripts": 17 * KB, "images": 0},  # scripts: the runtime, counted for every entry, and the move's own module
+    # specs/076: Remove of a saved card in the drawer and its Undo, the gap closing and opening; mini-cart.js imports it on
+    # the first one, in no page's load; measured 22 December 2026 at 0.6 KB, on top of the runtime counted for every entry.
+    "mini cart gap": {"styles": 0, "scripts": 17 * KB, "images": 0},
+    # specs/076: the cart page's saved actions, a module cart-page.js imports when the page is idle or a pointer
+    # or the focus reaches the cart, in no page's load; measured 23 December 2026 at 2.3 KB (as shipped, without comments), on top of the runtime counted for every entry.
     "saved moves": {"styles": 0, "scripts": 18 * KB, "images": 0},
-    # specs/076: a refused saved action's own module (the stepper and the card set back), which saved-moves.js imports
+    # specs/076: the glides and the pictures' way between the cart and the box, asked for with saved-moves.js, in no
+    # page's load; measured 22 December 2026 at 2.3 KB (as shipped, without comments), on top
+    # of the runtime counted for every entry.
+    "saved flight": {"styles": 0, "scripts": 18 * KB, "images": 0},
+    # specs/076: where all on the cart stands, the room a change needs and what an answer says, shared by the two above
+    # and loaded with them, or by cart-page.js for an answer;
+    # measured 23 December 2026 at 2.3 KB (as shipped, without comments), on top of the runtime counted for every entry.
+    "saved room": {"styles": 0, "scripts": 18 * KB, "images": 0},
+    # specs/076: a refused saved action's own module (the stepper and the card set back), which cart-page.js imports
     # only on a refusal, in no page's load; measured 22 December 2026 at 0.9 KB (as shipped, without comments), on top
     # of the runtime counted for every entry.
     "saved refusal": {"styles": 0, "scripts": 17 * KB, "images": 0},
+    # 072 C1 to C4: the discount code's answers on the cart, a module cart-page.js imports as a pointer or the
+    # focus reaches the code box, in no page's load; measured 23 December 2026 at 0.8 KB (as shipped, without comments),
+    # on top of the runtime counted for every entry.
+    "cart code": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # Slice 8: the suggestion panel's own files, imported on the first focus of the search field.
     "search panel": {"styles": 10 * KB, "scripts": 25 * KB, "images": 0},
     "search": {"styles": 60 * KB, "scripts": 45 * KB, "images": 0},
@@ -146,6 +165,11 @@ BUDGETS = {
     # so in no checkout load. Measured 20 December 2026 at 2,210 B of styles and 2,812 B of script (as shipped) plus the
     # runtime as recorded (18,882 B), each rounded up to a whole KB.
     "terms popup": {"styles": 3 * KB, "scripts": 19 * KB, "images": 0},
+    # specs/074 FR-018: what the language link at checkout keeps for the other language's page (checkout-language.js),
+    # imported when that link is pointed at, focused or pressed and on the page it opens, so in no checkout load.
+    # Measured 22 December 2026 at 1,695 B of script (as shipped) plus the runtime as found locally (17,342 B), rounded
+    # up to a whole KB.
+    "checkout language": {"styles": 0, "scripts": 19 * KB, "images": 0},
     # specs/074 fix round C1: Pay for your order's own layer (order-pay.css, order-pay.js) over the checkout's and Order
     # confirmed's files. Measured 21 December 2026 at 1,981 B of styles and 2,166 B of script (as shipped) plus the
     # runtime as found locally (17,342 B), each rounded up to a whole KB with one more for the styles.
@@ -258,9 +282,13 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     # Spec 072: the lines that need the shopper have their own stylesheet, added by mini-cart.js at the first cart that
     # needs it, so in no page's load; counted here with the mini cart's own files.
     mini = {"styles": [THEME / "assets" / "css" / name for name in ("mini-cart.css", "mini-cart-attention.css")], "scripts": [THEME / "assets" / "js" / "mini-cart.js", THEME / "assets" / "js" / "stepper.js"], "images": []}
-    saves = {"styles": [THEME / "assets" / "css" / "mini-cart-saves.css"], "scripts": [], "images": []}
+    saves = {"styles": [THEME / "assets" / "css" / "mini-cart-saves.css"], "scripts": [THEME / "assets" / "js" / "mini-cart-saves.js"], "images": []}
     moves = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-moves.js"], "images": []}
+    gap = {"styles": [], "scripts": [THEME / "assets" / "js" / "mini-cart-gap.js"], "images": []}
     refusal = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-refusal.js"], "images": []}
+    code = {"styles": [], "scripts": [THEME / "assets" / "js" / "cart-code.js"], "images": []}
+    flight = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-flight.js"], "images": []}
+    room = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-room.js"], "images": []}
     # Slice 8: the panel on its own budget (the runtime is counted too, though the panel does not use it); the results
     # page is the listing and its own stylesheet.
     panel = {"styles": [THEME / "assets" / "css" / "search-panel.css"], "scripts": [THEME / "assets" / "js" / "search-panel.js"], "images": []}
@@ -285,15 +313,18 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
         template["scripts"] = template["scripts"] + [quick / "open.js"]
     # shared.js (21 Dec 2026) is both looks'; the overlay-motion.js it imports is the theme's, loaded by ui.js as any
     # overlay opens and counted in the phone feel's budget.
-    look = {"styles": [quick / "look.css", buy / "buy" / "style.css"], "scripts": [quick / "look.js", quick / "shared.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
+    look = {"styles": [quick / "look.css", buy / "buy" / "style.css", buy / "buy" / "lens.css"], "scripts": [quick / "look.js", quick / "shared.js", buy / "buy" / "view.js", buy / "buy" / "motion.js", buy / "buy" / "lens.js", THEME / "assets" / "js" / "stepper.js", THEME / "assets" / "js" / "toast.js"], "images": []}
     checkout = enqueued(THEME / "inc" / "checkout-page.php")
+    # specs/074 FR-018: registered there for its import map entry only, so in no page's load.
+    language = {"styles": [], "scripts": [THEME / "assets" / "js" / "checkout-language.js"], "images": []}
+    checkout["scripts"].remove(language["scripts"][0])
     popup = {"styles": [THEME / "assets" / "css" / "policies.css"], "scripts": [THEME / "assets" / "js" / "policies.js"], "images": []}
     pay = {"styles": [THEME / "assets" / "css" / "order-pay.css"], "scripts": [THEME / "assets" / "js" / "order-pay.js"], "images": []}
     # specs/085: the console warning, imported by ui.js after the load event on every page, so in no page's load.
     console = {"styles": [], "scripts": [SITE / "assets" / "console-warning.js"], "images": []}
     look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
     bot = {"styles": [], "scripts": [SITE / "assets" / "turnstile.js"], "images": []}
-    return {"bot check": bot, "checkout page": checkout, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "search panel": panel, "search": search,
+    return {"bot check": bot, "checkout page": checkout, "checkout language": language, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "mini cart gap": gap, "saved moves": moves, "saved flight": flight, "saved room": room, "saved refusal": refusal, "cart code": code, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 

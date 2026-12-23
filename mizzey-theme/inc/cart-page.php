@@ -64,6 +64,7 @@ const BLOCK = 'mizzey/cart';
 const TILE_SIZES = ['(min-width:768px)', '80px', '56px'];
 
 add_filter('rest_request_after_callbacks', __NAMESPACE__ . '\\fragment', 20, 3);
+add_filter('rest_post_dispatch', __NAMESPACE__ . '\\code_refused', 100, 3);
 add_action('init', __NAMESPACE__ . '\\register');
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
 
@@ -91,19 +92,29 @@ function assets(): void
             wp_enqueue_style($handle);
         }
     }
-    // Saved for later's actions load on the first one (D-21 budget); the loader shows before they settle.
-    // A refused one loads its own module from saved-moves.js (the stepper and the card set back), so a move that goes
-    // through never carries it.
+    // Saved for later's motion is no part of the page's load (D-21 budget): cart-page.js asks for it when the page is
+    // idle, or when a pointer or the focus reaches the cart. The loader and the request never wait for it.
+    // cart-page.js itself asks for what an answer says (saved-room.js) and for a refusal's stepper and card set back
+    // (saved-refusal.js), so both come without the motion too, and a move that goes through never carries the refusal.
+    $room = 'assets/js/saved-room.js';
+    wp_register_script_module('mizzey-theme/saved-room', get_theme_file_uri($room), [], (string) filemtime(get_theme_file_path($room)));
+    $flight = 'assets/js/saved-flight.js';
+    wp_register_script_module('mizzey-theme/saved-flight', get_theme_file_uri($flight), ['mizzey-theme/saved-room'], (string) filemtime(get_theme_file_path($flight)));
     $refusal = 'assets/js/saved-refusal.js';
     wp_register_script_module('mizzey-theme/saved-refusal', get_theme_file_uri($refusal), [], (string) filemtime(get_theme_file_path($refusal)));
     $moves = 'assets/js/saved-moves.js';
     wp_register_script_module('mizzey-theme/saved-moves', get_theme_file_uri($moves), [
-        ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
+        'mizzey-theme/saved-room', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($moves)));
+    // The discount code's answers (cart-code.js): asked for when the code row is opened, typed in or pressed.
+    $code = 'assets/js/cart-code.js';
+    wp_register_script_module('mizzey-theme/cart-code', get_theme_file_uri($code), [], (string) filemtime(get_theme_file_path($code)));
     $script = 'assets/js/cart-page.js';
     wp_enqueue_script_module('mizzey-theme/cart-page', get_theme_file_uri($script), [
         'mizzey-theme/stepper', ['id' => 'mizzey-theme/toast', 'import' => 'dynamic'],
-        ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/saved-moves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-flight', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/saved-room', 'import' => 'dynamic'], ['id' => 'mizzey-theme/saved-refusal', 'import' => 'dynamic'],
+        ['id' => 'mizzey-theme/cart-code', 'import' => 'dynamic'],
     ], (string) filemtime(get_theme_file_path($script)));
     $file = get_theme_file_path('assets/css/cart-page.css');
     // The free delivery box wears the mini cart's look (B1 to B4), so its stylesheet comes too.
@@ -125,7 +136,7 @@ function render(): string
         // The name isolated in the page's direction, as its line shows it: a name in the other script reads in its own order.
         /* translators: %s: name of the product removed from the cart. */
         'removed' => str_replace('%s', (is_rtl() ? "\u{2067}" : "\u{2066}") . "%s\u{2069}", __('%s removed.', 'mizzey-site')),
-        'cleared' => __('All items removed.', 'mizzey-site'),
+        'cleared' => __('Your cart is empty.', 'mizzey-site'),
         'changed' => __('Cart updated.', 'mizzey-site'),
         'added' => __('Added to your cart', 'mizzey-site'),
         'failed' => __('Something went wrong with your cart. Please try again.', 'mizzey-site'),
@@ -157,8 +168,8 @@ function messages(array $config): string
         $symbol = ['moved' => 'heart', 'saved' => 'bookmark', 'note' => 'info'][$kind] ?? 'trash';
         $html = notice(['text' => $text, 'action' => '' !== $label ? ['label' => $label, 'url' => $href] : null, 'life' => true, 'announce' => false]);
         $html = str_replace(icon('info', ['size' => 20]), icon($symbol, ['size' => 20]), $html);
-        // Only the saved list's notices take its board's type (cart-only.css); the look itself is the shared one.
-        $html = 'removed' !== $kind ? marked($html, 'mizzey-cart-toast') : $html;
+        // The cart's own type for its notices (cart-only.css); the look itself is the shared one.
+        $html = marked($html, 'mizzey-cart-toast' . (in_array($kind, ['saved', 'unsaved'], true) ? ' mizzey-cart-toast--saves' : ''));
         return element('template', ['id' => 'mizzey-cart-toast-' . $kind, 'data-life' => $seconds > 0 ? (1000 * $seconds) . 'ms' : null], $html);
     };
 
@@ -215,8 +226,10 @@ function fragment($response, $handler, \WP_REST_Request $request)
         // The lines keep what they need (D1 to D6) and the grouped notice is drawn again from them (D7); WooCommerce's
         // own notices stay for the page, which clears them.
         $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
-        $first     = first($attention, $cart, [], [], '', false, class_exists(CartAttention::class) ? CartAttention::take('page') : []);
-        $html      = contents($cart, '' !== $first ? element('div', ['class' => 'mizzey-cart__notices'], $first) : '', $attention, $saves);
+        // An item dropped by this very change is said with its answer.
+        $dropped   = class_exists(CartAttention::class) ? CartAttention::dropped() : ['changed' => [], 'gone' => []];
+        $first     = first($attention, $cart, $dropped['gone'], [], false, class_exists(CartAttention::class) ? CartAttention::take('page') : [], $dropped['changed']);
+        $html      = contents($cart, above($first), $attention, $saves);
         if (class_exists(CartAttention::class)) {
             CartAttention::seen($cart, $attention);
         }
@@ -237,6 +250,25 @@ function fragment($response, $handler, \WP_REST_Request $request)
         // The mini cart's "Saved for later (N)": the count only, which asks nothing about stock.
         'saved' => class_exists(SavedForLater::class) ? SavedForLater::count() : 0,
     ]]);
+    return $response;
+}
+
+/**
+ * A refused discount code is said on the cart page itself, so the answer to the page's own request is a 200 that carries
+ * the refusal and the browser writes no failed request in its console. The refusal is decided, counted and worded before
+ * (specs/072), and Retry-After stays. A session that ran out (401, 403), the lines' own writes and every other request
+ * keep their status.
+ */
+function code_refused($response, $server, \WP_REST_Request $request)
+{
+    if ('1' !== $request->get_header('X-Mizzey-Cart') || ! $response instanceof \WP_REST_Response || ! in_array($response->get_status(), [400, 429], true)
+        || ! preg_match('~^/wc/store/v1/cart/(?:apply|remove)-coupon/?$~', $request->get_route())) {
+        return $response;
+    }
+    $response->set_data((array) $response->get_data() + ['mizzey_refused' => $response->get_status()]);
+    $response->set_status(200);
+    // A limit's refusal is answered before WooCommerce, which would have said no-store; nothing may keep it.
+    $response->header('Cache-Control', 'no-store');
     return $response;
 }
 
@@ -261,7 +293,7 @@ function page(): string
     $attention = class_exists(CartAttention::class) && class_exists(CartStock::class) ? CartAttention::lines($cart, CartStock::states()) : [];
     $cart->calculate_totals();
     $notices = notices($attention, $cart);
-    $notices = '' !== $notices ? element('div', ['class' => 'mizzey-cart__notices'], $notices) : '';
+    $notices = above($notices);
 
     $empty = $cart->is_empty();
     $undo = '';
@@ -283,10 +315,12 @@ function page(): string
 }
 
 /**
- * The notices above the lines (072 D4, D7, F2, F3): the lines that need attention, an item no longer sold and the
- * quantities lowered when the carts joined, together in one notice that names them, or the one alone in its own; the
- * carts joined, when nothing else is said; then WooCommerce's other notices (the no-script changes) in the site's
- * notice. The stock findings themselves are said on their lines. All of them cleared once shown.
+ * The notices above the lines (072 D4, D7, F2, F3): the lines that need attention, an item removed (no longer sold, or
+ * changed since it was added) and the quantities lowered when the carts joined, together in one notice that names them,
+ * or the one alone in its own; the carts joined, when nothing else is said; then one of WooCommerce's other notices (the
+ * no-script changes) in the site's notice, never a stack: the last error, else an Undo, else, with none of ours above,
+ * the last said, else, however many adds, "Added to your cart" as C1-Notices draws it, without its link to this page. The stock findings themselves are said on their lines.
+ * WooCommerce's are cleared once shown; a dropped item is kept apart from them until a page tells it (CartAttention).
  *
  * @param array<string,array{state:string,plus_off:bool,holds:bool,added:?float,now:float}> $attention
  */
@@ -296,47 +330,61 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
         return '';
     }
     $html    = '';
-    $gone    = [];
-    $lowered = [];
-    $alone   = '';
+    $error   = '';
+    $undo    = '';
+    $added   = false;
     foreach (['error' => 'error', 'success' => 'success', 'notice' => 'info'] as $kind => $type) {
         foreach ((array) wc_get_notices($kind) as $said) {
             $data = is_array($said) ? (array) ($said['data'] ?? []) : [];
             if (class_exists(CartStock::class) && isset($data[CartStock::FINDING])) {
                 continue;
             }
-            if (class_exists(CartAttention::class) && isset($data[CartAttention::GONE])) {
-                $gone[] = (string) $data[CartAttention::GONE];
-                continue;
-            }
-            if (class_exists(CartMerge::class) && isset($data[CartMerge::LOWERED])) {
-                // By record id, so the row finds its line (two items can share a name).
-                foreach ((array) $data[CartMerge::LOWERED] as $record => $name) {
-                    $lowered[] = [(int) $record, (string) $name];
-                }
-                $alone   = (string) ($said['notice'] ?? '');
-                continue;
-            }
             $raw  = (string) (is_array($said) ? ($said['notice'] ?? '') : $said);
             $args = ['type' => $type, 'close' => false];
             // A link in the notice (WooCommerce's "Undo?") becomes the notice's own action.
             if (preg_match('/<a\s[^>]*href=(["\'])(.*?)\1[^>]*>(.*?)<\/a>/is', $raw, $link)) {
-                $label = trim(html_entity_decode(wp_strip_all_tags($link[3]), ENT_QUOTES, 'UTF-8'));
+                if ('success' === $kind && preg_match('/\bwc-forward\b/', $link[0])) {
+                    $added = true;
+                    continue;
+                }
+                $url   = html_entity_decode($link[2], ENT_QUOTES, 'UTF-8');
+                $label = $url === wc_get_cart_url() ? '' : trim(html_entity_decode(wp_strip_all_tags($link[3]), ENT_QUOTES, 'UTF-8'));
                 $raw   = str_replace($link[0], '', $raw);
-                $args += '' === $label ? [] : ['action' => ['url' => html_entity_decode($link[2], ENT_QUOTES, 'UTF-8'), 'label' => $label]];
+                // The removal the script says as a toast, in the same words (C1-Notices).
+                if (str_contains($url, 'undo_item=')) {
+                    $label = __('Undo', 'mizzey-site');
+                    $raw   = '' !== ($name = removed_name($url)) ? esc_html(sprintf(__('%s removed.', 'mizzey-site'), isolated($name))) : $raw;
+                }
+                $args += '' === $label ? [] : ['action' => ['url' => $url, 'label' => $label]];
             }
-            $text  = trim(html_entity_decode(wp_strip_all_tags($raw), ENT_QUOTES, 'UTF-8'));
-            $html .= '' === $text ? '' : notice($args + ['text' => $text]);
+            $text = trim(html_entity_decode(wp_strip_all_tags($raw), ENT_QUOTES, 'UTF-8'));
+            if ('' === $text) {
+                continue;
+            }
+            $html = notice($args + ['text' => $text]);
+            if ('error' === $kind) {
+                $error = $html;
+            } elseif (str_contains($args['action']['url'] ?? '', 'undo_item=')) {
+                $undo = $html;
+            }
         }
     }
+    $strong = '' !== $error ? $error : $undo;
+    $html   = '' !== $strong ? $strong : $html;
     wc_clear_notices();
     // F2 stays until it is said (first() clears it when it draws it), for 24 hours at most.
     $joined = class_exists(CartMerge::class) && CartMerge::together();
 
-    $cut   = class_exists(CartAttention::class) ? CartAttention::take('page') : [];
-    $first = first($attention, $cart, $gone, $lowered, $alone, $joined && '' === $html, $cut);
+    $cut     = class_exists(CartAttention::class) ? CartAttention::take('page') : [];
+    $dropped = class_exists(CartAttention::class) ? CartAttention::dropped() : ['changed' => [], 'gone' => []];
+    // By record id, so the row finds its line (two items can share a name).
+    $lowered = class_exists(CartMerge::class) ? CartMerge::lowered() : [];
+    $first   = first($attention, $cart, $dropped['gone'], $lowered, $joined && '' === $html && ! $added, $cut, $dropped['changed']);
+    if ($added && '' === $first . $html) {
+        return notice(['type' => 'cart', 'text' => __('Added to your cart', 'mizzey-site')]);
+    }
 
-    return $first . $html;
+    return '' === $first ? $html : $first . $strong;
 }
 
 /**
@@ -347,29 +395,50 @@ function notices(array $attention = [], ?\WC_Cart $cart = null): string
  * @param list<string> $gone
  * @param list<array{0:int,1:string}> $lowered Record id and name, the carts joined.
  * @param array<string,string> $cut Line key and name, lowered by a Store API read.
+ * @param list<string> $changed Names, removed because the product changed.
  */
-function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lowered = [], string $alone = '', bool $joined = false, array $cut = []): string
+function first(array $attention, ?\WC_Cart $cart, array $gone = [], array $lowered = [], bool $joined = false, array $cut = [], array $changed = []): string
 {
     if (! class_exists(CartAttention::class)) {
         return '';
     }
     $listed = array_filter($attention, static fn (array $one): bool => CartAttention::listed($one['state']));
-    $form   = CartAttention::form(count($listed), count($gone), count($lowered) + count($cut));
+    $form   = CartAttention::form(count($listed), count($gone) + count($changed), count($lowered) + count($cut));
+    $name   = $lowered[0][1] ?? '';
     if ('lowered' === $form && [] !== $cut) {
         // Named as the line is now, in the page's language, as the grouped row names it.
         $product = $cart instanceof \WC_Cart ? ($cart->get_cart()[(string) array_key_first($cut)]['data'] ?? null) : null;
         $name    = $product instanceof \WC_Product ? wp_strip_all_tags($product->get_title()) : (string) reset($cut);
-        $alone   = sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), $name);
     }
     $first  = match ($form) {
-        'grouped' => attention($listed, $gone, $lowered, $cart, $cut),
-        'gone'    => notice(['type' => 'info', 'text' => __('An item is no longer sold and was removed from your cart.', 'mizzey-site')]),
-        'lowered' => notice(['type' => 'info', 'text' => trim(html_entity_decode(wp_strip_all_tags($alone), ENT_QUOTES, 'UTF-8'))]),
+        'grouped' => attention($listed, $gone, $lowered, $cart, $cut, $changed),
+        'gone'    => notice(['type' => 'info', 'text' => [] === $changed ? __('An item is no longer sold and was removed from your cart.', 'mizzey-site')
+            /* translators: %s: a product's name. */
+            : sprintf(__('%s changed since you added it and was removed from your cart.', 'mizzey-site'), isolated($changed[0]))]),
+        /* translators: %s: a product's name. */
+        'lowered' => notice(['type' => 'info', 'text' => sprintf(__('We lowered the quantity of %s to what is available.', 'mizzey-site'), isolated($name))]),
         // F2: the saved cart and the guest's items together, said only when nothing else is (the icon is the cart).
         default   => $joined ? together() : '',
     };
 
     return '' === $first ? '' : marked($first, 'mizzey-cart__notice');
+}
+
+/** A name in a sentence, isolated in the page's direction: one in the other script reads in its own order. */
+function isolated(string $name): string
+{
+    return (is_rtl() ? "\u{2067}" : "\u{2066}") . $name . "\u{2069}";
+}
+
+/** The product WooCommerce's Undo link brings back, named in the page's language; '' when the cart no longer has it. */
+function removed_name(string $undo): string
+{
+    parse_str((string) wp_parse_url($undo, PHP_URL_QUERY), $asked);
+    $line    = function_exists('WC') && WC()->cart ? (WC()->cart->get_removed_cart_contents()[(string) ($asked['undo_item'] ?? '')] ?? []) : [];
+    $id      = (int) (($line['variation_id'] ?? 0) ?: ($line['product_id'] ?? 0));
+    $product = $id > 0 ? wc_get_product(same($id)) : null;
+
+    return $product instanceof \WC_Product ? wp_strip_all_tags($product->get_title()) : '';
 }
 
 /** F2, drawn now, so it is not said again. */
@@ -399,8 +468,9 @@ function marked(string $notice, string $class): string
  * @param array<string,array{state:string}> $listed
  * @param list<string> $gone
  * @param list<array{0:int,1:string}> $lowered Record id and name.
+ * @param list<string> $changed
  */
-function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, array $cut = []): string
+function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, array $cut = [], array $changed = []): string
 {
     $reasons = [
         CartAttention::OVER        => __(': too many, lower the quantity', 'mizzey-site'),
@@ -417,9 +487,18 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, 
         }
     }
     // The name and its reason are one run of text, so the reason flows on after the name (U6).
-    $row = static fn (string $name, string $reason, string $key = ''): string => element('li', [], element('span', [],
-        ('' !== $key ? element('a', ['href' => '#mizzey-cart-' . $key], esc_html($name)) : element('span', ['class' => 'mizzey-cart__attention-name'], esc_html($name)))
-        . element('span', ['class' => 'mizzey-cart__attention-why'], esc_html($reason))));
+    // A long name takes two lines at most, as in a sentence; the colon goes with it, so no line begins with one.
+    $row = static function (string $name, string $reason, string $key = ''): string {
+        $class = '' !== $key ? '' : 'mizzey-cart__attention-name';
+        if (mb_strlen($name) >= 60) {
+            $class  = trim($class . ' mizzey-notice__name');
+            $name  .= str_starts_with($reason, ':') ? ':' : '';
+            $reason = ' ' . ltrim($reason, ': ');
+        }
+        $named = element('' !== $key ? 'a' : 'span', ['class' => '' !== $class ? $class : null, 'href' => '' !== $key ? '#mizzey-cart-' . $key : null], esc_html($name));
+
+        return element('li', [], element('span', [], $named . element('span', ['class' => 'mizzey-cart__attention-why'], esc_html($reason))));
+    };
     $rows = '';
     foreach ($listed as $key => $one) {
         $rows .= $row($names[$key] ?? '', $reasons[$one['state']] ?? '', (string) $key);
@@ -434,6 +513,9 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, 
     }
     foreach ($gone as $name) {
         $rows .= $row($name, __(': no longer sold, removed', 'mizzey-site'));
+    }
+    foreach ($changed as $name) {
+        $rows .= $row($name, __(': changed since you added it, removed', 'mizzey-site'));
     }
     $text = element('div', ['class' => 'mizzey-notice__text'],
         element('p', ['class' => 'mizzey-cart__attention-title'], esc_html__('Some items in your cart need your attention.', 'mizzey-site'))
@@ -450,6 +532,15 @@ function attention(array $listed, array $gone, array $lowered, ?\WC_Cart $cart, 
 function same(int $record): int
 {
     return $record > 0 ? (int) apply_filters('wpml_object_id', $record, get_post_type($record) ?: 'product', true) : $record;
+}
+
+/**
+ * The place the notices stand in, above the lines; none without one. Their Close is the cart's own (cart-page.js): it
+ * closes the place too, which the shared one (ui.js) would leave as a hole.
+ */
+function above(string $notices): string
+{
+    return '' === $notices ? '' : element('div', ['class' => 'mizzey-cart__notices'], str_replace(' data-wp-on--click="actions.dismiss"', '', $notices));
 }
 
 /**
@@ -1074,7 +1165,10 @@ function saved_section(bool $viewed = false): string
         . element('p', ['class' => 'mizzey-saved__kept'], esc_html($kept)));
 }
 
-/** The light logo inside the box: the Royal BG file the footer carries on Indigo, or nothing (no artwork is drawn). */
+/**
+ * The light logo inside the box: the Royal BG file the footer carries on Indigo, or nothing (no artwork is drawn). A stored
+ * footer is found in its own language only (WPML), so where this language has none the other's is read: the logo has no words.
+ */
 function saved_logo(): string
 {
     static $html = null;
@@ -1092,6 +1186,11 @@ function saved_logo(): string
         }
     };
     $walk(null !== $part ? parse_blocks((string) $part->content) : []);
+    if (0 === $id && null !== $part) {
+        $stored = get_posts(['post_type' => 'wp_template_part', 'post_status' => 'publish', 'name' => 'footer', 'numberposts' => 1, 'suppress_filters' => true,
+            'tax_query' => [['taxonomy' => 'wp_theme', 'field' => 'name', 'terms' => get_stylesheet()]]]);
+        $walk(isset($stored[0]) ? parse_blocks($stored[0]->post_content) : []);
+    }
     $img = $id > 0 ? wp_get_attachment_image($id, 'medium', false, ['class' => 'mizzey-saved__logo-image', 'alt' => '', 'loading' => 'lazy', 'decoding' => 'async']) : '';
 
     return $html = '' !== $img ? element('span', ['class' => 'mizzey-saved__logo', 'aria-hidden' => 'true'], $img) : '';

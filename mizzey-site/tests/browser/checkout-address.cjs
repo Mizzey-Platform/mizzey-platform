@@ -10,6 +10,8 @@ const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const { say, fail } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.checkout );
 const { pw, launch } = loadPlaywright();
 const cache = path.join( require( 'node:os' ).homedir(), 'AppData', 'Local', 'npm-cache', '_npx' );
 const axe = process.env.AXE_PATH || ( fs.existsSync( cache ) ? fs.readdirSync( cache ) : [] )
@@ -24,7 +26,7 @@ async function seed( context, lang ) {
 async function open( browser, width ) {
 	const phone = width === 390;
 	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	return { context, page, phone };
@@ -95,7 +97,7 @@ async function exercise( browser, lang, width, place ) {
 		await page.locator( '#mizzey-checkout-full-name' ).blur();
 		assert.equal( await page.getAttribute( '#mizzey-checkout-full-name', 'aria-invalid' ), null, 'A fixed field drops aria-invalid' );
 		// The governorate and the city are the district's drawn picker (owner ruling, 14 December 2026): chosen in the
-		// text box and its list, the list 44 high a line and the choice marked.
+		// text box and its list, the list 44 high a line (52 in the phone's sheet) and the choice marked.
 		const state = page.locator( '#mizzey-checkout-state-search' );
 		assert.equal( await state.getAttribute( 'role' ), 'combobox' );
 		assert.equal( await page.locator( '#mizzey-checkout-state' ).isVisible(), false, 'the select is the hidden field behind the picker' );
@@ -108,12 +110,14 @@ async function exercise( browser, lang, width, place ) {
 		await page.keyboard.press( 'ArrowDown' );
 		assert.equal( await city.getAttribute( 'aria-expanded' ), 'true' );
 		const option = page.locator( `#mizzey-checkout-city-list [data-value="${ plan.city }"]` );
-		assert.equal( await option.evaluate( ( node ) => Math.round( node.getBoundingClientRect().height ) ), 44, 'options 44 high as the district list' );
+		assert.equal( await option.evaluate( ( node ) => Math.round( node.getBoundingClientRect().height ) ), page.viewportSize().width < 1024 ? 52 : 44, 'options as high as the district list' );
 		await option.click();
 		assert.equal( await page.locator( '#mizzey-checkout-city' ).inputValue(), plan.city );
 		await city.click();
 		assert.equal( await page.locator( '#mizzey-checkout-city-list .is-chosen' ).getAttribute( 'data-value' ), plan.city, 'the chosen city is marked' );
 		await page.keyboard.press( 'Escape' );
+		// On a phone the sheet leaves for a moment, and holds the keyboard until it has gone.
+		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-city-popup' ).open );
 		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
 		// UI 9: the parent hints go once their parent is chosen.
 		for ( const id of [ 'city', 'district' ] ) {
@@ -121,68 +125,60 @@ async function exercise( browser, lang, width, place ) {
 			assert.doesNotMatch( words, /first\.|أولاً/, `${ id } still asks for its parent` );
 		}
 
-		// The district search box: role combobox, its listbox, arrows, Escape and Enter.
+		// The district's field opens its list; the search in it is the combobox: listbox, arrows, Escape and Enter.
 		const box = page.locator( '#mizzey-checkout-district' );
+		const search = page.locator( '#mizzey-checkout-district-popup [role="combobox"]' );
 		assert.equal( await box.getAttribute( 'role' ), 'combobox' );
 		await box.focus();
 		await page.keyboard.press( 'ArrowDown' );
 		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true' );
-		const listbox = page.locator( '#' + await box.getAttribute( 'aria-controls' ) );
+		const listbox = page.locator( '#' + await search.getAttribute( 'aria-controls' ) );
 		assert.equal( await listbox.getAttribute( 'role' ), 'listbox' );
 		const options = await listbox.locator( '[role=option]' ).count();
 		assert.ok( options > 0 );
-		const first = await box.getAttribute( 'aria-activedescendant' );
+		await page.keyboard.press( 'ArrowDown' );
+		const first = await search.getAttribute( 'aria-activedescendant' );
 		assert.ok( first, 'ArrowDown makes an option active' );
 		if ( options > 1 ) {
 			await page.keyboard.press( 'ArrowDown' );
-			assert.notEqual( await box.getAttribute( 'aria-activedescendant' ), first );
+			assert.notEqual( await search.getAttribute( 'aria-activedescendant' ), first );
 			await page.keyboard.press( 'ArrowUp' );
 		}
-		assert.equal( await box.getAttribute( 'aria-activedescendant' ), first );
+		assert.equal( await search.getAttribute( 'aria-activedescendant' ), first );
 		await page.keyboard.press( 'Escape' );
 		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
-		// A district error, then "My area is not listed": the error goes and the typing hint takes its place.
-		await box.fill( 'x' );
-		await page.locator( '#mizzey-checkout-full-name' ).focus();
-		await box.fill( '' );
-		await page.waitForFunction( () => document.querySelector( '#mizzey-checkout-district' ).getAttribute( 'aria-invalid' ) === 'true' );
+		// "My area is not listed": the list closes, the field keeps the focus and is typed under its own helper, and
+		// "Choose from the list" goes back to the whole list (074 FR-021).
 		await box.click();
 		await listbox.locator( '[data-unlisted]' ).click();
+		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district-popup' ).open && document.querySelector( 'input[name="district_unlisted"]' ).checked );
 		assert.deepEqual( await page.evaluate( () => {
 			const input = document.querySelector( '#mizzey-checkout-district' );
 			const line = document.querySelector( '#mizzey-checkout-district-message' );
 			return [ input.hasAttribute( 'aria-invalid' ), input.closest( '.mizzey-field' ).classList.contains( 'is-error' ), line.className, line.textContent === line.dataset.unlistedHint ];
-		} ), [ false, false, 'mizzey-field__helper', true ], 'not listed clears the district error' );
-		// The owner's finding B: chosen, the list closes, the box under District shows ticked, the field keeps the
-		// focus and is typed (no list opens), and unticking returns to the whole list.
-		const flag = page.locator( '.mizzey-checkout__unlisted .mizzey-check' );
-		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
-		assert.ok( await flag.isVisible() && await page.locator( 'input[name="district_unlisted"]' ).isChecked(), 'the not-listed box shows ticked' );
+		} ), [ false, false, 'mizzey-field__helper', true ], 'not listed leaves no district error' );
+		const listed = page.locator( '.mizzey-checkout__district .mizzey-picker__back' );
+		// A typed district is a plain text field, no combobox, so it has no list to call open or closed; the button that
+		// opens the list says it is closed.
+		const plain = () => box.evaluate( ( node ) => [ 'role', 'aria-haspopup', 'aria-controls', 'aria-expanded' ].filter( ( name ) => node.hasAttribute( name ) ) );
+		assert.deepEqual( await plain(), [], 'the typed field is a plain text field' );
+		assert.deepEqual( [ await listed.getAttribute( 'aria-expanded' ), await listed.getAttribute( 'aria-controls' ) ], [ 'false', 'mizzey-checkout-district-popup' ], 'the way back says its list is closed' );
+		assert.ok( await listed.isVisible() && await page.locator( 'input[name="district_unlisted"]' ).isChecked(), 'the typed field offers the list again' );
 		assert.equal( await box.evaluate( ( node ) => document.activeElement === node ), true, 'the field keeps the focus' );
 		await box.pressSequentially( 'ewfwef' );
-		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false', 'a typed district opens no list' );
+		assert.deepEqual( [ await plain(), await page.evaluate( () => document.querySelector( '#mizzey-checkout-district-popup' ).open ) ], [ [], false ], 'a typed district opens no list' );
 		assert.equal( await box.inputValue(), 'ewfwef' );
 		await page.waitForFunction( () => document.querySelector( '[data-checkout-district-status]' ).textContent.trim() !== '' );
-		await tap( flag );
+		await tap( listed );
 		assert.equal( await page.locator( 'input[name="district_unlisted"]' ).isChecked(), false );
-		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true', 'unticking opens the list again' );
-		assert.equal( await flag.isVisible(), false );
-		// Findings A and C: typed words start 16 after the search glass, and with no match the list is the not-listed
-		// row and the hint, 16 apart.
-		await box.fill( 'ewfwef' );
-		assert.deepEqual( await page.evaluate( () => {
-			const input = document.querySelector( '#mizzey-checkout-district' );
-			const field = input.getBoundingClientRect();
-			const glass = input.closest( '.mizzey-field__box' ).querySelector( '.mizzey-picker__search' ).getBoundingClientRect();
-			const start = parseFloat( getComputedStyle( input ).paddingInlineStart );
-			const rtl = getComputedStyle( input ).direction === 'rtl';
-			const popup = input.closest( '.mizzey-field__box' ).querySelector( '.mizzey-picker__popup' );
-			const shown = [ ...popup.querySelectorAll( '[role=option]' ) ].filter( ( item ) => item.offsetParent );
-			const hint = popup.querySelector( '.mizzey-picker__hint' );
-			const above = hint.getBoundingClientRect().top + parseFloat( getComputedStyle( hint ).paddingTop ) - shown[ shown.length - 1 ].getBoundingClientRect().bottom;
-			return [ start, Math.round( rtl ? glass.left - ( field.right - start ) : field.left + start - glass.right ), shown.length, 'unlisted' in shown[ 0 ].dataset, Math.round( above ) ];
-		} ), [ 56, 16, 1, true, 16 ], 'the words clear the glass; no match leaves the not-listed row and the hint' );
-		await box.fill( plan[ lang ].district.slice( 0, 4 ) );
+		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true', 'Choose from the list opens it' );
+		assert.equal( await listed.isVisible(), false );
+		// Nothing found: the sentence over the not-listed row.
+		await search.fill( 'ewfwef' );
+		assert.equal( await listbox.locator( '[role=option]:visible' ).count(), 1 );
+		assert.ok( await listbox.locator( '[data-unlisted]' ).isVisible() );
+		assert.equal( ( await page.locator( '#mizzey-checkout-district-popup .mizzey-picker__none' ).innerText() ).trim(), await page.locator( '#mizzey-checkout-district-popup .mizzey-picker__none' ).getAttribute( 'data-none' ) );
+		await search.fill( plan[ lang ].district.slice( 0, 4 ) );
 		assert.equal( await box.getAttribute( 'aria-expanded' ), 'true' );
 		await page.keyboard.press( 'ArrowDown' );
 		await page.keyboard.press( 'Enter' );
@@ -214,6 +210,17 @@ async function exercise( browser, lang, width, place ) {
 			assert.deepEqual( ring, [ true, true, true ], 'Keyboard focus is visible on Continue' );
 		}
 
+		// FR-018: the language link keeps what is typed and picked, there and back; each place shows in the page's own
+		// language, nothing is marked wrong and the kept copy is gone.
+		for ( const to of [ lang === 'ar' ? 'en' : 'ar', lang ] ) {
+			await tap( page.locator( '.mizzey-checkout__link[hreflang]' ) );
+			await page.waitForFunction( ( [ code, district ] ) => document.documentElement.lang.startsWith( code ) && document.querySelector( '#mizzey-checkout-district' )?.value === district, [ to, plan[ to ].district ] );
+			assert.deepEqual( await page.evaluate( () => [ ...[ 'full-name', 'state', 'city', 'address-1', 'building', 'floor', 'apartment', 'phone', 'email' ].map( ( id ) => document.querySelector( '#mizzey-checkout-' + id ).value.replace( id === 'phone' ? /\s/g : '', '' ) ),
+				document.querySelectorAll( '[data-checkout-form] [aria-invalid="true"]' ).length, sessionStorage.getItem( 'mizzeyCheckoutLanguage' ) ] ),
+			[ 'Mona', plan.state, plan.city, '14 Al Nakheel Street', '14', '3', '8', number.slice( 1 ), email, 0, null ], 'FR-018: the language link keeps the address step in ' + to );
+			await page.waitForLoadState( 'load' );
+		}
+
 		// Fix 3 (FR-016): with the network gone Continue stays on the step, keeps what was typed and says the drawn line
 		// (the crossed-out signal and the sentence) 12 under the button; nothing is posted and the page is not left.
 		await context.setOffline( true );
@@ -222,10 +229,11 @@ async function exercise( browser, lang, width, place ) {
 		const cut = page.locator( '[data-checkout-form] .mizzey-offline' );
 		await cut.waitFor( { state: 'visible' } );
 		const under = await page.evaluate( () => {
-			const button = document.querySelector( '[data-checkout-continue]' ).getBoundingClientRect();
+			// The layout boxes, not the drawn ones: after a tap the button is still springing back from its press.
+			const button = document.querySelector( '[data-checkout-continue]' );
 			const line = document.querySelector( '[data-checkout-form] .mizzey-offline' );
 			const css = getComputedStyle( line );
-			return [ Math.round( line.getBoundingClientRect().top - button.bottom ), css.fontSize, Math.round( parseFloat( css.lineHeight ) ) + 'px', line.getAttribute( 'role' ), getComputedStyle( line.querySelector( 'svg' ) ).stroke ];
+			return [ line.offsetTop - button.offsetTop - button.offsetHeight, css.fontSize, Math.round( parseFloat( css.lineHeight ) ) + 'px', line.getAttribute( 'role' ), getComputedStyle( line.querySelector( 'svg' ) ).stroke ];
 		} );
 		const kept = await page.inputValue( '#mizzey-checkout-apartment' );
 		await context.setOffline( false );
@@ -362,7 +370,7 @@ async function widths( browser, lang ) {
 	for ( const width of [ 360, 768, 1024, 1440 ] ) {
 		const phone = width < 768;
 		const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone } );
-		await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+		await context.route( site.outside, ( route ) => route.abort() );
 		const page = await context.newPage();
 		page.setDefaultTimeout( 15000 );
 		const label = lang + ' ' + width;

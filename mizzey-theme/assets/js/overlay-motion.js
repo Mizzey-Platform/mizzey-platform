@@ -274,7 +274,8 @@ export function hidden( dialog ) {
 	}
 }
 
-addEventListener( 'popstate', () => {
+function moved() {
+	const ours = stepping;
 	landed();
 	if ( ! depth() ) {
 		history.scrollRestoration = 'auto';
@@ -291,9 +292,15 @@ addEventListener( 'popstate', () => {
 		location.assign( to );
 		return;
 	}
-	layers.splice( depth() ).reverse().forEach( ( dialog ) => closeWith( dialog ) );
+	// Our own step back closes nothing: what opened before it landed stays, and gets its entry now.
+	if ( ! ours ) {
+		layers.splice( depth() ).reverse().forEach( ( dialog ) => closeWith( dialog ) );
+	}
 	balance();
-} );
+}
+addEventListener( 'popstate', moved );
+// The checkout keeps its steps' entries to itself, a sheet's on such a step too (checkout-history.js), and says so.
+addEventListener( 'mizzey:checkout-step', moved );
 
 function leave( to ) {
 	leaving = to;

@@ -259,6 +259,8 @@ const zoomReady = async ( page ) => {
 				check( v.thumbs === 3 && /-own2/.test( v.src ), `PDP-01 [${ where }] a variation with one photo: it leads, the product's others follow (${ v.thumbs }, ${ v.src })` );
 				await page.reload( { waitUntil: 'load' } );
 				await page.waitForTimeout( 1200 );
+				// A reloaded page is asked for again, quietly: a slow server's answer must not fall between the checks.
+				await page.waitForFunction( () => document.documentElement.dataset.navigationState === 'ready', null, { timeout: 60000 } );
 				v = await state();
 				check( v.legends === '20 oz|Chocolate' && v.id === String( plan.ids.v20c ), `PDP-05 [${ where }] a page opened with attributes in its address keeps them (${ v.legends })` );
 				// Pressed again, the chosen option stays; "Clear" beside its label clears it: the board's E4.

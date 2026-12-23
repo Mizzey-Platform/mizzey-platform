@@ -196,7 +196,7 @@ run(
 		ob_start();
 		TermContent::editFields( get_term( $ids['home'][0], 'product_cat' ) );
 		$edit_home = (string) ob_get_clean();
-		$check( str_contains( $edit_ar, 'name="mizzey_menu_image" id="mizzey_menu_image" value="' . $menu_a . '"' ) && str_contains( $edit_ar, 'Replace the picture' ) && str_contains( $edit_home, 'name="mizzey_menu_image" id="mizzey_menu_image" value=""' ), 'AC-1 the edit screen shows the saved menu picture, in the Arabic category\'s screen too, and an empty field where there is none' );
+		$check( str_contains( $edit_ar, 'name="mizzey_menu_image" id="mizzey_menu_image" value="' . $menu_a . '"' ) && str_contains( $edit_ar, esc_html( t140_in( 'ar', static fn (): string => __( 'Replace the picture', 'mizzey-site' ) ) ) ) && str_contains( $edit_home, 'name="mizzey_menu_image" id="mizzey_menu_image" value=""' ), 'AC-1 the edit screen shows the saved menu picture, in the Arabic category\'s screen too, and an empty field where there is none' );
 
 		TermContent::takeNotices();
 		t140_save( $ids['beauty'][0], array( 'mizzey_menu_image' => 'not-a-picture' ) );

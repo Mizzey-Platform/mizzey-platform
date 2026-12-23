@@ -51,8 +51,8 @@ const BUTTONS = {
 
 const RENDER = `namespace MizzeySite\\Accounts { class TrackOrder { const NONCE = 'track'; const NONCE_FIELD = 'track-nonce'; } class CustomerKey { public static function national($v) { return $v; } } }
 namespace MizzeySite\\Account { class AddressBook { const LENGTHS = ['first_name' => 60, 'last_name' => 60, 'phone' => 32, 'state' => 10, 'city' => 80, 'district' => 80, 'place' => 10, 'address_1' => 200, 'building' => 40, 'floor' => 20, 'apartment' => 20, 'landmark' => 120]; public static function all($u) { return []; } }
-	class AddressForm { public static function locations($v) { return ['city' => ['nasr' => 'Nasr City'], 'district' => ['d7' => 'District 7']]; } public static function state() { return []; } } }
-namespace MizzeySite\\Address { class AddressDirectory { const UNLISTED = '__unlisted'; public static function names($v) { return ['state' => [], 'city' => [], 'district' => []]; } } }
+	class AddressForm { public static function locations($v) { return ['city' => ['nasr' => 'Nasr City'], 'district' => ['d7' => 'District 7']]; } public static function district($a) { return 'District 7'; } public static function state() { return []; } } }
+namespace MizzeySite\\Address { class AddressDirectory { const UNLISTED = '__unlisted'; public static function names($v) { return ['state' => [], 'city' => [], 'district' => []]; } public static function stateName($v) { return $v; } public static function stateNames() { return []; } } }
 namespace MizzeySite\\Security { class Turnstile { public static function slot($form) { return ""; } } }
 namespace MizzeySite\\Checkout { class EgyptianAddress { public static function line(...$a) { return implode(', ', array_filter($a)); } }
 	class CheckoutAddress { public static function grouped($p) { return $p; } } }
@@ -87,6 +87,8 @@ const page = ( lang, body, script ) => `<!doctype html><html lang="${ lang }" di
 <style>${ CSS } body { padding: 24px; max-inline-size: 560px; }</style></head><body>${ body }${ script }</body></html>`;
 
 /** The page for one form: `form` is the scenario; the made-up server holds every POST for HOLD ms. */
+// The page layer's registry (assets/js/navigation), as a page loaded in full: a script is started at once.
+const LAYER = '<script>window.inPlaceNavigation={push:(add)=>add({register:(name,script)=>document.querySelector(script.selector)&&script.mount(document.body,{first:true})})}</script>';
 const SCENES = {
 	// account.js answers in place for the sign-in, sign-up, reset and profile forms; the answer is the card again.
 	auth: ( html, name ) => {
@@ -102,8 +104,8 @@ const SCENES = {
 		script: '<script type="module" src="/account-tracking.js"></script>', answer: { status: 503, body: {} },
 	} ),
 	// account-addresses.js: Save address and Delete address; an answer with no screen is a failure, shown on the form.
-	save: ( html ) => ( { body: `<div class="mizzey-addresses" data-failure="Try again.">${ html.save }</div>`, script: '<script src="/account-addresses.js" defer></script>', answer: { status: 200, body: { ok: false } } } ),
-	remove: ( html ) => ( { body: `<div class="mizzey-addresses" data-failure="Try again.">${ html.remove }</div>`, script: '<script src="/account-addresses.js" defer></script>', answer: { status: 200, body: { ok: false } } } ),
+	save: ( html ) => ( { body: `<div class="mizzey-addresses" data-failure="Try again.">${ html.save }</div>`, script: LAYER + '<script src="/account-addresses.js" defer></script>', answer: { status: 200, body: { ok: false } } } ),
+	remove: ( html ) => ( { body: `<div class="mizzey-addresses" data-failure="Try again.">${ html.remove }</div>`, script: LAYER + '<script src="/account-addresses.js" defer></script>', answer: { status: 200, body: { ok: false } } } ),
 };
 
 async function open( browser, lang, scene, options = {} ) {

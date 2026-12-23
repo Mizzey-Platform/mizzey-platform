@@ -34,6 +34,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Theme\Footer;
 
+use MizzeySite\Storefront\HeaderData;
+
 use function MizzeySite\Theme\Components\element;
 use function MizzeySite\Theme\Components\opens;
 use function MizzeySite\Theme\Components\zz;
@@ -112,7 +114,8 @@ function text(string $value): string
 }
 
 /**
- * A menu's plain links, in order; a submenu's own links follow its label, flat.
+ * A menu's plain links, in order; a submenu's own links follow its label, flat. A category with nothing to show is left
+ * out, as in the header (HeaderData::shows()), so no list leads to an empty page.
  *
  * @param array<int,array<string,mixed>>       $blocks
  * @param list<array{label:string,url:string,tag:string}> $links
@@ -123,7 +126,7 @@ function collect(array $blocks, array &$links): void
         if (in_array($block['blockName'] ?? '', LINK_BLOCKS, true)) {
             $label = text((string) ($block['attrs']['label'] ?? ''));
             $url   = trim((string) ($block['attrs']['url'] ?? ''));
-            if ('' !== $label && '' !== $url) {
+            if ('' !== $label && '' !== $url && ! empty_category((array) $block['attrs'])) {
                 $links[] = ['label' => $label, 'url' => $url, 'tag' => text((string) ($block['attrs']['description'] ?? ''))];
             }
         }
@@ -131,6 +134,18 @@ function collect(array $blocks, array &$links): void
             collect((array) $block['innerBlocks'], $links);
         }
     }
+}
+
+/** A link to a product category that has nothing to show now. */
+function empty_category(array $attrs): bool
+{
+    $id = 'taxonomy' === ($attrs['kind'] ?? '') ? (int) ($attrs['id'] ?? 0) : 0;
+    if ($id <= 0 || ! class_exists(HeaderData::class)) {
+        return false;
+    }
+    $term = get_term($id);
+
+    return $term instanceof \WP_Term && 'product_cat' === $term->taxonomy && ! HeaderData::shows($id);
 }
 
 /** @return list<array{label:string,url:string,tag:string}> */

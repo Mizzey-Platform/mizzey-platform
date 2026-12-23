@@ -162,7 +162,7 @@ run(
 			$walk( $order, array( 'processing', 'preparing', 'shipped' ) );
 			$sent = $walk( $order, array( StatusModel::COD_COLLECTED ) );
 			$check( 1 === count( $sent ) && 1 === count( $delivered_mails( $sent ) ), 'the opted-out customer still gets one Delivered email (' . count( $sent ) . ')' );
-			$check( ! str_contains( (string) ( $sent[0]['message'] ?? '' ), 'Write a review' ) && 'Your order #' . $order->get_order_number() . ' was delivered' === (string) ( $sent[0]['subject'] ?? '' ), 'it has no review ask and its subject says delivered (' . (string) ( $sent[0]['subject'] ?? '' ) . ')' );
+			$check( ! str_contains( (string) ( $sent[0]['message'] ?? '' ), 'Write a review' ) && 'Order ' . $order->get_order_number() . ' was delivered' === (string) ( $sent[0]['subject'] ?? '' ), 'it has no review ask and its subject says delivered (' . (string) ( $sent[0]['subject'] ?? '' ) . ')' );
 			$check( '' === $meta( $order, ReviewInvitation::SENT ) && '' !== $meta( $order, OrderUpdates::DELIVERED_SENT ), 'the order is not marked review-invited' );
 		}
 

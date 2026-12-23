@@ -3,6 +3,8 @@ const fs = require( 'node:fs' );
 const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.cart );
 const { pw, launch } = loadPlaywright();
 const path = require( 'node:path' );
 const { say, fail } = require( './_answer.cjs' );
@@ -30,9 +32,31 @@ async function seed( context, { rest, first, next } ) {
 	}
 }
 
+/**
+ * Presses, and returns the answer. WebKit for Windows can drop a POST on a kept connection as the server closes it
+ * ("rewinding of the data stream failed", its curl, never Safari's): that one is pressed again, as a shopper would.
+ * Any other failure fails here, and so does a press that sends nothing. A request on its way gets 40 s: the local server
+ * has taken 22 s over one while other work kept it busy, and that is not a press the page lost.
+ */
+async function sent( page, action, press ) {
+	const ours = ( request ) => request.url().includes( action );
+	for ( let left = 2; ; left-- ) {
+		const out = page.waitForRequest( ours ).catch( () => null );
+		const answered = Promise.race( [ page.waitForResponse( ours, { timeout: 40000 } ),
+			page.waitForEvent( 'requestfailed', { predicate: ( request ) => ours( request ) && /rewinding/.test( request.failure()?.errorText ), timeout: 40000 } ) ] );
+		answered.catch( () => null );
+		await press();
+		assert.ok( await out, 'The press sent no ' + action );
+		const answer = await answered;
+		if ( answer.ok ) return answer;
+		assert.ok( left, action + ' was dropped three times' );
+		await page.waitForTimeout( 500 );
+	}
+}
+
 async function fallbacks( browser ) {
 	const context = await browser.newContext( { javaScriptEnabled: false } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	try {
@@ -75,7 +99,7 @@ async function exercise( browser, lang, width ) {
 	const page = await context.newPage();
 	page.setDefaultTimeout( 12000 );
 	const errors = [];
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	const lines = page.locator( line );
@@ -197,7 +221,7 @@ async function exercise( browser, lang, width ) {
 		assert.equal( ( await lines.last().locator( '.mizzey-cart__name' ).textContent() ).trim(), extra );
 		assert.equal( await page.locator( 'dialog[open]' ).count(), 0 );
 		await ring();
-		await tap( lines.last().locator( '.mizzey-cart__move' ) );
+		assert.ok( ( await sent( page, 'from-cart', () => tap( lines.last().locator( '.mizzey-cart__move' ) ) ) ).ok(), 'The move is answered' );
 		await count( 2 );
 		await until( actions + '[href*="/wishlist/"]' );
 		assert.doesNotMatch( await page.locator( actions ).last().getAttribute( 'href' ), /my-account/ );
@@ -318,7 +342,7 @@ async function codes( browser, lang, width, n ) {
 	const page = await context.newPage();
 	page.setDefaultTimeout( 12000 );
 	const errors = [];
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	const tap = ( locator ) => phone ? locator.tap() : locator.click();
 	const total = () => page.locator( '.mizzey-cart__summary .mizzey-cart__sum--total' ).first().innerText();
@@ -347,7 +371,7 @@ async function codes( browser, lang, width, n ) {
 		const names = Object.keys( refusals );
 		for ( const name of [ names[ ( 2 * n ) % 5 ], names[ ( 2 * n + 1 ) % 5 ] ] ) {
 			await field.fill( plan.codes[ name ] );
-			await tap( apply );
+			await sent( page, 'apply-coupon', () => tap( apply ) );
 			// The queue is done when Apply is back.
 			await page.waitForFunction( () => ! document.querySelector( '.mizzey-cart__code-apply[aria-busy]' ) && document.querySelector( '.mizzey-cart__code-field.is-error' ) );
 			const said = await page.locator( '.mizzey-cart__code-field .mizzey-field__message-text' ).innerText();
@@ -357,18 +381,19 @@ async function codes( browser, lang, width, n ) {
 			assert.equal( await total(), before, 'C3 the total has not changed' );
 		}
 		await field.fill( plan.codes.ok );
-		if ( phone ) {
-			await tap( apply );
-		} else {
+		await sent( page, 'apply-coupon', async () => {
+			if ( phone ) return tap( apply );
 			await field.focus();
 			await page.keyboard.press( 'Enter' );
-		}
+		} );
 		const chip = page.locator( '.mizzey-cart__code-chip' );
 		await chip.waitFor();
 		assert.notEqual( await total(), before, 'C2 the total changed' );
 		assert.ok( await active( '.mizzey-cart__code-chip' ), 'C2 focus on the code row' );
 		assert.equal( await ring(), ! phone, phone ? 'K-5 no ring after a tap' : 'K-5 keyboard focus is visible' );
 		assert.equal( await chip.locator( 'bdi[dir="ltr"]' ).first().innerText(), plan.codes.ok, 'C2 the code stays left to right' );
+		// The row opens from no height (sums(), saved-room.js) and WebKit reads no words in a box with none: once it stands.
+		await page.waitForFunction( () => document.querySelector( '.mizzey-cart__sum--code' )?.getAnimations().length === 0 );
 		assert.equal( await page.locator( '.mizzey-cart__sum--code bdi[dir="ltr"]' ).first().innerText(), plan.codes.ok, 'C2 the sum row names the code left to right' );
 		if ( ! phone ) {
 			// WebKit, as Safari, leaves links out of Tab by default; after keyboard input a moved focus still shows the ring there.

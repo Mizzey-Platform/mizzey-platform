@@ -18,25 +18,29 @@
  * - The navigation line (the owner's design addition; its look and motion in base.css): a link or a form to another
  *   page of the store that nothing on the page handled sets mizzey-nav on the html element after 300 ms (spec 071,
  *   FR-014), so a page that opens at once shows nothing; leaving the page sets mizzey-nav-done, and a page brought back from the
- *   back-forward cache clears both. A new tab, a download, a modified click and a jump within the page show none.
- * - The page transition's ready promise is answered on arrival (pagereveal), as swap.js and search-panel.js answer it on
- *   leaving: Chromium rejects it when the viewport changes under the transition (a phone's address bar settling after
- *   a sign-in), which is no script error (specs/074 fix round C3). Its finished promise resolves for a transition
- *   between pages. No line comment below: the inline form joins the lines.
+ *   back-forward cache clears both. Leaving ends a wait still running: the browser would keep it with the page and
+ *   show the line on the way back. A new tab, a file (a link with a type: the invoice), a modified click and a jump within the page show none.
+ * - Chromium's own refusal of the page transition ("Transition was aborted" or "skipped") is no script error, so it is
+ *   kept out of the console: when the viewport changes under it (a phone's address bar settling after a sign-in,
+ *   specs/074 fix round C3), and when the new page is revealed before base.css has arrived, where pagereveal carries
+ *   no transition whose promise could be answered (FR-018). Any other rejection is reported as before.
+ *   No line comment below: the inline form joins the lines.
  */
 ( function ( d, l ) {
-	var root = d.documentElement, held = null, drop = 0, own = 0, down = null, off = 0;
+	var root = d.documentElement, held = null, drop = 0, own = 0, down = null, off = 0, line;
 	function nav( e, to ) {
 		to = new URL( to, l );
 		setTimeout( function () {
 			if ( ! e.defaultPrevented && to.origin === l.origin && ( to.pathname + to.search !== l.pathname + l.search || ! to.hash ) ) {
-				setTimeout( function () {
+				clearTimeout( line );
+				line = setTimeout( function () {
 					root.classList.add( 'mizzey-nav' );
 				}, 300 );
 			}
 		} );
 	}
 	function end( e ) {
+		clearTimeout( line );
 		if ( e.type !== 'pageshow' ) {
 			root.classList.add( 'mizzey-nav-done' );
 		} else if ( e.persisted ) {
@@ -45,7 +49,7 @@
 	}
 	d.addEventListener( 'click', function ( e ) {
 		var a = e.target.closest && e.target.closest( 'a[href]' );
-		if ( a && ! ( e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.hasAttribute( 'download' ) || ( a.target && a.target !== '_self' ) ) ) {
+		if ( a && ! ( e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.type || ( a.target && a.target !== '_self' ) ) ) {
 			nav( e, a.href );
 		}
 	} );
@@ -57,14 +61,14 @@
 	addEventListener( 'pageswap', end );
 	addEventListener( 'pagehide', end );
 	addEventListener( 'pageshow', end );
-	addEventListener( 'pagereveal', function ( e ) {
-		e.viewTransition && e.viewTransition.ready.catch( Object );
+	addEventListener( 'unhandledrejection', function ( e ) {
+		/Transition was /.test( e.reason ) && e.preventDefault();
 	} );
 	function ready() {
 		return root.hasAttribute( 'data-mizzey-ready' );
 	}
 	function button( e ) {
-		var t = e.target && e.target.closest ? e.target.closest( 'button[data-wp-on--click]' ) : null;
+		var t = e.target.closest && e.target.closest( 'button[data-wp-on--click]' );
 		return t && t.type === 'button' && ! t.disabled && e.target.type !== 'checkbox' ? t : null;
 	}
 	function act( t ) {
@@ -101,7 +105,7 @@
 		if ( own ) {
 			return;
 		}
-		if ( drop && e.timeStamp < drop ) {
+		if ( e.timeStamp < drop ) {
 			drop = 0;
 			e.preventDefault();
 			e.stopPropagation();

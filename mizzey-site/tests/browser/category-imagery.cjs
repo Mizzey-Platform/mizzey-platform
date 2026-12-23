@@ -192,9 +192,14 @@ async function phone( browser, engine, lang, dpr ) {
 	await page.evaluate( () => window.scrollTo( 0, 0 ) );
 	await page.locator( '.mizzey-header__menu' ).tap();
 	await page.waitForTimeout( 600 );
+	// Two levels are on the page while one slides over the other, longer on a busy machine: measured once one is left.
+	const settled = () => page.waitForFunction( () => 1 === document.querySelectorAll( '#mizzey-menu .mizzey-menu__level:not([hidden])' ).length, null, { timeout: 8000 } ).catch( () => {} );
 	judge( await measure( page, '#mizzey-menu .mizzey-menu__level:not([hidden])' ), 'row', 390, dpr, `${ where } phone menu rows`, { picture: true, empty: true } );
 	for ( const [ key, want ] of [ [ 'beauty', { picture: true } ], [ 'home', { empty: true } ] ] ) {
 		await page.locator( '#mizzey-menu .mizzey-menu__level:not([hidden]) .mizzey-menu__row', { hasText: L.names[ key ] } ).first().tap();
+		// The level slides in; on a busy machine half a second is not always enough. One that never comes fails below.
+		await page.waitForSelector( '#mizzey-menu .mizzey-menu__level:not([hidden]) .mizzey-catimg[data-place="banner"]', { timeout: 8000 } ).catch( () => {} );
+		await settled();
 		await page.waitForTimeout( 500 );
 		judge( await measure( page, '#mizzey-menu .mizzey-menu__level:not([hidden])' ), 'banner', 390, dpr, `${ where } phone menu level of ${ key }`, want );
 		if ( 3 === dpr && 'chromium' === engine ) {
@@ -202,6 +207,7 @@ async function phone( browser, engine, lang, dpr ) {
 		}
 		await page.locator( '#mizzey-menu .mizzey-menu__level:not([hidden]) .mizzey-menu__back' ).tap();
 		await page.waitForTimeout( 400 );
+		await settled();
 	}
 	await context.close();
 	// The home page's category shortcuts (the section on a page of its own: the front page is shared).

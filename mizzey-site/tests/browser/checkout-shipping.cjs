@@ -9,6 +9,8 @@ const assert = require( 'node:assert/strict' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const { say, fail } = require( './_answer.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.checkout );
 const { pw, launch } = loadPlaywright();
 
 async function seed( context, lang ) {
@@ -41,7 +43,8 @@ async function address( page, lang, width, tap ) {
 	await page.locator( `#mizzey-checkout-city-list [data-value="${ plan.city }"]` ).click();
 	await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district' ).disabled );
 	const box = page.locator( '#mizzey-checkout-district' );
-	await box.fill( plan[ lang ].district.slice( 0, 4 ) );
+	await box.click();
+	await page.locator( '#mizzey-checkout-district-popup [role="combobox"]' ).fill( plan[ lang ].district.slice( 0, 4 ) );
 	await page.keyboard.press( 'ArrowDown' );
 	await page.keyboard.press( 'Enter' );
 	await tap( page.locator( 'label.mizzey-checkout__chip:has(input[value="apartment"])' ) );
@@ -58,7 +61,7 @@ async function address( page, lang, width, tap ) {
 async function exercise( browser, lang, width ) {
 	const phone = width === 390;
 	const context = await browser.newContext( { viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone } );
-	await context.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await context.route( site.outside, ( route ) => route.abort() );
 	const page = await context.newPage();
 	page.setDefaultTimeout( 15000 );
 	// The keys pressed in the code field and what came of them, told with a step that fails.
@@ -135,20 +138,29 @@ async function exercise( browser, lang, width ) {
 		await page.fill( '.mizzey-checkout__summary input[name="coupon_code"]', 'NOPE-' + width );
 		let answered = page.waitForResponse( ( r ) => r.url().includes( 'apply-coupon' ) );
 		await page.locator( '.mizzey-checkout__summary input[name="coupon_code"]' ).press( 'Enter' );
-		assert.ok( ! ( await answered ).ok(), 'A wrong code is refused' );
+		// A refusal is a 200 whose body says it (specs/074 FR-022), so the body is read, not the status.
+		const refusal = async ( answer ) => ( await answer.json() ).mizzey_refused;
+		answered = await answered;
+		assert.equal( answered.status(), 200, 'A refused code writes no failed request' );
+		assert.equal( await refusal( answered ), 400, 'A wrong code is refused' );
 		await page.locator( '.mizzey-checkout__summary [data-checkout-said]' ).waitFor();
 		await page.fill( '.mizzey-checkout__summary input[name="coupon_code"]', plan.code );
 		// WebKit for Windows can drop a POST on a kept connection ("rewinding of the data stream failed", its curl, never
 		// Safari's); that one is sent again, as a shopper would press again. Anything else fails here.
+		// `answered` is then a request without an answer; a refused good code is answered, and ends the tries too.
+		let applied;
 		for ( let sent = 0; sent < 3; sent++ ) {
 			answered = Promise.race( [ page.waitForResponse( ( r ) => r.url().includes( 'apply-coupon' ) ),
 				page.waitForEvent( 'requestfailed', ( r ) => r.url().includes( 'apply-coupon' ) && /rewinding/.test( r.failure()?.errorText ) ) ] );
 			await page.locator( '.mizzey-checkout__summary input[name="coupon_code"]' ).press( 'Enter' );
 			answered = await answered;
-			if ( answered.ok ) { break; }
+			if ( answered.status ) {
+				applied = { status: answered.status(), refused: await refusal( answered ) };
+				break;
+			}
 			await page.waitForTimeout( 500 );
 		}
-		assert.ok( answered.ok?.(), 'The good code applies' );
+		assert.deepEqual( applied, { status: 200, refused: undefined }, 'The good code applies' );
 		await page.locator( '.mizzey-checkout__summary .mizzey-cart__code-chip' ).waitFor();
 		assert.ok( await total() < before + 1000, 'The total takes the code off' );
 		answered = page.waitForResponse( ( r ) => r.url().includes( 'remove-coupon' ) );

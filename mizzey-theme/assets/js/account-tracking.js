@@ -61,7 +61,7 @@ if (root) {
     const waiting = (button) => {
         if (!button || button.dataset.mizzeyBusy === undefined || button.getAttribute('aria-busy') === 'true') { return () => {}; }
         const resting = [...button.childNodes];
-        const box = getComputedStyle(button.parentElement), own = getComputedStyle(button), width = button.getBoundingClientRect().width, room = button.parentElement.clientWidth - parseFloat(box.paddingInlineStart) - parseFloat(box.paddingInlineEnd) + 0.5;
+        const box = getComputedStyle(button.parentElement), own = getComputedStyle(button), width = button.offsetWidth, room = button.parentElement.clientWidth - parseFloat(box.paddingInlineStart) - parseFloat(box.paddingInlineEnd) + 0.5;
         // Kept in pixels unless it fits its box only without its margins (WooCommerce's 1em on a full-width button made an
         // Arabic 390 page one pixel wide); then 100% (fix round C5).
         button.style.minInlineSize = width <= room && width + parseFloat(own.marginInlineStart) + parseFloat(own.marginInlineEnd) > room ? '100%' : `${width}px`;

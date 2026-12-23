@@ -4,6 +4,8 @@ const assert = require( 'node:assert/strict' );
 const path = require( 'node:path' );
 const { loadPlaywright } = require( './_theme-preview.cjs' );
 const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
+const { localSite } = require( './_local.cjs' );
+const site = localSite( plan.en.cart );
 const { pw, launch } = loadPlaywright();
 const cache = path.join( require( 'node:os' ).homedir(), 'AppData', 'Local', 'npm-cache', '_npx' );
 const axe = process.env.AXE_PATH || ( fs.existsSync( cache ) ? fs.readdirSync( cache ) : [] )
@@ -18,9 +20,9 @@ const lamp = row + ':not(.mizzey-saved__row--off):not(:has(.mizzey-saved__was))'
 
 async function context( browser, who, options = {} ) {
 	const made = await browser.newContext( options );
-	await made.route( /^https?:\/\/(?!mizzey\.local\/)/, ( route ) => route.abort() );
+	await made.route( site.outside, ( route ) => route.abort() );
 	const cookie = plan.users?.[ who ] || { name: 'mizzey_saved', value: plan.guests[ who ] };
-	await made.addCookies( [ { ...cookie, domain: 'mizzey.local', path: '/' } ] );
+	await made.addCookies( [ { ...cookie, domain: site.hostname, path: '/' } ] );
 	return made;
 }
 
@@ -70,7 +72,7 @@ async function fallbacks( browser ) {
 			await page.reload();
 			return [ await page.locator( line ).count(), await page.locator( row ).count(), await page.locator( '.mizzey-cart__sum--total dd' ).textContent() ];
 		};
-		const post = ( data, headers = {} ) => made.request.post( plan.en.cart, { form: data, headers: { Origin: 'http://mizzey.local', ...headers }, maxRedirects: 0 } );
+		const post = ( data, headers = {} ) => made.request.post( plan.en.cart, { form: data, headers: { Origin: site.origin, ...headers }, maxRedirects: 0 } );
 		const before = await state();
 		await post( { ...form, 'woocommerce-cart-nonce': 'bad' } );
 		assert.deepEqual( await state(), before, 'AC-10 a bad nonce changes nothing' );

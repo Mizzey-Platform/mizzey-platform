@@ -82,6 +82,7 @@ require_once __DIR__ . '/src/Storefront/SearchSuggestions.php';
 require_once __DIR__ . '/src/Storefront/ContactLinks.php';
 require_once __DIR__ . '/src/Storefront/Promotions.php';
 require_once __DIR__ . '/src/Storefront/PromoStrip.php';
+require_once __DIR__ . '/src/Storefront/PictureTurn.php';
 require_once __DIR__ . '/src/Storefront/PromoPlaces.php';
 require_once __DIR__ . '/src/Storefront/TermContent.php';
 require_once __DIR__ . '/src/Storefront/Preview.php';
@@ -129,6 +130,7 @@ require_once __DIR__ . '/src/Security/CommentSurface.php';
 require_once __DIR__ . '/src/Security/TwoFactor.php';
 require_once __DIR__ . '/src/Security/TwoFactorIssuer.php';
 require_once __DIR__ . '/src/Security/StaffDoor.php';
+require_once __DIR__ . '/src/Security/PrivateDoor.php';
 require_once __DIR__ . '/src/Security/StaffChallenge.php';
 require_once __DIR__ . '/src/Security/StaffReset.php';
 require_once __DIR__ . '/src/Security/SignupCheck.php';
@@ -302,6 +304,7 @@ require_once __DIR__ . '/src/Checkout/EgyptianAddress.php';
 require_once __DIR__ . '/src/Checkout/OrderStock.php';
 require_once __DIR__ . '/src/Checkout/CheckoutOnce.php';
 require_once __DIR__ . '/src/Checkout/CheckoutAddress.php';
+require_once __DIR__ . '/src/Checkout/OrderWords.php';
 require_once __DIR__ . '/src/Checkout/CheckoutShipping.php';
 require_once __DIR__ . '/src/Checkout/CheckoutPayment.php';
 require_once __DIR__ . '/src/Checkout/OrderReceived.php';
@@ -317,6 +320,11 @@ require_once __DIR__ . '/src/Performance/PageCacheRequest.php';
 require_once __DIR__ . '/src/Performance/PageCache.php';
 require_once __DIR__ . '/src/Performance/PageCachePurge.php';
 require_once __DIR__ . '/src/Emails/OrderLanguage.php';
+require_once __DIR__ . '/src/Emails/SafeSend.php';
+require_once __DIR__ . '/src/Emails/HeldOffEmails.php';
+require_once __DIR__ . '/src/Emails/SavedSubject.php';
+require_once __DIR__ . '/src/Emails/NoticeAddresses.php';
+require_once __DIR__ . '/src/Emails/OrderSubjects.php';
 require_once __DIR__ . '/src/Emails/LanguageWords.php';
 require_once __DIR__ . '/src/Emails/Shipped.php';
 require_once __DIR__ . '/src/Emails/Transport.php';
@@ -324,9 +332,14 @@ require_once __DIR__ . '/src/Emails/Layout.php';
 require_once __DIR__ . '/src/Emails/CodeMail.php';
 require_once __DIR__ . '/src/Emails/OrderConfirmed.php';
 require_once __DIR__ . '/src/Emails/OrderUpdates.php';
+require_once __DIR__ . '/src/Emails/OrderNote.php';
+require_once __DIR__ . '/src/Emails/OrderDetails.php';
 require_once __DIR__ . '/src/Emails/AccountLetters.php';
 require_once __DIR__ . '/src/Emails/AccountWelcome.php';
 require_once __DIR__ . '/src/Emails/LetterMail.php';
+require_once __DIR__ . '/src/Emails/StaffWords.php';
+require_once __DIR__ . '/src/Emails/StaffMail.php';
+require_once __DIR__ . '/src/Emails/StaffNotices.php';
 require_once __DIR__ . '/src/Address/DirectorySource.php';
 require_once __DIR__ . '/src/Address/BostaZoningSource.php';
 require_once __DIR__ . '/src/Address/SeedSource.php';
@@ -439,6 +452,7 @@ MizzeySite\Storefront\ContactLinks::register();
 
 // Promotional banners and each category's, brand's and collection's page content: specs/060-store-content.
 MizzeySite\Storefront\Promotions::register();
+MizzeySite\Storefront\PictureTurn::register();
 // Their strip and where it stands: specs/066, slice 7 (SSC-09).
 MizzeySite\Storefront\PromoPlaces::register();
 MizzeySite\Storefront\TermContent::register();
@@ -605,6 +619,8 @@ MizzeySite\Accounts\PhoneSignIn::register();
 MizzeySite\Accounts\RegistrationForm::register();
 MizzeySite\Accounts\PasswordRules::register();
 MizzeySite\Accounts\CompleteProfile::register();
+MizzeySite\Accounts\AccountAccess::register();
+MizzeySite\Security\PrivateDoor::register();
 MizzeySite\Accounts\DisplayName::register();
 // The drawn reset screens: one password field, the address on the confirmation, expired told from used (specs/068).
 MizzeySite\Accounts\PasswordResetForm::register();
@@ -664,12 +680,17 @@ MizzeySite\Reviews\ReviewPhotos::register();
 // Customer emails: the Shipped email and the mail transport. NOTF-01 to NOTF-13, specs/021-emails.
 MizzeySite\Emails\Shipped::register();
 MizzeySite\Emails\Transport::register();
+// An email that fails never stops the order it is about, the emails the store does not use, and the subjects of the
+// order emails. NOTF-02 to NOTF-13, specs/077 slice 6.
+MizzeySite\Emails\SafeSend::register();
+MizzeySite\Emails\HeldOffEmails::register();
+MizzeySite\Emails\OrderSubjects::register();
 // The code that confirms an email address, in the shared email layout. AUTH-05, AUTH-08, ACCT-02, specs/068 slice 2.
 MizzeySite\Emails\CodeMail::register();
 // The Order confirmed email, WooCommerce's processing-order email drawn in the shared layout. NOTF-02, specs/077 slice 1.
 MizzeySite\Emails\OrderConfirmed::register();
 // Payment failed, payment being confirmed, On its way, Delivered and Refund, drawn in the same layout. NOTF-03, NOTF-04,
-// NOTF-06, NOTF-08, NOTF-12, specs/077 slice 2.
+// NOTF-06, NOTF-08, NOTF-12, specs/077 slice 2; the note and the Order details, NOTF-11, slice 6.
 MizzeySite\Emails\OrderUpdates::register();
 // The Welcome email, WooCommerce's new-account email drawn in the same layout with the first-order gift. NOTF-01,
 // specs/077 slice 3.
@@ -677,6 +698,10 @@ MizzeySite\Emails\AccountWelcome::register();
 // The account letters: reset and set password, password and email address changed, the privacy emails, drawn the
 // same way (the sign-in link and Stay in touch send through them too). NOTF-01, AUTH-05, AUTH-08, specs/077 slice 5.
 MizzeySite\Emails\LetterMail::register();
+// Every email to staff, WooCommerce's and WordPress's included, in the one staff layout. NOTF-05, NOTF-13, specs/077
+// slice 6.
+MizzeySite\Emails\StaffMail::register();
+MizzeySite\Emails\StaffNotices::register();
 
 // The account area: the address book, order tracking and the wishlist page. ACCT-01 to ACCT-08, specs/022-my-account.
 MizzeySite\Address\AddressDirectory::register();

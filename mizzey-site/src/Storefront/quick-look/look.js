@@ -6,7 +6,7 @@
  * the panel what the page would say in a toast. Every word is the server's.
  */
 import { store } from '@wordpress/interactivity';
-import { magnify, outside, landed } from 'mizzey-site/quick-look-shared';
+import { outside, landed } from 'mizzey-site/quick-look-shared';
 
 // A product fetched while the mouse rested is shown only if it is this fresh, and once; every other opening asks.
 const FRESH = 10000;
@@ -209,7 +209,6 @@ function build() {
 	head.append( title, close );
 	panel.append( handle, head, make( 'div', 'mizzey-look__content' ) );
 	dialog.append( panel );
-	dialog.addEventListener( 'pointermove', ( e ) => magnify( e, dialog ), { passive: true } );
 	outside( dialog, panel, shut, ( card ) => open( card, data, false ) );
 	dialog.addEventListener( 'close', () => {
 		turn++;
@@ -359,7 +358,7 @@ function waiting() {
 	const mark = ( tag, name, html ) => {
 		const el = make( tag, name );
 		el.setAttribute( 'aria-hidden', 'true' );
-		el.innerHTML = html || ''; // a page printed before this script's release has no marks
+		el.innerHTML = html || '';
 		return el;
 	};
 	wait.append( mark( 'span', 'mizzey-look__bone mizzey-look__bone--well', data.zz ) );

@@ -19,6 +19,12 @@ use MizzeySite\Security\InputLengths;
  */
 final class CheckoutAddress
 {
+    /** After a building number: not a letter or digit, and not a date's month ("26 July Street", "6 of October"). */
+    private const NOT_A_DATE = '(?![\p{L}\p{N}])(?! (?:of )?(?:' . self::MONTHS . ')(?!\p{L}))';
+
+    /** Street names that begin with a date: 26 July, 6 October, 23 يوليو. */
+    private const MONTHS = 'january|february|march|april|may|june|july|august|september|october|november|december|يناير|فبراير|مارس|[أا]بريل|مايو|يونيو|يوليو|[أا]غسطس|سبتمبر|[أا]كتوبر|نوفمبر|ديسمبر';
+
     public const NONCE  = 'mizzey_checkout_address';
     public const LIMIT  = 20;
     private const WINDOW = 10 * MINUTE_IN_SECONDS;
@@ -166,10 +172,7 @@ final class CheckoutAddress
         }
         if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             $answer = self::submit((array) $input);
-            foreach ($answer['headers'] as $name => $value) {
-                header($name . ': ' . $value);
-            }
-            wp_send_json($answer['body'], $answer['status']);
+            self::reply($answer);
         }
         $url = self::noscript((array) $input);
         if (null !== $url) {
@@ -177,6 +180,21 @@ final class CheckoutAddress
             exit;
         }
         status_header(self::$answer['status'] ?? 400);
+    }
+
+    /**
+     * A step's answer to the page that asked for it in place. A refusal is a 200 too, `ok` false with its words: the page
+     * says it where it belongs, and the browser writes no failed request in its console. Without script the page keeps
+     * the refusal's own status.
+     *
+     * @param array{status:int,headers:array<string,string>,body:array<string,mixed>} $answer
+     */
+    public static function reply(array $answer): void
+    {
+        foreach ($answer['headers'] as $name => $value) {
+            header($name . ': ' . $value);
+        }
+        wp_send_json($answer['body']);
     }
 
     /** The no-script post: the Shipping step's address, or null with the answer kept for the page. */
@@ -383,7 +401,8 @@ final class CheckoutAddress
 
     /**
      * The street line of an address: "12 Al Nakheel Street, floor 3, apartment 8", "Villa 22, Street 9", with the
-     * office's own word for an office.
+     * office's own word for an office. A street typed with its building's number in front says the number once; a date
+     * in a street's name ("26 July Street") is not the building's number.
      *
      * @param array<string,mixed> $address
      */
@@ -392,15 +411,15 @@ final class CheckoutAddress
         $place = (string) ($address['place'] ?? '');
         $street = (string) ($address['address_1'] ?? '');
         $building = (string) ($address['building'] ?? '');
+        $said = '' !== trim($building) && 1 === preg_match('/^' . preg_quote(self::plain($building), '/') . self::NOT_A_DATE . '/u', self::plain($street));
         if (EgyptianAddress::VILLA === $place) {
             /* translators: %s: the villa or house number. */
-            $parts = ['' !== $building ? sprintf(__('Villa %s', 'mizzey-site'), $building) : '', $street];
+            $parts = $said ? [sprintf(__('Villa %s', 'mizzey-site'), $street)] : ['' !== $building ? sprintf(__('Villa %s', 'mizzey-site'), $building) : '', $street];
         } else {
             /* translators: 1: the building number. 2: the street or compound. */
-            $parts = ['' !== $building ? sprintf(_x('%1$s %2$s', 'building number and street', 'mizzey-site'), $building, $street) : $street];
+            $parts = ['' !== $building && ! $said ? sprintf(_x('%1$s %2$s', 'building number and street', 'mizzey-site'), $building, $street) : $street];
             if ('' !== (string) ($address['floor'] ?? '')) {
-                /* translators: %s: the floor. */
-                $parts[] = sprintf(__('floor %s', 'mizzey-site'), (string) $address['floor']);
+                $parts[] = EgyptianAddress::spokenFloor((string) $address['floor']);
             }
             if ('' !== (string) ($address['apartment'] ?? '')) {
                 $parts[] = EgyptianAddress::OFFICE === $place
@@ -414,13 +433,26 @@ final class CheckoutAddress
         return self::join($parts);
     }
 
-    /** The district, the city and the governorate of an address, on one line. @param array<string,mixed> $address */
+    /**
+     * The district, the city and the governorate of an address, on one line, by the page language's names of them
+     * whatever language they were stored in; a district named as its city is said once.
+     *
+     * @param array<string,mixed> $address
+     */
     public static function area(array $address): string
     {
-        $states = function_exists('WC') ? (array) WC()->countries->get_states('EG') : [];
         $state = (string) ($address['state'] ?? '');
+        [$city, $district] = AddressDirectory::shown($state, (string) ($address['city'] ?? ''), (string) ($address['district'] ?? ''));
 
-        return self::join([(string) ($address['district'] ?? ''), (string) ($address['city'] ?? ''), (string) ($states[$state] ?? $state)]);
+        return self::join([self::plain($district) === self::plain($city) ? '' : $district, $city, AddressDirectory::stateName($state)]);
+    }
+
+    /** A part as compared, never as printed: small letters, single spaces, Latin digits. */
+    private static function plain(string $part): string
+    {
+        $digits = array_combine(mb_str_split('٠١٢٣٤٥٦٧٨٩'), array_map('strval', range(0, 9)));
+
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', strtr($part, $digits))));
     }
 
     /** The done Address step's one line: the name, the street line and the area. @param array<string,mixed> $address */

@@ -79,7 +79,8 @@ final class RefusalBurst
                     sprintf(__('The store refused %1$d or more requests in %2$d minutes on one limit: %3$s.', 'mizzey-site'), self::NUMBER, self::MINUTES, $label),
                     __('It keeps refusing them while they go on. If this limit bursts again, the next alert comes an hour from now at the earliest.', 'mizzey-site'),
                 ],
-                $limit . '|' . $now
+                $limit . '|' . $now,
+                static fn (): array => ['limit' => SecuritySummary::label($limit), 'number' => self::NUMBER, 'minutes' => self::MINUTES]
             );
             if (! $sent) {
                 WindowCounter::write(self::told($limit), 1, $now + self::RETRY);

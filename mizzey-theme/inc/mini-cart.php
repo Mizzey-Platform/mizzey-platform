@@ -56,10 +56,15 @@ add_action('init', __NAMESPACE__ . '\\register');
 function register(): void
 {
     $script = get_theme_file_path('assets/js/mini-cart.js');
+    // A saved item's move in the drawer (specs/076), Move to cart and Remove with its Undo: mini-cart.js imports each on its first press.
+    foreach (['saves', 'gap'] as $name) {
+        $file = "assets/js/mini-cart-{$name}.js";
+        wp_register_script_module("mizzey-theme/mini-cart-{$name}", get_theme_file_uri($file), [], (string) filemtime(get_theme_file_path($file)));
+    }
     wp_register_script_module(
         MODULE,
         get_theme_file_uri('assets/js/mini-cart.js'),
-        [['id' => '@wordpress/interactivity', 'import' => 'static'], ['id' => 'mizzey-theme/stepper', 'import' => 'static']],
+        [['id' => '@wordpress/interactivity', 'import' => 'static'], ['id' => 'mizzey-theme/stepper', 'import' => 'static'], ['id' => 'mizzey-theme/mini-cart-saves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/mini-cart-gap', 'import' => 'dynamic']],
         is_file($script) ? (string) filemtime($script) : false
     );
     $style = get_theme_file_path('assets/css/mini-cart.css');
@@ -171,10 +176,11 @@ function state(): array
         'signedIn'  => is_user_logged_in(),
         'savesStyle' => esc_url_raw(saves_style()),
         'savedItems' => [],
-        'savedCount' => '',
+        'savedCount' => \MizzeySite\Theme\AccountHub\saved_items() ?: '',
         'savedBusy' => 0,
         'note'      => '',
         'undo'      => '',
+        'said'      => 0,
         'emptyText' => __('Add something you like and it will wait for you here.', 'mizzey-site'),
         'words'    => [
             /* translators: %d: how many items are saved for later; a link from the mini cart to that list on the cart page. */
@@ -396,7 +402,7 @@ function saves(): string
         element('div', ['class' => 'mizzey-minicart__saves-lid'],
             element('img', ['class' => 'mizzey-minicart__saves-picture', 'src' => esc_url(get_theme_file_uri('assets/images/coming-soon-112.webp')), 'alt' => '', 'width' => '40', 'height' => '40', 'loading' => 'lazy', 'decoding' => 'async'])
             . element('h3', ['class' => 'mizzey-minicart__saves-title', 'id' => ID . '-saves'],
-                esc_html__('Saved for later', 'mizzey-site') . ' ' . element('bdi', ['class' => 'mizzey-minicart__saves-count', 'data-wp-text' => 'state.savedCount'], ''))
+                esc_html__('Saved for later', 'mizzey-site') . ' ' . element('bdi', ['class' => 'mizzey-minicart__saves-count'], '(' . element('span', ['data-wp-text' => 'state.savedCount'], '') . ')'))
             . element('span', ['class' => 'mizzey-minicart__saves-aside'], esc_html__('Not part of your order', 'mizzey-site')))
         . element('div', ['class' => 'mizzey-minicart__saves-box'],
             element('div', ['class' => 'mizzey-minicart__saves-inside'],
@@ -414,10 +420,10 @@ function saves(): string
 function saved_note(): string
 {
     return element('div', ['class' => 'mizzey-minicart__note-saved', 'role' => 'status', 'aria-live' => 'polite'],
-        element('span', ['class' => 'mizzey-minicart__note-box', 'hidden' => true, 'data-wp-bind--hidden' => '!state.note',
+        element('div', ['class' => 'mizzey-minicart__note-slot'], element('div', ['class' => 'mizzey-minicart__note-box', 'hidden' => true, 'data-wp-bind--hidden' => '!state.said',
             'data-wp-on--focusin' => 'actions.savedHold', 'data-wp-on--focusout' => 'actions.savedHold', 'data-wp-on--mouseenter' => 'actions.savedHold', 'data-wp-on--mouseleave' => 'actions.savedHold'],
-            icon('info', ['size' => 20]) . element('span', ['data-wp-text' => 'state.note'], '')
-            . element('button', ['type' => 'button', 'class' => 'mizzey-minicart__undo', 'hidden' => true, 'data-wp-bind--hidden' => '!state.undo', 'data-wp-on--click' => 'actions.savedUndo'], esc_html__('Undo', 'mizzey-site'))));
+            element('span', ['class' => 'mizzey-notice__icon', 'aria-hidden' => 'true'], icon('info', ['size' => 20])) . element('span', ['class' => 'mizzey-notice__text', 'data-wp-text' => 'state.note'], '')
+            . element('button', ['type' => 'button', 'class' => 'mizzey-minicart__undo', 'hidden' => true, 'data-wp-bind--hidden' => '!state.undo', 'data-wp-on--click' => 'actions.savedUndo'], esc_html__('Undo', 'mizzey-site')))));
 }
 
 /**

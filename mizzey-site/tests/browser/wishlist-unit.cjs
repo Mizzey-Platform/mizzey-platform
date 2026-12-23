@@ -119,6 +119,13 @@ const PAGE = `<!doctype html><html lang="en"><body>
 			assert.deepEqual( seen, [ 'old', 'fresh' ] );
 			await page.close();
 		} );
+		await check( 'specs/070 FR-011: a move that began the visitor\'s session brings the nonce, so the next change is not refused', async () => {
+			const { page } = await open( 200, { items: [ { id: 12 } ] }, PAGE.replace( 'data-nonce=', 'data-wishlist-nonce="old" data-nonce=' ), {}, { 'X-Mizzey-Nonce': 'begun' } );
+			await page.locator( '[data-mizzey-wishlist-move="11"]' ).click();
+			await page.waitForSelector( '.mizzey-wishlist__moved' );
+			assert.equal( await page.evaluate( () => document.querySelector( '[data-mizzey-wishlist]' ).dataset.wishlistNonce ), 'begun' );
+			await page.close();
+		} );
 		await check( 'WISH-04: a refused move (the limit, 429) says the server\'s reason above the card\'s button and changes nothing else', async () => {
 			const { page } = await open( 429, { code: 'mizzey_cart_limit', message: 'Too many changes. Please wait a moment.' } );
 			await page.locator( '[data-mizzey-wishlist-move="12"]' ).click();
@@ -310,7 +317,7 @@ const PAGE = `<!doctype html><html lang="en"><body>
 			const css = [ [ THEME, 'assets', 'css', 'tokens.css' ], [ THEME, 'assets', 'css', 'components.css' ], [ THEME, 'assets', 'css', 'page.css' ],
 				[ THEME, '..', 'mizzey-site', 'src', 'Storefront', 'blocks', 'product-card', 'style.css' ] ]
 				.map( ( parts ) => fs.readFileSync( path.join( ...parts ), 'utf8' ) ).join( '\n' );
-			const item = ( id ) => `<li class="mizzey-wishlist__item"><article class="mizzey-card"><h3 class="mizzey-card__name">Item ${ id }</h3>
+			const item = ( id ) => `<li class="mizzey-wishlist__item"><article class="mizzey-card"><div class="mizzey-card__well"><button type="button" class="mizzey-card__heart" aria-pressed="true"><svg viewBox="0 0 24 24"></svg></button></div><h3 class="mizzey-card__name">Item ${ id }</h3>
 <div class="mizzey-card__action"><button class="mizzey-card__add">+</button></div>
 <div class="mizzey-wishlist__foot"><p class="mizzey-wishlist__error" role="alert" hidden><span></span></p>
 <button type="button" class="mizzey-button mizzey-button--primary mizzey-wishlist__move">Move to cart</button></div></article></li>`;
@@ -325,7 +332,9 @@ const PAGE = `<!doctype html><html lang="en"><body>
 				const out = await page.evaluate( () => {
 					const style = ( selector ) => getComputedStyle( document.querySelector( selector ) );
 					const tops = [ ...document.querySelectorAll( '.mizzey-wishlist__item' ) ].map( ( el ) => Math.round( el.getBoundingClientRect().top ) );
+					const [ box, button ] = [ '.mizzey-card', '.mizzey-card__heart' ].map( ( selector ) => document.querySelector( selector ).getBoundingClientRect() );
 					return {
+						press: [ button.top - box.top, box.right - button.right ].map( Math.round ),
 						perRow: tops.filter( ( top ) => top === tops[ 0 ] ).length,
 						gap: style( '.mizzey-wishlist__list' ).columnGap,
 						banner: style( '.mizzey-wishlist__banner' ).padding,
@@ -341,12 +350,12 @@ const PAGE = `<!doctype html><html lang="en"><body>
 				return out;
 			};
 			const wide = await measure( 1440 );
-			assert.deepEqual( wide, { perRow: 4, gap: '24px', banner: '28px 40px', radius: '24px', title: '31px', heart: '96px', move: 48, quickAdd: 'none', empty: 640 } );
+			assert.deepEqual( wide, { press: [ 8, 8 ], perRow: 4, gap: '24px', banner: '28px 40px', radius: '24px', title: '31px', heart: '96px', move: 48, quickAdd: 'none', empty: 640 } );
 			const desk = await measure( 1024 );
 			assert.equal( desk.perRow, 4 );
 			assert.equal( desk.gap, '16px' );
 			const phone = await measure( 390 );
-			assert.deepEqual( phone, { perRow: 2, gap: '12px', banner: '16px', radius: '24px', title: '23px', heart: '64px', move: 44, quickAdd: 'none', empty: 390 } );
+			assert.deepEqual( phone, { press: [ 5, 5 ], perRow: 2, gap: '12px', banner: '16px', radius: '24px', title: '23px', heart: '64px', move: 44, quickAdd: 'none', empty: 390 } );
 		} );
 	} finally {
 		await browser.close();

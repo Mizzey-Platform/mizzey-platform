@@ -273,6 +273,12 @@ run(
 		$once   = $counts();
 		$check( $by_hand( array_column( $products, 'price' ), 100, 1700 ) === $first && 1 === $once && ! preg_grep( '/SELECT min_price/', $listen ), 'PLP-08 the bars are the products at each price, counted by the database in one query (' . implode( ',', $first ) . ')' );
 		$check( $by_hand( array_column( $products, 'price' ), 50, 1650 ) === $drawn( $vars, 50, 1650 ), 'PLP-08 a price on the edge of a bar, under the first or over the last is where it was' );
+		// Bounds not asked for yet, so the bars are counted now: kept for every visitor, they are the page's language's.
+		$_REQUEST['post_id'] = (int) apply_filters( 'wpml_object_id', url_to_postid( $products[0]['url'] ), 'product', false, 'ar' );
+		$named               = $drawn( $vars, 60, 1660 );
+		$asked               = $_REQUEST['post_id'];
+		unset( $_REQUEST['post_id'] );
+		$check( $asked > 0 && $by_hand( array_column( $products, 'price' ), 60, 1660 ) === $named && $named === $drawn( $vars, 60, 1660 ), 'PLP-08 an address naming a product of the other language does not change the bars kept (' . implode( ',', $named ) . ')' );
 		$same = $drawn( array( 'orderby' => 'date', 'order' => 'ASC', 'posts_per_page' => 12 ) + array_reverse( $vars, true ) );
 		$kept = $counts();
 		$one_of = $drawn( array( 'brands' => $lumen_slug ) + $vars );

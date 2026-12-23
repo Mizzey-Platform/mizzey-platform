@@ -86,9 +86,13 @@ function t156_menu(string $page): ?array
     preg_match_all('#<li\b([^>]*)>\s*<a\b([^>]*\bmizzey-header__account-item\b[^>]*)>(.*?)</a>#s', $list[1], $links, PREG_SET_ORDER);
     $items = [];
     foreach ($links as $link) {
+        // Saved for later waits hidden while nothing is saved (specs/076 FR-010).
+        if (1 === preg_match('#\shidden(?=[\s=]|$)#', $link[1])) {
+            continue;
+        }
         preg_match('#href="([^"]*)"#', $link[2], $href);
         preg_match('#mizzey-header__account-label\b[^>]*>(.*?)</span>#s', $link[3], $label);
-        preg_match('#mizzey-header__account-hint\b[^>]*>\s*<span\b[^>]*aria-hidden="true"[^>]*>(.*?)</span>#s', $link[3], $hint);
+        preg_match('#mizzey-header__account-hint\b[^>]*>\s*<span\b[^>]*aria-hidden="true"[^>]*>(.*?)</span>#s', $link[3], $hint) || preg_match('#mizzey-header__account-hint\b[^>]*>\s*<bdi\b[^>]*>(.*?)</bdi>#s', $link[3], $hint);
         preg_match('#mizzey-icon--([a-z-]+)#', $link[3], $icon);
         $items[] = [
             'words'   => $text((string) ($label[1] ?? '')),
@@ -116,7 +120,7 @@ run(
             $s->note(($condition ? 'PASS  ' : 'FAIL  ') . $message);
             $ok = $ok && $condition;
         };
-        foreach (['icons', 'components', 'account', 'order-status', 'account-hub'] as $part) {
+        foreach (['icons', 'components', 'account', 'order-status', 'mini-cart', 'account-hub'] as $part) {
             require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
         }
         // The endpoint's Arabic slug and the rewrite rules, the way a release makes them (`wp mizzey languages provision`).
@@ -249,6 +253,8 @@ run(
             $signOut = __('Sign out', 'mizzey-site');
             /* translators: %d: number of the customer's orders not yet delivered. */
             $moving  = sprintf(_n('%d on the way', '%d on the way', 1, 'mizzey-site'), 1);
+            /* translators: %d: the number of saved items. */
+            $spoken  = ', ' . sprintf(_n('%d saved item', '%d saved items', 1, 'mizzey-site'), 1);
             $account = (string) apply_filters('wpml_permalink', wc_get_page_permalink('myaccount'), $lang);
             // WPML converts an address to a language only when told which: the language filter above is not its own.
             $home    = (string) apply_filters('wpml_permalink', home_url('/'), $lang);
@@ -286,10 +292,41 @@ run(
             $theirs = t156_menu(t156_get($account, $customers['other'])['body']);
             $check(['', '', '1', '', ''] === array_column((array) ($theirs['items'] ?? []), 'hint'), "{$lang} FR-013 another customer's hints are their own: no order on its way (theirs is delivered), 1 saved item (" . implode(' | ', array_column((array) ($theirs['items'] ?? []), 'hint')) . ')');
 
+            // Saved for later (specs/076): after Wishlist in the menu and the pills, only while something is saved.
+            $shopper = ['type' => 'account', 'id' => (string) $customers['nameless']];
+            $check(! in_array('bookmark', array_column((array) ($nameless['items'] ?? []), 'icon'), true), "{$lang} 076 nothing saved for later: no way to it in the menu");
+            // Still printed, hidden and bound, once in the menu and once in each list of pills: the first save shows it in
+            // place (FR-010). The Overview has two lists, WooCommerce's navigation (out of sight there, account-hub.css) and
+            // the hub's own under its head; every other page has the one.
+            $ways = [];
+            foreach (['Overview' => [$account, 2], 'Orders' => [$orders, 1]] as $where => [$url, $pills]) {
+                $zero = t156_get($url, $customers['nameless'])['body'];
+                preg_match_all('#<(ul)\b[^>]*\bid="mizzey-header-account-menu"[^>]*>.*?</\1>|<(nav)\b[^>]*\bmizzey-account-nav__links\b[^>]*>.*?</\2>#s', $zero, $lists);
+                $found = [];
+                foreach ($lists[0] as $list) {
+                    preg_match_all('#<li\b(?=[^>]*\sdata-saved-way)([^>]*)>(.*?)</li>#s', $list, $in, PREG_SET_ORDER);
+                    $bound   = array_filter($in, static fn (array $way): bool => 1 === preg_match('#\shidden(?=[\s=]|$)#', $way[1]) && str_contains(html_entity_decode($way[1], ENT_QUOTES), 'data-wp-bind--hidden="!state.savedCount"') && 1 === preg_match('#<bdi\b[^>]*data-wp-text="state\.savedCount"[^>]*></bdi>#', $way[2]));
+                    $found[] = count($bound) . ' of ' . count($in);
+                    $ways    = array_merge($ways, $in);
+                }
+                $check(array_fill(0, 1 + $pills, '1 of 1') === $found && 1 + $pills === preg_match_all('#<li\b[^>]*\sdata-saved-way#', $zero), "{$lang} 076 FR-010 nothing saved for later, on {$where}: its item is printed hidden, with both bindings and no number, once in the menu and once in each list of pills (" . implode(', ', $found) . ')');
+            }
+            $check(! str_contains(wp_strip_all_tags(implode(' ', array_column($ways, 0))), '('), "{$lang} 076 FR-010 the pill never says \"Saved for later ()\"");
+            $kept = \MizzeySite\Cart\SavedStore::put($shopper, ['product_id' => $products['other']->get_id(), 'variation_id' => 0, 'attributes' => '[]', 'line_options' => '[]', 'options_hash' => hash('sha256', 't156'), 'quantity' => 2, 'unit_price' => '120', 'saved_at' => time(), 'expires_at' => time() + 600]);
+            $page  = t156_get($account, $customers['nameless'])['body'];
+            $items = (array) (t156_menu($page)['items'] ?? []);
+            $check(['bag', 'pin', 'heart', 'bookmark', 'user', 'sign-out'] === array_column($items, 'icon') && '1' === ($items[3]['hint'] ?? '') && str_ends_with((string) ($items[3]['href'] ?? ''), '#saved'),
+                "{$lang} 076 one thing saved for later: its link follows Wishlist, says 1 and opens the list on the cart (" . wp_json_encode($items[3] ?? null) . ')');
+            $check(1 === preg_match('#mizzey-account-nav__links.*?wishlist.*?href="[^"]*\#saved"[^>]*>\s*<span>[^<]*<bdi\b[^>]*>1</bdi></span>#s', $page), "{$lang} 076 the account's pills carry it too, with its number");
+            $check(1 === preg_match('#<bdi\b[^>]*aria-hidden="true"[^>]*>1</bdi><span\b[^>]*data-saved-words=[^>]*>([^<]*)</span>#', $page, $heard) && $spoken === html_entity_decode($heard[1], ENT_QUOTES), "{$lang} 076 FR-010 the menu's link says its number in words, as Wishlist does (" . ($heard[1] ?? '') . ')');
+            \MizzeySite\Cart\SavedStore::delete($kept);
+
             // Sign out: through WooCommerce's address with its nonce; without the nonce nothing happens.
             $menu   = t156_menu(t156_get($account, $customers['nameless'])['body']);
             $logout = (string) (end($menu['items'])['href'] ?? '');
             $check(str_contains($logout, '_wpnonce='), "{$lang} FR-013 Sign out carries WooCommerce's nonce ({$logout})");
+            // The staff sign-in page's address is private: no page of a customer carries it, as its link or in its sign-out.
+            $check(str_contains($logout, (string) wp_parse_url($account, PHP_URL_PATH)) && ! str_contains($logout, 'wp-login.php') && ! str_contains($logout, 'action=logout'), "{$lang} FR-013 Sign out is the store's own address, never the staff sign-in page's ({$logout})");
             $bare = remove_query_arg('_wpnonce', $logout);
             t156_get($bare, $customers['nameless'], '', false);
             $check(null !== t156_menu(t156_get($account, $customers['nameless'])['body']), "{$lang} FR-013 a sign-out address without the nonce does not sign out");
@@ -379,10 +416,23 @@ run(
             $plan['languages'][$lang] = ['home' => $home, 'account' => $account, 'orders' => $orders, 'place' => $place, 'store' => $store, 'words' => array_merge(array_slice($words, 1), [$signOut]), 'title' => 'Nour', 'email' => (string) get_userdata($customers['owner'])->user_email, 'moving' => $moving, 'mine' => $mine];
         }
 
-        // Sign out with the nonce, last: the session is ended and the account page asks to sign in again.
-        $menu   = t156_menu(t156_get($plan['languages']['en']['account'], $customers['nameless'])['body']);
-        $logout = t156_get((string) (end($menu['items'])['href'] ?? ''), $customers['nameless']);
-        $check(in_array($logout['code'], [301, 302, 303], true), 'FR-013 Sign out with the nonce signs out (' . $logout['code'] . ' ' . $logout['location'] . ')');
+        // Sign out with the nonce, last: the session is ended, on the home page in the page's language.
+        foreach (['en' => 'nameless', 'ar' => 'other'] as $lang => $who) {
+            $menu   = t156_menu(t156_get($plan['languages'][$lang]['account'], $customers[$who])['body']);
+            $logout = t156_get((string) (end($menu['items'])['href'] ?? ''), $customers[$who], '', false);
+            $check(302 === $logout['code'] && untrailingslashit($plan['languages'][$lang]['home']) === untrailingslashit($logout['location']), "{$lang} FR-013 Sign out with the nonce signs out and lands on the home page ({$logout['code']} {$logout['location']})");
+            $check(null === t156_menu(t156_get($plan['languages'][$lang]['home'], $customers[$who])['body']), "{$lang} FR-013 the session is ended");
+        }
+        // With sign-in protection on, CoreX writes the staff address into WordPress's sign-out link: a customer's never has it.
+        $door  = static fn ($url) => str_replace('wp-login.php', 't156-staff-door/', (string) $url);
+        $who   = get_current_user_id();
+        add_filter('logout_url', $door, 20);
+        wp_set_current_user($customers['owner']);
+        $theirs = wc_logout_url();
+        wp_set_current_user(0);
+        remove_filter('logout_url', $door, 20);
+        wp_set_current_user($who);
+        $check(! str_contains($theirs, 't156-staff-door') && str_contains($theirs, '_wpnonce='), 'FR-013 the private staff address is never in a customer\'s sign-out link');
 
         foreach (['chromium', 'webkit'] as $engine) {
             // A session of its own per engine: the run ends by signing out, which ends the session it used.

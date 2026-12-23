@@ -8,7 +8,10 @@ declare(strict_types=1);
 
 namespace MizzeySite\Invoices;
 
+use MizzeySite\Address\AddressDirectory;
+use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\EgyptianAddress;
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 
@@ -101,6 +104,18 @@ final class InvoiceReceipt
         return $line;
     }
 
+    /**
+     * Whether the street line is the district alone, whatever its capitals, dashes and spaces, so an address names it
+     * once: on the invoice and on the account's address card, which gives the district's name in each language. An
+     * empty street line, or one of dashes alone, names nothing.
+     */
+    public static function repeats(string $street, string ...$names): bool
+    {
+        $street = self::plain($street);
+
+        return '' !== $street && in_array($street, array_map([self::class, 'plain'], $names), true);
+    }
+
     /** A place's name as compared, never as printed. */
     private static function plain(string $name): string
     {
@@ -111,15 +126,22 @@ final class InvoiceReceipt
     public static function customer(\WC_Order $order): array
     {
         $district = (string) $order->get_meta('_wc_billing/' . EgyptianAddress::DISTRICT);
-        // An address written as its district alone names it once, whatever its capitals, dashes and spaces.
-        if (self::plain($district) === self::plain($order->get_billing_address_1())) {
+        if (self::repeats((string) $order->get_billing_address_1(), $district)) {
             $district = '';
         }
-        $states   = (array) WC()->countries->get_states($order->get_billing_country());
-        $state    = (string) ($states[$order->get_billing_state()] ?? $order->get_billing_state());
+        // The governorate in the order's language, as its city and district; another country's is WooCommerce's.
+        $country  = (string) $order->get_billing_country();
+        $state    = (string) $order->get_billing_state();
+        $state    = 'EG' === $country ? AddressDirectory::stateName($state) : (string) (((array) WC()->countries->get_states($country))[$state] ?? $state);
         $rtl      = InvoiceDocument::rtl($order);
-        $street   = self::join([$order->get_billing_company(), $order->get_billing_address_1(), $order->get_billing_address_2()], $rtl);
-        $place    = self::join([$district, $order->get_billing_city(), $state], $rtl);
+        // The street as the checkout's done line says it; an order without its parts prints its stored lines.
+        $parts    = OrderWords::parts($order, 'billing');
+        $lead     = $parts === null ? [$order->get_billing_address_1(), $order->get_billing_address_2()] : [CheckoutAddress::street($parts)];
+        $street   = self::join([$order->get_billing_company(), ...$lead], $rtl);
+        $city     = (string) ($parts['city'] ?? $order->get_billing_city());
+        $district = $district === '' ? '' : (string) ($parts['district'] ?? $district);
+        // A district named as its city is said once.
+        $place    = self::join([self::plain($district) === self::plain($city) ? '' : $district, $city, $state], $rtl);
         $lines    = [];
         foreach ([$street, $place] as $line) {
             if ($line !== '') {

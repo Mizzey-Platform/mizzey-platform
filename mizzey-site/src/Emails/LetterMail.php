@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Emails;
 
 use MizzeySite\I18n\LanguagePreference;
+use MizzeySite\Security\PrivateDoor;
 use MizzeySite\Signups\Welcome;
 
 defined('ABSPATH') || exit;
@@ -59,9 +60,7 @@ final class LetterMail
     /** Sends a letter of one kind to one address, HTML with its plain text part (the sign-in link). */
     public static function send(string $to, string $subject, string $kind, array $facts, string $language): bool
     {
-        [$html, $plain] = self::both($kind, $facts, $language);
-
-        return (bool) wp_mail($to, $subject, self::remember($html, $plain), [self::HTML]);
+        return (bool) SafeSend::attempt(static fn (): bool => (bool) wp_mail($to, $subject, self::body($kind, $facts, $language), [self::HTML]), false);
     }
 
     /**
@@ -132,7 +131,8 @@ final class LetterMail
     }
 
     /**
-     * WordPress's own reset email (wp-login.php): its link, key and expiry, in the drawn body.
+     * WordPress's own reset email: its key and expiry, in the drawn body. Only a member of staff is sent to wp-login.php
+     * (PrivateDoor); a customer's link is My Account's.
      *
      * @param array<string, mixed> $email
      * @return array<string, mixed>
@@ -141,7 +141,7 @@ final class LetterMail
     {
         $url = self::coreLink((string) ($email['message'] ?? ''));
 
-        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'reset', ['url' => $url, 'first_name' => self::firstName($user->ID)], $user->ID, false) : $email;
+        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'reset', ['url' => PrivateDoor::letterLink($url, $user, self::language($user->ID)), 'first_name' => self::firstName($user->ID)], $user->ID, false) : $email;
     }
 
     /**
@@ -154,7 +154,7 @@ final class LetterMail
     {
         $url = self::coreLink((string) ($email['message'] ?? ''));
 
-        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'set-password', ['url' => $url, 'first_name' => self::firstName($user->ID)], $user->ID, true) : $email;
+        return $user instanceof \WP_User && $url !== '' ? self::take($email, 'set-password', ['url' => PrivateDoor::letterLink($url, $user, self::language($user->ID)), 'first_name' => self::firstName($user->ID)], $user->ID, true) : $email;
     }
 
     /**
@@ -187,7 +187,7 @@ final class LetterMail
     }
 
     /**
-     * Confirm a privacy request (export or erasure), with WordPress's own confirmation link.
+     * Confirm a privacy request (export or erasure), with WordPress's own key; a customer confirms on My Account.
      *
      * @param array<string, mixed> $data
      */
@@ -204,7 +204,13 @@ final class LetterMail
             default                => '',
         };
 
-        return $kind === '' ? $content : self::body($kind, ['url' => $url], self::requestLanguage($request));
+        if ($kind === '') {
+            return $content;
+        }
+        $language = self::requestLanguage($request);
+        $reader   = get_user_by('email', (string) $request->email);
+
+        return SafeSend::attempt(static fn (): string => self::body($kind, ['url' => PrivateDoor::letterLink($url, $reader instanceof \WP_User ? $reader : null, $language)], $language), $content);
     }
 
     /**
@@ -222,7 +228,7 @@ final class LetterMail
         $lifetime = (int) ($data['expiration'] ?? 0); // WordPress passes how long the file lives, in seconds.
         $when     = static fn (): string => $lifetime > 0 ? (string) date_i18n(_x('j F Y', 'order email date format, PHP date letters', 'mizzey-site'), time() + $lifetime) : (string) ($data['expiration_date'] ?? '');
 
-        return self::body('export-ready', ['url' => $url, 'expires' => $when], self::requestLanguage($request));
+        return SafeSend::attempt(static fn (): string => self::body('export-ready', ['url' => $url, 'expires' => $when], self::requestLanguage($request)), $content);
     }
 
     /**
@@ -234,7 +240,8 @@ final class LetterMail
     {
         $request = $data['request'] ?? null;
 
-        return $request instanceof \WP_User_Request && 'remove_personal_data' === $request->action_name ? self::body('erased', [], self::requestLanguage($request)) : $content;
+        return $request instanceof \WP_User_Request && 'remove_personal_data' === $request->action_name
+            ? SafeSend::attempt(static fn (): string => self::body('erased', [], self::requestLanguage($request)), $content) : $content;
     }
 
     /**
@@ -289,9 +296,7 @@ final class LetterMail
      */
     public static function wcResetSubject($subject, $user = null, $email = null)
     {
-        // WooCommerce reads an unset subject as its own default subject, so staff wrote one only when it differs from that.
-        $written = self::ours($email) ? trim((string) $email->get_option('subject', '')) : '';
-        if (! self::ours($email) || ! $user instanceof \WP_User || ('' !== $written && $written !== trim((string) $email->get_default_subject()))) {
+        if (! self::ours($email) || ! $user instanceof \WP_User || SavedSubject::written($email)) {
             return $subject;
         }
 
@@ -357,20 +362,24 @@ final class LetterMail
     }
 
     /**
+     * Ours in place of WordPress's; WordPress's own stays when ours cannot be drawn, so the link in it still arrives.
+     *
      * @param array<string, mixed> $email
      * @param array<string, mixed> $facts
      * @return array<string, mixed>
      */
     private static function take(array $email, string $kind, array $facts, int $userId, bool $formatted): array
     {
-        $language         = self::language($userId);
-        $subject          = self::subject($kind, $language);
-        $email['message'] = self::body($kind, $facts, $language);
-        $email['headers'] = self::withHtml($email['headers'] ?? '');
-        // WordPress runs sprintf over these subjects after the filter, so a % in the words is doubled.
-        $email['subject'] = $formatted ? str_replace('%', '%%', $subject) : $subject;
+        return SafeSend::attempt(static function () use ($email, $kind, $facts, $userId, $formatted): array {
+            $language         = self::language($userId);
+            $subject          = self::subject($kind, $language);
+            $email['message'] = self::body($kind, $facts, $language);
+            $email['headers'] = self::withHtml($email['headers'] ?? '');
+            // WordPress runs sprintf over these subjects after the filter, so a % in the words is doubled.
+            $email['subject'] = $formatted ? str_replace('%', '%%', $subject) : $subject;
 
-        return $email;
+            return $email;
+        }, $email);
     }
 
     /** @param array<string, mixed> $facts */

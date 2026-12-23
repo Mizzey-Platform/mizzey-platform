@@ -11,10 +11,11 @@
 declare(strict_types=1);
 
 use MizzeySite\Emails\OrderConfirmed;
+use MizzeySite\Emails\SafeSend;
 
 defined('ABSPATH') || exit;
 
 if (isset($order) && $order instanceof \WC_Order) {
     // Escaped as it is built: Layout and OrderConfirmed escape every value they print.
-    echo empty($plain_text) ? OrderConfirmed::htmlFor($order) : OrderConfirmed::plainFor($order); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    echo SafeSend::draw(static fn (): string => empty($plain_text) ? OrderConfirmed::htmlFor($order) : OrderConfirmed::plainFor($order), $email ?? $order); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 }

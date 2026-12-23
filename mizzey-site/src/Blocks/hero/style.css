@@ -76,7 +76,7 @@
 
 /* In Arabic the photo is mirrored, as C1-Home-Phone-Arabic draws it (as the offer banner's). Its arrival moves it by
    the translate property, so the mirror holds while it settles. */
-[dir="rtl"] .mizzey-hero__image {
+[dir="rtl"] .mizzey-hero__image:not(.mizzey-as-is) {
 	transform: scaleX(-1);
 }
 
@@ -218,7 +218,7 @@
 	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
-.mizzey-hero__pause:active {
+.mizzey-hero__pause:is(:active, .is-pressed) {
 	transform: scale(var(--mizzey-motion-scale-press-icon));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -530,7 +530,7 @@
 	}
 
 	.mizzey-hero__pause,
-	.mizzey-hero__pause:active {
+	.mizzey-hero__pause:is(:active, .is-pressed) {
 		transform: none;
 		transition: none;
 	}

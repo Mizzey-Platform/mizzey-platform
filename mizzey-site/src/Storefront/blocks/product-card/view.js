@@ -57,16 +57,10 @@ const read = ( cache ) => {
 	return mine;
 };
 
-/** One read of the cart for the page; none when the header's count says the cart is empty (the count of the header's
-    cart control on screen: the phone and the desktop header each have one). */
+/** One read of the cart for the page; when WooCommerce's cookie says it is empty no read, and a cart with nothing in it.
+    Not the header's count: Back may show a page the browser kept from before the first add, whose header still says so. */
 function readCart() {
-	if ( ! reading ) {
-		const all = [ ...document.querySelectorAll( '.mizzey-header__cart' ) ];
-		const cart = all.find( ( a ) => a.getClientRects().length > 0 ) || all[ 0 ];
-		const badge = cart && cart.querySelector( '.mizzey-count' );
-		reading = badge && badge.hidden ? Promise.resolve( null ) : read();
-	}
-	return reading;
+	return reading = reading || ( /woocommerce_items_in_cart=[1-9]/.test( document.cookie ) ? read() : Promise.resolve( {} ) );
 }
 
 /** The quantity of a card's product (all its variations together) in a Store API cart. */
@@ -139,6 +133,12 @@ document.addEventListener( 'mizzey-cart-changed', ( event ) => {
 	reading = whole ? Promise.resolve( cart ) : null;
 	if ( ! whole ) {
 		return;
+	}
+	// A guest's first add begins their session, and the wishlist's nonce follows it: the cart's answer has the new one,
+	// for the cards and for the buying area (which takes it itself from its own add, on a page with no card too).
+	const key = cart.extensions?.mizzey?.wishlist_nonce;
+	if ( key ) {
+		state.wishNonce = store( 'mizzey/buy' ).state.wishNonce = key;
 	}
 	cards.forEach( ( context ) => {
 		const qty = quantityIn( cart, context.cartIds );
@@ -255,7 +255,7 @@ const { state } = store( 'mizzey/card', {
 					throw new Error( String( response.status ) );
 				}
 				// A page kept by the in-place navigation (spec 071) must not show the heart as it was.
-				document.dispatchEvent( new Event( 'mizzey-wishlist-changed' ) );
+				document.dispatchEvent( new CustomEvent( 'mizzey-wishlist-changed', { detail: ! was } ) );
 			} catch ( e ) {
 				context.wished = was;
 				context.wishLabel = was ? context.labels.wished : context.labels.wish;

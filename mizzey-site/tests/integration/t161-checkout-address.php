@@ -22,7 +22,7 @@ run(
 			$ok = $ok && $pass;
 		};
 		// The theme's checkout markup is checked whether or not the theme is the active one (fix 17): its parts load here.
-		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'compact-footer', 'cart-page', 'checkout-page' ) as $part ) {
 			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
 		}
 		$good = array(
@@ -93,13 +93,13 @@ run(
 			$typed_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef' ), array( 'district' => 'Nowhere at all', 'district_unlisted' => '1' ), '' );
 			$check(
 				str_contains( $listed_box, 'data-value="' . AddressDirectory::UNLISTED . '"' ) && str_contains( $listed_box, 'My area is not listed' ) && str_contains( $listed_box, 'name="district_unlisted" value="1">' )
-				&& str_contains( $typed_box, 'value="Nowhere at all"' ) && str_contains( $typed_box, 'name="district_unlisted" value="1" checked' ) && str_contains( $typed_box, 'Type your district or neighbourhood.' ),
+				&& str_contains( $typed_box, 'value="Nowhere at all"' ) && str_contains( $typed_box, 'name="district_unlisted" value="1" checked' ) && str_contains( $typed_box, 'Not on our list: the courier reads it as you type it.' ),
 				'the checkout district ends with "My area is not listed"; chosen, the typed district shows with its helper'
 			);
 			// The words stay on the helper (data-unlisted-label) for the script; the choice itself is not in the list.
 			$check( ! str_contains( \MizzeySite\Theme\Checkout\district( array(), array( 'district' => '' ), '' ), 'mizzey-picker__option--unlisted' ), 'with no city chosen there is no "not listed" choice' );
 			// "Not listed" is one box under the field, with script and without, so unticking it clears it; chosen, the
-			// field is a typed box (no chevron, no list) and a status line speaks the change. The search glass and the
+			// field is a typed box (no chevron, no list) and a status line speaks the change. The chevron and the
 			// typed words do not meet: the field takes the picker's control class. The saved district is the chosen
 			// option, so the list opens whole on it.
 			$saved_box = \MizzeySite\Theme\Checkout\district( array( 'Abu Yousef' => 'Abu Yousef', 'Maadi' => 'Maadi' ), array( 'district' => 'Maadi' ), '' );
@@ -323,7 +323,7 @@ run(
 		// A 13 prefix takes the network sentence (line above, ruling of 14 December); a short mobile takes the length one.
 		$refused_phone = CheckoutAddress::submit( array( 'phone' => '10 1699 970', '_mizzey_checkout' => $nonce ) + $good );
 		$check( 400 === $refused_phone['status'] && 'Enter the 10 digits after +20.' === ( $refused_phone['body']['errors']['phone'] ?? '' ), 'phone ruling: an invalid number is refused with the field\'s wording' );
-		foreach ( array( 'icons', 'components', 'header', 'footer', 'cart-page', 'checkout-page' ) as $part ) {
+		foreach ( array( 'icons', 'components', 'header', 'footer', 'compact-footer', 'cart-page', 'checkout-page' ) as $part ) {
 			require_once dirname( __DIR__, 3 ) . "/mizzey-theme/inc/{$part}.php";
 		}
 		CheckoutAddress::submit( array( 'phone' => '+2001016999700', '_mizzey_checkout' => $nonce ) + $good );
@@ -348,9 +348,9 @@ run(
 		$check( str_contains( $edit, 'address_view=edit' ) && str_contains( $edit, 'address_id=' . rawurlencode( $home ) ) && str_contains( $edit, 'mizzey_return=checkout' ), 'finding 12: Edit opens the address\'s own edit form with a way back' );
 		wp_set_current_user( 0 );
 
-		// The browser (owner rulings 1, 6 and 7): checkout-address.cjs on mizzey.local.
-		if ( 'mizzey.local' !== wp_parse_url( home_url(), PHP_URL_HOST ) ) {
-			$check( false, 'the browser part needs mizzey.local' );
+		// The browser (owner rulings 1, 6 and 7): checkout-address.cjs on a local test site.
+		if ( ! is_local_test_site() ) {
+			$check( false, 'the browser part needs a local test site' );
 			return false;
 		}
 		global $sitepress;

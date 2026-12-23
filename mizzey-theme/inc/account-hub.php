@@ -12,6 +12,7 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\AccountHub;
 
 use MizzeySite\Account\AddressBook;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\I18n\LanguagePreference;
 use MizzeySite\Orders\CustomerStatus;
@@ -19,6 +20,7 @@ use MizzeySite\Wishlist\Wishlist;
 use function MizzeySite\Theme\Account\member_card;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
+use function MizzeySite\Theme\MiniCart\plural_forms;
 use function MizzeySite\Theme\OrderStatus\status_label;
 use function MizzeySite\Theme\OrderStatus\status_timeline;
 
@@ -60,6 +62,63 @@ function sections(): array
         'edit-account' => __('Profile', 'mizzey-site')];
 }
 
+/** The title of a section's own page: its name, but for Profile (C1-Profile-Reorganised). */
+function page_title(string $section): string
+{
+    return 'edit-account' === $section ? __('Profile and password', 'mizzey-site') : sections()[$section];
+}
+
+/**
+ * How many items the customer has saved for later, for the way back to them beside Wishlist (specs/076, the owner's
+ * question of 22 December: where do I find them). They live on the cart page; with none there is no link. One query a
+ * customer a request, on their every page; a guest's are never counted here.
+ */
+function saved_items(): int
+{
+    static $counted = [];
+    $user = get_current_user_id();
+    if ($user <= 0 || ! class_exists(\MizzeySite\Cart\SavedForLater::class)) {
+        return 0;
+    }
+
+    return $counted[$user] ??= \MizzeySite\Cart\SavedForLater::count();
+}
+
+/**
+ * What keeps the way back true as items are saved and moved: its item follows the mini cart's own count
+ * (state.savedCount), which header-lazy.js keeps in step with every change of the cart, on the cart page too.
+ *
+ * @return array<string,string|bool>
+ */
+function saved_live(): array
+{
+    wp_interactivity_state('mizzey/mini-cart', ['savedCount' => saved_items() ?: '']);
+
+    return ['data-saved-way' => '', 'data-wp-interactive' => 'mizzey/mini-cart', 'data-wp-bind--hidden' => '!state.savedCount', 'hidden' => 0 === saved_items()];
+}
+
+/** The number in it, seen and heard; $seen leaves the hearing to saved_words(). */
+function saved_number(bool $seen = false): string
+{
+    return element('bdi', ['data-wp-text' => 'state.savedCount', 'aria-hidden' => $seen ? 'true' : null], saved_items() > 0 ? (string) saved_items() : '');
+}
+
+/** What the header's menu says for the number, as Wishlist beside it does; header-lazy.js picks the form as it changes. */
+function saved_words(): string
+{
+    $count = saved_items();
+    // translators: %d: the number of saved items.
+    $words = static fn (int $n): string => ', ' . _n('%d saved item', '%d saved items', $n, 'mizzey-site');
+
+    return element('span', ['class' => 'mizzey-visually-hidden', 'data-saved-words' => (string) wp_json_encode(plural_forms($words))], $count > 0 ? esc_html(sprintf($words($count), $count)) : '');
+}
+
+/** The saved list on the cart page, opened. */
+function saved_url(): string
+{
+    return wc_get_cart_url() . '#saved';
+}
+
 function navigation(): string
 {
     if (! is_user_logged_in()) {
@@ -68,13 +127,21 @@ function navigation(): string
     return element('div', ['class' => 'mizzey-account-nav'], member_card(wp_get_current_user()) . section_links(current_section()));
 }
 
-/** Every account section, the current one marked. Inner pages and the Overview (owner's ruling, 7 Dec 2026) share it. */
+/** Every account section, the current one marked. Inner pages and the Overview (owner's ruling, 7 Dec 2026) share it.
+    `data-title` is the title of its page, which the head shows as its link is pressed (going.js), or the placeholder
+    where the title stands elsewhere, as the Overview's does (swap.js). The Wishlist's comes with its placeholder.
+    Profile's link says its kind: its title has a size of its own on a phone (account-hub.css). */
 function section_links(string $current): string
 {
     $links = '';
+    $titles = ['dashboard' => greeting(wp_get_current_user()), 'wishlist' => null];
     foreach (sections() as $endpoint => $label) {
         $links .= element('li', [], element('a', ['href' => esc_url(wc_get_account_endpoint_url($endpoint)),
-            'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
+            'data-title' => array_key_exists($endpoint, $titles) ? $titles[$endpoint] : page_title($endpoint),
+            'data-navigation-skeleton' => 'edit-account' === $endpoint ? 'profile' : null, 'aria-current' => $endpoint === $current ? 'page' : null], esc_html($label)));
+        if ('wishlist' === $endpoint) {
+            $links .= element('li', saved_live(), element('a', ['href' => esc_url(saved_url())], element('span', [], esc_html__('Saved for later', 'mizzey-site') . ' ' . saved_number())));
+        }
     }
     return element('nav', ['class' => 'mizzey-account-nav__links', 'aria-label' => __('My account', 'mizzey-site')], element('ul', [], $links));
 }
@@ -82,15 +149,17 @@ function section_links(string $current): string
 /** The drawn inner-page head: breadcrumbs on desktop; its title follows the member rail on a phone. */
 function inner_head(): string
 {
-    $title = (string) apply_filters('mizzey_account_inner_title', 'edit-account' === current_section() ? __('Profile and password', 'mizzey-site') : sections()[current_section()]);
+    $profile = 'edit-account' === current_section();
+    $title = (string) apply_filters('mizzey_account_inner_title', page_title(current_section()));
+    // The breadcrumb names Profile as its link does (C1-Profile-Reorganised); the title above the cards is the long one.
     $crumbs = element('a', ['href' => esc_url((string) apply_filters('wpml_home_url', home_url('/')))], esc_html__('Home', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
         . element('a', ['href' => esc_url(wc_get_account_endpoint_url('dashboard'))], esc_html__('My account', 'mizzey-site'))
         . element('span', ['aria-hidden' => 'true'], '/')
-        . element('span', ['aria-current' => 'page'], esc_html($title));
+        . element('span', ['aria-current' => 'page'], esc_html($profile ? sections()['edit-account'] : $title));
     // Profile and password: the title stands in this head at every width (C1-Account-Phone);
     // in the email change's code step the card's eyebrow names the page and no title stands above it (C1-Account).
-    $codeStep = 'edit-account' === current_section() && null !== \MizzeySite\Theme\AccountProfile\step();
+    $codeStep = $profile && null !== \MizzeySite\Theme\AccountProfile\step();
     return element('header', ['class' => 'mizzey-account__head'],
         element('nav', ['class' => 'mizzey-account__crumbs', 'aria-label' => __('Breadcrumb', 'mizzey-site')], $crumbs)
         // The Wishlist's banner holds its title (C1-Wishlist), so no second one stands here.
@@ -123,13 +192,7 @@ function hub(): string
  */
 function profile_notice(\WP_User $customer): string
 {
-    $prompts = [];
-    if ('' === trim((string) $customer->first_name)) {
-        $prompts[] = ['text' => __('Add your name so we know who the order is for.', 'mizzey-site'), 'label' => __('Add your name', 'mizzey-site'), 'field' => 'account_first_name'];
-    }
-    if ('' === trim((string) get_user_meta($customer->ID, 'billing_phone', true))) {
-        $prompts[] = ['text' => __('Add your phone number so the courier can reach you.', 'mizzey-site'), 'label' => __('Add phone number', 'mizzey-site'), 'field' => 'billing_phone'];
-    }
+    $prompts = profile_prompts($customer);
     if ([] === $prompts) {
         return '';
     }
@@ -142,15 +205,39 @@ function profile_notice(\WP_User $customer): string
     )));
 }
 
+/** What the Overview asks for; its placeholder keeps a place for each (navigation.php). @return list<array<string,string>> */
+function profile_prompts(\WP_User $customer): array
+{
+    $prompts = [];
+    if ('' === greeting_name($customer)) {
+        $prompts[] = ['text' => __('Add your name so we know who the order is for.', 'mizzey-site'), 'label' => __('Add your name', 'mizzey-site'), 'field' => 'account_first_name'];
+    }
+    if ('' === trim((string) get_user_meta($customer->ID, 'billing_phone', true))) {
+        $prompts[] = ['text' => __('Add your phone number so the courier can reach you.', 'mizzey-site'), 'label' => __('Add phone number', 'mizzey-site'), 'field' => 'billing_phone'];
+    }
+    return $prompts;
+}
+
+/** The first name the account knows, or the one of the last order: the greeting and the prompt for a name read the same one. */
+function greeting_name(\WP_User $customer): string
+{
+    $name = trim((string) $customer->first_name);
+    return '' === $name ? trim((string) get_user_meta($customer->ID, 'billing_first_name', true)) : $name;
+}
+
+/** The Overview's title. */
+function greeting(\WP_User $customer): string
+{
+    $name = greeting_name($customer);
+    /* translators: %s: the customer's account first name, or billing first name. Never the email-derived display name. */
+    return '' === $name ? __('Hello', 'mizzey-site') : sprintf(__('Hello, %s', 'mizzey-site'), $name);
+}
+
 function page_head(\WP_User $customer, ?\WC_Order $latest): string
 {
-    $name = trim($customer->first_name);
-    $name = '' === $name ? trim((string) get_user_meta($customer->ID, 'billing_first_name', true)) : $name;
-    /* translators: %s: the customer's account first name, or billing first name. Never the email-derived display name. */
-    $greeting = '' === $name ? __('Hello', 'mizzey-site') : sprintf(__('Hello, %s', 'mizzey-site'), $name);
     return element('div', ['class' => 'mizzey-hub__head'], member_card($customer)
         . element('div', ['class' => 'mizzey-hub__greeting'],
-            element('h1', ['class' => 'mizzey-hub__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html($greeting))
+            element('h1', ['class' => 'mizzey-hub__title', 'tabindex' => '-1', 'data-mizzey-focus' => true], esc_html(greeting($customer)))
             . element('p', [], esc_html(account_line($latest)))));
 }
 
@@ -181,6 +268,13 @@ function order_number(\WC_Order $order): string
     return sprintf(esc_html__('Order %s', 'mizzey-site'), element('bdi', ['dir' => 'ltr'], esc_html('#' . $order->get_order_number())));
 }
 
+/** The same as plain text: the title of the order's own page, on every link to it (`data-title`, specs/071 FR-025). */
+function order_title(\WC_Order $order): string
+{
+    /* translators: %s: the order number, isolated left to right. */
+    return sprintf(__('Order %s', 'mizzey-site'), "\u{2066}#" . $order->get_order_number() . "\u{2069}");
+}
+
 function order_meta(\WC_Order $order): string
 {
     $count = $order->get_item_count();
@@ -194,13 +288,14 @@ function order_meta(\WC_Order $order): string
 function latest_order(\WC_Order $order): string
 {
     $url = $order->get_view_order_url();
+    $title = ['data-title' => order_title($order)];
     $status = CustomerStatus::view($order)['status'];
     $summary = element('div', ['class' => 'mizzey-hub__order-foot'], order_pictures($order)
         . element('span', ['class' => 'mizzey-hub__total'], wp_kses_post(wc_price($order->get_total(), ['currency' => $order->get_currency()]))));
-    $actions = button(['label' => __('View order', 'mizzey-site'), 'url' => $url]);
+    $actions = button(['label' => __('View order', 'mizzey-site'), 'url' => $url, 'attrs' => $title]);
     if (in_array($status, CustomerStatus::ROUTE, true) && 'completed' !== $status) {
         $actions .= element('span', ['class' => 'mizzey-hub__track'], button(['label' => __('Track your parcel', 'mizzey-site'),
-            'url' => $url, 'variant' => 'secondary']));
+            'url' => $url, 'variant' => 'secondary', 'attrs' => $title]));
     }
     return element('section', ['class' => implode(' ', ['mizzey-hub__tile', 'mizzey-hub__latest']), 'data-order-id' => $order->get_id(), 'aria-label' => __('Your latest order', 'mizzey-site')],
         order_head($order) . status_timeline($order) . $summary . element('div', ['class' => 'mizzey-hub__actions'], $actions));
@@ -276,7 +371,7 @@ function orders_tile(array $orders, int $count): string
     $summary = 0 === $count ? '' : sprintf(_n('%d order', '%d orders', $count, 'mizzey-site'), $count);
     $body = 0 === $count ? element('p', ['class' => 'mizzey-hub__summary'], esc_html__('No orders yet.', 'mizzey-site')) : '';
     foreach ($orders as $order) {
-        $body .= element('a', ['class' => 'mizzey-hub__recent', 'href' => esc_url($order->get_view_order_url())],
+        $body .= element('a', ['class' => 'mizzey-hub__recent', 'href' => esc_url($order->get_view_order_url()), 'data-title' => order_title($order)],
             element('span', ['class' => 'mizzey-hub__recent-text'], element('span', [], order_number($order))
                 . element('span', ['class' => 'mizzey-hub__note'], order_meta($order))) . status_label($order));
     }
@@ -313,11 +408,10 @@ function address_summary(array $address): string
 {
     $address += array_fill_keys(AddressBook::FIELDS, '');
     $places = \MizzeySite\Account\AddressForm::locations($address);
-    $states = WC()->countries->get_states('EG');
     $line = EgyptianAddress::line($address['place'], $address['building'], $address['floor'], $address['apartment']);
     $street = array_filter([$address['address_1'], $line], static fn (string $part): bool => '' !== $part);
-    $area = array_filter([$places['district'][$address['district']] ?? $address['district'],
-        $places['city'][$address['city']] ?? $address['city'], $states[$address['state']] ?? $address['state']]);
+    $area = array_filter([\MizzeySite\Account\AddressForm::district($address),
+        $places['city'][$address['city']] ?? $address['city'], AddressDirectory::stateName((string) $address['state'])]);
     return element('p', ['class' => 'mizzey-hub__address'], element('strong', [], esc_html(trim($address['first_name'] . ' ' . $address['last_name'])))
         . '<br>' . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $street)) . '<br>'
         . esc_html(implode(_x(', ', 'address parts', 'mizzey-site'), $area)));
@@ -347,9 +441,16 @@ function language_row(): string
 
 function assets(): void
 {
-    if (! function_exists('is_account_page') || ! is_account_page() || ! is_user_logged_in()) {
+    if (! function_exists('is_account_page') || ! is_user_logged_in()) {
         return;
     }
+    if (! is_account_page()) {
+        if (\InPlaceNavigation\runs_here()) {
+            section_modules();
+        }
+        return;
+    }
+    section_modules();
     $file = get_theme_file_path('assets/css/account-hub.css');
     wp_enqueue_style('mizzey-account-hub', get_theme_file_uri('assets/css/account-hub.css'), ['mizzey-account', 'mizzey-order-status'], is_file($file) ? (string) filemtime($file) : null);
     if ('wishlist' === current_section()) {
@@ -358,7 +459,25 @@ function assets(): void
         wp_enqueue_style('mizzey-page', get_theme_file_uri('assets/css/page.css'), ['mizzey-header'], is_file($page) ? (string) filemtime($page) : null);
         \MizzeySite\Theme\PageTitle\wishlist_script();
     }
-    $js = get_theme_file_path('assets/js/account-hub.js');
-    wp_enqueue_script_module('mizzey-theme/account-hub', get_theme_file_uri('assets/js/account-hub.js'), [], is_file($js) ? (string) filemtime($js) : false);
+    wp_enqueue_script_module('mizzey-theme/account-hub');
 }
 add_action('wp_enqueue_scripts', __NAMESPACE__ . '\\assets');
+
+/**
+ * The script modules of the account's sections, registered for a signed-in shopper on every page that changes in place:
+ * a section reached in place loads only modules the first page's import map names (specs/071 FR-025). Registered and
+ * named is not loaded; each section's page still enqueues its own.
+ */
+function section_modules(): void
+{
+    \MizzeySite\Theme\Account\modules();
+    \MizzeySite\Theme\PageTitle\wishlist_script(false);
+    foreach (['account-hub', 'account-order', 'account-orders', 'phone'] as $name) {
+        $file = get_theme_file_path('assets/js/' . $name . '.js');
+        wp_register_script_module('mizzey-theme/' . $name, get_theme_file_uri('assets/js/' . $name . '.js'), [], is_file($file) ? (string) filemtime($file) : false);
+    }
+}
+add_filter('mizzey_navigation_modules', static fn(array $ids): array => ! is_user_logged_in() ? $ids : array_merge(
+    $ids,
+    ['mizzey-theme/account', 'mizzey-theme/account-hub', 'mizzey-theme/account-order', 'mizzey-theme/account-orders', 'mizzey-theme/phone', 'mizzey-theme/wishlist-page']
+));

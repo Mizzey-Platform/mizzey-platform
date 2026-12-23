@@ -189,6 +189,14 @@ header; a normal browsing session never reaches it.
 
 **Sign-in and accounts**
 
+- **FR-001a**: No page, redirect or letter of the store's tells a visitor or a customer the staff sign-in page's own
+  address (22 December 2026): their sign-in address is My Account, a redirect to the sign-in page goes to My Account,
+  one that only mentions `wp-login.php` stays as asked, and a customer's reset, set-password and request-confirmation
+  letters lead to My Account, which confirms an export or erasure request by WordPress's own key
+  (`Security/PrivateDoor.php`, t176). WordPress's usual address keeps working by specs/009 FR-001 and FR-002, so who
+  types it still finds the staff page: the lockout, the second step and FR-002 protect it, not its address. CoreX's
+  "block the default address" is the owner's switch. A password-protected page would print the address: none is
+  published.
 - **FR-002**: A network-wide sign-in limit on top of the per-account lockout: 50 failed sign-ins from one network
   address (an IPv6 /64 counts as one) in 15 minutes locks that address out of sign-in for 15 minutes.
 - **FR-003**: No account may be created or renamed to a reserved username (admin, administrator, root, mizzey,
@@ -261,7 +269,7 @@ header; a normal browsing session never reaches it.
 **Alerts**
 
 - **FR-014**: A daily summary to the roles Mizzey names (no developer role after handover): lockouts by address and
-  account, refusals by each limit, Turnstile failures, and any limit reached more than 20 times in an hour. A burst
+  account, refusals by each limit, Turnstile failures, and for each limit the most it refused within one hour. A burst
   (100 refusals in 10 minutes on one limit) sends at once. A day with lockouts only is reported. The fixed numbers and the
   meaning of each figure are in the decided limits of slice 6, under Assumptions.
 
@@ -353,6 +361,13 @@ once, on the shared service: slice 4 moved 069's lookup limit onto it, so a look
   fails closed (refuses for three seconds) when a lock cannot be taken.
 - A Store API batch request carries each refused sub-request's 429 and Retry-After only inside the batch body; the
   batch answer itself is not 429 and has no Retry-After header.
+- These in-place calls carry a refusal, a limit's included, as a 200 whose body says it, with the same Retry-After and
+  `Cache-Control: no-store`; the limit counts and refuses exactly as before (specs/074 FR-022):
+  - the checkout's steps, asked with `Accept: application/json`;
+  - a delivery method chosen, or a code applied or removed, on the checkout page (`X-Mizzey-Checkout`);
+  - a code applied or removed on the cart page (`X-Mizzey-Cart`), which also says so in `mizzey_refused`
+    (specs/072 FR-012).
+  Place order and every call not listed here keep their status.
 - A shopper never sees a bare error page: the limit service has no page answer in slice 1. Slice 4 answers a
   refused page with the theme's drawn not-found page and its own words (status 429), and a refused form or
   link with the notice its page already draws.
@@ -399,7 +414,7 @@ once, on the shared service: slice 4 moved 069's lookup limit onto it, so a look
   - The link to the Limits screen goes only to people who can open it (`manage_options`); the others get the same figures
     without it. A notification goes only to people who can see CoreX's notifications; the others are told by email.
   - Fixed numbers, in the code and not on the Limits screen: a burst is 100 refusals in 10 minutes on one limit, told once
-    an hour for each limit at most; a limit is marked above 20 refusals within an hour; the summary goes at 08:00; a try
+    an hour for each limit at most; the Limits screen (not the email) marks a limit above 20 refusals within an hour; the summary goes at 08:00; a try
     again comes after 30 minutes, three times at most.
   - Not in the summary yet: the older counters that keep no refusal record (password recovery, email codes and sign-up).
     Their refusals are still made; only the figures are missing.

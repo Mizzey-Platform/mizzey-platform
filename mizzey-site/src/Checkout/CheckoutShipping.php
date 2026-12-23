@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Checkout;
 
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Security\InputLengths;
 use MizzeySite\Shipping\DeliveryEstimate;
 
@@ -90,20 +91,22 @@ final class CheckoutShipping
 
     /**
      * What the step shows: 'waiting' (no governorate yet), 'none' (the zone has no method) or 'methods', with each
-     * method's id, name, cost, struck fee, estimate and whether it is chosen, and the free rule's sentence.
+     * method's id, name, cost, struck fee, estimate and whether it is chosen, the free rule's sentence, and 'from': the
+     * order total from which this zone delivers free, for the summary; null without a rule, or when a paid delivery is
+     * chosen beside a free one.
      *
-     * @return array{state:string,zone:string,methods:list<array{id:string,name:string,cost:float,was:?float,estimate:string,days:string,chosen:bool}>,free:string}
+     * @return array{state:string,zone:string,methods:list<array{id:string,name:string,cost:float,was:?float,estimate:string,days:string,chosen:bool}>,free:string,from:?float}
      */
     public static function options(): array
     {
-        $out = ['state' => 'waiting', 'zone' => '', 'methods' => [], 'free' => ''];
+        $out = ['state' => 'waiting', 'zone' => '', 'methods' => [], 'free' => '', 'from' => null];
         $customer = function_exists('WC') ? WC()->customer : null;
         $cart = function_exists('WC') ? WC()->cart : null;
         if (! $customer instanceof \WC_Customer || ! $cart instanceof \WC_Cart || '' === (string) $customer->get_shipping_state() || '' === (string) $customer->get_shipping_address_1()) {
             return $out;
         }
         $state = (string) $customer->get_shipping_state();
-        $out['zone'] = (string) (((array) WC()->countries->get_states('EG'))[$state] ?? $state);
+        $out['zone'] = AddressDirectory::stateName($state);
         $package = self::package();
         $rates = array_filter((array) ($package['rates'] ?? []), static fn ($rate): bool => $rate instanceof \WC_Shipping_Rate);
         if ([] === $rates) {
@@ -125,7 +128,7 @@ final class CheckoutShipping
             $was = (string) ($rate->get_meta_data()[self::WAS] ?? '');
             $out['methods'][] = [
                 'id' => (string) $rate->get_id(),
-                'name' => (string) $rate->get_label(),
+                'name' => OrderWords::method((string) $rate->get_label()),
                 'cost' => self::cost($rate),
                 'was' => '' !== $was ? (float) $was : null,
                 // The cheapest paid delivery says when it would be free, while the order is under the rule.
@@ -138,6 +141,8 @@ final class CheckoutShipping
         if (! in_array(true, array_column($out['methods'], 'chosen'), true)) {
             $out['methods'][0]['chosen'] = true;
         }
+        $paid = $out['methods'][(int) array_search(true, array_column($out['methods'], 'chosen'), true)]['cost'] > 0.0;
+        $out['from'] = $free && $paid ? null : $from;
         if ($free) {
             $out['free'] = null !== $from
                 /* translators: %s: the order total from which delivery is free, as in "EGP 1,000" */
@@ -272,10 +277,7 @@ final class CheckoutShipping
         $input = (array) wp_unslash($_POST); // phpcs:ignore WordPress.Security.NonceVerification -- submit() verifies the nonce.
         if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             $answer = self::submit($input);
-            foreach ($answer['headers'] as $name => $value) {
-                header($name . ': ' . $value);
-            }
-            wp_send_json($answer['body'], $answer['status']);
+            CheckoutAddress::reply($answer);
         }
         $url = self::noscript($input);
         if (null !== $url) {

@@ -13,9 +13,11 @@ declare(strict_types=1);
 namespace MizzeySite\Theme\OrderReceived;
 
 use MizzeySite\Accounts\PasswordRules;
+use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\CheckoutAddress;
 use MizzeySite\Checkout\CheckoutPayment;
 use MizzeySite\Checkout\OrderReceived;
+use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Orders\CustomerStatus;
 use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Promotions\AutomaticPromotions;
@@ -31,10 +33,12 @@ use function MizzeySite\Theme\CartPage\continue_url;
 use function MizzeySite\Theme\CartPage\money;
 use function MizzeySite\Theme\Checkout\head;
 use function MizzeySite\Theme\Checkout\returned;
+use function MizzeySite\Theme\CompactFooter\footer;
 use function MizzeySite\Theme\Components\button;
 use function MizzeySite\Theme\Components\element;
 use function MizzeySite\Theme\Components\field;
 use function MizzeySite\Theme\Components\idot;
+use function MizzeySite\Theme\Components\loader;
 use function MizzeySite\Theme\Components\zz;
 use function MizzeySite\Theme\Icons\icon;
 
@@ -58,7 +62,7 @@ function here(): bool
 
 function assets(): void
 {
-    // Pay for your order carries this page's footer, and so its stylesheet; none of its script.
+    // Pay for your order takes its answer frames from this stylesheet; none of this page's script.
     $pay = function_exists('is_wc_endpoint_url') && is_wc_endpoint_url('order-pay');
     if (! here() && ! $pay) {
         return;
@@ -151,6 +155,7 @@ function gate(\WC_Order $order): string
         . field(['id' => 'mizzey-received-email', 'name' => 'email', 'type' => 'email', 'label' => __('Email address', 'mizzey-site'), 'autocomplete' => 'email', 'required' => true, 'value' => (string) ($said['email'] ?? ''), 'error' => (string) ($said['email_error'] ?? '')])
         . button(['label' => __('Show order', 'mizzey-site'), 'type' => 'submit', 'block' => true, 'disabled' => $quiet])
         . offline()
+        . element('template', ['data-received-busy' => ''], loader(['label' => __('Checking', 'mizzey-site')]))
         . element('a', ['class' => 'mizzey-received__link', 'href' => esc_url($sign_in)], esc_html__('Sign in instead', 'mizzey-site')));
 }
 
@@ -297,7 +302,7 @@ function items(\WC_Order $order): string
         $product = $item->get_product();
         $regular = (float) $item->get_meta(OrderReceived::REGULAR);
         $image = $product ? $product->get_image('woocommerce_thumbnail', ['class' => 'mizzey-received__item-img', 'alt' => '']) : '';
-        $meta = implode(', ', array_map(static fn ($m): string => wp_strip_all_tags((string) $m->display_value), $item->get_formatted_meta_data()));
+        [$name, $meta] = OrderWords::item($item);
         $price = element('span', [], money($paid))
             . ($qty > 1 ? element('span', ['class' => 'mizzey-received__each'], sprintf(
                 /* translators: %s: a price, as in "EGP 1,750" */
@@ -309,7 +314,7 @@ function items(\WC_Order $order): string
         $lines .= element('div', ['class' => 'mizzey-received__item'],
             element('span', ['class' => 'mizzey-received__item-image'], wp_kses_post($image))
             . element('span', ['class' => 'mizzey-received__item-body'],
-                element('span', ['class' => 'mizzey-received__item-name'], esc_html($item->get_name()))
+                element('span', ['class' => 'mizzey-received__item-name'], esc_html($name))
                 . ('' !== $meta ? element('span', ['class' => 'mizzey-received__item-meta'], esc_html($meta)) : '')
                 . element('span', ['class' => 'mizzey-received__item-foot'],
                     element('span', ['class' => 'mizzey-received__price'], $price)
@@ -435,8 +440,9 @@ function free_delivery(): string
 function address(\WC_Order $order): string
 {
     $name = trim($order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name());
+    // As the checkout's done line says it, in the page's language; an order without the parts prints what it has.
     /* translators: between the city and the governorate in an address, as in "Sheikh Zayed, Giza" */
-    $lines = array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']))]);
+    $lines = OrderWords::address($order) ?? array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_city(), AddressDirectory::stateName((string) $order->get_shipping_state())]))]);
     $phone = '' !== $order->get_shipping_phone() ? $order->get_shipping_phone() : $order->get_billing_phone();
 
     return element('section', ['class' => classes('mizzey-received__card', 'mizzey-received__detail')],
@@ -448,7 +454,7 @@ function address(\WC_Order $order): string
 function payment(\WC_Order $order, bool $pending, bool $card): string
 {
     $total = money((float) $order->get_total());
-    $method = $order->get_shipping_method();
+    $method = OrderWords::method($order->get_shipping_method());
     // The chosen rate's delivery estimate on its own line under the method, as the Shipping step shows it.
     $estimate = '';
     foreach ($order->get_items('shipping') as $rate) {
@@ -519,7 +525,7 @@ function account(\WC_Order $order): string
     // The offer asks for the password only (C1-Order-Confirmed, 14 December 2026): the order's email, mobile number and
     // address are shown read-only, the number in the saved form (+20, then 2-4-4), and the account is made for them.
     $phone = '' !== $order->get_billing_phone() ? $order->get_billing_phone() : $order->get_shipping_phone();
-    $place = implode(_x(', ', 'city and governorate', 'mizzey-site'), array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), $order->get_shipping_city(), WC()->countries->get_states('EG')[$order->get_shipping_state()] ?? '']));
+    $place = implode(_x(', ', 'city and governorate', 'mizzey-site'), OrderWords::address($order) ?? array_filter([$order->get_shipping_address_1(), $order->get_shipping_address_2(), $order->get_shipping_city(), AddressDirectory::stateName((string) $order->get_shipping_state())]));
     $rows = '';
     foreach ([
         [__('Email address', 'mizzey-site'), element('span', ['dir' => 'ltr'], esc_html($order->get_billing_email()))],
@@ -544,7 +550,8 @@ function account(\WC_Order $order): string
         . element('div', ['class' => 'mizzey-received__offer-actions'],
             button(['label' => __('Create account', 'mizzey-site'), 'type' => 'submit', 'variant' => 'primary'])
             . element('button', ['type' => 'submit', 'class' => classes('mizzey-received__link', 'mizzey-received__decline'), 'name' => OrderReceived::OFFER, 'value' => 'decline', 'formnovalidate' => true], esc_html__('No thanks', 'mizzey-site')))
-        . offline());
+        . offline()
+        . element('template', ['data-received-busy' => ''], loader(['label' => __('Working', 'mizzey-site')])));
 
     return element('section', ['class' => 'mizzey-received__offer' . ($open ? ' is-open' : ''), 'data-received-offer' => 'offer'],
         element('div', ['class' => 'mizzey-received__offer-head', 'hidden' => $open],
@@ -554,81 +561,4 @@ function account(\WC_Order $order): string
             // Without script this opens the form by a plain visit; with it, in place.
             . element('a', ['class' => classes('mizzey-button', 'mizzey-button--secondary', 'mizzey-received__open'), 'href' => esc_url(add_query_arg('account', '1', $order->get_checkout_order_received_url())), 'data-received-open' => ''], element('span', ['class' => 'mizzey-button__label'], esc_html__('Create an account', 'mizzey-site'))))
         . $form);
-}
-
-/** The site footer block's own settings (its Indigo logo, Customer care menu and legal line), or none. */
-function site_footer(): array
-{
-    $part = function_exists('get_block_template') ? get_block_template(get_stylesheet() . '//footer', 'wp_template_part') : null;
-    foreach (parse_blocks($part ? (string) $part->content : '') as $block) {
-        if ('mizzey/site-footer' === ($block['blockName'] ?? '')) {
-            return is_array($block['attrs'] ?? null) ? $block['attrs'] : [];
-        }
-    }
-
-    return [];
-}
-
-/** A page by its slug in this language, or none. */
-function page_url(string $slug): string
-{
-    $page = get_page_by_path($slug);
-    $id = $page ? (int) apply_filters('wpml_object_id', $page->ID, 'page', true) : 0;
-
-    return $id > 0 ? (string) get_permalink($id) : '';
-}
-
-/** One column: its title over its links; a column with no link is not drawn. */
-function column(string $title, array $links, string $class = '', string $control = ''): string
-{
-    $items = '';
-    foreach ($links as [$label, $url, $extra]) {
-        $items .= '' !== $url ? element('a', ['class' => 'mizzey-after__link', 'href' => esc_url($url)] + $extra, $label) : '';
-    }
-    $items .= $control;
-
-    return '' === $items ? '' : element('nav', ['class' => classes('mizzey-after__column', $class), 'aria-label' => $title], element('h3', ['class' => 'mizzey-after__title'], esc_html($title)) . element('div', ['class' => 'mizzey-after__links'], $items));
-}
-
-/**
- * The compact footer after a purchase (C1-Order-Confirmed and C1-Pay-For-Order, 19 December 2026): the Indigo logo and
- * the other language, Help and contact, Returns and delivery, Legal, and the copyright. The checkout itself keeps none.
- */
-function footer(): string
-{
-    $lang = \MizzeySite\Theme\Footer\language();
-    $site = site_footer();
-    $email = '';
-    $care = \MizzeySite\Theme\Footer\menu_for($site['care'] ?? [], $lang);
-    foreach ($care ? \MizzeySite\Theme\Footer\menu_links($care) : [] as $link) {
-        if ('mailto' === wp_parse_url((string) $link['url'], PHP_URL_SCHEME)) {
-            $email = (string) $link['url'];
-            break;
-        }
-    }
-    $whatsapp = class_exists('MizzeySite\\Storefront\\ContactLinks') ? \MizzeySite\Storefront\ContactLinks::whatsappUrl($lang) : '';
-    $help = column(__('Help and contact', 'mizzey-site'), [
-        [esc_html__('Help & FAQ', 'mizzey-site'), page_url('help'), []],
-        [esc_html__('Contact us', 'mizzey-site'), page_url('contact-us'), []],
-        [esc_html__('Chat on WhatsApp', 'mizzey-site') . element('span', ['class' => 'mizzey-visually-hidden'], esc_html__('(opens in a new tab)', 'mizzey-site')), $whatsapp, ['target' => '_blank', 'rel' => 'noopener noreferrer']],
-        [element('span', ['dir' => 'ltr', 'class' => 'mizzey-after__email'], esc_html(substr($email, 7))), $email, []],
-    ], 'mizzey-after__column--help');
-    $more = column(__('Returns and delivery', 'mizzey-site'), [
-        [esc_html__('Returns and refunds', 'mizzey-site'), page_url('returns-and-refunds'), []],
-        [esc_html__('Shipping policy', 'mizzey-site'), page_url('shipping-policy'), []],
-    ]) . column(__('Legal', 'mizzey-site'), [
-        [esc_html__('Privacy policy', 'mizzey-site'), page_url('privacy-policy'), []],
-        [esc_html__('Terms and conditions', 'mizzey-site'), page_url('terms-and-conditions'), []],
-    ], '', \MizzeySite\Theme\Footer\preferences_button(__('Cookie settings', 'mizzey-site'), implode(' ', ['mizzey-after__link', 'mizzey-cookie-settings'])));
-    // Cookie settings (specs/043) sits in the Legal column, so the banner's own strip is not printed under this footer.
-    do_action('mizzey_footer_consent_link');
-    $legal = is_array($site['legal'] ?? null) ? trim(wp_strip_all_tags((string) ($site['legal'][$lang] ?? ''))) : '';
-    /* translators: %d: the year */
-    $legal = '' !== $legal ? $legal : sprintf(__('© %d Mizzey. Mizzey is a registered trademark.', 'mizzey-site'), (int) wp_date('Y'));
-
-    return element('footer', ['class' => 'mizzey-after', 'aria-label' => __('After your order', 'mizzey-site')],
-        element('div', ['class' => 'mizzey-after__inner'],
-            element('div', ['class' => 'mizzey-after__brand'], \MizzeySite\Theme\Footer\logo('indigo', (int) ($site['darkLogo'] ?? 0)) . \MizzeySite\Theme\Footer\language_link($lang))
-            . element('div', ['class' => 'mizzey-after__columns'], $help . ('' !== $more ? element('div', ['class' => 'mizzey-after__more'], $more) : ''))
-            . element('p', ['class' => 'mizzey-after__legal'], esc_html($legal))));
 }

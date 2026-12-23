@@ -154,8 +154,9 @@ run(
 			$identities[]       = $c->user_login;
 			$customers[ $lang ] = array( 'user' => $c, 'password' => $c_pass );
 		}
-		list( $wp_customer, $wp_pass ) = two_factor_user( $s, 'customer' );
-		$identities[] = $wp_customer->user_login;
+		// Staff, though the check reads My Account: the staff door refuses a customer (specs/078).
+		list( $wp_staff, $wp_pass ) = two_factor_user( $s, 'author' );
+		$identities[] = $wp_staff->user_login;
 		$s->on_finish( static function () use ( $identities ) { sign_in_forget( $identities ); } );
 		$sign_in = array( 'entries' => array() );
 		foreach ( array( 'en', 'ar' ) as $lang ) {
@@ -169,8 +170,8 @@ run(
 				'customer'     => array( 'login' => $who->user_login, 'email' => $who->user_email, 'password' => $customers[ $lang ]['password'] ),
 			);
 		}
-		$sign_in['entries'][] = array( 'name' => 'wp-login.php', 'url' => home_url( '/wp-login.php' ), 'login' => $wp_customer->user_login, 'password' => $wp_pass, 'check' => sign_in_account_url( 'en' ), 'staff' => false );
-		$sign_in['entries'][] = array( 'name' => 'CoreX address', 'url' => home_url( '/corex-login/' ), 'login' => $wp_customer->user_login, 'password' => $wp_pass, 'check' => sign_in_account_url( 'en' ), 'staff' => false );
+		$sign_in['entries'][] = array( 'name' => 'wp-login.php', 'url' => home_url( '/wp-login.php' ), 'login' => $wp_staff->user_login, 'password' => $wp_pass, 'check' => sign_in_account_url( 'en' ), 'staff' => false );
+		$sign_in['entries'][] = array( 'name' => 'CoreX address', 'url' => home_url( '/corex-login/' ), 'login' => $wp_staff->user_login, 'password' => $wp_pass, 'check' => sign_in_account_url( 'en' ), 'staff' => false );
 		$sign_in['entries'][] = array( 'name' => 'two-factor', 'url' => home_url( '/wp-login.php' ), 'login' => $staff->user_login, 'password' => $staff_pass, 'secret' => $secret, 'check' => admin_url( 'profile.php' ), 'staff' => true );
 
 		$flows = t49_browser( array( 'part' => 'flows', 'signIn' => $sign_in ) );

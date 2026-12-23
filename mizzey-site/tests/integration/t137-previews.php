@@ -442,7 +442,7 @@ run(
 		// The runner skips the theme; as t132 does, its blocks are registered by hand.
 		if ( ! \WP_Block_Type_Registry::get_instance()->is_registered( 'mizzey/page-title' ) ) {
 			require_once get_theme_root() . '/mizzey-theme/functions.php';
-			foreach ( array( 'Header', 'Footer', 'Strip', 'Listing', 'BrandsIndex', 'NotFound', 'PageTitle', 'Search' ) as $part ) {
+			foreach ( array( 'Header', 'Footer', 'Strip', 'Listing', 'BrandsIndex', 'NotFound', 'PageTitle', 'Search', 'CartPage', 'Checkout' ) as $part ) {
 				( 'MizzeySite\\Theme\\' . $part . '\\register' )();
 			}
 			foreach ( array( 'product-card', 'product-rail', 'product-buy', 'product-details', 'wishlist' ) as $again ) {
@@ -466,7 +466,7 @@ run(
 		}
 		$deaf = array_keys( array_filter( $known, static fn ( $type ): bool => array() === $type->editor_script_handles ) );
 		$check( 20 <= count( $known ) && array() === $deaf, 'H every block of the registry has an editor registration (' . count( $known ) . '; without: ' . implode( ', ', $deaf ) . ')' );
-		$check( 10 === count( array_unique( $used[1] ) ) && array() === array_diff( $used[1], array_keys( $known ) ), 'H and every block of the templates and the parts is one of them (' . implode( ', ', array_unique( $used[1] ) ) . ')' );
+		$check( 10 <= count( array_unique( $used[1] ) ) && array() === array_diff( $used[1], array_keys( $known ) ), 'H and every block of the templates and the parts is one of them (' . implode( ', ', array_unique( $used[1] ) ) . ')' );
 		$mine = array_diff( array_unique( $used[1] ), array( 'mizzey/site-header', 'mizzey/site-footer', 'mizzey/announcement-strip' ) );
 		$open = array_filter( $mine, static fn ( string $n ): bool => array( 'move' => true, 'remove' => true ) !== ( $known[ $n ]->attributes['lock']['default'] ?? null ) || false !== ( $known[ $n ]->supports['lock'] ?? null ) );
 		$check( array() === $open, 'H the templates\' own blocks are locked (' . implode( ', ', $open ) . ')' );

@@ -51,7 +51,7 @@ const TYPES = { '.css': 'text/css', '.woff2': 'font/woff2' };
 		}
 		for ( const kind of [ 'checkout', 'received' ] ) {
 			for ( const lang of [ 'en', 'ar' ] ) {
-				for ( const width of [ 320, 360 ] ) {
+				for ( const width of [ 320, 360, 390, 1440 ] ) {
 					const name = `${ engine }: ${ kind } ${ lang } ${ width }`;
 					const context = await browser.newContext( { hasTouch: true, isMobile: true, viewport: { width, height: 700 } } );
 					await context.route( ORIGIN + '/**', ( route ) => {
@@ -71,7 +71,7 @@ const TYPES = { '.css': 'text/css', '.woff2': 'font/woff2' };
 							return { left: Math.round( b.left * 10 ) / 10, right: Math.round( b.right * 10 ) / 10, width: Math.round( b.width * 10 ) / 10, height: Math.round( b.height * 10 ) / 10 };
 						};
 						const words = document.querySelector( '.mizzey-checkout__secure span' );
-						return { inner: window.innerWidth, scroll: document.documentElement.scrollWidth, logo: box( document.querySelector( '.mizzey-checkout__logo' ) ), end: box( document.querySelector( '.mizzey-checkout__head-end' ) ),
+						return { glyph: document.querySelector( '.mizzey-checkout__help svg' ).getBoundingClientRect().width, pad: getComputedStyle( document.querySelector( '.mizzey-checkout__help' ) ).paddingInlineStart, inner: window.innerWidth, scroll: document.documentElement.scrollWidth, logo: box( document.querySelector( '.mizzey-checkout__logo' ) ), end: box( document.querySelector( '.mizzey-checkout__head-end' ) ),
 							links: [ ...document.querySelectorAll( '.mizzey-checkout__link' ) ].map( box ), help: box( document.querySelector( '.mizzey-checkout__help-text' ) ), lock: words && box( words.previousElementSibling ),
 							words: words && { ...box( words ), text: words.textContent, display: getComputedStyle( words ).display, visibility: getComputedStyle( words ).visibility } };
 					} );
@@ -83,9 +83,21 @@ const TYPES = { '.css': 'text/css', '.woff2': 'font/woff2' };
 							const [ first, second ] = lang === 'ar' ? [ seen.end, seen.logo ] : [ seen.logo, seen.end ];
 							assert.ok( first.right <= second.left, 'the logo and the links stand clear of each other' );
 						}
+						// The board's secure header (point 11): Help 75.2 wide with 4 each side; on a phone 44 with a 20 icon, the language 64 from the edge.
+						if ( kind === 'checkout' && width >= 390 ) {
+							const [ other, help ] = seen.links;
+							assert.equal( seen.glyph, width === 390 ? 20 : 24, 'the Help icon' );
+							if ( width === 390 ) {
+								assert.equal( help.width, 44 );
+								assert.equal( lang === 'ar' ? other.left : width - other.right, 64, 'the language link from the edge' );
+							} else {
+								assert.equal( seen.pad, '4px' );
+								assert.ok( lang === 'ar' || Math.abs( help.width - 75.2 ) <= 0.5, 'Help is ' + help.width );
+							}
+						}
 						if ( kind === 'checkout' ) {
 							assert.ok( seen.words.text.length > 0 && seen.words.display !== 'none' && seen.words.visibility === 'visible', 'Secure checkout is there for screen readers' );
-							assert.equal( seen.words.width > 1, width === 360, 'its words show at 360 and not at 320: ' + seen.words.width );
+							assert.equal( seen.words.width > 1, width >= 360, 'its words show at 360 and not at 320: ' + seen.words.width );
 							assert.equal( seen.lock.width, 20 );
 						} else {
 							assert.ok( seen.help.width > 20, 'Order confirmed keeps the word Help' );

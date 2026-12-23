@@ -137,8 +137,10 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   through WooCommerce's Store API or the theme's own endpoint with the same server checks, with a full POST fallback
   without script (the owner's rule of 7 December 2026, no page loads).
 - **FR-003**: Remove MUST be undoable from its toast for as long as the toast shows; several removals each keep their
-  own Undo. "Remove all" with one Undo is the owner's request, not drawn: it sits in the list head beside the item
-  count, away from Checkout (the owner, 8 December 2026), built from the drawn text button and toast.
+  own Undo. "Remove all" (it says "Your cart is empty.", as C1-Notices) with one Undo is the owner's request: it sits in the list head beside the item
+  count, away from Checkout (the owner, 8 December 2026), as the 14 December round draws it (C1-Cart-Phone,
+  C1-Cart-Desktop). After its Undo the keyboard is back on "Remove all". In a toast and in the page's notices a long
+  product name takes at most two lines, whole for a screen reader, so "removed" and Undo are always seen.
 - **FR-004**: The free delivery line MUST read the rule staff set (items or amount) from 018's data, in the drawn forms
   B1 to B4, and nothing when no rule is set (AC-4).
 - **FR-005**: The delivery row and total MUST follow the 1 December ruling: "Worked out at checkout" and "Total before
@@ -160,7 +162,20 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   per item, linked to its line on the cart page and to the product's page in the mini cart (a lowered row by its
   product or variation, not its name), with no Close (D7, cart page and mini cart; the mini cart lists no rows for
   lowered lines, the cart page does, the owner's ruling of 21 December 2026); a lone line says it on its line only (as C1-Cart-Desktop D7 draws), and a single removed item
-  (D4) or lowered quantity (F3) has its own notice. WooCommerce's own "not in stock" error is not shown beside them.
+  (D4) or lowered quantity (F3) has its own notice. An item WooCommerce removes because its product changed since it
+  was added is said the same way: named in the grouped notice, or alone in its own ("Mug changed since you added it and
+  was removed from your cart."), never lost behind another message. A dropped item is told once, on the cart page or
+  the checkout: it is kept in the shopper's session apart from WooCommerce's notices, so a page fetched ahead, a
+  script's request or another page never uses it up; a change made on the open cart page says it in its answer. It goes
+  when the cart is emptied or the item is added again. A product deleted for good is said without its name. The
+  mini cart does not say it (its boards have no place for it). A quantity lowered when the carts joined (F3) is kept and
+  told the same way, by name, until its line leaves the cart or the cart is emptied. Closing a notice leaves the page as a cart without one.
+  WooCommerce's own notices never stack: of several,
+  an error is shown first, then an Undo, then the last said; beside any of the notices above only an error or an Undo
+  stays.
+  An arrival after adding says "Added to your cart" in the Indigo tile with no link, as the shopper is on the cart
+  (C1-Notices draws "View cart" on other pages), with or without script, and gives way to any other notice. The lines
+  follow the notice at the grid's own gap. WooCommerce's own "not in stock" error is not shown beside them.
   The line states are worked out on every read, the Store API's too (its own stock check stops before
   `woocommerce_check_cart_items`), without a notice. A held Checkout leads nowhere: the mini cart's has no address
   while held (still in the keyboard's order, told why), and a held cart that opens the checkout's address goes back to
@@ -183,7 +198,8 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
 - **FR-008**: "Popular now" MUST be a staff-picked list kept by staff in the admin, shown only while in stock, with no
   automatic ranking (1 December ruling). The list's admin screen is new.
 - **FR-009**: Suggestions ("Add to your order") MUST come from 018's `CartSuggestions` (the staff's related products)
-  and use the built product card (AC-5).
+  and use the built product card (AC-5). A product that cannot be bought now (out of stock, not published, no price) is
+  not suggested, and the section is not drawn when none is left.
 - **FR-010**: The mini cart MUST follow C1-Mini-Cart in its drawn states; its note takes the wording the final board
   draws, "Delivery and any code are worked out in the cart." ("يُحسب التوصيل وأي كود في السلة."), not the 1 December
   wording (the owner's ruling of 21 December 2026: the board wins) (AC-7).
@@ -193,6 +209,17 @@ Provisional: verified by automated tests; acceptance follows manual testing on s
   shop are drafts for the owner.
 - **FR-012**: Limits and checks on every cart action (rate per session and per network address through the shared
   database counter), so the cart cannot be used to probe stock or codes (the owner's launch security rule, 3 December).
+  The code on the cart page, 23 December 2026:
+  - A code refused (400) or over the limit (429) answers the cart page's own apply and remove requests
+    (`X-Mizzey-Cart`) as a 200 that says so in `mizzey_refused`, with the same words and Retry-After, so the browser
+    writes no failed request in its console. A session that ran out and every other caller keep their status.
+  - Apply and Remove hold the cart from the press: the button waits, the totals stay as they are and Checkout waits.
+    A Checkout pressed meanwhile, for a code or any other change, wears the same waiting look (the loader, busy)
+    until the page goes. A code that is not applied keeps the shopper on the cart: Checkout is at rest again, the
+    refusal is said under the code field and the field has the focus.
+  - The code's script comes as a pointer or the focus reaches the code box. Lost, or 1 second late after a press,
+    the same press goes the browser's own way (WooCommerce's form or link), and the cart stays held until the page
+    goes.
 
 ### Key Entities
 
@@ -277,7 +304,8 @@ Slices 2 to 5 need 1.
   the underline 3 below the name), inside the D-21 style budget of the term pages. Left: the 19 December failed-picture tile ("Picture not available"), drawn on
   C1-Cart-Desktop for the cart, the mini cart, the order summary and Order confirmed, which no slice yet owns.
 
-1. **"Remove all"** with one Undo: settled by the owner on 8 December 2026, in the list head beside the item count.
+1. **"Remove all"** with one Undo: settled by the owner on 8 December 2026, in the list head beside the item count; drawn in the
+   14 December round.
 2. **Free delivery, items or amount**: settled by the owner on 8 December 2026 for the build: both drawn forms are
    built and the page shows the rule staff set; the local preview and staging use the amount (EGP 1,000, as the
    announcement bar says). The launch rule stays the client's to confirm (OD-04); the register rows count items.

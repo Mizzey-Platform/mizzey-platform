@@ -3,15 +3,48 @@
  * script budget (D-21; header.js's later() and afterLoad()). Each starts once, whichever call comes first:
  *
  * - On the first scroll, the sticky header's tuck (C1-Motion-Playground): scrolling down past 200 px tucks the strip
- *   and the chips away, scrolling up brings them back (header.css). With it, the account menu (specs/069 FR-013).
+ *   and the chips away, scrolling up brings them back (header.css). With it, the account menu (specs/069 FR-013) and
+ *   the ways back to the saved list, their number and their press (specs/076 FR-010).
  * - When a pointer or the keyboard first reaches the desktop category row: "More" placed under its button (a native
  *   popover; until then it opens under the row's end), and the row's sliding underline (the owner's design addition,
  *   26 November 2026): one bar slides to the item under the pointer or in focus and settles back on the page's own
  *   item when they leave, on the soft spring (header.css); it fades where the page has no item of its own; reduced
  *   motion moves it without sliding. Until then the page's own item keeps its static bar.
+ * - Once the page has loaded, the way to another page (going.js, specs/071 FR-020), and the numbers the product cards
+ *   show, kept through a change in place.
  */
+import { start } from 'mizzey-theme/going';
+
+import { store } from '@wordpress/interactivity';
 
 const visible = ( el ) => el.getClientRects().length > 0;
+
+/* A page's cards are drawn without the number in the cart, which their script adds: a card that showed it on the page
+   left would blink without it, on the quiet refresh after Back above all. The new card starts with the old one's words,
+   in its context too, and the cart's answer has the last word (product-card/view.js). */
+let counted = [];
+document.addEventListener( 'navigation:before-leave', ( { detail } ) => {
+	counted = [ ...detail.root.querySelectorAll( '.mizzey-card.has-qty' ) ].map( ( card ) => [ card.dataset.productId, [ '.mizzey-card__bubble', '.mizzey-card__qty' ].map( ( part ) => card.querySelector( part )?.textContent || '' ) ] );
+} );
+document.addEventListener( 'navigation:swapped', ( { detail } ) => {
+	const words = new Map( counted );
+	counted = [];
+	words.size && detail.root.querySelectorAll( '.mizzey-card[data-wp-context]' ).forEach( ( card ) => {
+		const [ qtyText, qtyLine ] = words.get( card.dataset.productId ) || [];
+		const bubble = card.querySelector( '.mizzey-card__bubble' );
+		if ( ! qtyText || ! bubble ) {
+			return;
+		}
+		const context = JSON.parse( card.dataset.wpContext );
+		const addLabel = context.labels.added;
+		card.dataset.wpContext = JSON.stringify( { ...context, qty: parseInt( qtyText, 10 ), qtyText, qtyLine, addLabel } );
+		card.classList.add( 'has-qty' );
+		bubble.hidden = false;
+		bubble.textContent = qtyText;
+		card.querySelector( '.mizzey-card__qty' )?.replaceChildren( qtyLine );
+		card.querySelector( '.mizzey-card__add' )?.setAttribute( 'aria-label', addLabel );
+	} );
+} );
 const isRtl = ( el ) => getComputedStyle( el ).direction === 'rtl';
 
 function rowIndicator( row ) {
@@ -25,7 +58,7 @@ function rowIndicator( row ) {
 		const a = target && target.closest ? target.closest( '.mizzey-header__link' ) : null;
 		return a && list.contains( a ) && ! a.classList.contains( 'mizzey-header__more-button' ) ? a : null;
 	};
-	const own = () => list.querySelector( ':scope > .mizzey-header__item > .mizzey-header__link[aria-current]' );
+	const own = () => list.querySelector( ':scope > .mizzey-header__item > .mizzey-header__link:is(.is-chosen, [aria-current]:not(.is-left))' );
 	const to = ( a, instant = false ) => {
 		if ( ! a || ! visible( a ) ) {
 			bar.classList.remove( 'is-shown' );
@@ -69,6 +102,8 @@ function rowIndicator( row ) {
 	settle();
 	// A page changed in place (spec 071): the header stays, and the bar moves to the new current item once it is marked.
 	document.addEventListener( 'navigation:swapped', settle );
+	// A place was pressed, or its press came to nothing (going.js): the bar goes with the look.
+	document.addEventListener( 'mizzey-place', () => to( own() ) );
 	// A pointer or a focus already on an item when this started.
 	const now = link( list.querySelector( '.mizzey-header__link:hover' ) ) || link( list.contains( document.activeElement ) ? document.activeElement : null );
 	if ( now ) {
@@ -89,8 +124,10 @@ function popover( list, control ) {
 		list.style.setProperty( '--mizzey-more-top', `${ Math.round( box.bottom + 4 ) }px` );
 		list.style.setProperty( '--mizzey-more-end', `${ Math.round( isRtl( list ) ? box.left : width - box.right ) }px` );
 	};
+	let at = scrollY;
 	list.addEventListener( 'beforetoggle', ( event ) => {
 		if ( event.newState === 'open' ) {
+			at = scrollY;
 			place();
 		}
 		control().setAttribute( 'aria-expanded', event.newState === 'open' ? 'true' : 'false' );
@@ -100,7 +137,8 @@ function popover( list, control ) {
 			list.hidePopover();
 		}
 	};
-	window.addEventListener( 'scroll', close, { passive: true } );
+	// A scroll made just before the press tells itself just after it: only a page that has moved since closes the list.
+	window.addEventListener( 'scroll', () => scrollY !== at && close(), { passive: true } );
 	window.addEventListener( 'resize', close, { passive: true } );
 	// Opened before this loaded (a quick first press): placed now.
 	if ( list.matches( ':popover-open' ) ) {
@@ -132,11 +170,84 @@ const accountList = ( list ) => {
 	}
 };
 
-function account() {
+/* The ways back to the saved list, in the account menu and My Account's pills (specs/076 FR-010): shown while something
+   is saved, with its number. Every one on the page is written here, for the runtime does not bind what an in-place
+   answer puts in (account.js); the number is kept in the mini cart's state too, which those it did bind read. The
+   mini cart, the cart page and the product cards tell each change with mizzey-cart-changed, so no motion is needed. */
+function savedWays( root ) {
+	const { state } = store( 'mizzey/mini-cart' );
+	const all = () => document.querySelectorAll( '[data-saved-way]' );
+	let changes = 0;
+	const paint = ( count ) => {
+		const n = Number( count ) || 0;
+		changes++;
+		state.savedCount = n || '';
+		all().forEach( ( way ) => {
+			way.hidden = ! n;
+			const number = way.querySelector( 'bdi' );
+			const text = n ? String( n ) : '';
+			if ( number.textContent !== text ) {
+				// The text node stays the runtime's own where there is one.
+				number.firstChild ? ( number.firstChild.data = text ) : ( number.textContent = text );
+			}
+			const words = way.querySelector( '[data-saved-words]' );
+			if ( words ) {
+				const forms = JSON.parse( words.dataset.savedWords );
+				const form = forms[ new Intl.PluralRules( document.documentElement.lang || undefined ).select( n ) ] || forms.other;
+				words.textContent = n ? form.replace( '%d', n ) : '';
+			}
+		} );
+	};
+	document.addEventListener( 'mizzey-cart-changed', ( event ) => {
+		// An answer without the saved number (the wishlist page's) leaves it as it stands.
+		const count = event.detail?.cart?.extensions?.[ 'mizzey-saved' ]?.count ?? state.savedCount;
+		undefined === count || paint( count );
+	} );
+	// A menu or pills put in by an in-place answer carry the server's number of now.
+	document.addEventListener( 'mizzey-saved-printed', ( event ) => {
+		const number = event.target.querySelector?.( '[data-saved-way] bdi' );
+		number && paint( number.textContent );
+	} );
+
+	// On the cart page the list is here: opened, and the menu over it closed.
+	const open = ( menu ) => {
+		const list = document.querySelector( '.mizzey-saved' );
+		if ( list ) {
+			list.open = true;
+			menu?.matches( ':popover-open' ) && menu.hidePopover();
+		}
+	};
+	document.addEventListener( 'click', ( event ) => {
+		const link = event.target.closest?.( '[data-saved-way] a' );
+		// A press for a new tab or window is the browser's.
+		if ( link && ! ( event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) ) {
+			open( link.closest( '[popover]' ) );
+		}
+	} );
+	if ( '#saved' === location.hash ) {
+		open( document.getElementById( ACCOUNT ) ); // pressed before this came
+	}
+
+	// A page restored from the back-forward cache shows the number of now, as header.js does for the cart's.
+	addEventListener( 'pageshow', ( event ) => {
+		if ( ! event.persisted || ! all().length ) {
+			return;
+		}
+		const ctx = JSON.parse( root.dataset.wpContext || '{}' );
+		const before = changes;
+		fetch( ctx.rest, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-WP-Nonce': ctx.nonce } } )
+			.then( ( response ) => ( response.ok ? response.json() : null ) )
+			.then( ( data ) => data?.saved && before === changes && paint( data.saved.count ) )
+			.catch( () => {} );
+	} );
+}
+
+function account( root ) {
 	if ( started.has( document ) ) {
 		return;
 	}
 	started.set( document, true );
+	savedWays( root );
 	document.addEventListener( 'beforetoggle', ( event ) => accountList( event.target ), true );
 	accountList( document.getElementById( ACCOUNT ) );
 	if ( ! ( 'popover' in HTMLElement.prototype ) ) {
@@ -190,8 +301,12 @@ function fitPanels( part ) {
 	fit();
 }
 
-export function tuck( root ) {
-	account();
+export function tuck( root, release ) {
+	account( root );
+	if ( ! started.has( start ) ) {
+		started.set( start, true );
+		start( release );
+	}
 	const part = root.closest( '.wp-block-template-part' );
 	if ( ! part || started.has( part ) ) {
 		return;

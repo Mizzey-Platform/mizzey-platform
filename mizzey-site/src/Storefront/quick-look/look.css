@@ -45,13 +45,13 @@
 	pointer-events: auto;
 }
 
-.mizzey-look-open:active {
+.mizzey-look-open:is(:active, .is-pressed) {
 	transform: scale(var(--mizzey-motion-scale-press-button));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
 
 /* The card gives to a press on itself, not on its control; as its "+" and its heart. */
-.mizzey-card:has(.mizzey-look-open:active) {
+.mizzey-card:has(.mizzey-look-open:is(:active, .is-pressed)) {
 	scale: none !important;
 }
 
@@ -123,7 +123,7 @@
 	transition: transform var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-spring-bouncy);
 }
 
-.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):active {
+.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):is(:active, .is-pressed) {
 	transform: scale(var(--mizzey-motion-scale-press-icon));
 	transition: transform var(--mizzey-motion-duration-1) var(--mizzey-motion-easing-out);
 }
@@ -314,8 +314,7 @@
 }
 
 /* The owner's rulings of 21 Dec 2026. For a mouse only: the gallery's previous and next on the picture while the
-   mouse is over it or the keyboard is on one of them, and a lens of the full picture at twice the size under the
-   mouse (160, round, the control border in the surface colour and the raised shadow). The finger swipes. */
+   mouse is over it or the keyboard is on one of them; the magnifier is the gallery's own. The finger swipes. */
 @media (hover: hover) and (pointer: fine) {
 	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow {
 		z-index: 3;
@@ -330,29 +329,8 @@
 	}
 }
 
-.mizzey-look__lens {
-	position: absolute;
-	z-index: 2;
-	inset-block-start: 0;
-	inset-inline-start: 0;
-	inline-size: calc(var(--mizzey-space-6) * 5);
-	block-size: calc(var(--mizzey-space-6) * 5);
-	border: var(--mizzey-border-control) solid var(--mizzey-color-role-surface);
-	border-radius: var(--mizzey-radius-pill);
-	background-color: var(--mizzey-color-role-surface);
-	background-repeat: no-repeat;
-	box-shadow: var(--mizzey-elevation-3);
-	opacity: 0;
-	pointer-events: none;
-}
-
-.mizzey-look__lens.is-on {
-	opacity: 1;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow,
-	.mizzey-look__lens {
+	.mizzey-look .mizzey-gallery__stage .mizzey-gallery__arrow {
 		transition: opacity var(--mizzey-motion-duration-2) var(--mizzey-motion-easing-out);
 	}
 }
@@ -721,8 +699,8 @@
 
 /* Reduced motion: no press and no spring back, the controls stay still (C1-System: every motion has a still one). */
 @media (prefers-reduced-motion: reduce) {
-	.mizzey-look-open:active,
-	.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):active {
+	.mizzey-look-open:is(:active, .is-pressed),
+	.mizzey-look :is(.mizzey-look__close, .mizzey-look__heart):is(:active, .is-pressed) {
 		transform: none;
 	}
 }

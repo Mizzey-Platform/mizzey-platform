@@ -25,7 +25,7 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
         $s->note(($pass ? 'PASS  ' : 'FAIL  ') . $message);
         $ok = $ok && $pass;
     };
-    foreach (['icons', 'components', 'account', 'order-status', 'account-hub', 'account-addresses', 'account-order'] as $part) {
+    foreach (['icons', 'components', 'account', 'order-status', 'mini-cart', 'account-hub', 'account-addresses', 'account-order'] as $part) {
         require_once dirname(__DIR__, 3) . "/mizzey-theme/inc/{$part}.php";
     }
     $previous = get_current_user_id();
@@ -226,6 +226,29 @@ run(new Scenario('t153-account-addresses', 'ACCT-04: the address book and in-pla
             $summary = \MizzeySite\Theme\AccountHub\address_summary($address);
             $check('ar' === $locale ? str_contains($summary, 'مدينة نصر') && str_contains($summary, 'القاهرة') && ! str_contains($summary, 'Nasr City')
                 : str_contains($summary, 'Nasr City') && str_contains($summary, 'Cairo'), $locale . ' hub maps carrier names for display without changing values');
+            // An address written as its district alone names it once, in either language (specs/071 FR-024).
+            // The same on the card, the Overview and the order's page. The order is changed in memory only.
+            $kept = [$order->get_billing_address_1(), 'Nasr City'];
+            $drawn = static function (string $street, string $district) use ($address, $order): array {
+                $order->set_billing_address_1($street);
+                $order->update_meta_data('_wc_billing/' . EgyptianAddress::DISTRICT, $district);
+                $at = ['address_1' => $street, 'district' => $district] + $address;
+                return array_map('wp_strip_all_tags', ['card' => \MizzeySite\Theme\AccountAddresses\address_text($at),
+                    'Overview' => \MizzeySite\Theme\AccountHub\address_summary($at), 'order page' => \MizzeySite\Theme\AccountOrder\address($order)]);
+            };
+            foreach (['Nasr City', 'nasr  city', 'مدينة نصر'] as $street) {
+                foreach ($drawn($street, 'Nasr City') as $where => $once) {
+                    $check(1 === preg_match_all('/nasr\s+city|مدينة نصر/iu', $once), "{$locale} {$where} names the area once: {$street}");
+                }
+            }
+            // An area typed by hand has no name in the list; a street line that says nothing never stands for it.
+            foreach (['', '-', '12 Abbas St'] as $street) {
+                foreach ($drawn($street, 'Dar Masr') as $where => $typed) {
+                    $check(1 === substr_count($typed, 'Dar Masr'), "{$locale} {$where} keeps a typed area: '{$street}'");
+                }
+            }
+            $order->set_billing_address_1($kept[0]);
+            $order->update_meta_data('_wc_billing/' . EgyptianAddress::DISTRICT, $kept[1]);
             $orderAddress = \MizzeySite\Theme\AccountOrder\address($order);
             $check('ar' === $locale ? str_contains($orderAddress, 'مدينة نصر') && str_contains($orderAddress, 'القاهرة') && ! str_contains($orderAddress, 'Nasr City')
                 : str_contains($orderAddress, 'Nasr City') && str_contains($orderAddress, 'Cairo'), $locale . ' order address maps carrier names without rewriting its snapshot');

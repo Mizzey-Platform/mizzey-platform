@@ -137,7 +137,7 @@ ${ held ? '<button type="button" class="mizzey-button mizzey-button--primary miz
 		const title = await style( desk, '.mizzey-cart__attention-title', [ 'height', 'font-weight', 'margin-top' ] );
 		assert.deepEqual( { ...title, height: Math.round( title.height ) }, { height: 32, 'font-weight': '500', 'margin-top': '0px' } );
 		const row = await style( desk, '.mizzey-cart__attention > li', [ 'height', 'display', 'column-gap', 'align-items' ] );
-		assert.deepEqual( row, { height: 28, display: 'flex', 'column-gap': '8px', 'align-items': 'baseline' } );
+		assert.deepEqual( { ...row, height: Math.round( row.height ) }, { height: 28, display: 'flex', 'column-gap': '8px', 'align-items': 'baseline' } );
 		const dot = await desk.$eval( '.mizzey-cart__attention > li', ( li ) => {
 			const s = getComputedStyle( li, '::before' );
 			return [ s.width, s.height, s.backgroundColor, s.borderRadius ];

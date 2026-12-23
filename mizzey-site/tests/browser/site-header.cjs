@@ -370,7 +370,9 @@ async function main( browser ) {
 				const still = await page.evaluate( () => window.__s2NoReload === true );
 				check( to === from + 1 && still, `NAV-06 [en, 1440] a quick add from a product card raises the header's count from ${ from } to ${ to }, without a reload` );
 			}
-			// The product card's own event (slice 4) carries the server's count: the header shows it as told.
+			// The product card's own event (slice 4) carries the server's count: the header shows it as told. The quick add's
+			// own header read is let finish first: an answer to a read asked before the event is still the server's count.
+			await page.waitForLoadState( 'networkidle' ).catch( () => {} );
 			await page.evaluate( () => document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: 5 } } ) ) );
 			await page.waitForTimeout( 300 );
 			const told = await page.evaluate( () => {
