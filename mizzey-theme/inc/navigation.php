@@ -62,6 +62,7 @@ namespace InPlaceNavigation {
             'region'      => 'main',
             'persist'     => 'header',
             'sync'        => '',
+            'hold'        => '',
             'links'       => '',
             'head'        => 'meta[name="description"],meta[name="robots"],meta[property^="og:"],meta[name^="twitter:"],link[rel="canonical"],link[rel="alternate"][hreflang],link[rel="prev"],link[rel="next"],link[rel="shortlink"]',
             'pressed'     => 'is-pressed',
@@ -222,6 +223,8 @@ namespace MizzeySite\Theme\Navigation {
 
             return array_merge($config, [
                 'persist'    => '.wp-site-blocks>header',
+                // A card whose "+" is being answered, or says it was added: a quiet refresh waits for it.
+                'hold'       => '.mizzey-card.is-busy,.mizzey-card.is-added',
                 'sync'       => '.mizzey-tabbar__icon,.mizzey-tabbar__label,.mizzey-header__account,.mizzey-header__account-who,.mizzey-header__account-item,.mizzey-menu__account,.mizzey-count,.mizzey-header__cart-label',
                 // The home page's chips row, and the search row a product page keeps behind a control (inc/header.php);
                 // a header printed without that control takes the form without it. The tab bar and its
