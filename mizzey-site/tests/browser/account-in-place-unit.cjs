@@ -1531,9 +1531,11 @@ async function boards( { pw, launch }, sites ) {
 		await press( pill( 'edit-account' ) );
 		await tab.waitForSelector( '.mizzey-nav-skeleton--panel', { timeout: 8000 } );
 		await tab.waitForTimeout( 300 );
-		// Profile's Arabic title has two lines on a phone, from the press on.
-		const lines = 'ar' === lang && 390 === width ? 2 : 1;
-		assert.deepEqual( await boxes(), { ...still, title: [ still.title[ 0 ], lines * still.title[ 1 ] ] }, `${ label }: the head, the card and the pills stay where they are` );
+		// On a phone, from the press on: Profile's Arabic title has two lines, and its English one is drawn 25/33
+		// (C1-Profile-Reorganised) where the other sections' is 28/34 (C1-Account).
+		const title = 390 !== width ? still.title[ 1 ] : 'ar' === lang ? 2 * still.title[ 1 ] : 33;
+		if ( 'en' === lang && 390 === width ) assert.equal( still.title[ 1 ], 34, `${ label }: a section's title is 34 tall` );
+		assert.deepEqual( await boxes(), { ...still, title: [ still.title[ 0 ], title ] }, `${ label }: the head, the card and the pills stay where they are` );
 		assert.equal( await tab.locator( '.woocommerce-MyAccount-content' ).getAttribute( 'aria-busy' ), 'true', `${ label }: the panel is busy` );
 		const drawn = await top( '.mizzey-nav-skeleton__profile-card' );
 		// One filled pill in every frame, pressed or landed.
