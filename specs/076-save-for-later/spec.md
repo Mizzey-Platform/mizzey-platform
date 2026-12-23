@@ -56,6 +56,10 @@ What it draws, beyond the requirements below:
   the quantity typed there.
 - A product no longer sold offers Remove only.
 
+The board **C1-Account-Saved** (23 December 2026) draws the page inside My Account of slice 5: sections 1 to 3, phone
+390 and desktop 1440, in both languages. It is made of the closed parts of C1-Save-For-Later, the Wishlist page and
+the account, and is built as drawn; the owner judges it on staging, and a change there is a correction of this spec.
+
 ## Contractual acceptance criteria [checked]
 
 | # | Criterion | Traces | Status |
@@ -156,6 +160,39 @@ What it draws, beyond the requirements below:
 - **FR-010** (owner, 22 December 2026, "where do I find them easily"): While a signed-in customer has something saved, the
   header's account menu and My Account's pills MUST show "Saved for later" with its number after Wishlist, leading to the
   list on the cart page, opened. With nothing saved there is no link. A guest reaches the list from the cart and the mini cart.
+  Changed by FR-011 on 23 December 2026: the link leads to the page inside My Account and shows with nothing saved too.
+- **FR-011** (owner, 23 December 2026, slice 5): A signed-in customer's saved items MUST have a page of their own inside
+  My Account, at the account address `saved` (a WooCommerce account endpoint beside `wishlist`: `/my-account/saved/`,
+  and the same word after the Arabic My Account page's address; the key is not translated, as the Wishlist's is not).
+  It uses the account's inner layout with "Saved for later" current. The header's account menu and My Account's pills
+  lead there instead of the cart, after Wishlist. For a signed-in customer the pill and the menu line show always:
+  with the number while something is saved, without a number when nothing is, so the page and its place in the row do
+  not come and go. The number follows `state.savedCount` as today.
+- **FR-012**: The page MUST show the saved box of the cart page, always open (the lid has no arrow and holds the
+  title and the number, as the Wishlist's banner does, so the page has no second title), with every card state,
+  action, notice, Undo, refusal, waiting look and the 180 days line of FR-003 to FR-007 unchanged, and the same fold
+  at 12. The line "Not part of your order" is left out here. Cards stand one a row on a phone, three a row from 768
+  and four from 1280. Move to cart on this page follows the store's add-to-cart moment (C1-Motion-Moments 4.8): the
+  picture goes straight to the header's cart, the card's place says "Moved to your cart" with the product and "View
+  cart", no notice comes and the list does not close up; the lid, the pill, the menu and the cart's own number change
+  at once. With nothing saved the page shows one card in the Wishlist's empty form: the lid's picture, "Nothing saved
+  for later", one sentence and "Start shopping".
+- **FR-013**: The page MUST open, and every action on it answer, in place (071 and FR-007): its skeleton is the
+  account's with the card and the links kept, its modules are in the import map, and a page load happens only without
+  script. Without script the forms post as the cart's do and come back to this page.
+- **FR-014**: A visitor who is not signed in and opens the address MUST get the sign-in page and come back to the
+  saved page after signing in (WooCommerce's own account behaviour); the guest list stays on the cart page and in the
+  mini cart, and joins the account's on sign-in (slice 3), so it is on the page when the customer arrives. No guest
+  save is ever shown on an account address.
+- **FR-015**: The page and every answer of its actions MUST be sent `Cache-Control: no-store, private`, as the other
+  account pages are, MUST be left out of the navigation layer's prefetch and page cache, and MUST be built only from
+  the saves of the signed-in account read on the server; no account or save id is taken from the address or a field
+  for reading. The storefront's shared caches therefore never hold it for another shopper. FR-008 holds for every write.
+- **FR-016**: The cart page and the mini cart MUST keep their saved box, its link and every behaviour as built: the
+  cart is where a line is saved and is still the nearest way back while shopping. Only the account's two links change
+  their target. The cart's saved box gains no link to the account page.
+- **FR-017**: Opening the page MUST record `saved_list_viewed` once, with the place `account` (the cart's and the mini
+  cart's records keep theirs), and the other events record as on the cart.
 
 | English | Arabic |
 |---|---|
@@ -170,6 +207,11 @@ What it draws, beyond the requirements below:
 | No longer sold | لم يعد متاحًا للبيع |
 | Price dropped | انخفض السعر |
 | Price rose | ارتفع السعر |
+| Moved to your cart (slice 5, new) | نُقل إلى سلتك |
+| View cart (slice 5, new) | عرض السلة |
+| Nothing saved for later (slice 5, new) | لا توجد منتجات محفوظة لوقت لاحق |
+| Set an item aside from your cart with “Save for later”, and it will wait for you here. (slice 5, new) | ضع منتجًا جانبًا من سلتك بالضغط على «احفظ لوقت لاحق»، وسيبقى هنا بانتظارك. |
+| Start shopping | ابدأ التسوق |
 
 **Analytics events**
 
@@ -216,6 +258,16 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
 | 2 | The cart page list and actions, notices, Undo and mini cart link | New cart and mini cart frames required first | None |
 | 3 | Merge on sign-in and registration, including duplicates and the limit note | New merge state | None |
 | 4 | Move to Wishlist and the My Account link if drawn | New signed-in state and 069's Wishlist | None |
+| 5 | The Saved for later page inside My Account (owner, 23 December 2026) | C1-Account-Saved sections 1 to 3 | None |
+
+Slice 5 covers FR-011 to FR-017 and needs slices 1 to 4 and 069 slice 8. Test first. Server: the endpoint exists in
+both languages and titles itself; a signed-out request goes to sign-in and returns; the response is `no-store,
+private` and holds only the signed-in account's saves (a second account never sees the first's, also straight after
+it on the same connection); the pill and the menu line are there with nothing saved, without a number. Browser, 390
+and 1440, English and Arabic, Chromium and WebKit with touch: the page against the board's frames by measure, every
+card state, Move to cart with its moment and the four numbers, Remove with Undo by pointer and by keyboard, a refused
+move, the fold at 12, nothing saved, opening in place with the skeleton and no page load, no ring after a tap, reduced
+motion, and the cart page and the mini cart unchanged. K-1 to K-7 apply.
 
 ## Native coverage (M-4)
 
@@ -310,7 +362,20 @@ Stage 3, by the owner's decision of 21 December 2026. The board C1-Save-For-Late
 - Without script, Remove does not offer Undo: a full page load can outlast the 5 seconds, so the no-script form
   removes the save and returns to the cart (decided in slice 1).
 
+- Slice 5, decided while specifying (23 December 2026), each with its reason:
+  - The address is `saved`, short and beside `wishlist`; one key in both languages, as every account endpoint here.
+  - The link shows always for a signed-in customer. A page inside My Account that leaves the row when it is empty
+    would move the other pills and make the address a dead end; the Wishlist's pill also stays when it is empty.
+  - The cart keeps its box. The owner asked for a page of its own, not for the cart's to go; a line is saved from the
+    cart and is brought back there most often.
+  - The lid is the page's title, so the list is not named twice; "Not part of your order" is left out because no
+    order is on this page.
+  - Move to cart follows the add-to-cart moment here, since the cart is not on the page to show the line arriving.
+  - Four cards a row from 1280, the account column being 1272 wide at 1440; three from 768 as on the cart.
+  - New words are the five rows marked in the table; the Arabic is written for sense and waits for the content review.
+
 ### Open items
 
 1. **Wishlist**. Settled 12 December 2026: the move keeps the chosen options (FR-006). Open: whether the board
    includes a link to My Account after the move.
+2. **The page's frames**. C1-Account-Saved sections 1 to 3 have the owner's look on staging.
