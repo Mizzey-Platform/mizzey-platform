@@ -55,8 +55,8 @@ compatibility guarantee. Production differs in PHP build, database engine, cachi
 `installed-untested` means present in the runtime and not exercised. `unverified` means not established.
 `not-selected` means no choice has been made yet.
 
-Known gaps at 22 September 2026: the database engine behind the local runtime is not recorded, and no payment
-plugin is selected.
+Known gap at 22 September 2026: the database engine behind the local runtime is not recorded. Card payments need no
+plugin: the PayTabs method is part of mizzey-site (specs/073).
 
 ## The CoreX versions to keep apart
 
