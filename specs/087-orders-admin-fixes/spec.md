@@ -256,7 +256,7 @@ overruled by the owner.
 | D-4 | The person who can act on PayTabs is named by role: whoever manages the store's hosting | The values are on the server. No member of staff can set them from the dashboard, and the store names that person |
 | D-5 | The PayTabs dismissal stays per user and for good | The status block of FR-007 always shows. A notice that returns after every change would need the problem stored |
 | D-6 | An unpaid cash order ends in Delivery Failed. No move to Cancelled or to a new status is added | The register and specs/010 agree: it is a distinct end state, and Refunded is for a paid order |
-| D-7 | Staff cannot set Refunded on any cash order that is not Delivered and on which no money was collected | It would record a refund of money never received and email the customer about it |
+| D-7 | Staff cannot set Refunded on any cash order that is not Delivered and on which no money was collected, unless the carrier reported it delivered | It would record a refund of money never received and email the customer about it |
 | D-8 | Delivery Failed puts no stock back, on any stock source | specs/010 FR-010, ERP-06 and specs/079. The parcel is still on its way back when the status changes, and may come back damaged; stock returns when the goods are received |
 | D-9 | The button reads "Mark as COD collected, awaiting remittance" | One name for the status wherever it is a label, in the form of the other forward buttons. The shorter "Mark as COD collected" is the alternative |
 | D-10 | "Send all Orders to Bosta" is hidden, not renamed | It sends a page of orders whatever their status. The backlog note on #291 already keeps the plugin's bulk sending out of the launch platform, and the bulk action covers chosen orders |
@@ -372,6 +372,8 @@ Files: `mizzey-site/assets/admin-plugin-styles.css`, `tools/tests/test_order_lis
 - A review note written before this change keeps its old wording on the order; only new notes carry the full path.
 - WooCommerce's own Refund control in the items box still opens on an unpaid cash order. FR-011 stops the status,
   not a refund typed by hand there.
+- An order whose delivery report came before this change carries no such word until the carrier reports again. The store
+  is not live, so this is staging's test orders only.
 - A signed-in API request that changes the payment method and sets Refunded in one call is judged by the new method.
 - A remittance corrected and Refunded chosen in the same save: the remittance is saved and the order stays Delivered.
 - A member of staff who dismissed the PayTabs notice sees a later loss of keys only on the PayTabs settings screen.
