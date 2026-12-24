@@ -556,7 +556,7 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 			// A page shown again by Back is asked for again quietly and put in place (specs/071), here 0.7 to 0.9 s later;
 			// WebKit loads it again first. The new buttons have no script for some 15 ms, so marks put on them just then
 			// would stay, which no press can do. The refresh is waited for, then the script, as in open().
-			await simple.waitForLoadState( 'load', { timeout: TIMEOUT } );
+			if ( ! back.persisted ) { await simple.waitForLoadState( 'load', { timeout: TIMEOUT } ); } // a restored page fires no load event
 			await simple.waitForFunction( () => document.documentElement.dataset.navigationState === 'ready', null, { timeout: TIMEOUT } );
 			await simple.waitForTimeout( 600 );
 
