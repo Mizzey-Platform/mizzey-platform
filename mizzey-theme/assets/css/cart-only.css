@@ -5,9 +5,10 @@
    side is logical. */
 
 /* The cart page (specs/072 slice 1; C1-Cart-Desktop, C1-Cart-Phone, C1-Cart-Arabic, C1-Cart-Widths, groups A and G).
-   Phone first: the lines, then the totals without a card, and the Checkout bar at the foot of the screen below 1024.
-   From 768 the totals sit in the Order summary card; from 1024 the card stands beside the lines, sticky, and the bar
-   goes. The rails ("Add to your order", "Popular now") are the shared rail and keep their own page margins. */
+   Under 1024 the free delivery, the lines, and the code with the totals each stand on a white card (this file's block
+   "One column"), over the Checkout bar at the foot of the screen. From 768 the last one is the Order summary, with its
+   title and Checkout; from 1024 it stands beside the lines, sticky, and the bar goes. The rails ("Add to your order",
+   "Popular now") are the shared rail and keep their own page margins. */
 
 .mizzey-cart-page {
 	--mizzey-cart-margin: var(--mizzey-layout-margin-phone);
@@ -1539,6 +1540,11 @@ body {
 	animation: mizzey-saved-fade var(--mizzey-motion-duration-3) linear forwards;
 }
 
+/* The place it had is after the margin over it, which left .mizzey-cart. */
+.mizzey-cart--veil > .mizzey-cart__empty:first-child {
+	margin-block-start: 0;
+}
+
 .mizzey-cart--veil .mizzey-saved {
 	visibility: hidden;
 }
@@ -1597,10 +1603,21 @@ body {
 		padding: var(--mizzey-space-4);
 	}
 
-	/* The margin under it meets the saved list's or the rail's, and the larger one stands. */
+	/* The margin under it meets the saved list's or the rail's, and the larger one stands. With neither it is still the
+	   cart's own height (saved-room.js moves the footer by that). */
 	.mizzey-cart__empty {
 		margin-block: var(--mizzey-space-4) var(--mizzey-space-7);
 		padding: var(--mizzey-space-5) var(--mizzey-space-4);
+	}
+
+	.mizzey-cart--empty::after {
+		content: "";
+		display: table;
+	}
+
+	/* The old cart fades outside the page's block, which holds this. */
+	.mizzey-cart--veil {
+		--mizzey-cart-margin: var(--mizzey-layout-margin-phone);
 	}
 
 	/* The links are 44 high for the finger, so 4 under them reads as 16. */
@@ -1625,8 +1642,36 @@ body {
 		row-gap: var(--mizzey-space-2);
 	}
 
-	.mizzey-cart__stepper {
+	/* At the row's start, so what the price gains under it never moves the plus from the finger. */
+	.mizzey-cart__row > .mizzey-cart__stepper {
+		align-self: flex-start;
 		margin-inline-start: auto;
+	}
+
+	/* "EGP 1,650 each" has the room the price leaves, and never asks for more: only the price sends the stepper under. */
+	.mizzey-cart__prices {
+		flex: 1 1 auto;
+	}
+
+	.mizzey-cart__each {
+		inline-size: 0;
+		min-inline-size: 100%;
+	}
+
+	/* A code's saving is never cut: the chip goes under "Code applied" where it does not fit beside it, and only the
+	   code's own name is cut short. */
+	.mizzey-cart__code-row {
+		flex-wrap: wrap;
+	}
+
+	.mizzey-cart__code-text {
+		display: flex;
+		white-space: pre;
+	}
+
+	.mizzey-cart__code-text > :first-child {
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	/* The limit words and the links take the card's width, from the picture's edge. */
@@ -1645,9 +1690,38 @@ body {
 	}
 }
 
+/* "Total before delivery" and its amount stay on one row down to 360: from the gap first, then the label's size. */
+@media (max-width: 767.98px) {
+	.mizzey-cart__sum--total {
+		gap: var(--mizzey-space-1);
+	}
+}
+
+@media (max-width: 389.98px) {
+	.mizzey-cart__sum--total dt {
+		font-size: var(--mizzey-type-body-strong-font-size);
+	}
+}
+
+@media (min-width: 600px) and (max-width: 1023.98px) {
+	.mizzey-cart--veil {
+		--mizzey-cart-margin: var(--mizzey-layout-margin-tablet);
+	}
+}
+
 @media (min-width: 768px) and (max-width: 1023.98px) {
+	.mizzey-cart--veil {
+		--mizzey-cart-margin: var(--mizzey-layout-margin-desktop);
+	}
+
 	.mizzey-cart__line {
 		--mizzey-cart-lead: calc(var(--mizzey-control-cart-tile) + var(--mizzey-space-4));
+	}
+
+	/* Wide enough for the links to stand together. */
+	.mizzey-cart__line .mizzey-cart__links {
+		justify-content: flex-start;
+		gap: var(--mizzey-space-4);
 	}
 }
 

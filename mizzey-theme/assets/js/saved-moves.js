@@ -20,9 +20,10 @@ const fresh = ( root ) => [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].f
  * where it will rest.
  */
 function hold( root, last ) {
-	// (A phone draws no Continue shopping: with the saved box gone too, the lines keep their place.)
-	const by = rect( fresh( root ) ).y < 0 && ( boxed( root ) || root.querySelector( '.mizzey-cart__continue' )?.offsetWidth )
-		? [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite )
+	// The first of these drawn (a phone draws no Continue shopping, and with neither the lines keep their place).
+	const at = [ boxed( root ), root.querySelector( '.mizzey-cart__continue' ) ].find( ( el ) => el?.offsetWidth && last.has( known( el ) ) );
+	const by = at && rect( fresh( root ) ).y < 0
+		? rect( at ).y - last.get( known( at ) ).y
 		: last.bare === bare( root ) && last.scroll && top( root ) - last.top;
 	if ( ! ( by * by > 1 ) ) return;
 	// Room to scroll in until the foot's own move has it.

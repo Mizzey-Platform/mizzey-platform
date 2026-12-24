@@ -28,7 +28,7 @@ const WORDS = {
 	en: {
 		title: 'Your cart', count: '4 items', clear: 'Remove all', links: [ 'Remove', 'Save for later', 'Move to wishlist' ], limit: 'You have reached the limit for this item',
 		each: ( n ) => money( 'en', n ) + ' each', uncounted: 'Not counted in your total', out: 'This item is out of stock. Remove it or move it to your wishlist.',
-		error: 'We could not change the quantity. Please try again.', back: 'Continue shopping', summary: 'Order summary', code: 'Have a code?', sub: 'Subtotal', delivery: 'Delivery', later: 'Calculated at checkout', total: 'Total',
+		error: 'We could not change the quantity. Please try again.', back: 'Continue shopping', summary: 'Order summary', code: 'Have a code?', sub: 'Subtotal', delivery: 'Delivery', later: 'Calculated at checkout', total: 'Total', before: 'Total before delivery', applied: 'Code applied', comma: ', ',
 		checkout: 'Checkout', saved: 'Saved for later', free: 'You have free delivery', empty: 'Your cart is empty', waiting: 'Add something you like and it will wait for you here.', start: 'Start shopping',
 		names: [ 'MySweetSmile Toothpaste with Strawberry Flavour', 'Bulletproof Brain Octane MCT Oil, 3 oz', 'Demita Electric Toothbrush for Teeth', 'Peach Perfect Creatine Monohydrate Powder with Collagen and BCAAs, Unflavoured, for Women, 24 Ounces, 60 Servings, Pack of 2' ],
 		options: [ '72 strips', '0.65 oz stick', 'Colour: White', '24 oz, Unflavoured' ],
@@ -36,7 +36,7 @@ const WORDS = {
 	ar: {
 		title: 'سلتك', count: '4 منتجات', clear: 'إزالة الكل', links: [ 'إزالة', 'احفظ لوقت لاحق', 'انقل إلى المفضلة' ], limit: 'وصلت إلى الحد المتاح من هذا المنتج',
 		each: ( n ) => money( 'ar', n ) + ' للقطعة', uncounted: 'غير محسوب في الإجمالي', out: 'هذا المنتج غير متوفر. أزله أو انقله إلى المفضلة.',
-		error: 'لم نتمكن من تغيير الكمية. حاول مرة أخرى.', back: 'متابعة التسوق', summary: 'ملخص الطلب', code: 'هل لديك كود؟', sub: 'المجموع الفرعي', delivery: 'التوصيل', later: 'يُحسب عند إتمام الشراء', total: 'الإجمالي',
+		error: 'لم نتمكن من تغيير الكمية. حاول مرة أخرى.', back: 'متابعة التسوق', summary: 'ملخص الطلب', code: 'هل لديك كود؟', sub: 'المجموع الفرعي', delivery: 'التوصيل', later: 'يُحسب عند إتمام الشراء', total: 'الإجمالي', before: 'الإجمالي قبل التوصيل', applied: 'تم تطبيق الكود', comma: '، ',
 		checkout: 'إتمام الشراء', saved: 'محفوظ لوقت لاحق', free: 'لديك توصيل مجاني', empty: 'سلتك فارغة', waiting: 'أضف شيئًا يعجبك وسينتظرك هنا.', start: 'ابدأ التسوق',
 		names: [ 'MySweetSmile معجون أسنان بنكهة الفراولة', 'Bulletproof زيت MCT برين أوكتين، 3 أونصات', 'Demita فرشاة أسنان كهربائية', 'Peach Perfect مسحوق كرياتين مونوهيدرات مع الكولاجين والأحماض الأمينية، بدون نكهة، للنساء، 24 أونصة، 60 حصة، عبوتان' ],
 		options: [ '72 شريحة', '0.65 أونصة', 'اللون: أبيض', '24 أونصة، بدون نكهة' ],
@@ -69,14 +69,17 @@ const LINES = [
 ];
 const notice = '<div class="mizzey-cart__notices"><div class="mizzey-notice mizzey-notice--warning mizzey-cart__notice mizzey-cart__notice--grouped" role="status"><span class="mizzey-notice__icon">' + ICON + '</span><div class="mizzey-notice__text"><p class="mizzey-cart__attention-title">Some items in your cart need your attention.</p></div></div></div>';
 
-const full = ( lang, grouped ) => {
+/** A code in use, as mizzey-theme/inc/cart-page.php renders it: its name, and what it takes off. */
+const applied = ( lang, name, saves ) => `<div class="mizzey-cart__code mizzey-cart__code--applied"><div class="mizzey-cart__code-row"><span class="mizzey-cart__code-label">${ WORDS[ lang ].applied }</span><span class="mizzey-cart__code-chip" tabindex="-1" data-code="${ name }"><span class="mizzey-cart__code-text" title="${ name }"><bdi dir="ltr">${ name }</bdi>${ saves ? WORDS[ lang ].comma + money( lang, '\u2212' + saves ).replace( 'EGP&nbsp;\u2212', '\u2212EGP&nbsp;' ) : '' }</span><a class="mizzey-cart__code-remove" href="#">${ ICON.replaceAll( '"20"', '"16"' ) }</a></span></div></div>`;
+
+const full = ( lang, grouped, { lines = LINES, code = '', total = WORDS[ lang ].total, amount = '16,520' } = {} ) => {
 	const w = WORDS[ lang ];
 	const sum = ( label, value, more = '' ) => `<div class="mizzey-cart__sum${ more }"><dt>${ label }</dt><dd>${ value }</dd></div>`;
 	return `<div class="mizzey-cart"><div class="mizzey-cart__head"><h1 class="mizzey-cart__title" tabindex="-1">${ w.title }</h1><span class="mizzey-cart__count">${ w.count }</span><button class="mizzey-cart__link mizzey-cart__clear">${ w.clear }</button></div>
-<div class="mizzey-cart__grid">${ grouped ? notice : '' }${ delivery( lang, 'top' ) }<section class="mizzey-cart__lines"><form class="mizzey-cart__form" id="mizzey-cart-form"><ul class="mizzey-cart__list" role="list">${ LINES.map( ( one ) => line( lang, one ) ).join( '' ) }</ul><input type="hidden" name="update_cart" value="1"></form>
+<div class="mizzey-cart__grid">${ grouped ? notice : '' }${ delivery( lang, 'top' ) }<section class="mizzey-cart__lines"><form class="mizzey-cart__form" id="mizzey-cart-form"><ul class="mizzey-cart__list" role="list">${ lines.map( ( one ) => line( lang, one ) ).join( '' ) }</ul><input type="hidden" name="update_cart" value="1"></form>
 <form id="mizzey-save-a1" hidden></form><div class="mizzey-cart__toasts-spot"></div><a class="mizzey-cart__continue" href="#">${ ICON }<span>${ w.back }</span></a></section>
-<aside class="mizzey-cart__summary"><h2 class="mizzey-cart__summary-title">${ w.summary }</h2>${ delivery( lang, 'summary' ) }<div class="mizzey-cart__code"><button type="button" class="mizzey-cart__code-toggle"><span>${ w.code }</span>${ ICON }</button></div>
-<dl class="mizzey-cart__sums">${ sum( w.sub, money( lang, '16,520' ) ) }${ sum( w.delivery, w.later ) }${ sum( w.total, money( lang, '16,520' ), ' mizzey-cart__sum--total' ) }</dl><a href="#" class="mizzey-button mizzey-button--primary mizzey-button--large mizzey-button--block mizzey-cart__checkout"><span class="mizzey-button__label">${ w.checkout }</span></a></aside>
+<aside class="mizzey-cart__summary"><h2 class="mizzey-cart__summary-title">${ w.summary }</h2>${ delivery( lang, 'summary' ) }${ code || `<div class="mizzey-cart__code"><button type="button" class="mizzey-cart__code-toggle"><span>${ w.code }</span>${ ICON }</button></div>` }
+<dl class="mizzey-cart__sums">${ sum( w.sub, money( lang, '16,520' ) ) }${ sum( w.delivery, w.later ) }${ sum( total, money( lang, amount ), ' mizzey-cart__sum--total' ) }</dl><a href="#" class="mizzey-button mizzey-button--primary mizzey-button--large mizzey-button--block mizzey-cart__checkout"><span class="mizzey-button__label">${ w.checkout }</span></a></aside>
 ${ saved( lang ) }</div><div class="mizzey-cart-bar"><span class="mizzey-cart-bar__sum"><span class="mizzey-cart-bar__label">${ w.total }</span><span class="mizzey-cart-bar__amount">${ money( lang, '16,520' ) }</span></span><a href="#" class="mizzey-button mizzey-button--primary mizzey-button--regular mizzey-cart-bar__checkout"><span class="mizzey-button__label">${ w.checkout }</span></a></div></div>`;
 };
 const empty = ( lang, withSaved ) => {
@@ -154,6 +157,16 @@ const EMPTY_BLOCKS = [ '.mizzey-cart__empty', '.mizzey-empty__disc', '.mizzey-ca
 		}
 		return new Set( tops ).size;
 	} );
+	/** The two gaps between the words of a line's links. */
+	const between = async ( page, key ) => {
+		const words = await page.$$eval( `[data-key=${ key }] .mizzey-cart__link`, ( links ) => links.map( ( el ) => {
+			const range = document.createRange();
+			range.selectNodeContents( el );
+			const { left, right } = range.getBoundingClientRect();
+			return { left, right };
+		} ).sort( ( one, two ) => one.left - two.left ) );
+		return [ words[ 1 ].left - words[ 0 ].right, words[ 2 ].left - words[ 1 ].right ];
+	};
 	/** The white card, 20 round, on elevation 1 (which holds the hairline ring). */
 	const isCard = async ( page, selector, padding ) => {
 		const token = await page.evaluate( () => {
@@ -220,13 +233,7 @@ const EMPTY_BLOCKS = [ '.mizzey-cart__empty', '.mizzey-empty__disc', '.mizzey-ca
 					near( each[ 0 ].start, 32, 'the first link' );
 					near( each[ 2 ].end, width - 32, 'the last link' );
 					// Between the words: the pressed fill of Save for later reaches past its own, over the gap.
-					const words = await page.$$eval( `[data-key=${ key }] .mizzey-cart__link`, ( links ) => links.map( ( el ) => {
-						const range = document.createRange();
-						range.selectNodeContents( el );
-						const { left, right } = range.getBoundingClientRect();
-						return { left, right };
-					} ).sort( ( one, two ) => one.left - two.left ) );
-					const [ a, b ] = [ words[ 1 ].left - words[ 0 ].right, words[ 2 ].left - words[ 1 ].right ];
+					const [ a, b ] = await between( page, key );
 					near( a, b, 'the same gap' );
 					assert.ok( a >= 7.9, 'gap ' + a );
 				}
@@ -237,7 +244,8 @@ const EMPTY_BLOCKS = [ '.mizzey-cart__empty', '.mizzey-empty__disc', '.mizzey-ca
 				near( words.end, width - 32, 'the end' );
 				assert.equal( words.height, 'ar' === lang ? 24 : 20, 'the label\'s own row' );
 				assert.equal( await rows( page, '[data-key=a1] .mizzey-cart__says' ), 1 );
-				near( words.top - ( await box( page, '[data-key=a1] .mizzey-stepper' ) ).bottom, 4, 'over the words' );
+				// (Under the prices where they are higher than the stepper: Arabic at 390, "each" on two rows.)
+				near( words.top - Math.max( ( await box( page, '[data-key=a1] .mizzey-stepper' ) ).bottom, ( await box( page, '[data-key=a1] .mizzey-cart__prices' ) ).bottom ), 4, 'over the words' );
 				near( ( await box( page, '[data-key=a1] .mizzey-cart__links' ) ).top - words.bottom, 4, 'under the words' );
 				const type = await css( page, '[data-key=a1] .mizzey-cart__says', [ 'font-size', 'font-weight', 'color' ] );
 				assert.deepEqual( type, { 'font-size': 'ar' === lang ? '14px' : '13px', 'font-weight': '500', color: 'rgb(91, 100, 128)' } );
@@ -249,9 +257,14 @@ const EMPTY_BLOCKS = [ '.mizzey-cart__empty', '.mizzey-empty__disc', '.mizzey-ca
 					assert.equal( await rows( page, `[data-key=${ key }] .mizzey-cart__price` ), 1, 'the price is on one row' );
 					assert.deepEqual( [ own.width, own.height ], [ 140, 52 ] );
 					near( own.end, width - 32, 'the stepper\'s end' );
-					const fits = prices.width + 12 + 140 <= width - 32 - 116;
-					if ( fits ) {
-						near( ( own.top + own.bottom ) / 2, ( prices.top + prices.bottom ) / 2, 'beside the price' );
+					const price = await page.$eval( `[data-key=${ key }] .mizzey-cart__price`, ( el ) => {
+						const range = document.createRange();
+						range.selectNodeContents( el );
+						return range.getBoundingClientRect().width;
+					} );
+					if ( price + 12 + 140 <= width - 32 - 116 ) {
+						// (Prices higher than the stepper start with it: it stays where it was as they grow.)
+						near( prices.height > 52 ? own.top : ( own.top + own.bottom ) / 2, prices.height > 52 ? prices.top : ( prices.top + prices.bottom ) / 2, 'beside the price' );
 					} else {
 						near( own.top - prices.bottom, 8, 'under the price' );
 					}
@@ -330,6 +343,84 @@ const EMPTY_BLOCKS = [ '.mizzey-cart__empty', '.mizzey-empty__disc', '.mizzey-ca
 			}
 		}
 
+		for ( const width of [ 390, 393, 430, 360, 320 ] ) {
+			for ( const was of [ '', '1,900' ] ) {
+				await check( `1 to 2 of a ${ was ? 'sale' : 'plain' } line: the plus stays under the finger, "each" is whole and clear of the stepper (${ width } ${ lang.toUpperCase() })`, async () => {
+					const plus = [];
+					for ( const two of [ false, true ] ) {
+						const page = await open( width, lang, full( lang, false, { lines: [ { key: 'q', n: 2, price: two ? '3,300' : '1,650', each: two ? '1,650' : '', was: was && ( two ? '3,800' : was ), qty: two ? 2 : 1 } ] } ) );
+						await shot( page, `each-${ width }-${ lang }${ was ? '-sale' : '' }-${ two ? 2 : 1 }` );
+						plus.push( await box( page, '.mizzey-cart__more' ) );
+						if ( two ) {
+							const stepper = await box( page, '.mizzey-stepper' );
+							const words = await page.$eval( '.mizzey-cart__each', ( el ) => {
+								const range = document.createRange();
+								range.selectNodeContents( el );
+								const all = [ ...range.getClientRects() ];
+								const rtl = 'rtl' === document.documentElement.dir;
+								const w = document.documentElement.clientWidth;
+								return { end: Math.max( ...all.map( ( r ) => rtl ? w - r.left : r.right ) ), top: Math.min( ...all.map( ( r ) => r.top ) ), bottom: Math.max( ...all.map( ( r ) => r.bottom ) ), cut: el.scrollWidth > el.clientWidth + 1 };
+							} );
+							assert.equal( words.cut, false, 'the words are whole' );
+							assert.ok( words.end <= stepper.start - 8 || words.bottom <= stepper.top, `"each" ends at ${ words.end }, the stepper starts at ${ stepper.start }` );
+							assert.equal( await rows( page, '.mizzey-cart__each .mizzey-cart__money' ), 1, 'its price is on one row' );
+							near( ( await box( page, '.mizzey-cart__links' ) ).top - Math.max( stepper.bottom, ( await box( page, '.mizzey-cart__prices' ) ).bottom ), 4, 'over the links' );
+						}
+						await page.close();
+					}
+					near( plus[ 1 ].start, plus[ 0 ].start, 'the plus, along' );
+					near( plus[ 1 ].top, plus[ 0 ].top, 'the plus, down', width < 375 ? ( 'ar' === lang ? 24 : 20 ) : 0.6 );
+				} );
+			}
+		}
+
+		for ( const width of [ 430, 390, 360, 320 ] ) {
+			for ( const amount of [ '1,650', '16,520', '116,520' ] ) {
+				const page = await open( width, lang, full( lang, false, { total: WORDS[ lang ].before, amount } ) );
+				if ( '16,520' === amount ) {
+					await shot( page, `total-${ width }-${ lang }` );
+				}
+				await check( `"Total before delivery" beside ${ amount }: the amount never breaks${ width < 360 ? '' : ', the row is one row' } (${ width } ${ lang.toUpperCase() })`, async () => {
+					assert.equal( await rows( page, '.mizzey-cart__sum--total dd' ), 1, 'the amount' );
+					assert.ok( ( await box( page, '.mizzey-cart__sum--total dd' ) ).end <= width - 32 + 0.6, 'inside the card' );
+					assert.ok( width < 360 || await rows( page, '.mizzey-cart__sum--total dt' ) === 1, 'the label is on one row' );
+				} );
+				await page.close();
+			}
+			for ( const [ name, saves ] of [ [ 'SAVE10', '165' ], [ 'WELCOME2026', '1,650' ], [ 'SAVE10', '116,520' ], [ 'WELCOME2026', '116,520' ], [ 'A-CODE-LONGER-THAN-ANY-PHONE-IS-WIDE', '116,520' ], [ 'WELCOME2026', '' ] ] ) {
+				const page = await open( width, lang, full( lang, false, { code: applied( lang, name, saves ) } ) );
+				await shot( page, `code-${ width }-${ lang }-${ name.slice( 0, 7 ) }-${ saves.length }` );
+				await check( `the chip of ${ name }${ saves ? ', which saves ' + saves : '' }: the saving is never cut, nor a code of 11 letters (${ width } ${ lang.toUpperCase() })`, async () => {
+					const seen = await page.$eval( '.mizzey-cart__code-text', ( el ) => {
+						// What each part's words take, and what is left of it inside everything that cuts it.
+						const parts = [ ...el.children ].map( ( part ) => {
+							const range = document.createRange();
+							range.selectNodeContents( part );
+							const r = range.getBoundingClientRect();
+							const [ a, b ] = [ part, el ].map( ( one ) => one.getBoundingClientRect() );
+							const inside = 'inline' === getComputedStyle( part ).display ? [ b ] : [ a, b ];
+							return { whole: r.width, shown: Math.min( r.right, ...inside.map( ( one ) => one.right ) ) - Math.max( r.left, ...inside.map( ( one ) => one.left ) ) };
+						} );
+						return { parts, cut: el.scrollWidth > el.clientWidth };
+					} );
+					const chip = await box( page, '.mizzey-cart__code-chip' );
+					const label = await box( page, '.mizzey-cart__code-label' );
+					const own = await box( page, '.mizzey-cart__code' );
+					assert.equal( seen.cut, false, 'the chip cuts its words' );
+					if ( saves ) {
+						near( seen.parts[ 1 ].shown, seen.parts[ 1 ].whole, 'the saving' );
+					}
+					if ( name.length <= 11 ) {
+						near( seen.parts[ 0 ].shown, seen.parts[ 0 ].whole, 'the code' );
+					}
+					assert.ok( chip.start >= own.start - 0.6 && chip.end <= own.end + 0.6, 'the chip is inside the card' );
+					assert.equal( await rows( page, '.mizzey-cart__code-label' ), 1, 'the label is on one row' );
+					assert.ok( chip.start >= label.end + 7.4 || chip.top >= label.bottom + 7.4, 'the label is clear of the chip' );
+				} );
+				await page.close();
+			}
+		}
+
 		const tablet = await open( 768, lang, full( lang, false ) );
 		await shot( tablet, `cart-768-${ lang }` );
 		await check( 'at 768 the items and the summary stand on cards 32 from the edges; the picture 96, the links from its edge (' + lang.toUpperCase() + ')', async () => {
@@ -343,6 +434,8 @@ const EMPTY_BLOCKS = [ '.mizzey-cart__empty', '.mizzey-empty__disc', '.mizzey-ca
 			assert.equal( ( await box( tablet, '[data-key=a2] .mizzey-cart__name' ) ).start, 160 );
 			const links = await box( tablet, '[data-key=a2] .mizzey-cart__links' );
 			assert.deepEqual( [ links.start, links.end ], [ 48, 720 ] );
+			near( ( await box( tablet, '[data-key=a2] .mizzey-cart__link' ) ).start, 48, 'the first link' );
+			( await between( tablet, 'a2' ) ).forEach( ( gap ) => near( gap, 16, 'the links stand together' ) );
 			near( ( await box( tablet, '.mizzey-cart__summary' ) ).top - ( await box( tablet, '.mizzey-cart__continue' ) ).bottom, 12, 'Continue shopping to card 3' );
 			assert.equal( await tablet.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), true );
 		} );
