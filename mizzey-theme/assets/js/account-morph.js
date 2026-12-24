@@ -140,7 +140,8 @@ function land( url ) {
 		one.pause();
 		const now = one.currentTime;
 		one.currentTime = Math.max( now, one.effect.getTiming().delay + 1 );
-		return () => { one.currentTime = now; go( one ); };
+		// In this order: play() starts a part again that stands before its beginning, or at its end.
+		return () => { go( one ); one.currentTime = now; };
 	} );
 	still( () => mine === run && held.forEach( ( one ) => one() ) );
 	row.finished.then( () => mine === run && end(), () => {} );

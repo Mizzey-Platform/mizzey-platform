@@ -1822,6 +1822,17 @@ async function unseen( { pw, launch } ) {
 					const early = await tab.evaluate( () => ( { ink: look().ink, pressed } ) );
 					if ( early.ink > 0.01 ) wrong.push( `${ label }: the tap came too late to say anything` );
 					if ( early.pressed.includes( true ) ) wrong.push( `${ label }: a tap in the hold presses what is not seen yet` );
+					if ( 'dashboard' === from ) {
+						// The title waits longer than what is under it, also once the hold is over: a browser's play() starts a part
+						// that was set back from its beginning.
+						const back = await tab.waitForFunction( () => {
+							const parts = [ ...document.querySelectorAll( 'main:not([data-navigation-left]) .mizzey-account-nav' ) ].flatMap( ( nav ) => [ ...nav.parentElement.children ].filter( ( one ) => one !== nav ) );
+							const fades = parts.map( ( part ) => part.getAnimations().find( ( one ) => ! one.pending && 'running' === one.playState && 'opacity' in one.effect.getKeyframes()[ 0 ] ) );
+							return fades[ 0 ] && fades[ 1 ] && { by: fades[ 1 ].currentTime - fades[ 0 ].currentTime, wait: fades[ 1 ].effect.getTiming().delay };
+						} ).then( ( one ) => one.jsonValue() );
+						// 10% of the way, where what is under it waits 15%.
+						if ( Math.abs( back.by - back.wait / 1.5 ) > 1 ) wrong.push( `${ label }: the title comes in ${ Math.round( back.by ) } ms after the rest, drawn ${ Math.round( back.wait / 1.5 ) }` );
+					}
 					await tab.waitForFunction( () => look().ink > 0.1 );
 					await tab.touchscreen.tap( ...first.at );
 					const after = await tab.evaluate( () => ( { ink: look().ink, pressed } ) );

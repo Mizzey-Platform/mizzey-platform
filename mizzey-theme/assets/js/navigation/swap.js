@@ -597,10 +597,10 @@ function lift( from, fresh ) {
 	return () => {
 		// Of a page that was scrolled only what stood below the new one's top: over that is the header's place.
 		// Where the row does not travel (between two sections, or it was scrolled away) nothing lies over it: only what stood
-		// below the new row stays.
+		// below the new row, with the card beside it, stays.
 		const to = copied && rowOf( fresh );
 		const rests = to && ( away || ! [ links, to ].some( travels ) );
-		const over = ( rests ? to.getBoundingClientRect().bottom : fresh.getBoundingClientRect().top ) - top;
+		const over = ( rests ? ( travels( to ) ? to : to.parentElement ).getBoundingClientRect().bottom : fresh.getBoundingClientRect().top ) - top;
 		Object.assign( old.style, place, { inset: `${ top + scrollY }px auto auto ${ left + scrollX }px` }, over > 0 && { clipPath: `inset(${ over }px 0 0)` } );
 		looks.forEach( ( [ el, look ] ) => Object.assign( el.style, look ) );
 		document.body.append( old );
