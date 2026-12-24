@@ -220,8 +220,8 @@ const moreLook = ( page ) => page.evaluate( () => {
 			await sleep( 400 );
 			s = await state( page );
 			check( s.open && s.expanded === 'true', `${ lang } FR-013 a tap opens the menu and the button says so (${ s.expanded })` );
-			check( s.title.trim() === l.title && JSON.stringify( s.items ) === JSON.stringify( l.words ) && s.current === -1 && s.headCurrent, `${ lang } FR-013 the menu opens with the head (the first name, current on the Overview), then the four sections in the pills' words and order, then Sign out; no Overview item (${ s.title } | ${ s.items.join( ', ' ) } | ${ s.current } ${ s.headCurrent })` );
-			check( JSON.stringify( s.hints ) === JSON.stringify( [ l.moving, '', '2', '', '' ] ), `${ lang } FR-013 the hints: the order on its way and the two saved items, none elsewhere (${ s.hints.join( ' | ' ) })` );
+			check( s.title.trim() === l.title && JSON.stringify( s.items ) === JSON.stringify( l.words ) && s.current === -1 && s.headCurrent, `${ lang } FR-013 the menu opens with the head (the first name, current on the Overview), then the five sections in the pills' words and order, then Sign out; no Overview item (${ s.title } | ${ s.items.join( ', ' ) } | ${ s.current } ${ s.headCurrent })` );
+			check( JSON.stringify( s.hints ) === JSON.stringify( [ l.moving, '', '2', '', '', '' ] ), `${ lang } FR-013 the hints: the order on its way and the two saved items, none elsewhere (${ s.hints.join( ' | ' ) })` );
 			const seen = await look( page );
 			const MUTED = 'rgb(91, 100, 128)';
 			const MIST = 'rgb(238, 241, 250)';
@@ -366,9 +366,9 @@ const moreLook = ( page ) => page.evaluate( () => {
 			check( pathOf( tabbed.current || l.home ) === pathOf( l.place ) && pathOf( tabbed.pill || l.home ) === pathOf( l.place ), `${ lang } 390 FR-014 the Wishlist tab and the Wishlist pill are current there` );
 			check( ! tabbed.ring, `${ lang } 390 no focus ring on the tab after a tap` );
 			// Every other section of the account, from the pills, then Back: the same document (specs/071 FR-025).
-			// "Saved for later" is in the row but hidden while nothing is saved, and opens the cart (specs/076): not a section.
-			const rail = await pp.locator( '.mizzey-account-nav__links li:not([data-saved-way]) a:not([aria-current])' ).evaluateAll( ( all ) => all.map( ( el ) => el.href ) );
-			check( rail.length >= 4, `${ lang } 390 FR-025 the pills name the other sections (${ rail.length })` );
+			// "Saved for later" is one of them, with or without something saved (specs/076 FR-011).
+			const rail = await pp.locator( '.mizzey-account-nav__links li a:not([aria-current])' ).evaluateAll( ( all ) => all.map( ( el ) => el.href ) );
+			check( rail.length >= 5, `${ lang } 390 FR-025 the pills name the other sections (${ rail.length })` );
 			for ( const href of rail ) {
 				// The Overview draws its own strip and hides the inner pages' one (owner's ruling, 7 Dec 2026): the one shown.
 				await pp.locator( `.mizzey-account-nav__links a[href="${ href }"]:visible` ).first().tap();

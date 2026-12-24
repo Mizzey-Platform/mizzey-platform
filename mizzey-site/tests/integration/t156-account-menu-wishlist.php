@@ -236,7 +236,7 @@ run(
         $check($first <= 2 && 0 === $again && $menuOnce === $menuTwice, "the menu's hints cost at most two queries, once a request ({$first}, then {$again})");
         $swap = (string) (\MizzeySite\Theme\Header\signed_in([])['account'] ?? '');
         $swapped = t156_menu($swap);
-        $check(null !== $swapped && 'Nour' === $swapped['title'] && 5 === count($swapped['items']) && str_contains($swap, 'mizzey-header__account-head'), 'FR-013 the signed-in swap prints the same menu (head, four sections, Sign out)');
+        $check(null !== $swapped && 'Nour' === $swapped['title'] && 6 === count($swapped['items']) && str_contains($swap, 'mizzey-header__account-head'), 'FR-013 the signed-in swap prints the same menu (head, five sections, Sign out)');
         wp_set_current_user(0);
 
         $plan = ['languages' => [],'signIn' => ['name' => LOGGED_IN_COOKIE], 'item' => $products['owner']->get_name()];
@@ -265,7 +265,7 @@ run(
             $orders = trailingslashit($account) . ('ar' === $lang ? 'orders-ar' : 'orders') . '/';
 
             // FR-013: the head (the small card, the first name, the email, the link to the Overview), no Overview item,
-            // the four sections with their icons and hints, then Sign out after its divider; the current mark, on
+            // the five sections with their icons and hints, then Sign out after its divider; the current mark, on
             // Overview, Orders and Wishlist.
             $email = (string) get_userdata($customers['owner'])->user_email;
             $sectionWords = array_slice($words, 1);
@@ -277,26 +277,26 @@ run(
                 $check(($head['card'] ?? false) && 'Nour' === ($head['name'] ?? '') && ($head['isolated'] ?? false) && $email === ($head['email'] ?? '') && ($head['auto'] ?? false), "{$lang} FR-013 on {$where} the head holds the small card, the first name (isolated) and the email (dir auto) (" . ($head['name'] ?? '') . ' | ' . ($head['email'] ?? '') . ')');
                 $check(trailingslashit($account) === trailingslashit((string) ($head['href'] ?? '')) && ('Overview' === $where) === ($head['current'] ?? null), "{$lang} FR-013 on {$where} the head links to the Overview, current only there (" . ($head['href'] ?? '') . ')');
                 $got = array_column((array) ($menu['items'] ?? []), 'words');
-                $check($got === array_merge($sectionWords, [$signOut]) && ! in_array($words[0], $got, true), "{$lang} FR-013 on {$where} no Overview item; the four sections in the pills' words and order, then Sign out (" . implode(', ', $got) . ')');
-                $check(['bag', 'pin', 'heart', 'user', 'sign-out'] === array_column((array) ($menu['items'] ?? []), 'icon'), "{$lang} FR-013 on {$where} each item has its icon (" . implode(', ', array_column((array) ($menu['items'] ?? []), 'icon')) . ')');
+                $check($got === array_merge($sectionWords, [$signOut]) && ! in_array($words[0], $got, true), "{$lang} FR-013 on {$where} no Overview item; the five sections in the pills' words and order, then Sign out (" . implode(', ', $got) . ')');
+                $check(['bag', 'pin', 'heart', 'bookmark', 'user', 'sign-out'] === array_column((array) ($menu['items'] ?? []), 'icon'), "{$lang} FR-013 on {$where} each item has its icon (" . implode(', ', array_column((array) ($menu['items'] ?? []), 'icon')) . ')');
                 $marked = array_keys(array_filter(array_column((array) ($menu['items'] ?? []), 'current')));
                 $check(($at < 0 ? [] : [$at]) === $marked, "{$lang} FR-013 on {$where} only {$where} carries aria-current (" . implode(',', $marked) . ')');
                 $divided = array_keys(array_filter(array_column((array) ($menu['items'] ?? []), 'divided')));
-                $check([0, 4] === $divided && true === (end($menu['items'])['out'] ?? false), "{$lang} FR-013 on {$where} a divider after the head and one before Sign out, last (" . implode(',', $divided) . ')');
+                $check([0, 5] === $divided && true === (end($menu['items'])['out'] ?? false), "{$lang} FR-013 on {$where} a divider after the head and one before Sign out, last (" . implode(',', $divided) . ')');
                 $hints = array_column((array) ($menu['items'] ?? []), 'hint');
-                $check([$moving, '', '2', '', ''] === $hints, "{$lang} FR-013 on {$where} the hints: \"{$moving}\" for the order on its way (the delivered one not counted), 2 for the two saved items, none elsewhere (" . implode(' | ', $hints) . ')');
+                $check([$moving, '', '2', '', '', ''] === $hints, "{$lang} FR-013 on {$where} the hints: \"{$moving}\" for the order on its way (the delivered one not counted), 2 for the two saved items, none elsewhere (" . implode(' | ', $hints) . ')');
             }
             $nameless = t156_menu(t156_get($account, $customers['nameless'])['body']);
             $check($mine === ($nameless['title'] ?? '') && ! str_contains((string) ($nameless['title'] ?? ''), 't156-'), "{$lang} FR-013 with no first name the head says \"{$mine}\", never the display name");
-            $check(['', '', '', '', ''] === array_column((array) ($nameless['items'] ?? []), 'hint'), "{$lang} FR-013 nothing saved and no order: no hint at all");
+            $check(['', '', '', '', '', ''] === array_column((array) ($nameless['items'] ?? []), 'hint'), "{$lang} FR-013 nothing saved and no order: no hint at all");
             $theirs = t156_menu(t156_get($account, $customers['other'])['body']);
-            $check(['', '', '1', '', ''] === array_column((array) ($theirs['items'] ?? []), 'hint'), "{$lang} FR-013 another customer's hints are their own: no order on its way (theirs is delivered), 1 saved item (" . implode(' | ', array_column((array) ($theirs['items'] ?? []), 'hint')) . ')');
+            $check(['', '', '1', '', '', ''] === array_column((array) ($theirs['items'] ?? []), 'hint'), "{$lang} FR-013 another customer's hints are their own: no order on its way (theirs is delivered), 1 saved item (" . implode(' | ', array_column((array) ($theirs['items'] ?? []), 'hint')) . ')');
 
-            // Saved for later (specs/076): after Wishlist in the menu and the pills, only while something is saved.
+            // Saved for later (specs/076 FR-011): after Wishlist in the menu and the pills, always, with its number only while
+            // something is saved. One address in both languages, after the account's own.
             $shopper = ['type' => 'account', 'id' => (string) $customers['nameless']];
-            $check(! in_array('bookmark', array_column((array) ($nameless['items'] ?? []), 'icon'), true), "{$lang} 076 nothing saved for later: no way to it in the menu");
-            // Still printed, hidden and bound, once in the menu and once in each list of pills: the first save shows it in
-            // place (FR-010). The Overview has two lists, WooCommerce's navigation (out of sight there, account-hub.css) and
+            $saves   = trailingslashit($account) . 'saved/';
+            // Printed and bound, once in the menu and once in each list of pills: the first save numbers it in place (FR-010). The Overview has two lists, WooCommerce's navigation (out of sight there, account-hub.css) and
             // the hub's own under its head; every other page has the one.
             $ways = [];
             foreach (['Overview' => [$account, 2], 'Orders' => [$orders, 1]] as $where => [$url, $pills]) {
@@ -305,19 +305,19 @@ run(
                 $found = [];
                 foreach ($lists[0] as $list) {
                     preg_match_all('#<li\b(?=[^>]*\sdata-saved-way)([^>]*)>(.*?)</li>#s', $list, $in, PREG_SET_ORDER);
-                    $bound   = array_filter($in, static fn (array $way): bool => 1 === preg_match('#\shidden(?=[\s=]|$)#', $way[1]) && str_contains(html_entity_decode($way[1], ENT_QUOTES), 'data-wp-bind--hidden="!state.savedCount"') && 1 === preg_match('#<bdi\b[^>]*data-wp-text="state\.savedCount"[^>]*></bdi>#', $way[2]));
+                    $bound   = array_filter($in, static fn (array $way): bool => ! str_contains($way[1], 'hidden') && str_contains($way[2], 'href="' . esc_url($saves) . '"') && 1 === preg_match('#<bdi\b[^>]*data-wp-text="state\.savedCount"[^>]*></bdi>#', $way[2]));
                     $found[] = count($bound) . ' of ' . count($in);
                     $ways    = array_merge($ways, $in);
                 }
-                $check(array_fill(0, 1 + $pills, '1 of 1') === $found && 1 + $pills === preg_match_all('#<li\b[^>]*\sdata-saved-way#', $zero), "{$lang} 076 FR-010 nothing saved for later, on {$where}: its item is printed hidden, with both bindings and no number, once in the menu and once in each list of pills (" . implode(', ', $found) . ')');
+                $check(array_fill(0, 1 + $pills, '1 of 1') === $found && 1 + $pills === preg_match_all('#<li\b[^>]*\sdata-saved-way#', $zero), "{$lang} 076 FR-010 nothing saved for later, on {$where}: its item leads to {$saves}, shown, bound and without a number, once in the menu and once in each list of pills (" . implode(', ', $found) . ')');
             }
             $check(! str_contains(wp_strip_all_tags(implode(' ', array_column($ways, 0))), '('), "{$lang} 076 FR-010 the pill never says \"Saved for later ()\"");
             $kept = \MizzeySite\Cart\SavedStore::put($shopper, ['product_id' => $products['other']->get_id(), 'variation_id' => 0, 'attributes' => '[]', 'line_options' => '[]', 'options_hash' => hash('sha256', 't156'), 'quantity' => 2, 'unit_price' => '120', 'saved_at' => time(), 'expires_at' => time() + 600]);
             $page  = t156_get($account, $customers['nameless'])['body'];
             $items = (array) (t156_menu($page)['items'] ?? []);
-            $check(['bag', 'pin', 'heart', 'bookmark', 'user', 'sign-out'] === array_column($items, 'icon') && '1' === ($items[3]['hint'] ?? '') && str_ends_with((string) ($items[3]['href'] ?? ''), '#saved'),
-                "{$lang} 076 one thing saved for later: its link follows Wishlist, says 1 and opens the list on the cart (" . wp_json_encode($items[3] ?? null) . ')');
-            $check(1 === preg_match('#mizzey-account-nav__links.*?wishlist.*?href="[^"]*\#saved"[^>]*>\s*<span>[^<]*<bdi\b[^>]*>1</bdi></span>#s', $page), "{$lang} 076 the account's pills carry it too, with its number");
+            $check(['bag', 'pin', 'heart', 'bookmark', 'user', 'sign-out'] === array_column($items, 'icon') && '1' === ($items[3]['hint'] ?? '') && $saves === ($items[3]['href'] ?? ''),
+                "{$lang} 076 one thing saved for later: its link follows Wishlist, says 1 and leads to {$saves} (" . wp_json_encode($items[3] ?? null) . ')');
+            $check(1 === preg_match('#mizzey-account-nav__links.*?wishlist.*?href="' . preg_quote(esc_url($saves), '#') . '"[^>]*>\s*<span>[^<]*<bdi\b[^>]*>1</bdi></span>#s', $page), "{$lang} 076 the account's pills carry it too, with its number");
             $check(1 === preg_match('#<bdi\b[^>]*aria-hidden="true"[^>]*>1</bdi><span\b[^>]*data-saved-words=[^>]*>([^<]*)</span>#', $page, $heard) && $spoken === html_entity_decode($heard[1], ENT_QUOTES), "{$lang} 076 FR-010 the menu's link says its number in words, as Wishlist does (" . ($heard[1] ?? '') . ')');
             \MizzeySite\Cart\SavedStore::delete($kept);
 

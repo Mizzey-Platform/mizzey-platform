@@ -13,8 +13,9 @@ const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 const ORIGIN = 'http://store.test';
 const SCRIPT = fs.readFileSync( path.join( THEME, 'assets', 'js', 'wishlist-page.js' ), 'utf8' );
 const TOAST = fs.readFileSync( path.join( THEME, 'assets', 'js', 'toast.js' ), 'utf8' );
+const MOMENT = fs.readFileSync( path.join( THEME, 'assets', 'js', 'move-moment.js' ), 'utf8' );
 // The registry: mounts the script on the page, and swap() replaces the region with a fresh copy as an in-place visit does.
-const NAV = `<script type="importmap">{"imports":{"mizzey-theme/toast":"/toast.js"}}</script><script>window.inPlaceNavigation = { push( fn ) { fn( { register( name, script ) {
+const NAV = `<script type="importmap">{"imports":{"mizzey-theme/toast":"/toast.js","mizzey-theme/move-moment":"/move-moment.js"}}</script><script>window.inPlaceNavigation = { push( fn ) { fn( { register( name, script ) {
 	window.script = script;
 	window.unmount = script.mount( document.body );
 } } ); } };
@@ -71,8 +72,8 @@ const PAGE = `<!doctype html><html lang="en"><body>
 		await page.route( ORIGIN + '/**', ( route ) => {
 			const request = route.request();
 			const url = new URL( request.url() );
-			if ( url.pathname === '/wishlist-page.js' || url.pathname === '/toast.js' ) {
-				return route.fulfill( { status: 200, contentType: 'text/javascript', body: url.pathname === '/toast.js' ? TOAST : SCRIPT } );
+			if ( [ '/wishlist-page.js', '/toast.js', '/move-moment.js' ].includes( url.pathname ) ) {
+				return route.fulfill( { status: 200, contentType: 'text/javascript', body: { '/toast.js': TOAST, '/move-moment.js': MOMENT }[ url.pathname ] || SCRIPT } );
 			}
 			if ( request.method() !== 'GET' ) {
 				sent.push( { method: request.method(), path: url.pathname, body: request.postData() ? JSON.parse( request.postData() ) : null } );
@@ -167,6 +168,7 @@ const PAGE = `<!doctype html><html lang="en"><body>
 			const page = await browser.newPage();
 			await page.route( ORIGIN + '/**', ( route ) => new URL( route.request().url() ).pathname === '/wishlist-page.js'
 				? route.fulfill( { status: 200, contentType: 'text/javascript', body: SCRIPT } )
+				: new URL( route.request().url() ).pathname === '/move-moment.js' ? route.fulfill( { status: 200, contentType: 'text/javascript', body: MOMENT } )
 				: new URL( route.request().url() ).pathname === '/toast.js' ? route.fulfill( { status: 200, contentType: 'text/javascript', body: TOAST } )
 				: route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: html } ) );
 			await page.goto( ORIGIN + '/my-account/wishlist/' );
