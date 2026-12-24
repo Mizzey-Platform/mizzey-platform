@@ -145,7 +145,7 @@ final class SavedRoutes
     private static function answer(array $data, int $status = 200): \WP_REST_Response
     {
         $response = new \WP_REST_Response($data, $status);
-        $response->header('Cache-Control', 'no-store, private');
+        $response->header('Cache-Control', 'no-store,private');
 
         return $response;
     }

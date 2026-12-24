@@ -172,7 +172,7 @@ class TheAccountsOwn(unittest.TestCase):
 
     def test_fr015_every_answer_of_the_saved_routes_is_no_store_private(self) -> None:
         routes = source("mizzey-site/src/Cart/SavedRoutes.php")
-        self.assertEqual(re.findall(r"'Cache-Control', '([^']*)'", routes), ["no-store, private"])
+        self.assertEqual(re.findall(r"'Cache-Control', '([^']*)'", routes), ["no-store,private"])
         self.assertNotIn("return new \\WP_REST_Response(", routes)
 
     def test_fr015_the_page_is_never_asked_for_before_a_press(self) -> None:
