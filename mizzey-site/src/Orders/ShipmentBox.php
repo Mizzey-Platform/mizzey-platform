@@ -86,7 +86,7 @@ final class ShipmentBox
             'url'      => $url,
         ]);
         if ($refused && class_exists('\WC_Admin_Meta_Boxes')) {
-            $message = __('The tracking address was not saved: it must be a full web address that starts with http:// or https://.', 'mizzey-site');
+            $message = __('The tracking address was not saved: it must be a full web address that starts with http:// or https://, for example https://carrier.com/track/123.', 'mizzey-site');
             if ($stored !== '') {
                 $message .= ' ' . __('The address already on the order was kept.', 'mizzey-site');
             }

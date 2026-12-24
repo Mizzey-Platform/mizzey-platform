@@ -6,7 +6,11 @@
  * says no payment was taken and leaves the stock figure alone. Part B (slice 2, the remittance and the tracking
  * address): a remittance that differs is recorded and said on the next screen, in the timeline and in the panel; an
  * emptied amount keeps the recorded one; a date alone asks for the amount; a tracking address that is not accepted
- * keeps the one on the order while the carrier and number are saved.
+ * keeps the one on the order while the carrier and number are saved. Part C (slice 3, the PayTabs connection): with no
+ * keys on the server the notice says what customers lose, what is missing and who sets it, the PayTabs settings screen
+ * shows the same status, and showing them stores nothing; on a site that has the keys, that neither screen shows one.
+ * Part D (slice 4, the courier plugin's leftovers), as an Administrator: the courier still prints its three buttons
+ * and its "My Field" box, and our sheet, which hides one button and that box, is printed after the courier's.
  *
  * Everything made here (users, orders, one product a part) is removed when the scenario finishes, also when it stops
  * half way: each is registered for removal as soon as it exists.
@@ -20,18 +24,19 @@ use MizzeySite\Emails\Shipped;
 use MizzeySite\Orders\CancellationField;
 use MizzeySite\Orders\NextSteps;
 use MizzeySite\Orders\StatusModel;
+use MizzeySite\Payments\PayTabs\PayTabsProvider;
 use MizzeySite\Shipping\CodReconciliation;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_two_factor.php';
 
 /**
- * A signed-in Shop manager's cookies, enrolled in two-factor sign-in where it is enforced.
+ * A signed-in member of staff's cookies (a Shop manager unless another role is named), enrolled in two-factor sign-in where it is enforced.
  *
  * @return array{0:\WP_User,1:list<\WP_Http_Cookie>}
  */
-function t194_staff( Scenario $s ): array {
-	list( $user, ) = two_factor_user( $s, 'shop_manager' );
+function t194_staff( Scenario $s, string $role = 'shop_manager' ): array {
+	list( $user, ) = two_factor_user( $s, $role );
 	if ( class_exists( '\WP2FA\Methods\TOTP' ) ) {
 		two_factor_enrol( $user );
 	}
@@ -156,6 +161,12 @@ function t194_notices( string $html ): string {
 	return 1 === preg_match( '/<div id="woocommerce_errors"[^>]*>(.*?)<\/div>/s', $html, $m ) ? html_entity_decode( wp_strip_all_tags( $m[1] ), ENT_QUOTES ) : '';
 }
 
+/** The store's own refusals on a screen (TransitionGuard), as plain text, or '' when it shows none. */
+function t194_refusals( string $html ): string {
+	preg_match_all( '/<div class="notice notice-error"><p>(.*?)<\/p><\/div>/s', $html, $m );
+	return html_entity_decode( wp_strip_all_tags( implode( ' ', $m[1] ) ), ENT_QUOTES );
+}
+
 /** The cash on delivery panel of a screen, as plain text. */
 function t194_panel( string $html ): string {
 	return 1 === preg_match( '/<div class="[^"]*mizzey-cod">(.*?)<\/div>/s', $html, $m ) ? html_entity_decode( wp_strip_all_tags( $m[1] ), ENT_QUOTES ) : '';
@@ -235,7 +246,7 @@ $t194_part_a = static function ( Scenario $s ): bool {
 
 	// Refunded chosen in WooCommerce's own dropdown, and Update pressed.
 	$before = $stock();
-	$after  = t194_notices( t194_landing( t194_post( $order, $page, array( 'order_status' => 'wc-refunded' ) ), $cookies ) );
+	$after  = t194_refusals( t194_landing( t194_post( $order, $page, array( 'order_status' => 'wc-refunded' ) ), $cookies ) );
 	$now    = t194_fresh( $order );
 	$check( $now->has_status( StatusModel::DELIVERY_FAILED ) && array() === $now->get_refunds(), 'AC-8 Refunded chosen for it changes nothing and records no refund (' . $now->get_status() . ', ' . count( $now->get_refunds() ) . ')' );
 	$check( str_contains( $after, 'no payment was taken for this cash on delivery order, so there is nothing to refund.' ) && str_contains( $after, 'The order is closed as Delivery Failed.' ), 'AC-8 the notice says no payment was taken and the order is closed (' . trim( $after ) . ')' );
@@ -307,17 +318,124 @@ $t194_part_b = static function ( Scenario $s ): bool {
 	$kept   = Shipped::shipment( t194_fresh( $parcel ) );
 	$check( $valid === $kept['url'], 'AC-4 an ftp address does not replace the one on the order (' . $kept['url'] . ')' );
 	$check( 'Carrier two' === $kept['carrier'] && "{$tag}N2" === $kept['tracking'], 'AC-4 the carrier and number typed with it are saved (' . $kept['carrier'] . ', ' . $kept['tracking'] . ')' );
-	$check( str_contains( t194_notices( $screen ), 'The tracking address was not saved: it must be a full web address that starts with http:// or https://. The address already on the order was kept.' ), 'AC-4 the notice says why and that the address was kept (' . trim( t194_notices( $screen ) ) . ')' );
+	$check( str_contains( t194_notices( $screen ), 'The tracking address was not saved: it must be a full web address that starts with http:// or https://, for example https://carrier.com/track/123. The address already on the order was kept.' ), 'AC-4 the notice says why and that the address was kept (' . trim( t194_notices( $screen ) ) . ')' );
+	return $ok;
+};
+
+/** Where the element with this id opens in a page, or -1. */
+function t194_at( string $html, string $id ): int {
+	return 1 === preg_match( '/\sid=["\']' . preg_quote( $id, '/' ) . '["\']/', $html, $m, PREG_OFFSET_CAPTURE ) ? (int) $m[0][1] : -1;
+}
+
+/** The PayTabs notice of an admin page as plain text, or '' when the page has none. */
+function t194_paytabs_notice( string $html ): string {
+	return 1 === preg_match( '/<form id="mizzey-paytabs-notice".*?<\/form>/s', $html, $m ) ? trim( (string) preg_replace( '/\s+/', ' ', html_entity_decode( wp_strip_all_tags( $m[0] ), ENT_QUOTES ) ) ) : '';
+}
+
+/** Every stored option and transient whose name holds "paytabs", name to value. */
+function t194_paytabs_options(): array {
+	global $wpdb;
+	return array_column( $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE '%paytabs%' ORDER BY option_name", ARRAY_A ), 'option_value', 'option_name' );
+}
+
+$t194_part_c = static function ( Scenario $s ): bool {
+	global $wpdb;
+	$ok    = true;
+	$check = static function ( bool $condition, string $line ) use ( $s, &$ok ): void {
+		$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
+		$ok = $ok && $condition;
+	};
+	// The method is on, so the notice's own condition holds; a site where staff turned it off gets its choice back.
+	$name    = 'woocommerce_' . PayTabsProvider::ID . '_settings';
+	$earlier = get_option( $name, null );
+	if ( is_array( $earlier ) && 'yes' !== ( $earlier['enabled'] ?? '' ) ) {
+		$s->on_finish( static fn () => update_option( $name, $earlier ) );
+		update_option( $name, array( 'enabled' => 'yes' ) + $earlier );
+	}
+	list( , $cookies ) = t194_staff( $s );
+	$before   = t194_paytabs_options();
+	$list     = two_factor_http( 'GET', admin_url( 'admin.php?page=wc-orders' ), array(), $cookies );
+	$settings = 'admin.php?page=wc-settings&tab=checkout&section=' . PayTabsProvider::ID;
+	$screen   = two_factor_http( 'GET', admin_url( $settings ), array(), $cookies );
+	$check( 200 === $list['status'] && 200 === $screen['status'], 'setup: a Shop manager opens the orders list and the PayTabs settings (' . $list['status'] . ', ' . $screen['status'] . ')' );
+
+	$problems = PayTabsProvider::problems();
+	$notice   = t194_paytabs_notice( $list['body'] );
+	$sentence = array(
+		PayTabsProvider::PROFILE_MISSING    => 'The PayTabs profile ID is missing.',
+		PayTabsProvider::PROFILE_INVALID    => 'The PayTabs profile ID is not a number.',
+		PayTabsProvider::KEY_MISSING        => 'The PayTabs server key is missing.',
+		PayTabsProvider::ADDRESS_NOT_SECURE => 'The PayTabs address is not a secure (https) address.',
+	);
+	if ( array() === $problems ) {
+		$check( '' === $notice, 'AC-5 no notice where the server holds the PayTabs values' );
+		$s->note( 'SKIP  AC-5 the words of the notice: this site defines the PayTabs values' );
+	} else {
+		$said = array_filter( $sentence, static fn ( $line ) => str_contains( $notice, $line ) );
+		$check( array_values( $problems ) === array_keys( $said ), 'AC-5 the notice names what is missing and nothing else (' . implode( ', ', $problems ) . ')' );
+		$check( str_contains( $notice, 'Customers cannot pay by card' ) && str_contains( $notice, 'kept on the server and cannot be typed in the dashboard' ) && str_contains( $notice, "Ask the person who manages the store's hosting" ), 'AC-5 it says what customers lose, that the values are on the server and who sets them (' . $notice . ')' );
+		$check( str_contains( html_entity_decode( $list['body'] ), 'href="' . admin_url( $settings ) . '"' ), 'AC-5 it links to the PayTabs settings' );
+		$check( '' !== $notice && ! str_contains( $notice, 'wp-config' ), 'AC-5 it does not send staff to a file they cannot open' );
+	}
+
+	// The settings screen's block: the name and state of each value, above the enable box.
+	preg_match_all( '/<tr><th scope="row" class="titledesc">([^<]*)<\/th><td class="forminp">([^<]*)<\/td><\/tr>/', $screen['body'], $m );
+	$rows    = array_combine( $m[1], $m[2] );
+	$profile = in_array( PayTabsProvider::PROFILE_MISSING, $problems, true ) ? 'Missing' : ( in_array( PayTabsProvider::PROFILE_INVALID, $problems, true ) ? 'Not a number' : 'Set' );
+	$wanted  = array(
+		'Profile ID' => $profile,
+		'Server key' => in_array( PayTabsProvider::KEY_MISSING, $problems, true ) ? 'Missing' : 'Set',
+		'Address'    => '' !== PayTabsProvider::host() ? PayTabsProvider::host() : 'Not a secure address',
+		'Mode'       => PayTabsProvider::isLive() ? 'Live' : 'Test',
+	);
+	$check( $wanted === $rows, 'AC-5 the settings screen states the four values (' . wp_json_encode( $rows ) . ')' );
+	$box = t194_at( $screen['body'], 'woocommerce_' . PayTabsProvider::ID . '_enabled' );
+	$check( $box > 0 && strpos( $screen['body'], '>Server key</th>' ) < $box, 'AC-5 the block stands above the enable box' );
+
+	// Nothing stored, and no value on a screen. A leaked value is reported by its name only.
+	$check( t194_paytabs_options() === $before, 'AC-5 showing the two screens stores nothing about PayTabs' );
+	foreach ( array( 'MIZZEY_PAYTABS_PROFILE_ID', 'MIZZEY_PAYTABS_SERVER_KEY' ) as $constant ) {
+		$value = defined( $constant ) ? trim( (string) constant( $constant ) ) : '';
+		if ( '' === $value ) {
+			continue;
+		}
+		$stored = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_value LIKE %s", '%' . $wpdb->esc_like( $value ) . '%' ) );
+		$check( 0 === $stored && ! str_contains( $list['body'] . $screen['body'], $value ), 'AC-5 ' . $constant . ' is on neither screen and in no option or transient' );
+	}
+	return $ok;
+};
+
+$t194_part_d = static function ( Scenario $s ): bool {
+	$ok    = true;
+	$check = static function ( bool $condition, string $line ) use ( $s, &$ok ): void {
+		$s->note( ( $condition ? 'PASS  ' : 'FAIL  ' ) . $line );
+		$ok = $ok && $condition;
+	};
+	$tag = 't194' . wp_rand( 1000, 9999 );
+	t194_restore( $s );
+	$product           = $s->simple_product( "{$tag} balm", '100.00', null );
+	$order             = t194_cash_order( $s, $product, $tag, array() );
+	list( , $cookies ) = t194_staff( $s, 'administrator' );
+
+	$list = two_factor_http( 'GET', admin_url( 'admin.php?page=wc-orders&status=all' ), array(), $cookies )['body'];
+	$check( str_contains( $list, 'name="create_pickup"' ) && t194_at( $list, 'send-all-orders-btn' ) > 0 && str_contains( $list, 'name="fetch_status"' ), 'AC-10 the courier still prints its three buttons on the list, under the names our sheet knows' );
+	$check( t194_at( $list, 'myCSS-css' ) >= 0 && t194_at( $list, 'mizzey-admin-plugin-styles-css' ) > t194_at( $list, 'myCSS-css' ), 'AC-10 our sheet is printed after the courier\'s on the list' );
+
+	$screen = t194_screen( $order, $cookies )['body'];
+	$check( t194_at( $screen, 'wporg_box_id' ) > 0 && t194_at( $screen, 'wporg_box_id-hide' ) > 0, 'AC-10 the courier\'s box and its Screen Options tick are still on the order screen, so its warning can run' );
+	$check( t194_at( $screen, 'mizzey-admin-plugin-styles-css' ) >= 0, 'AC-10 our sheet is on the order screen' );
 	return $ok;
 };
 
 // One scenario, so the runner (which keeps the last verdict line) reports every part; a later part runs even when an
 // earlier one fails.
 run(
-	new Scenario( 't194-orders-admin-fixes', 'ORD-08, ORD-14, ADM-87, ADM-89, ADM-91, SHIP-16: the order screens say what staff can do and what a save did' ),
-	static function ( Scenario $s ) use ( $t194_part_a, $t194_part_b ): bool {
+	new Scenario( 't194-orders-admin-fixes', 'ORD-08, ORD-14, ADM-87, ADM-89, ADM-91, ADM-159, SHIP-16: the order screens say what staff can do and what a save did' ),
+	static function ( Scenario $s ) use ( $t194_part_a, $t194_part_b, $t194_part_c, $t194_part_d ): bool {
 		$a = $t194_part_a( $s );
 		$b = $t194_part_b( $s );
-		return $a && $b;
+		$c = $t194_part_c( $s );
+		$d = $t194_part_d( $s );
+		return $a && $b && $c && $d;
 	}
 );

@@ -59,7 +59,7 @@ echo json_encode($out);
 """
 
 GOOD = "https://carrier.example/track/1"
-NOT_SAVED = ("The tracking address was not saved: it must be a full web address that starts with http:// or https://. "
+NOT_SAVED = ("The tracking address was not saved: it must be a full web address that starts with http:// or https://, for example https://carrier.com/track/123. "
              "The address already on the order was kept.")
 NOTHING_KEPT = NOT_SAVED.removesuffix(" The address already on the order was kept.")
 REFUSED = {

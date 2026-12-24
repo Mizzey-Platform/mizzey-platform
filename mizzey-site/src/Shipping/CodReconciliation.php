@@ -85,7 +85,10 @@ final class CodReconciliation
         $reference = mb_substr(sanitize_text_field($reference), 0, 100);
         $amount    = trim($amount);
         $day       = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
-        if (preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1 || (float) $amount <= 0 || ! $day) {
+        if ($amount !== '' && preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1) {
+            return __('Type the amount remitted in figures with no comma and at most two decimals, for example 1250.50.', 'mizzey-site');
+        }
+        if ($amount === '' || (float) $amount <= 0 || ! $day) {
             return __('Give the amount remitted and its date.', 'mizzey-site');
         }
         if ((string) $order->get_meta(CarrierStatus::REVIEW) !== '') {

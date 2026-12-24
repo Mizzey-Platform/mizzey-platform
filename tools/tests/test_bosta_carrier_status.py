@@ -393,19 +393,30 @@ class DeliveryDuringAReview(Sequences):
         self.state(cancel[-1], status="preparing", codes="46=", held=cancel[0]["held"])
 
     def test_a_status_the_guard_allows_stands_over_the_held_delivery(self):
-        refunded = walk(["bosta", 46], DELIVERED, ["form", "reviewed", "refunded"], method="card")[-1]
+        refunded = walk(["bosta", 46], DELIVERED, ["form", "reviewed", "refunded"], method="cod")[-1]
         cancelled = walk(["bosta", 46], DELIVERED, ["form", "reviewed", "cancelled", "Lost by Bosta"], method="cod", status="preparing")[-1]
         for shot, status in ((refunded, "refunded"), (cancelled, "cancelled")):
             self.state(shot, status=status, review="", codes="", held="", collected="", notices=[])
             self.assertEqual(self.notes(shot, "45 (Delivered) was not applied"), 1)
 
-    def test_a_refund_of_uncollected_cash_is_refused_and_the_held_delivery_waits(self):
-        # specs/087 FR-011: nothing is collected while the delivery is held, so the screen refuses Refunded and settles nothing.
-        held, refused, reviewed = walk(["bosta", 46], DELIVERED, ["form", "reviewed", "refunded"], REVIEWED, method="cod")[1:]
-        self.state(refused, status=SHIPPED, review=held["review"], codes="46=", held=held["held"], applied=held["applied"], collected="", notes=held["notes"])
-        self.assertEqual(len(refused["notices"]), 1)
-        self.assertIn("that report waits for a review", refused["notices"][0])
-        self.state(reviewed, status=COD, review="", held="", collected="240")
+    def test_a_cash_parcel_reported_delivered_after_it_was_failed_can_still_be_refunded(self):
+        # specs/087 FR-011: with the carrier's word that it was delivered, the cash may have been taken.
+        for steps in ([DELIVERED], [DELIVERED, REVIEWED], [DELIVERED, REVIEWED, ["bosta", 46]]):
+            with self.subTest(steps=steps):
+                last = walk(*steps, ["form", "", "refunded"], method="cod", status=FAILED)[-1]
+                self.state(last, status="refunded", notices=[])
+
+    def test_a_held_cash_delivery_failed_by_hand_can_still_be_refunded(self):
+        for review in ([], [REVIEWED]):
+            with self.subTest(review=review):
+                shots = walk(["bosta", 46], DELIVERED, ["form", "", FAILED], *review, ["form", "", "refunded"], method="cod")
+                self.state(shots[2], status=FAILED)
+                self.state(shots[-1], status="refunded", notices=[])
+
+    def test_a_refund_of_cash_the_carrier_never_delivered_is_refused(self):
+        last = walk(["bosta", 46], ["form", "reviewed", "refunded"], method="cod")[-1]
+        self.state(last, status=SHIPPED, collected="")
+        self.assertIn("no payment was taken for this cash on delivery order", last["notices"][0])
 
     def test_another_request_that_moves_the_order_first_leaves_no_cash_and_a_review(self):
         for before in ([], [["bosta", 47]]):

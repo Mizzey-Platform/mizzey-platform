@@ -318,10 +318,6 @@ final class TransitionGuard
         if ($to !== 'refunded' || ! $staff || ! self::neverPaid($order, $from)) {
             return null;
         }
-        if ((string) $order->get_meta(CarrierStatus::HELD) !== '') {
-            // The carrier says it delivered the parcel, so the cash may well be taken: the review settles that first.
-            return __('Order status not changed: the carrier reported this order as delivered, and that report waits for a review. Tick "Reviewed" on this order and update it, then refund it.', 'mizzey-site');
-        }
         $problem = __('Order status not changed: no payment was taken for this cash on delivery order, so there is nothing to refund.', 'mizzey-site');
 
         return StatusModel::bare($from) === StatusModel::DELIVERY_FAILED
@@ -329,12 +325,16 @@ final class TransitionGuard
             : $problem;
     }
 
-    /** Whether this is a cash order in a status before its cash is taken, with nothing collected for it. */
+    /**
+     * Whether this is a cash order in a status before its cash is taken, with nothing collected for it and no word from
+     * the carrier that the parcel was delivered: with that word the cash may have been taken, whatever the status says.
+     */
     public static function neverPaid(\WC_Order $order, string $from): bool
     {
         return StatusModel::isCash($order)
             && ! in_array(StatusModel::bare($from), ['completed', StatusModel::COD_COLLECTED], true)
-            && (string) $order->get_meta(CodReconciliation::COLLECTED) === '';
+            && (string) $order->get_meta(CodReconciliation::COLLECTED) === ''
+            && (string) $order->get_meta(CarrierStatus::DELIVERED) === '';
     }
 
     /** Why the move is refused by the table or for a missing reason, or null when it is allowed. */

@@ -16,7 +16,7 @@ from tools.tests import test_order_next_steps as screen
 NEVER_PAID = "Order status not changed: no payment was taken for this cash on delivery order, so there is nothing to refund."
 CLOSED = " The order is closed as Delivery Failed."
 CLOSING = "This order is closed: the parcel was not delivered and no payment was taken, so there is nothing to refund. "
-RETURNS = "When the parcel is back, its items return to stock in the ERP, or on the product's own stock figure for an item the store counts."
+RETURNS = "When the parcel is back, its items return to stock through the ERP. For an item the store counts itself, correct its stock figure by hand."
 BEFORE_CASH = ["on-hold", "processing", "preparing", "shipped", "out-for-delivery", "cancelled", "delivery-failed"]
 CAPS = screen.caps(True)
 
@@ -57,12 +57,13 @@ class NothingToRefund(unittest.TestCase):
                 self.assertFalse(refund_shown(order))
                 self.assertEqual(refusal(order), NEVER_PAID + (CLOSED if status == "delivery-failed" else ""))
 
-    def test_ac8_a_delivery_waiting_for_review_is_settled_before_any_refund(self) -> None:
-        order = screen.order("shipped", cash=True) | {"meta": {"_mizzey_carrier_held": "45|2026-12-24|Delivered"}}
-        self.assertFalse(refund_shown(order))
-        said = refusal(order)
-        self.assertIn('Tick "Reviewed" on this order and update it, then refund it.', said)
-        self.assertNotIn("no payment was taken", said)
+    def test_ac8_a_parcel_the_carrier_reported_delivered_may_be_refunded_and_is_never_called_unpaid(self) -> None:
+        for status in ("preparing", "shipped", "out-for-delivery", "delivery-failed"):
+            with self.subTest(status=status):
+                order = screen.order(status, cash=True) | {"meta": {"_mizzey_carrier_reported_delivered": "1"}}
+                self.assertTrue(refund_shown(order))
+                self.assertIsNone(refusal(order))
+                self.assertNotIn("no payment was taken", screen.run([{"do": "render", "order": order, "caps": CAPS}])[0])
 
     def test_ac8_card_orders_collected_cash_and_delivered_cash_keep_refund(self) -> None:
         kept = [screen.order(s) for s in BEFORE_CASH] + [screen.order(s, cash=True, collected="100") for s in BEFORE_CASH]

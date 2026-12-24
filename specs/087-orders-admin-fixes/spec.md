@@ -26,6 +26,8 @@ was checked against the code on 24 December 2026 by reading only; nothing was ru
 | ADM-89 | P1-L | S1 | Create and attach shipment and tracking |
 | ADM-87 | P1 | S1 | Update status with validation |
 | ADM-90 | P1 | S1 | Cancel order |
+| ADM-91 | P1 | S1 | Full or partial refund, subject to permissions |
+| ORD-08 | P1 | S1 | Cancelled with recorded reason |
 | ORD-13 | P1 | S1 | Delivery Failed / Returned to Origin: Parcel not delivered and returned: a distinct state, never recorded as Delivered |
 | ORD-14 | P1-L | S1 | COD Collected, Awaiting Remittance: Courier holds the cash; funds not yet received |
 | ADM-159 | P1 | S1 | Administrative interface in English, presented consistently across the standard store screens and the screens built in this engagement |
@@ -96,7 +98,7 @@ order in Delivery Failed is closed, nothing is refunded on it, and staff are tol
 | AC-5 | When card payments are hidden for a missing PayTabs value, staff are told what is missing, what customers cannot do, that the value is set on the server and not in the dashboard, and who can set it; no key or profile value is shown or stored | ADM-159 | provisional |
 | AC-6 | The operation settings document lists the PayTabs server values by name, what each is for and who sets them | HND-03 | provisional |
 | AC-7 | The cancellation reason field shows only on an order the status model lets staff cancel | ADM-90 | provisional |
-| AC-8 | A cash order on which no money was collected and which is not Delivered is offered no refund and accepts none from staff; in Delivery Failed the order screen says the order is closed and how the returned goods get back into stock; no status change puts stock back | ADM-87, ORD-13 | provisional |
+| AC-8 | A cash order on which no money was collected and which is not Delivered shows no Refund step and cannot be set to Refunded by staff, unless the carrier reported it delivered; in Delivery Failed the order screen says the order is closed and how the returned goods get back into stock; no status change puts stock back | ADM-87, ORD-13 | provisional |
 | AC-9 | The button that moves a cash order to COD Collected, Awaiting Remittance carries that status's name | ORD-14, ADM-159 | provisional |
 | AC-10 | The order list does not show "Send all Orders to Bosta" and the order screen does not show the empty "My Field" box; the courier's other controls and its warning on a travelling parcel still work | ADM-159 | provisional |
 
@@ -138,6 +140,8 @@ Provisional until checked on staging through real browser requests and accepted 
 
 - **Remitted equals collected.** No notice, no extra line; the timeline note is as today.
 - **Remitted more than collected.** Said the same way, with "more".
+- **An amount the panel cannot read** ("1,000", "950.005"). Refused with "Type the amount remitted in figures with no
+  comma and at most two decimals, for example 1250.50."
 - **Amount "0".** Refused with the existing "Give the amount remitted and its date."
 - **Nothing typed, nothing recorded.** An ordinary save of a cash order says nothing about remittance.
 - **Tracking address emptied on purpose.** It is cleared, and the timeline note says so.
@@ -178,7 +182,8 @@ Provisional until checked on staging through real browser requests and accepted 
   Shipping, Carrier statuses." (AC-3).
 - **FR-004 Tracking address.** In `ShipmentBox`, a typed address that is not empty and not accepted keeps the stored
   address; the carrier and tracking number of the same save are still saved; `save` adds one notice: "The tracking
-  address was not saved: it must be a full web address that starts with http:// or https://.", and, when the order
+  address was not saved: it must be a full web address that starts with http:// or https://, for example
+  https://carrier.com/track/123.", and, when the order
   had one, "The address already on the order was kept." An empty field clears the address. The timeline note names
   the address when it changed (AC-4).
 - **FR-005 What is missing.** `PayTabsProvider` gains a read-only answer listing what stops it, from the constants
@@ -207,15 +212,16 @@ Provisional until checked on staging through real browser requests and accepted 
   (`StatusModel::isCash`) whose `_mizzey_cod_collected` is empty, from every status but Delivered (`completed`) and
   COD Collected, where the cash was taken: "Order status not changed: no payment was taken for this cash on delivery
   order, so there is nothing to refund." From Delivery Failed it adds: "The order is closed as Delivery Failed."
-  `NextSteps::buttons` asks the guard, so the Refund button goes with it. When a delivery the carrier
-  reported waits behind a review (`_mizzey_carrier_held`), the cash may well be taken, so the refusal says instead to
-  tick "Reviewed", update the order, then refund it. Before the parcel leaves, Cancel is the way
+  `NextSteps::buttons` asks the guard, so the Refund button goes with it. The rule does not apply once
+  the carrier has reported the parcel delivered, applied or not: `CarrierStatus::move` keeps that word on the order
+  (`_mizzey_carrier_reported_delivered`), because the cash may then have been taken whatever the status says, so the
+  refund stays open and no text says that no payment was taken. Before the parcel leaves, Cancel is the way
   to end the order. `StatusModel::TRANSITIONS` is not changed, and `beforeSave` is not given the rule, so
   WooCommerce's own move after a recorded refund still passes (AC-8).
 - **FR-012 The closing line, and no stock.** `NextSteps::notes` adds one line on a Delivery Failed order. Cash with
   nothing collected: "This order is closed: the parcel was not delivered and no payment was taken, so there is
-  nothing to refund. When the parcel is back, its items return to stock in the ERP, or on the product's own stock
-  figure for an item the store counts." Any other: the second sentence only. The Delivery failed confirmation on such
+  nothing to refund. When the parcel is back, its items return to stock through the ERP. For an item the store counts
+  itself, correct its stock figure by hand." Any other: the second sentence only. The Delivery failed confirmation on such
   a cash order reads "Mark order %s as Delivery Failed? This closes the order: no payment was taken, so there is
   nothing to refund." No hook in this spec reserves, releases or adjusts stock, in WooCommerce or through
   `StockGateway`; a staff correction of an item on the store's own stock is the existing field of specs/049 (AC-8).
@@ -366,6 +372,8 @@ Files: `mizzey-site/assets/admin-plugin-styles.css`, `tools/tests/test_order_lis
 - A review note written before this change keeps its old wording on the order; only new notes carry the full path.
 - WooCommerce's own Refund control in the items box still opens on an unpaid cash order. FR-011 stops the status,
   not a refund typed by hand there.
+- A signed-in API request that changes the payment method and sets Refunded in one call is judged by the new method.
+- A remittance corrected and Refunded chosen in the same save: the remittance is saved and the order stays Delivered.
 - A member of staff who dismissed the PayTabs notice sees a later loss of keys only on the PayTabs settings screen.
 - "Send all Orders to Bosta" is hidden from sight, not switched off: its address still answers a signed request.
 - The "My Field" callback still asks the courier about the parcel each time an order with a tracking number opens.

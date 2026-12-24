@@ -108,7 +108,7 @@ final class NextSteps
             $notes[] = __('The carrier reported a status that needs review. Tick "Reviewed" on this order and update it before marking it delivered.', 'mizzey-site');
         }
         if ($status === StatusModel::DELIVERY_FAILED) {
-            $returns = __('When the parcel is back, its items return to stock in the ERP, or on the product\'s own stock figure for an item the store counts.', 'mizzey-site');
+            $returns = __('When the parcel is back, its items return to stock through the ERP. For an item the store counts itself, correct its stock figure by hand.', 'mizzey-site');
             $notes[] = TransitionGuard::neverPaid($order, $status)
                 ? __('This order is closed: the parcel was not delivered and no payment was taken, so there is nothing to refund.', 'mizzey-site') . ' ' . $returns
                 : $returns;

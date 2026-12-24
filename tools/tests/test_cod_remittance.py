@@ -67,6 +67,7 @@ echo json_encode($out);
 
 COLLECTED, REMITTED, AT, REFERENCE = "_mizzey_cod_collected", "_mizzey_cod_remitted", "_mizzey_cod_remitted_at", "_mizzey_cod_remittance_ref"
 ASK = "Give the amount remitted and its date."
+UNREAD = "Type the amount remitted in figures with no comma and at most two decimals, for example 1250.50."
 KEPT = "The recorded remittance was not changed. To correct it, type the right amount and date."
 DAY = "2026-12-20"
 
@@ -148,6 +149,13 @@ class NothingDroppedInSilence(unittest.TestCase):
                 self.assertNotIn(REMITTED, got["meta"])
                 self.assertNotIn(AT, got["meta"])
                 self.assertEqual((got["status"], got["notices"], got["notes"]), ("cod-collected", [ASK], []))
+
+    def test_ac2_an_amount_the_panel_cannot_read_is_refused_with_how_to_type_it(self) -> None:
+        for amount in ("1,000", "950.005", "-5", "950 EGP"):
+            with self.subTest(amount=amount):
+                got = save(amount, DAY)
+                self.assertEqual((got["status"], got["notices"], got["notes"]), ("cod-collected", [UNREAD], []))
+                self.assertNotIn(REMITTED, got["meta"])
 
     def test_ac2_zero_is_refused_and_not_dropped(self) -> None:
         got = save("0", DAY)
