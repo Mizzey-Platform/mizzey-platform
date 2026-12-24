@@ -175,9 +175,8 @@
 	.mizzey-account__crumbs a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); color: var(--mizzey-color-role-link); text-underline-offset: var(--mizzey-border-indicator); }
 	.mizzey-account__crumbs > [aria-hidden="true"] { font-weight: var(--mizzey-font-weight-regular); }
 	/* The board measures its 32 and 4 from the 44 target box, not from the text: no pull-in. */
-	/* Arabic: 14/22 and the separator mirrored, as ac-orders AR draws it. */
+	/* Arabic: 14/22; the separator is the same "/" in both directions, as the boards draw it. */
 	.mizzey-account__crumbs:lang(ar) { font: var(--mizzey-type-arabic-form-label); font-family: inherit; }
-	.mizzey-account__crumbs:dir(rtl) > [aria-hidden="true"] { display: inline-block; transform: scaleX(-1); }
 	.mizzey-account-nav { flex-direction: row; align-items: center; gap: var(--mizzey-space-5); padding: var(--mizzey-space-4); padding-inline-end: var(--mizzey-space-5); border-radius: var(--mizzey-radius-tile); background: var(--mizzey-gradient-panel); }
 	.mizzey-account-nav__links { flex: 1; min-inline-size: 0; margin: 0; padding: 0; overflow: visible; }
 	.mizzey-account-nav__links ul { flex-wrap: wrap; }

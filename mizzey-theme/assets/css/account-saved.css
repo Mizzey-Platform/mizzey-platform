@@ -31,6 +31,11 @@
 	outline: 0;
 }
 
+/* 28 under the box on this page's board: the 16 between its blocks and the line's own 12 (the cart keeps the 12). */
+.mizzey-saved--page .mizzey-saved__box + .mizzey-saved__kept {
+	margin-block-start: var(--mizzey-space-4);
+}
+
 .mizzey-saved--page .mizzey-saved__kept[hidden] {
 	display: none;
 }
@@ -84,6 +89,11 @@
 
 	.mizzey-account.mizzey-account .mizzey-account-saved :is(.mizzey-wishlist, .mizzey-wishlist__empty) {
 		margin-block-start: 0;
+	}
+
+	/* Under the places that say what moved: 16, as between the links and the lid. */
+	.mizzey-account.mizzey-account .mizzey-account-saved__page > .mizzey-saved + .mizzey-wishlist {
+		margin-block-start: var(--mizzey-space-4);
 	}
 }
 

@@ -47,23 +47,23 @@ function server( what, lang, given ) {
 const listOf = ( lang, ids, kinds ) => server( 'page', lang, { count: ids.length, ids, kinds } );
 const inside = ( html ) => html.slice( html.indexOf( '__page">' ) + 8, html.indexOf( '</div><div class="mizzey-cart__toasts-spot"' ) );
 
-const document_ = ( lang, ids, kinds, cart ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ CSS }
+const document_ = ( lang, ids, kinds, cart, wished ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ CSS }
 body{margin:0;background:#fff}main{max-inline-size:1272px;margin-inline:auto;padding:16px}.top{position:sticky;top:0;display:flex;justify-content:flex-end;padding:8px;background:#fff}</style>
 <script type="importmap">${ JSON.stringify( { imports: MODULES } ) }</script>
 <script>window.told = []; document.addEventListener( 'mizzey-cart-changed', ( e ) => told.push( { ...e.detail, at: performance.now() } ) );
 window.wished = 0; document.addEventListener( 'mizzey-wishlist-changed', () => wished++ );
 window.inPlaceNavigation = { push( fn ) { fn( { register( name, script ) { window.leavePage = script.mount( document.body ); } } ); } };</script></head><body>
 <header class="mizzey-header top"><a class="mizzey-header__cart" href="/cart/" style="display:inline-flex;position:relative;inline-size:44px;block-size:44px"><span class="mizzey-count" aria-hidden="true"${ cart ? '' : ' hidden' }>${ cart }</span><span class="mizzey-header__cart-label"></span></a></header>
-<div id="menu" hidden>${ server( 'menu', lang, { count: ids.length } ) }</div>
+<div id="menu" hidden>${ server( 'menu', lang, { count: ids.length, wished } ) }</div>
 <main class="mizzey-account">${ server( 'head', lang, {} ) }${ server( 'links', lang, { count: ids.length } ) }<div class="woocommerce-MyAccount-content">${ listOf( lang, ids, kinds ) }</div></main>
 <script type="module">import '/header.js'; import '/account-saved.js'; window.stores[ 'mizzey/header' ].callbacks.init(); dispatchEvent( new Event( 'scroll' ) );
 await import( 'mizzey-theme/header-lazy' ); await import( 'mizzey-theme/move-moment' ); setTimeout( () => { window.ready = true; }, 150 );</script></body></html>`;
 
 /** The page with `ids` saved. `on` answers an action another way: ( { action, id, body } ) => { status, body, hold }. */
-async function open( browser, { lang = 'en', width = 1440, ids = [ 1, 2, 3, 4, 5 ], kinds = [ '' ], cart = 2, on = () => null, reduced = false, context = {} } = {} ) {
+async function open( browser, { lang = 'en', width = 1440, ids = [ 1, 2, 3, 4, 5 ], kinds = [ '' ], cart = 2, wished = 0, on = () => null, reduced = false, context = {} } = {} ) {
 	const made = await browser.newContext( { viewport: { width, height: 900 }, reducedMotion: reduced ? 'reduce' : 'no-preference', ...context } );
-	const at = { ids: [ ...ids ], cart, loads: 0, seen: [], errors: [] };
-	const state = () => ( { html: inside( listOf( lang, at.ids, kinds ) ), count: at.cart, items: [], nonce: 'fresh-nonce', wishlistNonce: 'w', saved: at.ids.length } );
+	const at = { ids: [ ...ids ], cart, wished, loads: 0, seen: [], errors: [] };
+	const state = () => ( { html: inside( listOf( lang, at.ids, kinds ) ), count: at.cart, items: [], nonce: 'fresh-nonce', wishlistNonce: 'w', saved: at.ids.length, wished: at.wished } );
 	await made.route( '**/*', async ( route ) => {
 		const request = route.request();
 		const url = new URL( request.url() );
@@ -85,13 +85,14 @@ async function open( browser, { lang = 'en', width = 1440, ids = [ 1, 2, 3, 4, 5
 			if ( action === 'undo' ) at.ids = ids.filter( ( one ) => one === id || at.ids.includes( one ) );
 			else if ( ! other?.rest ) at.ids = at.ids.filter( ( one ) => one !== id );
 			if ( action === 'cart' ) at.cart++;
+			if ( action === 'wishlist' && ! other?.kept ) at.wished++;
 			return json( { message: { cart: 'Moved to your cart', remove: 'Removed from Saved for later', undo: 'Back in Saved for later', wishlist: 'Moved to your wishlist' }[ action ], token: 'tok-' + id, note: '', ...other?.body, mizzey_page: state() } );
 		}
 		if ( url.pathname.startsWith( '/wp-json/' ) ) return json( {} );
 		if ( FILES[ url.pathname ] ) return route.fulfill( { status: 200, contentType: FILES[ url.pathname ][ 0 ], body: FILES[ url.pathname ][ 1 ] } );
 		if ( request.isNavigationRequest() ) {
 			at.loads++;
-			return route.fulfill( { status: 200, contentType: 'text/html', body: document_( lang, at.ids, kinds, at.cart ) } );
+			return route.fulfill( { status: 200, contentType: 'text/html', body: document_( lang, at.ids, kinds, at.cart, at.wished ) } );
 		}
 		return route.fulfill( { status: 404, body: '' } );
 	} );
@@ -107,8 +108,16 @@ const row = ( id ) => `[data-saved="${ id }"]`;
 const ringOf = ( tab ) => tab.evaluate( () => ( document.activeElement === document.body ? 'none' : getComputedStyle( document.activeElement ).outlineStyle ) );
 /** The four numbers: the lid, the pill, the menu and the cart's. */
 const numbers = ( tab ) => tab.evaluate( () => [ '.mizzey-saved__count', '.mizzey-account-nav__links [data-saved-way] bdi', '#menu [data-saved-way] bdi', '.mizzey-header__cart .mizzey-count' ].map( ( at ) => document.querySelector( at )?.textContent.replace( /\D/g, '' ) ?? '' ) );
+/** The Wishlist's line in the header's menu: the number seen, and the words heard. */
+const heart = ( tab ) => tab.evaluate( () => { const hint = document.querySelector( '#menu .mizzey-icon--heart ~ .mizzey-header__account-hint' ); return [ '[aria-hidden="true"]', '.mizzey-visually-hidden' ].map( ( at ) => hint?.querySelector( at )?.textContent ?? '' ); } );
 const order = ( tab ) => tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-saved__list > li' ) ].map( ( li ) => ( li.matches( '.is-moved' ) ? 'moved' : li.inert ? 'going' : Number( li.dataset.saved ) ) ) );
 const settled = ( tab ) => tab.waitForFunction( () => ! document.querySelector( '.is-moving, .is-flown, .is-leaving, .mizzey-wishlist__flight' ) );
+/** Each button of the list at rest: the colour it is filled with, once every press and its colours are over. */
+const fills = async ( tab ) => {
+	await tab.mouse.move( 1, 1 );
+	await tab.waitForTimeout( 700 );
+	return tab.evaluate( () => [ ...document.querySelectorAll( '[data-saved] button:not(.mizzey-cart__step)' ) ].map( ( el ) => el.closest( '[data-saved]' ).dataset.saved + ' ' + el.value + ' ' + getComputedStyle( el ).backgroundColor + ' ' + getComputedStyle( el ).scale + ' ' + getComputedStyle( el ).transform ) );
+};
 const near = ( got, want, label, by = 1 ) => assert.ok( Math.abs( got - want ) <= by, `${ label }: ${ got }, drawn ${ want }` );
 const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelectorAll( one ) ].filter( ( el ) => el.getClientRects().length ).map( ( el ) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; } ), at );
 
@@ -140,10 +149,12 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 	// the page layer's own skeleton().
 	for ( const lang of [ 'en', 'ar' ] ) {
 		for ( const width of [ 390, 768, 1100, 1440 ] ) {
-			for ( const count of [ 0, 5, 12 ] ) {
-				await check( `FR-013 ${ lang } ${ width }: the placeholder stands as the page with ${ count } saved, from a section and from anywhere else`, async () => {
-					const { tab, at, close } = await open( browser, { lang, width, ids: Array.from( { length: count }, ( _, i ) => i + 1 ) } );
-					const look = server( 'look', lang, { count } );
+			// Cards with a line of options, cards without one, and a list whose fifth card alone has it.
+			for ( const [ count, kinds, how ] of [ [ 0, [ '' ], '' ], [ 5, [ '' ], ', with options' ], [ 5, [ 'plain' ], ', no options' ], [ 5, [ 'plain', 'plain', 'plain', 'plain', '' ], ', one with options' ], [ 12, [ '' ], '' ] ] ) {
+				await check( `FR-013 ${ lang } ${ width }: the placeholder stands within 4 px of the page with ${ count } saved${ how }, from a section and from anywhere else`, async () => {
+					const { tab, at, close } = await open( browser, { lang, width, kinds, ids: Array.from( { length: count }, ( _, i ) => i + 1 ) } );
+					const look = server( 'look', lang, { count, kinds } );
+					if ( count ) assert.equal( ( await boxes( tab, '.mizzey-saved__logo' ) ).length, 1, 'the page draws the logo over its cards' );
 					const parts = ( ...names ) => names.map( ( name ) => '.mizzey-nav-skeleton__' + name ).join( ', ' );
 					const real = await boxes( tab, count ? '.mizzey-saved__summary, .mizzey-saved__box, .mizzey-saved__row, .mizzey-saved__row .mizzey-saved__image' : '.mizzey-wishlist__empty' );
 					const [ row ] = await boxes( tab, '.mizzey-account-nav__links' );
@@ -160,7 +171,7 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 					const panel = await drawn();
 					assert.equal( await tab.locator( '.mizzey-nav-skeleton--panel' ).count(), 1, 'the head and the links stay' );
 					assert.equal( panel.length, real.length, 'as many cards as show' );
-					real.forEach( ( one, i ) => [ 'x', 'y', 'w', 'h' ].forEach( ( side ) => near( panel[ i ][ side ], one[ side ], `part ${ i } ${ side }`, side === 'x' || side === 'w' ? 1.5 : 7 ) ) );
+					real.forEach( ( one, i ) => [ 'x', 'y', 'w', 'h' ].forEach( ( side ) => near( panel[ i ][ side ], one[ side ], `part ${ i } ${ side }`, side === 'x' || side === 'w' ? 1.5 : 4 ) ) );
 					// From a page that is not the account's, the whole of it is drawn.
 					await tab.evaluate( () => { document.querySelector( 'main' ).innerHTML = '<p>Another page.</p>'; } );
 					const whole = await drawn();
@@ -258,8 +269,8 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 		} );
 	}
 
-	await check( 'FR-012: two moves at once each keep their place, the numbers never go back, and the last leaves the empty card under them', async () => {
-		const { tab, at, close } = await open( browser, { ids: [ 1, 2 ], on: ( { id } ) => ( { hold: id === 1 ? 300 : 0 } ) } );
+	for ( const [ lang, width, gap ] of [ [ 'en', 390, 16 ], [ 'ar', 390, 16 ], [ 'en', 1440, 24 ] ] ) await check( `FR-012 ${ lang } ${ width }: two moves at once each keep their place, the numbers never go back, and the last leaves the empty card ${ gap } under them`, async () => {
+		const { tab, at, close } = await open( browser, { lang, width, ids: [ 1, 2 ], on: ( { id } ) => ( { hold: id === 1 ? 300 : 0 } ) } );
 		await tab.click( row( 1 ) + ' .mizzey-saved__cart' );
 		await tab.click( row( 2 ) + ' .mizzey-saved__cart' );
 		await tab.waitForFunction( () => document.querySelectorAll( '.is-moved' ).length === 2 );
@@ -267,6 +278,15 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 		assert.deepEqual( await numbers( tab ), [ '', '', '', '4' ] );
 		assert.equal( await tab.locator( 'h1' ).count(), 1, 'one title' );
 		assert.equal( await tab.locator( '.mizzey-saved__kept' ).isVisible(), false );
+		await settled( tab );
+		const [ box ] = await boxes( tab, '.mizzey-saved__box' );
+		const [ empty ] = await boxes( tab, '.mizzey-wishlist__empty' );
+		near( empty.y - box.y - box.h, gap, 'the empty card under the box' );
+		if ( width === 390 ) {
+			const [ links ] = await boxes( tab, '.mizzey-account-nav__links' );
+			const [ lid ] = await boxes( tab, '.mizzey-saved__summary' );
+			near( empty.y - box.y - box.h, lid.y - links.y - links.h, 'the gap between the other blocks of this page' );
+		}
 		assert.deepEqual( at.errors, [] );
 		await close();
 	} );
@@ -283,7 +303,9 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 
 	for ( const keyboard of [ false, true ] ) {
 		await check( `FR-012: Remove closes the place and Undo opens it where it was (${ keyboard ? 'keyboard' : 'pointer' })`, async () => {
-			const { tab, at, close } = await open( browser );
+			// Another tab saves to the Wishlist meanwhile: each answer carries the number of then.
+			const { tab, at, close } = await open( browser, { wished: 3, on: ( { action, at: now } ) => { now.wished = action === 'undo' ? 4 : 2; } } );
+			assert.deepEqual( await heart( tab ), [ '3', ', 3 saved items' ] );
 			const press = async ( to ) => ( keyboard ? ( await tab.focus( to ), await tab.keyboard.press( 'Enter' ) ) : tab.click( to ) );
 			await press( row( 2 ) + ' .mizzey-saved__remove' );
 			const undo = '.mizzey-cart-toasts .mizzey-notice__action';
@@ -291,12 +313,14 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 			await settled( tab );
 			assert.deepEqual( await order( tab ), [ 1, 3, 4, 5 ] );
 			assert.deepEqual( await numbers( tab ), [ '4', '4', '4', '2' ] );
+			assert.deepEqual( await heart( tab ), [ '2', ', 2 saved items' ], 'the Wishlist number the server gave with Remove' );
 			assert.equal( await tab.evaluate( ( to ) => document.activeElement === document.querySelector( to ), undo ), keyboard, 'focus on Undo from the keyboard only' );
 			await press( undo );
 			await tab.waitForSelector( row( 2 ) );
 			await settled( tab );
 			assert.deepEqual( await order( tab ), [ 1, 2, 3, 4, 5 ] );
 			assert.deepEqual( await numbers( tab ), [ '5', '5', '5', '2' ] );
+			assert.deepEqual( await heart( tab ), [ '4', ', 4 saved items' ], 'the Wishlist number the server gave with Undo' );
 			assert.equal( at.seen[ 1 ].body.token, 'tok-2' );
 			assert.equal( at.seen[ 1 ].headers[ 'x-mizzey-nonce' ], 'fresh-nonce', 'the nonce of now' );
 			if ( keyboard ) assert.equal( await tab.evaluate( () => document.activeElement.closest( '[data-saved]' )?.dataset.saved ), '2' );
@@ -329,6 +353,82 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 		assert.equal( await tab.evaluate( () => wished ), 1 );
 		assert.equal( await tab.evaluate( () => document.activeElement.closest( '[data-saved]' )?.dataset.saved ), '3', 'the next card' );
 		assert.deepEqual( at.errors, [] );
+		await close();
+	} );
+
+	for ( const lang of [ 'en', 'ar' ] ) await check( `FR-011 ${ lang }: Move to Wishlist moves the Wishlist's number in the header's menu with Saved's, to what the server says`, async () => {
+		const { tab, at, close } = await open( browser, { lang, on: ( { id } ) => ( id === 3 ? { kept: true, body: {} } : null ) } );
+		const heard = ( n ) => /<span[^>]*visually-hidden[^>]*>([^<]*)</.exec( server( 'menu', lang, { count: 0, wished: n } ).split( 'mizzey-icon--heart' )[ 1 ] )[ 1 ];
+		assert.deepEqual( await heart( tab ), [ '', '' ], 'nothing on the Wishlist, no number' );
+		// Every number that is on screen together: Saved's in the menu never moves without the Wishlist's.
+		await tab.evaluate( () => {
+			window.pairs = [];
+			const look = () => { const pair = [ '[data-saved-way] bdi', '.mizzey-icon--heart ~ .mizzey-header__account-hint [aria-hidden="true"]' ].map( ( one ) => document.querySelector( '#menu ' + one )?.textContent ?? '' ).join( '/' ); if ( pairs.at( -1 ) !== pair ) pairs.push( pair ); requestAnimationFrame( look ); };
+			look();
+		} );
+		for ( const [ id, left, wished ] of [ [ 2, '4', 1 ], [ 3, '3', 1 ], [ 4, '2', 2 ] ] ) {
+			await tab.click( row( id ) + ' .mizzey-saved__wishlist' );
+			await tab.waitForFunction( ( one ) => ! document.querySelector( one ), row( id ) );
+			await settled( tab );
+			assert.equal( ( await numbers( tab ) )[ 2 ], left );
+			assert.deepEqual( await heart( tab ), [ String( wished ), heard( wished ) ], id === 3 ? 'already on the Wishlist: the number stays' : 'one more' );
+		}
+		assert.deepEqual( await tab.evaluate( () => pairs ), [ '5/', '4/1', '3/1', '2/2' ] );
+		assert.equal( at.loads, 1 );
+		assert.deepEqual( at.errors, [] );
+		await close();
+	} );
+
+	await check( 'FR-011: the state that goes with every answer carries the number on the Wishlist', async () => {
+		assert.equal( server( 'state', 'en', { wished: 3 } ).wished, 3 );
+		assert.equal( server( 'state', 'en', { wished: 0 } ).wished, 0 );
+	} );
+
+	for ( const width of [ 390, 1440 ] ) for ( const action of [ 'cart', 'remove', 'wishlist' ] ) await check( `FR-012 ${ width }: after a refused ${ action } every button is at rest again`, async () => {
+		const { tab, at, close } = await open( browser, { width, on: () => ( { status: 409, body: { code: 'refused', message: 'Not now.' } } ) } );
+		const rest = await fills( tab );
+		await tab.click( row( 2 ) + ' .mizzey-saved__' + action );
+		await tab.waitForSelector( row( 2 ) + ' .mizzey-cart__error' );
+		assert.deepEqual( await fills( tab ), rest );
+		assert.deepEqual( at.errors, [] );
+		await close();
+	} );
+
+	for ( const [ lang, width ] of [ [ 'en', 390 ], [ 'ar', 390 ], [ 'en', 1440 ], [ 'ar', 1440 ] ] ) await check( `FR-012 ${ lang } ${ width }: the 180 days line stands 28 under the box here, 12 on the cart`, async () => {
+		const { tab, close } = await open( browser, { lang, width } );
+		// The words themselves, not the paragraph with its padding.
+		const under = () => tab.evaluate( () => { const words = document.createRange(); words.selectNodeContents( document.querySelector( '.mizzey-saved__kept' ) ); const line = document.querySelector( '.mizzey-saved__kept' ); const high = parseFloat( getComputedStyle( line ).lineHeight ); const text = words.getBoundingClientRect(); return text.y + text.height / 2 - high / 2 - document.querySelector( '.mizzey-saved__box' ).getBoundingClientRect().bottom; } );
+		near( await under(), 28, 'on this page' );
+		await tab.evaluate( ( html ) => { document.querySelector( 'main' ).innerHTML = '<div class="mizzey-cart">' + html + '</div>'; document.querySelector( 'main details' )?.setAttribute( 'open', '' ); }, server( 'cart', lang, { count: 5 } ) );
+		near( await under(), 12, 'on the cart' );
+		await close();
+	} );
+
+	for ( const lang of [ 'en', 'ar' ] ) await check( `FR-011 ${ lang }: the breadcrumb's stroke leans as the board's "/" in both directions`, async () => {
+		const { tab, close } = await open( browser, { lang } );
+		const [ stroke ] = await boxes( tab, '.mizzey-account__crumbs > [aria-hidden="true"]' );
+		assert.ok( stroke.w > 2 && stroke.h > 8, 'the stroke is drawn' );
+		// Read from the pixels: the ink of the top third is right of the ink of the bottom third in "/", left of it in a backslash.
+		const shot = ( await tab.screenshot( { clip: { x: stroke.x - 1, y: stroke.y, width: stroke.w + 2, height: stroke.h } } ) ).toString( 'base64' );
+		const lean = await tab.evaluate( async ( data ) => {
+			const picture = new Image();
+			picture.src = 'data:image/png;base64,' + data;
+			await picture.decode();
+			const canvas = Object.assign( document.createElement( 'canvas' ), { width: picture.width, height: picture.height } );
+			const ink = canvas.getContext( '2d' );
+			ink.drawImage( picture, 0, 0 );
+			const { data: px, width, height } = ink.getImageData( 0, 0, canvas.width, canvas.height );
+			const rows = [];
+			for ( let y = 0; y < height; y++ ) {
+				let sum = 0, at = 0;
+				for ( let x = 0; x < width; x++ ) { const dark = 255 - px[ ( y * width + x ) * 4 ]; if ( dark > 40 ) { sum += dark; at += dark * x; } }
+				if ( sum ) rows.push( at / sum );
+			}
+			const third = Math.floor( rows.length / 3 );
+			const mean = ( list ) => list.reduce( ( a, b ) => a + b, 0 ) / list.length;
+			return mean( rows.slice( 0, third ) ) - mean( rows.slice( -third ) );
+		}, shot );
+		assert.ok( lean > 1, `the stroke leans ${ lean } px to the right at its top` );
 		await close();
 	} );
 

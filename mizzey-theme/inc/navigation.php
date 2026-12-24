@@ -398,6 +398,11 @@ namespace MizzeySite\Theme\Navigation {
         $places = $on ? count(\MizzeySite\Account\AddressBook::all(get_current_user_id())) : 0;
         $saves  = \MizzeySite\Theme\AccountHub\saved_items();
         $folded = $saves && $saves >= \MizzeySite\Theme\CartPage\SAVED_FOLD;
+        // Its cards as the list has them, one with a line of options taller than one without, under the row of the box's
+        // logo where the store has one: every card stands where it will land.
+        $lined  = $saves && is_callable([\MizzeySite\Cart\SavedForLater::class, 'lined']) ? \MizzeySite\Cart\SavedForLater::lined() : [];
+        $box    = 'saved-box' . ($saves && '' !== \MizzeySite\Theme\CartPage\saved_logo() ? ' logo' : '') . ($folded ? ' folded' : '');
+        $cards  = array_map(static fn(int $i): array => ['saved-card' . (($lined[$i] ?? false) ? ' lined' : ''), 'picture', 'text', 'text short', 'action'], range(0, $folded ? 3 : max($saves, 1) - 1));
         $notes  = count(\MizzeySite\Theme\AccountHub\profile_prompts(wp_get_current_user()));
         $look['shapes'] = array_merge($look['shapes'], [
             'overview'  => [['hub-head', 'member', ['greeting', 'account-title|' . \MizzeySite\Theme\AccountHub\greeting(wp_get_current_user()), 'text']], $pills('overview'), ...($notes ? [['notes', 'note*' . $notes]] : []), ['hub', 'hub-tile wide', 'hub-tile*4', 'hub-tile full']],
@@ -411,7 +416,7 @@ namespace MizzeySite\Theme\Navigation {
             // The cart's saved box, its lid the page's title, with as many cards as show; the blank card stands alone while
             // the number beside the section's link is empty (navigation.css), so a list emptied since is not promised.
             'saved'     => [[$saves ? 'saved known' : 'saved', ['lid', 'picture', 'account-title|' . $names['saved']],
-                [$folded ? 'saved-box folded' : 'saved-box', ['saved-card*' . ($folded ? 4 : max($saves, 1)), 'picture', 'text', 'text short', 'action']],
+                [$box, ...$cards],
                 ['blank', 'picture', 'text', 'text short']]],
         ]);
         // From one inner section to another only the panel under the heading and the links changes. The Wishlist's title

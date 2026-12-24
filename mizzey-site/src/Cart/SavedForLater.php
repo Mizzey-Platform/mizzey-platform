@@ -156,6 +156,20 @@ final class SavedForLater
         return null === $owner || ! SavedStore::ready() ? 0 : SavedStore::count($owner);
     }
 
+    /**
+     * Which saves have a line under the name (their options, or a quantity over one), newest first: such a card is taller,
+     * and the page's placeholder is drawn at its height. From the saved rows alone: no product and no stock is asked.
+     *
+     * @return list<bool>
+     */
+    public static function lined(): array
+    {
+        $owner = self::owner();
+        $has = static fn (array $row): bool => (int) $row['quantity'] > 1 || [] !== (array) json_decode((string) $row['attributes'], true);
+
+        return null === $owner || ! SavedStore::ready() ? [] : array_map($has, SavedStore::rows($owner));
+    }
+
     /** One row with its current price and availability, never a stock figure. */
     private static function present(array $row, StockGateway $gateway, bool $glance = false): array
     {

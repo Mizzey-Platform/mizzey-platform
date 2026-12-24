@@ -444,8 +444,6 @@ function account_menu(array $d = []): string
     $on_way = $moving > 0 ? sprintf(_n('%d on the way', '%d on the way', $moving, 'mizzey-site'), $moving) : '';
     $hints  = [
         'orders'   => '' !== $on_way ? [$on_way, $on_way] : null,
-        // translators: %d: the number of saved items.
-        'wishlist' => $saved > 0 ? [(string) $saved, sprintf(_n('%d saved item', '%d saved items', $saved, 'mizzey-site'), $saved)] : null,
     ];
     $icons = ['orders' => 'bag', 'edit-address' => 'pin', 'wishlist' => 'heart', 'saved' => 'bookmark', 'edit-account' => 'user'];
     $first_item = true;
@@ -456,13 +454,16 @@ function account_menu(array $d = []): string
         $hint = isset($hints[$endpoint])
             ? element('span', ['class' => 'mizzey-header__account-hint'], element('span', ['aria-hidden' => 'true'], esc_html($hints[$endpoint][0])) . element('span', ['class' => 'mizzey-visually-hidden'], esc_html(', ' . $hints[$endpoint][1])))
             : '';
-        // How many are saved for later (specs/076): kept in step with the cart, and empty while there are none.
+        // How many are on the Wishlist and saved for later (specs/076): kept in step (header-lazy.js), empty while there are none.
+        if ('wishlist' === $endpoint) {
+            $hint = element('span', ['class' => 'mizzey-header__account-hint'], element('bdi', ['aria-hidden' => 'true'], $saved > 0 ? (string) $saved : '') . \MizzeySite\Theme\AccountHub\saved_words($saved));
+        }
         if ('saved' === $endpoint) {
-            $hint = element('span', ['class' => 'mizzey-header__account-hint'], \MizzeySite\Theme\AccountHub\saved_number(true) . \MizzeySite\Theme\AccountHub\saved_words());
+            $hint = element('span', ['class' => 'mizzey-header__account-hint'], \MizzeySite\Theme\AccountHub\saved_number(true) . \MizzeySite\Theme\AccountHub\saved_words(\MizzeySite\Theme\AccountHub\saved_items()));
         }
         $items .= element(
             'li',
-            ['class' => $first_item ? 'mizzey-header__account-split' : null] + ('saved' === $endpoint ? \MizzeySite\Theme\AccountHub\saved_live() : []),
+            ['class' => $first_item ? 'mizzey-header__account-split' : null, 'data-wished-way' => 'wishlist' === $endpoint ? '' : null] + ('saved' === $endpoint ? \MizzeySite\Theme\AccountHub\saved_live() : []),
             element(
                 'a',
                 ['class' => 'mizzey-header__account-item', 'href' => esc_url(wc_get_account_endpoint_url($endpoint)), 'aria-current' => $endpoint === $current ? 'page' : null],

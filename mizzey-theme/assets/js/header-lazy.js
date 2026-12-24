@@ -179,11 +179,8 @@ function savedWays( root ) {
 	const all = () => document.querySelectorAll( '[data-saved-way]' );
 	let changes = 0;
 	let shown = Number( state.savedCount ) || 0;
-	const paint = ( count ) => {
-		const n = shown = Number( count ) || 0;
-		changes++;
-		state.savedCount = n || '';
-		all().forEach( ( way ) => {
+	const show = ( ways, n ) => {
+		ways.forEach( ( way ) => {
 			const number = way.querySelector( 'bdi' );
 			const text = n ? String( n ) : '';
 			if ( number.textContent !== text ) {
@@ -198,6 +195,14 @@ function savedWays( root ) {
 			}
 		} );
 	};
+	const paint = ( count ) => {
+		const n = shown = Number( count ) || 0;
+		changes++;
+		state.savedCount = n || '';
+		show( all(), n );
+	};
+	// The Wishlist's number beside it, as an answer of the saved list's page gives it.
+	document.addEventListener( 'mizzey-wished', ( event ) => show( document.querySelectorAll( '[data-wished-way]' ), Number( event.detail ) || 0 ) );
 	document.addEventListener( 'mizzey-cart-changed', ( event ) => {
 		const count = event.detail?.cart?.extensions?.[ 'mizzey-saved' ]?.count;
 		if ( undefined === count ) {

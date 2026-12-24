@@ -104,10 +104,9 @@ function saved_number(bool $seen = false): string
     return element('bdi', ['data-wp-text' => 'state.savedCount', 'aria-hidden' => $seen ? 'true' : null], saved_items() > 0 ? (string) saved_items() : '');
 }
 
-/** What the header's menu says for the number, as Wishlist beside it does; header-lazy.js picks the form as it changes. */
-function saved_words(): string
+/** What the header's menu says for a number of saved items, Wishlist's too; header-lazy.js picks the form as it changes. */
+function saved_words(int $count): string
 {
-    $count = saved_items();
     // translators: %d: the number of saved items.
     $words = static fn (int $n): string => ', ' . _n('%d saved item', '%d saved items', $n, 'mizzey-site');
 

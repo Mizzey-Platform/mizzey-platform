@@ -714,7 +714,7 @@ main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
 	--mizzey-skeleton-inline: 40%;
 }
 
-body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-icon--heart ~ .mizzey-header__account-hint, main .is-wished, main [class*="heart"][aria-pressed="true"])) .mizzey-nav-skeleton__wishlist {
+body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-icon--heart ~ .mizzey-header__account-hint > bdi:not(:empty), main .is-wished, main [class*="heart"][aria-pressed="true"])) .mizzey-nav-skeleton__wishlist {
 	> .mizzey-nav-skeleton__banner,
 	> .mizzey-nav-skeleton__banner-title.mizzey-nav-skeleton__banner-title,
 	> .mizzey-nav-skeleton__grid {
@@ -771,6 +771,13 @@ body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-ic
 	box-shadow: var(--mizzey-elevation-2);
 }
 
+/* The row of the logo over the cards, empty until the page lands. */
+.mizzey-nav-skeleton__saved-box--logo::before {
+	content: "";
+	grid-column: 1 / -1;
+	block-size: calc(var(--mizzey-space-5) + var(--mizzey-border-control));
+}
+
 .mizzey-nav-skeleton__saved-card {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr);
@@ -781,6 +788,11 @@ body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-ic
 	padding: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
 	border-radius: var(--mizzey-radius-card);
 	background-color: var(--mizzey-color-brand-white);
+}
+
+/* One with a line of options, by what that line adds. */
+.mizzey-nav-skeleton__saved-card--lined {
+	min-block-size: calc(var(--mizzey-saved-card) + var(--mizzey-saved-line, 0px));
 }
 
 .mizzey-nav-skeleton__saved-card > .mizzey-nav-skeleton__picture {
@@ -812,18 +824,21 @@ body:not(:has([data-saved-way] bdi:not(:empty))) .mizzey-nav-skeleton__saved {
 /* Arabic's lines are taller, and on a phone the empty card's sentence takes one more. */
 .mizzey-nav-skeleton__saved:lang(ar) {
 	--mizzey-saved-blank: calc(var(--mizzey-space-9) * 5 + var(--mizzey-space-6) - var(--mizzey-space-1));
+	--mizzey-saved-line: var(--mizzey-border-control);
 }
 
 @media (min-width: 768px) {
 	.mizzey-nav-skeleton__saved {
 		--mizzey-saved-lid: var(--mizzey-space-9);
 		--mizzey-saved-edge: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
-		--mizzey-saved-card: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-7) + var(--mizzey-space-4) + var(--mizzey-border-control));
+		--mizzey-saved-card: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-6) + var(--mizzey-space-1) + var(--mizzey-border-control));
+		--mizzey-saved-line: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
 	}
 
 	.mizzey-nav-skeleton__saved:lang(ar) {
 		--mizzey-saved-blank: calc(var(--mizzey-space-9) * 5 - var(--mizzey-space-1));
-		--mizzey-saved-card: calc(var(--mizzey-space-9) * 5 - var(--mizzey-space-1));
+		--mizzey-saved-card: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-7) + var(--mizzey-space-1) + var(--mizzey-border-control));
+		--mizzey-saved-line: calc(var(--mizzey-space-4) + var(--mizzey-space-1) + var(--mizzey-border-control));
 	}
 
 	.mizzey-nav-skeleton .mizzey-nav-skeleton__lid > .mizzey-nav-skeleton__account-title:not(:empty) {
@@ -836,6 +851,10 @@ body:not(:has([data-saved-way] bdi:not(:empty))) .mizzey-nav-skeleton__saved {
 		margin-inline: var(--mizzey-space-2);
 		padding: calc(var(--mizzey-space-4) + var(--mizzey-border-control)) calc(var(--mizzey-space-4) + var(--mizzey-space-1)) calc(var(--mizzey-space-4) + var(--mizzey-space-1));
 		border-radius: var(--mizzey-radius-sheet);
+	}
+
+	.mizzey-nav-skeleton__saved-box--logo::before {
+		block-size: calc(var(--mizzey-space-6) - var(--mizzey-border-control));
 	}
 
 	.mizzey-nav-skeleton__saved-card {

@@ -289,6 +289,8 @@ function page_state(string $html): array
         'wishlistNonce' => wishlist_nonce(),
         // The mini cart's "Saved for later (N)": the count only, which asks nothing about stock.
         'saved' => class_exists(SavedForLater::class) ? SavedForLater::count() : 0,
+        // The Wishlist's number in the header's menu, for the saved list's page (account-saved.js).
+        'wished' => class_exists(\MizzeySite\Wishlist\Wishlist::class) ? count(\MizzeySite\Wishlist\Wishlist::ids()) : 0,
     ];
 }
 

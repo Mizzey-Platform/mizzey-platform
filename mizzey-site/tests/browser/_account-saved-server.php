@@ -5,7 +5,7 @@
  * code on the theme's test shim, for the checks that use no site: tools/tests/test_account_saved.py and
  * account-saved-unit.cjs. Run: php _account-saved-server.php <what> <language> <json>.
  *
- * what: page, cart, links, menu, head, look, back. json: count, ids, kinds, signed, current, action, code, place.
+ * what: page, cart, links, menu, head, look, state, back. json: count, ids, kinds, wished, signed, current, action, code, place.
  */
 
 declare(strict_types=1);
@@ -26,7 +26,38 @@ namespace MizzeySite\Cart {
             return $GLOBALS['saves'];
         }
 
+        /** As the real one: which saves have a line of options or a quantity under the name. */
+        public static function lined(): array
+        {
+            return array_map(static fn (array $save): bool => [] !== $save['options'] || $save['quantity'] > 1, $GLOBALS['saves']);
+        }
+
         public static function mergeNote(): array
+        {
+            return [];
+        }
+    }
+}
+
+namespace MizzeySite\Wishlist {
+    final class Wishlist
+    {
+        public static function ids(): array
+        {
+            return $GLOBALS['wished'] > 0 ? range(1, $GLOBALS['wished']) : [];
+        }
+    }
+}
+
+namespace MizzeySite\Storefront {
+    final class HeaderData
+    {
+        public static function header(): array
+        {
+            return ['wishlist' => ['count' => $GLOBALS['wished'], 'url' => '/wishlist/']];
+        }
+
+        public static function categories(): array
         {
             return [];
         }
@@ -45,9 +76,10 @@ namespace MizzeySite\Marketing {
 
 namespace {
     [, $what, $lang] = $argv;
-    $given = json_decode($argv[3] ?? '{}', true) + ['count' => 5, 'signed' => true, 'current' => 'saved'];
+    $given = json_decode($argv[3] ?? '{}', true) + ['count' => 5, 'wished' => 0, 'signed' => true, 'current' => 'saved'];
     $GLOBALS['mizzey_preview_locale'] = $lang;
     $GLOBALS['signed'] = $given['signed'];
+    $GLOBALS['wished'] = $given['wished'];
     $GLOBALS['events'] = $GLOBALS['reads'] = $GLOBALS['sent'] = [];
     $theme = dirname(__DIR__, 3) . '/mizzey-theme';
     require $theme . '/tests/wp-shim.php';
@@ -78,7 +110,21 @@ namespace {
             {
                 return [];
             }
+        }, 'cart' => new class {
+            public function get_cart_contents_count(): int
+            {
+                return 2;
+            }
+
+            public function get_cart(): array
+            {
+                return [];
+            }
         }],
+        // The footer carries the light logo, which the box prints over its cards.
+        'get_block_template' => static fn () => (object) ['content' => 'footer'],
+        'parse_blocks' => static fn () => [['blockName' => 'mizzey/site-footer', 'attrs' => ['darkLogo' => 9], 'innerBlocks' => []]],
+        'wp_get_attachment_image' => static fn ($id, $size, $icon, $args) => '<img class="' . $args['class'] . '" alt="" width="300" height="80" src="/picture.webp">',
         'add_query_arg' => static fn ($k, $v, $u) => $u . '?' . $k . '=' . $v,
     ] as $name => $stand) {
         if (! function_exists($name)) {
@@ -113,8 +159,8 @@ namespace {
         $kind = $kinds[($id - 1) % count($kinds)];
         $GLOBALS['saves'][] = [
             'id' => $id, 'product_id' => 100 + $id, 'variation_id' => 0, 'name' => $words['name'] . $id, 'url' => 'sold' === $kind ? '' : '/product/' . $id . '/',
-            'options' => 0 === $id % 2 ? [] : [['label' => 'ar' === $lang ? 'اللون' : 'Colour', 'value' => 'ar' === $lang ? 'رمادي' : 'Rain']],
-            'quantity' => 1 === $id ? 3 : 1, 'price' => 'sold' === $kind ? '' : $words['price'], 'was' => $words['was'],
+            'options' => 0 === $id % 2 || 'plain' === $kind ? [] : [['label' => 'ar' === $lang ? 'اللون' : 'Colour', 'value' => 'ar' === $lang ? 'رمادي' : 'Rain']],
+            'quantity' => 1 === $id && 'plain' !== $kind ? 3 : 1, 'price' => 'sold' === $kind ? '' : $words['price'], 'was' => $words['was'],
             'price_change' => in_array($kind, ['dropped', 'rose'], true) ? $kind : null, 'price_note' => $words[$kind] ?? '',
             'availability' => ['gone' => 'not_available', 'sold' => 'no_longer_sold', 'back' => 'back_in_stock'][$kind] ?? 'available',
             'label' => in_array($kind, ['gone', 'sold', 'back'], true) ? $words[$kind] : '', 'image' => '', 'srcset' => '',
@@ -131,12 +177,13 @@ namespace {
         'page'  => \MizzeySite\Theme\CartPage\account_saved(),
         'cart'  => \MizzeySite\Theme\CartPage\saved_section(true),
         'links' => \MizzeySite\Theme\AccountHub\section_links($given['current']),
-        'menu'  => \MizzeySite\Theme\Header\account_menu(),
+        'menu'  => \MizzeySite\Theme\Header\account_menu(\MizzeySite\Storefront\HeaderData::header()),
         'head'  => \MizzeySite\Theme\AccountHub\inner_head(),
         'look'  => (static function () use ($theme): array {
             require_once $theme . '/inc/navigation.php';
             return \MizzeySite\Theme\Navigation\loading_look();
         })(),
+        'state' => \MizzeySite\Theme\CartPage\page_state(''),
         'back'  => \MizzeySite\Cart\SavedRoutes::back($given['action'], ['code' => $given['code'] ?? ''], $given['id'] ?? 0, ...(isset($given['place']) ? [$given['place']] : [])),
     };
     echo json_encode(['html' => $out, 'events' => $GLOBALS['events'], 'sent' => $GLOBALS['sent']], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);

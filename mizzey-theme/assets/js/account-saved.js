@@ -245,6 +245,7 @@ function mount( root ) {
 	const told = ( tools, answer, flies = 0 ) => {
 		const state = answer.mizzey_page;
 		const cart = 'items_count' in answer ? answer : { items_count: state.count, items: state.items, extensions: { 'mizzey-saved': { count: state.saved || 0 } } };
+		document.dispatchEvent( new CustomEvent( 'mizzey-wished', { detail: state.wished } ) );
 		if ( tools ) return tools.tell( state.count, flies, { source: 'account-saved', cart } );
 		document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { source: 'account-saved', count: state.count, cart } } ) );
 		return 0;
@@ -262,6 +263,8 @@ function mount( root ) {
 		let flight = 0;
 		if ( row ) {
 			row.spare = row.cloneNode( true );
+			// The press is over by the time a refusal puts the copy back, and only the original is let go (header.js).
+			row.spare.querySelectorAll( '.is-pressed' ).forEach( ( el ) => el.classList.remove( 'is-pressed' ) );
 			row.classList.add( 'is-moving' );
 			row.querySelectorAll( 'button' ).forEach( ( el ) => el.setAttribute( 'aria-disabled', true ) );
 			if ( kind === 'cart' ) {
