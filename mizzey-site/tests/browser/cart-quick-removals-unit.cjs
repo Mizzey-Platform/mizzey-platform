@@ -449,6 +449,30 @@ const VIEWS = {
 				assert.deepEqual( { shown: await it.shown(), server: it.server(), most: it.most(), diary: await it.diary() }, { shown: 'bcde', server: 'bcde', most: 1, diary: [ 'abcde', 'bcde', 'bde', 'bcde' ] } );
 				await it.close();
 			} );
+			// What was there before the removal goes, each add since stays, however often: a and - remove (- is c's own), + is a card's add of c, ^ its plus.
+			for ( const [ name, presses, left, shown ] of [
+				[ 'removed, then added twice', 'a-++', 'bc2de', 'bcde' ],
+				[ 'removed, added, removed, added', 'a-+-+', 'bcde', 'bcde' ],
+				[ 'removed, added, removed', 'a-+-', 'bde', 'bde' ],
+				[ 'one more, removed, added', '^a-+', 'bcde', 'bcde' ],
+			] ) {
+				await check( `${ where } A3 the mini cart: a product ${ name } while the queue waits: the cart holds what was added last`, async () => {
+					const it = await open( 'mini' );
+					for ( const press of presses ) {
+						if ( '^' === press ) await it.more( 'c' );
+						else if ( '+' !== press ) await it.taps( '-' === press ? 'c' : press );
+						else await it.tab.evaluate( async () => {
+							const cart = await ( await fetch( '/api/wc/store/v1/cart/add-item', { method: 'POST', body: JSON.stringify( { key: 'c' } ) } ) ).json();
+							document.dispatchEvent( new CustomEvent( 'mizzey-cart-changed', { detail: { count: cart.items_count, cart } } ) );
+						} );
+						await sleep( 60 );
+					}
+					assert.equal( await it.shown(), shown, 'at once' );
+					await it.settled( presses.replaceAll( '+', '' ).length );
+					assert.deepEqual( { server: it.server(), shown: await it.shown(), most: it.most(), errors: it.errors }, { server: left, shown, most: 1, errors: [] } );
+					await it.close();
+				} );
+			}
 			await check( `${ where } A3 the mini cart: a product added again while its removal is with the server shows what the server has`, async () => {
 				const it = await open( 'mini', { late: 400 } );
 				await it.taps( 'c' );
@@ -475,6 +499,24 @@ const VIEWS = {
 				await it.taps( 'abc' );
 				await it.settled( 3 );
 				assert.deepEqual( { shown: await it.shown(), empty: await it.seen( '.mizzey-minicart__empty' ), said: await it.seen( '.mizzey-minicart__error' ) }, { shown: '', empty: true, said: false } );
+				await it.close();
+			} );
+			await check( `${ where } A3 the cart page: the other language waits for the removals, then opens`, async () => {
+				const it = await open( 'cart' );
+				await it.tab.evaluate( () => document.body.insertAdjacentHTML( 'beforeend', '<a hreflang="ar" href="/ar/cart/" style="display:block;block-size:48px">Arabic</a>' ) );
+				await it.taps( 'acd' );
+				await it.tab.locator( '[hreflang]' ).tap();
+				await sleep( 300 );
+				const early = it.visits.length;
+				assert.deepEqual( { early, went: await gone( it ), asked: it.asked.join( '' ), errors: it.errors }, { early: 1, went: [ '/ar/cart/ be' ], asked: 'acd', errors: [] } );
+				await it.close();
+			} );
+			await check( `${ where } A3 the cart page: with nothing on its way the other language opens at once`, async () => {
+				const it = await open( 'cart' );
+				await it.tab.evaluate( () => document.body.insertAdjacentHTML( 'beforeend', '<a hreflang="ar" href="/ar/cart/" style="display:block;block-size:48px">Arabic</a>' ) );
+				await it.tab.locator( '[hreflang]' ).tap();
+				await sleep( 400 );
+				assert.deepEqual( { went: it.visits.slice( 1 ), errors: it.errors }, { went: [ '/ar/cart/ abcde' ], errors: [] } );
 				await it.close();
 			} );
 			await check( `${ where } A3 the cart page: a finger that stops the page while it scrolls removes nothing; one put down after does`, async () => {
