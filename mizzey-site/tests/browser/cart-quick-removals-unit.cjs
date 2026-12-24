@@ -514,9 +514,11 @@ const VIEWS = {
 			await check( `${ where } A3 the cart page: with nothing on its way the other language opens at once`, async () => {
 				const it = await open( 'cart' );
 				await it.tab.evaluate( () => document.body.insertAdjacentHTML( 'beforeend', '<a hreflang="ar" href="/ar/cart/" style="display:block;block-size:48px">Arabic</a>' ) );
+				// The browser's own press, so the page's loading line shows as for any other link.
+				await it.tab.evaluate( () => addEventListener( 'click', ( event ) => sessionStorage.setItem( 'taken', event.defaultPrevented ) ) );
 				await it.tab.locator( '[hreflang]' ).tap();
 				await sleep( 400 );
-				assert.deepEqual( { went: it.visits.slice( 1 ), errors: it.errors }, { went: [ '/ar/cart/ abcde' ], errors: [] } );
+				assert.deepEqual( { went: it.visits.slice( 1 ), taken: await it.tab.evaluate( () => sessionStorage.getItem( 'taken' ) ), errors: it.errors }, { went: [ '/ar/cart/ abcde' ], taken: 'false', errors: [] } );
 				await it.close();
 			} );
 			await check( `${ where } A3 the cart page: a finger that stops the page while it scrolls removes nothing; one put down after does`, async () => {
@@ -611,10 +613,22 @@ const VIEWS = {
 			for ( const kind of [ 'mini', 'cart' ] ) {
 				const place = 'mini' === kind ? 'the mini cart' : 'the cart page';
 				await check( `${ where } A3 ${ place }: a finger put on a line while the lines move up removes that line`, async () => {
-					const it = await open( kind );
-					await it.tap( 'a' );
-					await sleep( 60 );
-					await press( it, await it.spot( 'd' ), () => sleep( 140 ) );
+					// On a busy machine the lines move on between the look and the touch, and the finger lands beside: put down again.
+					let it, on;
+					for ( let tries = 0; 'd' !== on && tries < 6; tries++ ) {
+						await it?.close();
+						it = await open( kind );
+						const view = VIEWS[ kind ];
+						await it.tab.evaluate( ( [ lines, keyOf, remove ] ) => addEventListener( 'pointerdown', ( { target } ) => {
+							const line = target.closest( remove )?.closest( lines );
+							window.on = line && new Function( 'return ' + keyOf )()( line );
+						}, true ), [ view.lines, view.key.toString(), view.remove ] );
+						await it.tap( 'a' );
+						await sleep( 60 );
+						await press( it, await it.spot( 'd' ), () => sleep( 140 ) );
+						on = await it.tab.evaluate( () => window.on );
+					}
+					assert.equal( on, 'd', 'the finger is on the line' );
 					await sleep( 120 );
 					assert.equal( await it.shown(), 'bce' );
 					if ( 'cart' === kind ) assert.equal( await focused( it ), 'e mizzey-cart__more', 'the focus goes to the line after it' );

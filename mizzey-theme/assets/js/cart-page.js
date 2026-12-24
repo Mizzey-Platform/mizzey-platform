@@ -440,12 +440,12 @@ if ( root && status ) {
 
 	// On the cart page the header's cart goes to the top of the cart, never a new load; instant under reduced motion.
 	// The other language's link goes once every change asked for has its answer: that page writes the cart it read (its lines'
-	// products in its own language), so asked for meanwhile it would bring a removed line back.
+	// products in its own language), so asked for meanwhile it would bring a removed line back. With none on its way, the press is the browser's.
 	document.addEventListener( 'click', ( event ) => {
-		const link = event.target.closest( '.mizzey-header__cart, a[hreflang]' );
-		if ( ! link || ! root.isConnected || aside( event ) ) return;
+		const link = event.target.closest( '.mizzey-header__cart, [hreflang]' );
+		if ( ! link || ! root.isConnected || ! busy && link.hreflang || aside( event ) ) return;
 		event.preventDefault();
-		if ( link.hreflang ) return went = queue.then( () => location.assign( link ) );
+		if ( went = link.hreflang ) return queue.then( () => link.click() );
 		scrollTo( { top: 0, behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'instant' : 'smooth' } );
 		focus();
 	}, true );
@@ -481,7 +481,7 @@ if ( root && status ) {
 				// Stopped on its way (Escape, or the browser's Stop), a later press is a new one.
 				tools.going = 0;
 				went = 1;
-				location.assign( checkout );
+				location = checkout;
 			};
 			if ( tools.going ) return;
 			tools.going = 1;
