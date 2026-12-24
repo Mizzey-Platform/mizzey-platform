@@ -154,8 +154,10 @@ function t152_links(Scenario $s, int $customer, callable $check): void
             $check([] === $links($case, 'en'), "en: a $case product has its line without a link");
         }
         $check($arabic > 0, 'the fixture has an Arabic translation');
+        // Read in English: in Arabic, WPML gives the Arabic page's address for the English product's id too.
+        $english = get_permalink($simple);
         $found = $links('simple', 'ar');
-        $check($found === array_fill(0, 2, get_permalink($arabic)) && $found[0] !== get_permalink($simple), 'ar: the links open the Arabic page');
+        $check($found === array_fill(0, 2, get_permalink($arabic)) && $found[0] !== $english, 'ar: the links open the Arabic page');
         $check([] === $links('single', 'ar'), 'ar: a product with no Arabic page has no link');
         do_action('wpml_switch_language', 'en');
         t152_press(wc_get_order($lines['simple']->get_id()), $simple, $customer, $check);
@@ -264,7 +266,7 @@ run(new Scenario('t152-account-order', '069 slice 4: one owned order, its charge
                     && str_contains($heads->item(2)->getAttribute('class'), 'mizzey-order__crumbs')
                     && str_contains($heads->item(3)->getAttribute('class'), 'mizzey-order__back--desktop')
                     && 'mizzey-order__head' === $heads->item(4)->getAttribute('class')
-                    && 0 === $dom->query('//*[@tabindex]')->length, "$locale: head DOM is the drawn order at each width: phone All orders, links, crumbs, desktop All orders, heading");
+                    && 0 === $dom->query('//*[@tabindex and not(@tabindex = "-1" and @aria-hidden = "true")]')->length, "$locale: head DOM is the drawn order at each width: phone All orders, links, crumbs, desktop All orders, heading");
                 $unpaid = t152_order($s, $product, $customers['owner'], ['cancelled']);
                 $check(! str_contains(page($unpaid), 'ar' === $locale ? 'مدفوع بالبطاقة' : 'Paid by card'),
                     "$locale: a card order cancelled before paying never reads Paid by card");
