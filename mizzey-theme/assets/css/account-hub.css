@@ -41,7 +41,7 @@
 .mizzey-account-nav__links li { flex-shrink: 0; }
 /* The rail's end padding, which a scroll container leaves out of its scroll range: the last pill stops 16 in, clear of the fade. */
 @media (max-width: 1023px) { .mizzey-account-nav__links ul::after { content: ""; flex: 0 0 calc(var(--mizzey-space-4) - var(--mizzey-space-1)); } }
-.mizzey-account-nav__links a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); padding-inline: var(--mizzey-space-4); border-radius: var(--mizzey-radius-pill); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-account-link); text-decoration: none; white-space: nowrap; }
+.mizzey-account-nav__links a { display: flex; align-items: center; min-block-size: var(--mizzey-control-target-min); padding-inline: var(--mizzey-nav-pad, var(--mizzey-space-4)); border-radius: var(--mizzey-radius-pill); color: var(--mizzey-color-role-primary); font: var(--mizzey-type-account-link); text-decoration: none; white-space: nowrap; }
 /* The number of items saved for later stands in brackets, drawn here so they never stand empty. */
 .mizzey-account-nav__links bdi:not(:empty)::before { content: "("; }
 .mizzey-account-nav__links bdi:not(:empty)::after { content: ")"; }
@@ -213,6 +213,14 @@
 	.mizzey-hub__sign-out { grid-column: 1 / -1; inline-size: calc(var(--mizzey-space-7) * 6); }
 }
 
+/* Six links on one line in a section's narrower strip too: closer padding, for the Overview's row and the placeholder's
+   (navigation.css) as well, so that no word changes its width on the way. Arabic's words are longer. */
+@media (min-width: 1024px) and (max-width: 1139px) {
+	.mizzey-account-nav { gap: var(--mizzey-space-4); padding-inline-end: var(--mizzey-space-3); }
+	.mizzey-account-nav__links a { padding-inline: var(--mizzey-space-3); }
+}
+@media (min-width: 1024px) and (max-width: 1079px) { .mizzey-account-nav__links:lang(ar) a { padding-inline: var(--mizzey-space-2); } }
+
 
 @media (min-width: 1024px) {
     .mizzey-account-nav .mizzey-auth__member { flex-shrink: 0; inline-size: var(--mizzey-control-account-nav-member-inline); block-size: var(--mizzey-control-disc); padding: calc(var(--mizzey-space-3) + var(--mizzey-border-control)) var(--mizzey-space-4) var(--mizzey-space-3); box-shadow: none; }
@@ -290,3 +298,18 @@
 ::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav), ::view-transition-old(mizzey-account-member), ::view-transition-old(mizzey-account-links),
 ::view-transition-new(mizzey-account-head), ::view-transition-new(mizzey-account-nav), ::view-transition-new(mizzey-account-member), ::view-transition-new(mizzey-account-links) { animation: none; }
 ::view-transition-old(mizzey-account-head), ::view-transition-old(mizzey-account-nav), ::view-transition-old(mizzey-account-member), ::view-transition-old(mizzey-account-links) { display: none; }
+
+/* The card and the links on their way between the Overview and a section (specs/086 slice 2, account-morph.js): the copy
+   of the card over everything, the links over what comes in under them, the strip's ground as a layer that fades in. Each
+   look of the copy rounds its own corners: a rounded clip around them stops every frame the first time it is drawn. */
+.mizzey-account-morph { position: absolute; z-index: 1; box-sizing: border-box; margin: 0; pointer-events: none; }
+.mizzey-account-morph > * { border-radius: inherit; }
+.mizzey-account-morph .mizzey-auth__member.mizzey-auth__member { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border-radius: inherit; box-shadow: none; }
+.is-morphing :is(.mizzey-account-nav, .mizzey-account-nav__links) { position: relative; z-index: 1; }
+.is-morphing .mizzey-auth__member { visibility: hidden; }
+@media (min-width: 1024px) {
+	.is-morphing > .mizzey-account-nav { background: none; }
+	.is-morphing > .mizzey-account-nav::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--mizzey-gradient-panel); }
+}
+/* A row that starts wider than the place it goes to runs past the window: cut there, and nowhere else. */
+.wp-site-blocks:has(.is-morphing) { overflow-x: clip; }

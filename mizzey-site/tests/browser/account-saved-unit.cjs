@@ -245,6 +245,8 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 			await tab.waitForSelector( '.mizzey-wishlist__flight', { state: 'attached' } );
 			await tab.waitForSelector( '.is-moved' );
 			assert.deepEqual( await numbers( tab ), [ '4', '4', '4', '3' ] );
+			// The place is there a frame before it is noted.
+			await tab.waitForFunction( () => steps.some( ( one ) => JSON.parse( one.now )[ 4 ] ) );
 			const steps = await tab.evaluate( () => steps );
 			const both = steps.find( ( one ) => /4/.test( JSON.parse( one.now )[ 0 ] ) );
 			const place = steps.find( ( one ) => JSON.parse( one.now )[ 4 ] );

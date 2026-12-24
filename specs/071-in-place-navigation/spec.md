@@ -212,6 +212,8 @@ Every press MUST feel answered at once, whether the next page is put in place or
   window leaves a page on its way in full to come; a window that closes while a change in place loads ends that change.
   On a phone so slow that a pressed page is asked for more than 100 ms after its press, a second such press while the
   first page loads can lose its pressed look.
+  The quiet refresh of a page shown again by Back waits while a card's press is not answered, for 15 seconds at most,
+  then asks for the page again, so neither the press nor the header's count is lost (D-53, #732).
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
   after 300 ms. No invented progress and no skeleton. Safari draws nothing more once the next page starts to load, so
   there the press is drawn first and the page asked for one frame later; Safari's own bar shows the loading. A link to a file (the invoice) leaves no page: neither.
@@ -268,19 +270,17 @@ Every press MUST feel answered at once, whether the next page is put in place or
   the placeholder. The filled link is the pressed one's, also when the press is on a tile, in the header's menu or on the
   tab bar, where the tab bar's own look moves too. A press on the row of section links or on a tile does not move the tab
   bar until the landing. A placeholder of the card and the links is used only on the way in
-  from a page that has none. This is the first step of the Overview morph: the motion between the two places comes
-  later, with its own decision. On a slow line the
+  from a page that has none. The motion between the two places, from the landing on, is specs/086 slice 2. On a slow line the
   placeholder waits for its own stylesheet: shown without it, it would push the real card down. The loading line and its
   words come after 300 ms all the same, and if that stylesheet fails to load, no placeholder is drawn.
   Known limits: the Overview, a section and one order have the card and the links in places of their own, so on such a
-  change they, and the Overview's greeting, take their new place at the landing, at once and without motion. What waits
+  change they take their new place from the landing on, moving as specs/086 says (at once with reduced motion). What waits
   stands under the links of the page left, so from the Overview it can stand off where it lands: a section's first part
   up to 27 px on a phone and 43 px from 1024, the Wishlist's 65 px and 102 px, one order's 27 px on a phone. Every other
   change keeps the 4 px of FR-026. The title of a section opened from the Overview or from one order comes with the
   page. From the Overview's link to one order, no section link is pressed, so Overview stays filled until the landing.
-  Four moves are left for the later motion slice: the greeting's own, from a section to the Overview (64 px on a phone;
-  372 px across and 66 px up at 1440); from one order to the Overview on a phone, the tiles (40 px); the "All orders"
-  way back, which stays above the card during that change; and the links with the card, up to 212 px at 1440. During
+  The links with the card (up to 212 px at 1440) move since specs/086, where the greeting and the tiles fade in at
+  their places. During
   the short fade WebKit draws on a phone, from the Overview to one order, the title can show twice, up to 27 px apart.
 - **FR-025, leaving My Account in full**: a link from My Account that loads its page in full (the cart, the checkout, sign
   out) MUST keep the store's page transition and leave the console clean, for a shopper and for staff with the toolbar.

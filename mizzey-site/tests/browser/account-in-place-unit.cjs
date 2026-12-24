@@ -77,7 +77,7 @@ $content = fn($html) => $element('div', ['class' => 'woocommerce-MyAccount-conte
 $framed = fn($on, $html) => ($hub . 'inner_head')() . ($hub . 'navigation')() . $content($html);
 $panel = fn($name) => $element('section', ['class' => 'mizzey-order__panel mizzey-order__' . $name], '<h2>One</h2><p>Line</p>');
 $back = fn($width) => $element('a', ['class' => 'mizzey-order__back mizzey-order__back--' . $width, 'href' => '#'], MizzeySite\\Theme\\Icons\\icon('back', ['size' => 20]) . 'All orders');
-$card = '<li class="mizzey-wishlist__item"><article class="mizzey-card is-wished"><p>Card</p><span class="x-foot"><i></i></span></article></li>';
+$card = '<li class="mizzey-wishlist__item"><article class="mizzey-card is-wished" data-wp-interactive="mizzey/product-card"><p>Card</p><span class="x-foot"><i></i></span></article></li>';
 foreach (['orders' => '<div class="mizzey-orders"><ul class="mizzey-orders__list" role="list">' . str_repeat('<li><a class="mizzey-orders__card" href="#">One order<span class="x-pictures"></span></a></li>', 3) . '</ul></div>',
 	'wishlist' => '<div class="mizzey-wishlist"><div class="mizzey-wishlist__banner"><div class="mizzey-wishlist__intro"><div class="mizzey-wishlist__heading"><h1 class="mizzey-wishlist__title">' . __('Wishlist', 'mizzey-site') . '</h1><span class="mizzey-wishlist__count">3 items</span></div><p class="mizzey-wishlist__lead">' . __('Things worth coming back for. They wait here until you’re ready.', 'mizzey-site') . '</p></div><span class="mizzey-wishlist__heart"></span></div><ul class="mizzey-wishlist__list" role="list">' . str_repeat($card, 5) . '</ul></div>',
 	'empty' => '<div class="mizzey-wishlist mizzey-wishlist--empty"><div class="mizzey-wishlist__empty"><h1 class="mizzey-wishlist__empty-title">Your wishlist is empty</h1></div></div>'] as $key => $html) {
@@ -104,7 +104,7 @@ $who = wp_get_current_user(); $who->first_name = ''; $asked = [];
 foreach ([['', ''], ['Mona', ''], ['', 'Mona']] as [$own, $billing]) { $who->first_name = $own; $GLOBALS['meta'] = ['billing_first_name' => $billing, 'billing_phone' => '1']; $asked[] = [($hub . 'greeting_name')($who), str_contains(($hub . 'profile_notice')($who), 'account_first_name')]; }
 $GLOBALS['meta']['billing_phone'] = ''; $pages['form']['notice'] = ($hub . 'profile_notice')($who);
 // What the layer is told on an account page, on one of a customer whose phone is missing, and outside the account.
-$who->first_name = 'Mona | M'; $pages['noted'] = ['path' => '/noted/', 'body' => str_replace('<div class="mizzey-hub__grid">', ($hub . 'profile_notice')($who) . '<div class="mizzey-hub__grid">', $pages['typical']['body'])];
+$who->first_name = 'Mona | M'; $pages['noted'] = ['path' => ($ar ? '/ar' : '') . '/noted/', 'body' => str_replace('<div class="mizzey-hub__grid">', ($hub . 'profile_notice')($who) . '<div class="mizzey-hub__grid">', $pages['typical']['body'])];
 $noted = InPlaceNavigation\\config(); $GLOBALS['meta']['billing_phone'] = '1'; $config = InPlaceNavigation\\config();
 $GLOBALS['in'] = false; $away = InPlaceNavigation\\config(); $GLOBALS['in'] = true; $GLOBALS['bar'] = true;
 echo json_encode(['asked' => $asked, 'order' => ($hub . 'order_title')(new WC_Order()), 'crumbs' => $crumbs, 'pages' => $pages, 'config' => $config, 'noted' => $noted, 'away' => $away, 'staff' => InPlaceNavigation\\config()]); }`;
@@ -119,12 +119,13 @@ const rendered = ( lang, six = '' ) => named( JSON.parse( execFileSync( 'php', [
 
 // As WordPress's own runtime keeps the history: an entry that is not its own loads the page in full. An island answers a
 // press only once the runtime has started it: as the page loads, or when the layer asks (render); window.woke has them.
+// Rendered empty (render( null )) its element goes from the page, as the real one takes it.
 const WP = `history.replaceState( { ...history.state, wpInteractivityId: 's' }, '' ); addEventListener( 'popstate', ( event ) => null !== event.state && 's' !== event.state.wpInteractivityId && location.reload() );
-const run = ( f ) => f; const h = { sessionId: 's', getRegionRootFragment: ( el ) => el, toVdom: ( el ) => el, render: ( on, el ) => { el.stop?.(); el.stop = null; if ( ! on ) return; const hear = () => ( window.woke = [ ...( window.woke || [] ), el.id || el.className ] ); el.addEventListener( 'click', hear ); el.stop = () => el.removeEventListener( 'click', hear ); }, batch: run, populateServerData() {}, parseServerData: () => ( {} ), h() {}, cloneElement() {} };
+const run = ( f ) => f; const h = { sessionId: 's', getRegionRootFragment: ( el ) => el, toVdom: ( el ) => el, render: ( on, el ) => { el.stop?.(); el.stop = null; if ( ! on ) return el.remove(); const hear = () => ( window.woke = [ ...( window.woke || [] ), el.id || el.className ] ); el.addEventListener( 'click', hear ); el.stop = () => el.removeEventListener( 'click', hear ); }, batch: run, populateServerData() {}, parseServerData: () => ( {} ), h() {}, cloneElement() {} };
 export const store = ( n, d = {} ) => ( { state: {}, actions: {}, ...d } ); export const getContext = () => ( {} ); export const getElement = () => ( {} ); export const withSyncEvent = run; export const getConfig = () => ( {} ); export const privateApis = () => h;
 document.querySelectorAll( '[data-wp-interactive]' ).forEach( ( el ) => el.parentElement.closest( '[data-wp-interactive]' ) || h.render( el, el ) );`;
 const LAYER = 'in-place-navigation';
-const IMPORTS = { '@wordpress/interactivity': '/wp.js', [ LAYER ]: '/assets/js/navigation/index.js', 'mizzey-theme/going': '/assets/js/going.js', 'mizzey-theme/account': '/assets/js/account.js', 'mizzey-theme/phone': '/assets/js/phone.js', 'mizzey-theme/password-meter': '/assets/js/password-meter.js', 'mizzey-theme/policies': '/assets/js/policies.js' };
+const IMPORTS = { '@wordpress/interactivity': '/wp.js', [ LAYER ]: '/assets/js/navigation/index.js', 'mizzey-theme/going': '/assets/js/going.js', 'mizzey-theme/account-morph': '/assets/js/account-morph.js', 'mizzey-theme/account-hub': '/assets/js/account-hub.js', 'mizzey-theme/account': '/assets/js/account.js', 'mizzey-theme/phone': '/assets/js/phone.js', 'mizzey-theme/password-meter': '/assets/js/password-meter.js', 'mizzey-theme/policies': '/assets/js/policies.js' };
 for ( const part of [ 'lifecycle', 'events', 'progress', 'swap', 'cache', 'prefetch', 'router' ] ) {
 	IMPORTS[ `${ LAYER }/${ part }` ] = `/assets/js/navigation/${ part }.js`;
 }
@@ -498,7 +499,10 @@ async function parts( { pw, launch }, sites ) {
 	}
 }
 
-/** A tap while the landing is still drawn (Chromium's view transition covers the page) reaches the link under the finger. */
+/**
+ * A tap while the landing is still drawn (Chromium's view transition covers the page) reaches the link under the finger.
+ * The landing is from outside the account: between two account pages no view transition is drawn (spec 086, FR-006).
+ */
 async function taps( { pw, launch }, sites ) {
 	const browser = await pw.chromium.launch( launch );
 	const site = sites.en;
@@ -512,12 +516,12 @@ async function taps( { pw, launch }, sites ) {
 	tab.on( 'pageerror', ( error ) => errors.push( error.message ) );
 	// A link in the place of each page's own, and the clicks it gets; the time the page landed.
 	const start = async () => {
-		await tab.goto( ORIGIN + site.pages.orders.path );
+		await tab.goto( ORIGIN + site.pages.home.path );
 		await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
 		await tab.waitForTimeout( 500 );
 		await tab.evaluate( ( href ) => { const link = document.createElement( 'a' ); link.href = href; link.id = 'under'; link.style = 'position:fixed;inset:300px 0 auto 0;height:80px;z-index:99;background:#fff'; link.addEventListener( 'click', ( event ) => ( window.got = [ ...( window.got || [] ), [ event.pointerType, event.detail ] ] ) ); document.querySelector( 'header' ).append( link );
 			window.drawn = () => document.getAnimations().some( ( one ) => one.effect?.pseudoElement?.includes( 'view-transition' ) && 'running' === one.playState ); }, site.pages.wishlist.path );
-		await tab.evaluate( () => document.querySelector( '#menu-profile' ).click() );
+		await tab.evaluate( ( href ) => { const link = Object.assign( document.createElement( 'a' ), { href } ); document.querySelector( 'header' ).append( link ); link.click(); link.remove(); }, site.pages[ 'edit-account' ].path );
 		await tab.waitForFunction( () => document.querySelector( '[data-mizzey-profile]' ) && drawn(), null, { polling: 'raf', timeout: 8000 } );
 	};
 	// The old page is off the screen: what the finger comes down on is the new one.
@@ -687,9 +691,9 @@ async function refusals() {
 /** WebKit draws the arrival on the region itself: from the first frame it shows, and nothing moves down after. */
 async function arrival( { pw }, sites ) {
 	const browser = await pw.webkit.launch();
-	for ( const lang of [ 'en', 'ar' ] ) for ( const [ from, wait ] of [ [ 'orders', 0 ], [ 'orders', 120 ], [ 'orders', 180 ], [ 'orders', 240 ], [ 'orders', 900 ], [ 'dashboard', 900 ], [ 'shop', 900 ] ] ) {
+	for ( const lang of [ 'en', 'ar' ] ) for ( const width of [ 390, 1440 ] ) for ( const [ from, wait ] of [ [ 'orders', 0 ], [ 'orders', 120 ], [ 'orders', 180 ], [ 'orders', 240 ], [ 'orders', 900 ], [ 'dashboard', 900 ], [ 'shop', 900 ] ] ) {
 		const site = sites[ lang ];
-		const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
+		const context = await browser.newContext( { viewport: { width, height: 844 }, hasTouch: 390 === width, isMobile: 390 === width } );
 		// A slow phone: the new page's own scripts take longer than a frame (below), and the page itself, the second time,
 		// long enough for its placeholder.
 		await serve( context, async ( pathname, route ) => {
@@ -707,7 +711,7 @@ async function arrival( { pw }, sites ) {
 			window.drawn = [];
 			// How much of a part shows (0 when it is not there), with every box around it; and where the row of links stands.
 			const ink = ( el ) => { let shows = el ? 1 : 0; for ( ; el; el = el.parentElement ) shows *= 'none' === getComputedStyle( el ).display ? 0 : getComputedStyle( el ).opacity; return shows; };
-			const row = ( query ) => { const el = [ ...document.querySelectorAll( query ) ].find( ( one ) => one.getClientRects().length ); return el ? Math.round( el.getBoundingClientRect().left ) : null; };
+			const row = ( query ) => { const all = [ ...document.querySelectorAll( query ) ].filter( ( one ) => one.getClientRects().length ); return all.length ? all.map( ( el ) => Math.round( el.getBoundingClientRect().left ) ) : null; };
 			const see = () => {
 				const card = document.querySelector( '[data-mizzey-profile-card]' );
 				const [ bones, page ] = [ ink( document.querySelector( '.mizzey-nav-skeleton' ) ), ink( card ) ];
@@ -723,21 +727,28 @@ async function arrival( { pw }, sites ) {
 		await tab.waitForFunction( () => frames_.length > 5 && 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 8000 } );
 		await tab.waitForTimeout( 700 );
 		const [ frames, stood, drawn ] = await tab.evaluate( () => [ frames_, !! window.stood, window.drawn ] );
-		const label = `${ lang } from ${ from }, answered after ${ wait } ms`;
+		const label = `${ lang } ${ width } from ${ from }, answered after ${ wait } ms`;
 		// FR-026: no frame without a placeholder or a page, and the row of links lands where it stays, and stood.
+		// From the Overview too, where the links travel first: the placeholder stays until the page comes in (spec 086, FR-010).
 		if ( stood ) assert.ok( drawn.every( ( one ) => one.ink >= 0.05 ), `${ label }: a frame shows neither: ${ JSON.stringify( drawn.map( ( one ) => one.ink ) ) }` );
 		// Nor is it built in a page that is already fading, to go with it and then show again.
 		assert.ok( drawn.every( ( one ) => one.landed || 1 === one.ink ), `${ label }: the placeholder fades with the page left: ${ JSON.stringify( drawn.map( ( one ) => one.ink ) ) }` );
-		const rows = drawn.filter( ( one ) => one.landed ).map( ( one ) => one.link );
-		assert.ok( rows.every( ( left ) => left === rows.at( -1 ) ), `${ label }: the row of links moves after the landing: ${ JSON.stringify( rows ) }` );
-		assert.ok( drawn.every( ( one ) => null === one.bone || Math.abs( one.bone - rows.at( -1 ) ) <= 1 ), `${ label }: the placeholder's links stand off the real ones: ${ JSON.stringify( [ drawn.map( ( one ) => one.bone ), rows.at( -1 ) ] ) }` );
+		const pills = drawn.filter( ( one ) => one.landed ).map( ( one ) => one.link );
+		const rows = pills.map( ( [ first ] ) => first );
+		// From the Overview, and from a section where its current link is cut or out of view (spec 086, FR-016), it goes to
+		// where that link shows whole: one way, never back.
+		const back = rows.some( ( left, i ) => i && ( left - rows[ i - 1 ] ) * ( rows.at( -1 ) - rows[ 0 ] ) < 0 );
+		assert.ok( 'shop' !== from ? ! back : rows.every( ( left ) => left === rows.at( -1 ) ), `${ label }: the row of links moves after the landing: ${ JSON.stringify( rows ) }` );
+		// Every one of the placeholder's links stands where the page's own then stands (spec 086, FR-016).
+		assert.ok( drawn.every( ( one ) => null === one.bone || ( one.bone.length === pills.at( -1 ).length && one.bone.every( ( left, i ) => Math.abs( left - pills.at( -1 )[ i ] ) <= 1 ) ) ), `${ label }: the placeholder's links stand off the real ones: ${ JSON.stringify( [ [ ...new Set( drawn.map( ( one ) => String( one.bone ) ) ) ], pills.at( -1 ) ] ) }` );
 		assert.equal( drawn.some( ( one ) => null !== one.bone ), 'shop' === from, `${ label }: the placeholder has links only where the page left has none` );
 		const [ rest ] = frames.at( -1 );
 		assert.ok( stood || wait < 300, `${ label }: a slow page has its placeholder` );
 		// Not lower than that: the first frame that is sampled can come late in it on a busy machine.
 		assert.ok( frames[ 0 ][ 1 ] < 1, `${ label }: the page is drawn in from its first frame: ${ JSON.stringify( frames.slice( 0, 12 ) ) }` );
 		assert.equal( frames.at( -1 )[ 1 ], 1, `${ label }: and shows in full` );
-		assert.ok( frames.every( ( [ top, shows ], i ) => ! i || ( top <= frames[ i - 1 ][ 0 ] && shows >= frames[ i - 1 ][ 1 ] ) ), `${ label }: nothing moves down or fades after it shows: ${ JSON.stringify( frames ) }` );
+		// Standing still before the way starts it is drawn at a hundredth, so that the browser has its layer ready (spec 086, FR-007).
+		assert.ok( frames.every( ( [ top, shows ], i ) => ! i || ( top <= frames[ i - 1 ][ 0 ] && shows >= frames[ i - 1 ][ 1 ] - 0.011 ) ), `${ label }: nothing moves down or fades after it shows: ${ JSON.stringify( frames ) }` );
 		if ( stood ) assert.ok( frames.every( ( [ top ] ) => top === rest ), `${ label }: nothing moves at all: ${ JSON.stringify( frames ) }` );
 		await context.close();
 	}
@@ -803,7 +814,7 @@ async function late( { pw, launch }, sites ) {
 				window.over = 0;
 				new MutationObserver( () => { over += document.querySelector( content ) && document.querySelector( '.mizzey-nav-skeleton' ) ? 1 : 0; } ).observe( document.body, { childList: true, subtree: true } );
 			}, CONTENT[ name ] );
-			await tab.locator( `${ PILLS } a[href="${ ORIGIN + site.pages[ name ].path }"]` ).tap();
+			await tab.locator( `${ PILLS } a[href="${ ORIGIN + site.pages[ name ].path }"]` ).first().tap();
 			await tab.waitForFunction( ( content ) => document.querySelector( content ) && 'ready' === document.documentElement.dataset.navigationState, CONTENT[ name ], { timeout: 8000 } );
 			assert.deepEqual( await tab.evaluate( () => [ over, document.activeElement.matches( 'main h1' ) ] ), [ 0, true ], `${ engine } ${ name }: no placeholder over the page that is in, and the focus on its heading` );
 		}
@@ -871,6 +882,8 @@ async function leaving( { pw, launch }, sites ) {
 /**
  * FR-025, the owner's comment of 23 December 2026: between account pages the member card and the links on screen stay
  * real, where they stand, in every frame until the landing; only what changes shows a placeholder. `kept` reads each frame.
+ * From the landing on, between the Overview and a section they travel to their new place (spec 086, FR-006 to FR-010, held
+ * by `morph`): the links stay real throughout, and the card is there or its copy is. Between two sections they stand still.
  */
 async function kept( { pw, launch }, sites ) {
 	const wrong = [];
@@ -903,14 +916,15 @@ async function kept( { pw, launch }, sites ) {
 					window.seen = [];
 					const shown = ( query ) => [ ...document.querySelectorAll( query ) ].filter( ( one ) => one.getClientRects().length );
 					const box = ( el ) => { const b = el.getBoundingClientRect(); return [ b.top + scrollY, b.left, b.width, b.height ].map( Math.round ).join(); };
-					const ink = ( el ) => { let shows = 1; for ( ; el; el = el.parentElement ) shows *= getComputedStyle( el ).opacity; return shows; };
+					const ink = ( el ) => { let shows = 'hidden' === getComputedStyle( el ).visibility ? 0 : 1; for ( ; el; el = el.parentElement ) shows *= getComputedStyle( el ).opacity; return shows; };
+					// The browser's own page change would fade the card and the links with the page.
+					window.faded = 0;
+					const { startViewTransition } = Document.prototype;
+					startViewTransition && ( Document.prototype.startViewTransition = function ( ...how ) { window.faded++; return startViewTransition.apply( this, how ); } );
 					const see = () => {
-						const real = shown( '.mizzey-account .mizzey-auth__member, .mizzey-account-nav__links' );
-						const own = ( el ) => el && ( 'none' !== getComputedStyle( el ).viewTransitionName || own( el.parentElement.closest( '.mizzey-account *' ) ) );
-						if ( document.startViewTransition && ! real.every( own ) ) window.unnamed = true;
-						seen.push( { landed: ! window.old.isConnected, bones: !! document.querySelector( '.mizzey-nav-skeleton' ), real: real.map( box ).join( ' ' ), ink: Math.min( ...real.map( ink ) ), count: real.length, fake: shown( '.mizzey-nav-skeleton__member, .mizzey-nav-skeleton__pills' ).length,
-							parts: Object.fromEntries( [ ...document.querySelectorAll( '.mizzey-nav-skeleton *' ) ].map( ( el, i ) => [ i + ' ' + el.className.split( ' ' )[ 0 ].slice( 22 ), el.getClientRects().length && 'hidden' !== getComputedStyle( el ).visibility && box( el ) ] ).filter( ( [ , at ] ) => at ) ),
-							moved: document.getAnimations().map( ( one ) => one.effect?.pseudoElement || '' ).filter( ( name ) => /mizzey-account/.test( name ) ).length } );
+						const real = shown( '.mizzey-account:not( .mizzey-account-morph ) .mizzey-auth__member, .mizzey-account-nav__links' );
+						seen.push( { landed: ! window.old.isConnected, bones: !! document.querySelector( '.mizzey-nav-skeleton' ), real: real.map( box ).join( ' ' ), ink: Math.min( ...real.map( ink ) ), links: Math.min( ...shown( '.mizzey-account-nav__links' ).map( ink ) ), copy: shown( '.mizzey-account-morph .mizzey-auth__member' ).length, count: real.length, fake: shown( '.mizzey-nav-skeleton__member, .mizzey-nav-skeleton__pills' ).length,
+							parts: Object.fromEntries( [ ...document.querySelectorAll( '.mizzey-nav-skeleton *' ) ].map( ( el, i ) => [ i + ' ' + el.className.split( ' ' )[ 0 ].slice( 22 ), el.getClientRects().length && 'hidden' !== getComputedStyle( el ).visibility && box( el ) ] ).filter( ( [ , at ] ) => at ) ) } );
 						requestAnimationFrame( see );
 					};
 					window.old = document.querySelector( '.mizzey-account' );
@@ -935,7 +949,7 @@ async function kept( { pw, launch }, sites ) {
 				if ( process.env.SHOTS ) await tab.screenshot( { path: path.join( process.env.SHOTS, label.replaceAll( ' ', '-' ) + '.png' ) } );
 				answer();
 				await tab.waitForFunction( () => ! window.old.isConnected && ! document.querySelector( '.mizzey-nav-skeleton' ) && 'ready' === document.documentElement.dataset.navigationState, null, { timeout: 8000 } );
-				await tab.waitForTimeout( 500 );
+				await tab.waitForTimeout( 'dashboard' === from || 'dashboard' === to ? 900 : 500 );
 				const real = await top( first[ to ][ 1 ] );
 				const frames = await tab.evaluate( () => seen );
 				if ( 'dashboard' === to && greets !== await tab.evaluate( () => document.querySelector( '.mizzey-hub__title' ).textContent ) ) wrong.push( `${ label }: the placeholder greets with "${ greets }"` );
@@ -944,13 +958,15 @@ async function kept( { pw, launch }, sites ) {
 				if ( ! before.some( ( one ) => one.bones ) ) wrong.push( `${ label }: no placeholder` );
 				if ( frames.some( ( one ) => one.fake ) ) wrong.push( `${ label }: a grey card or grey links are drawn` );
 				if ( frames.some( ( one ) => 2 !== one.count ) ) wrong.push( `${ label }: the real card and links go: ${ [ ...new Set( frames.map( ( one ) => one.count ) ) ] }` );
-				if ( frames.some( ( one ) => 1 !== one.ink || one.moved ) ) wrong.push( `${ label }: the real card and links fade` );
-				for ( const [ when, some ] of [ [ 'before', before ], [ 'after', after ] ] ) if ( some.some( ( one ) => one.real !== some.at( -1 ).real ) ) wrong.push( `${ label }: they move ${ when } the landing: ${ [ ...new Set( some.map( ( one ) => one.real ) ) ].join( ' then ' ) }` );
+				const travels = 'dashboard' === from || 'dashboard' === to;
+				if ( frames.some( ( one ) => 1 !== one.links || ( 1 !== one.ink && ! ( travels && one.landed && one.copy ) ) ) || 1 !== frames.at( -1 ).ink || frames.at( -1 ).copy ) wrong.push( `${ label }: the real card and links fade` );
+				if ( ! travels && frames.some( ( one ) => one.copy ) ) wrong.push( `${ label }: the card travels between two sections` );
+				for ( const [ when, some ] of [ [ 'before', before ], [ 'after', travels ? [] : after ] ] ) if ( some.some( ( one ) => one.real !== some.at( -1 ).real ) ) wrong.push( `${ label }: they move ${ when } the landing: ${ [ ...new Set( some.map( ( one ) => one.real ) ) ].join( ' then ' ) }` );
 				// While the placeholder goes, over the page that took its place (WebKit), nothing in it comes back or moves.
 				const stood = before.filter( ( one ) => one.bones ).at( -1 )?.parts || {};
 				const strays = [ ...new Set( after.flatMap( ( one ) => Object.entries( one.parts ).filter( ( [ name, at ] ) => at !== stood[ name ] ).map( ( [ name, at ] ) => `${ name } ${ stood[ name ] || 'hidden' } then ${ at }` ) ) ) ];
 				if ( strays.length ) wrong.push( `${ label }: at the landing ${ strays.length } parts of the placeholder show or move: ${ strays.slice( 0, 4 ).join( '; ' ) }` );
-				if ( 'chromium' === engine && await tab.evaluate( () => window.unnamed ) ) wrong.push( `${ label }: they fade with the page` );
+				if ( await tab.evaluate( () => window.faded ) ) wrong.push( `${ label }: they fade with the page` );
 				if ( ! ( under >= 0 ) ) wrong.push( `${ label }: the placeholder stands ${ under } under the links` );
 				// Where the page left has its card and links lower or higher than the next one, what follows them does too (spec, Known limits).
 				const most = LANDS[ `${ from } ${ to }` ]?.[ width ] ?? 4;
@@ -1386,6 +1402,849 @@ async function boards( { pw, launch }, sites ) {
 	console.log( 'ok - the Overview, Profile and the address form stand as their boards draw them' );
 }
 
+/**
+ * specs/086 FR-015 and FR-016: on a phone the edge of the row of links cuts a pill's words when the row rests at its
+ * start, or the row fits. Only the side padding of the pills changes, to one of five values, and never under a finger.
+ */
+async function rail( { pw, launch } ) {
+	const PADS = [ '16px', '14px', '18px', '12px', '20px' ];
+	// What the row shows where it rests: the words showing and hidden of the pill at an edge, and its looks.
+	const read = ( tab ) => tab.evaluate( () => {
+		const row = [ ...document.querySelectorAll( '.mizzey-account-nav__links' ) ].find( ( one ) => one.getClientRects().length );
+		const box = row.getBoundingClientRect();
+		const pills = [ ...row.querySelectorAll( 'a' ) ].filter( ( one ) => one.getClientRects().length );
+		const cuts = pills.map( ( pill ) => {
+			const words = document.createRange();
+			words.selectNodeContents( pill );
+			const its = words.getBoundingClientRect();
+			const hides = Math.max( box.left - its.left, its.right - box.right );
+			return { name: pill.textContent.trim(), shows: Math.round( 10 * ( its.width - hides ) ) / 10, hides: Math.round( 10 * hides ) / 10 };
+		} ).filter( ( one ) => one.hides >= 7.9 && one.shows >= 19.9 );
+		const looks = getComputedStyle( pills[ 0 ] );
+		return { cuts, fits: row.scrollWidth <= row.clientWidth, scrolled: Math.abs( row.scrollLeft ),
+			pads: [ ...new Set( pills.flatMap( ( one ) => [ getComputedStyle( one ).paddingInlineStart, getComputedStyle( one ).paddingInlineEnd ] ) ) ],
+			set: document.documentElement.style.getPropertyValue( '--mizzey-nav-pad' ), heights: [ ...new Set( pills.map( ( one ) => one.offsetHeight ) ) ].join(), gap: getComputedStyle( row.firstElementChild ).columnGap,
+			fade: getComputedStyle( row ).webkitMaskImage, type: looks.fontSize + ' ' + looks.lineHeight, whole: pills.filter( ( one ) => one.matches( '[aria-current]' ) ).every( ( one ) => { const its = one.getBoundingClientRect(); return its.left >= box.left - 1 && its.right <= box.right + 1; } ) };
+	} );
+	const wrong = [];
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const kind of [ '', 'six' ] ) {
+			const site = rendered( lang, kind );
+			for ( const width of [ 360, 390, 430, 768, 1440 ] ) {
+				const context = await browser.newContext( { viewport: { width, height: 800 }, hasTouch: width < 768 } );
+				await serve( context, ( pathname, route ) => {
+					const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+					return html_( route, name ? document_( site, lang, name ) : '' );
+				} );
+				const tab = await context.newPage();
+				let plain = null;
+				const uncut = [];
+				for ( const name of [ 'dashboard', 'orders', 'edit-address', 'edit-account', 'wishlist' ] ) {
+					await tab.goto( ORIGIN + site.pages[ name ].path );
+					await tab.evaluate( () => document.fonts.ready );
+					await tab.waitForTimeout( 350 );
+					const label = `${ engine } ${ lang } ${ width } ${ kind || 'five' } ${ name }`;
+					const is = await read( tab );
+					process.argv.includes( '--print' ) && console.log( label, JSON.stringify( is ) );
+					plain ||= is;
+					if ( 1 !== is.pads.length || ! PADS.includes( is.pads[ 0 ] ) ) wrong.push( `${ label }: the pills' padding is ${ is.pads }` );
+					if ( width < 768 && ! is.fits && ! is.cuts.length ) uncut.push( name );
+					if ( is.set !== is.pads[ 0 ] || ( ( width >= 768 || is.fits ) && '16px' !== is.set ) ) wrong.push( `${ label }: the padding is ${ is.set } on the page and ${ is.pads } on the links` );
+					if ( ! is.whole ) wrong.push( `${ label }: the current pill does not show whole` );
+					if ( '44' !== is.heights || '4px' !== is.gap || is.fade !== plain.fade || is.type !== plain.type ) wrong.push( `${ label }: ${ is.heights } high, gap ${ is.gap }, ${ is.type }` );
+				}
+				process.argv.includes( '--print' ) && console.log( `${ engine } ${ lang } ${ width } ${ kind || 'five' }: ${ plain.pads }, no words cut in ${ uncut.join( ', ' ) || 'none' }` );
+				// Profile's pill is the last: no one padding cuts a word there too, and the links do not move for it (FR-016).
+				if ( uncut.some( ( name ) => 'edit-account' !== name ) ) wrong.push( `${ engine } ${ lang } ${ width } ${ kind || 'five' }: no words are cut in ${ uncut }` );
+				await context.close();
+			}
+		}
+		// Letters that arrive late leave the row as letters that were there: the same padding, a cut, and
+		// resting in the same place but for a step of the padding (4 px).
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const [ width, kind, name ] of [ [ 360, '', 'wishlist' ], [ 360, 'six', 'dashboard' ], [ 430, 'six', 'dashboard' ] ] ) {
+			const site = rendered( lang, kind );
+			const rests = [];
+			for ( const late of [ 0, 0, 60, 150, 400 ] ) {
+				const context = await browser.newContext( { viewport: { width, height: 800 }, hasTouch: true } );
+				await serve( context, ( pathname, route ) => html_( route, document_( site, lang, name ) ) );
+				await context.route( /\.woff2/, async ( route ) => { await new Promise( ( done ) => setTimeout( done, late ) ); await route.fallback(); } );
+				const tab = await context.newPage();
+				await tab.goto( ORIGIN + site.pages[ name ].path );
+				await tab.evaluate( () => document.fonts.ready );
+				await tab.waitForTimeout( 450 );
+				const is = await read( tab );
+				rests.push( { pad: is.set, at: Math.round( is.scrolled ), cut: is.cuts.length > 0 } );
+				await context.close();
+			}
+			if ( rests.some( ( one ) => ! one.cut || one.pad !== rests[ 0 ].pad || Math.abs( one.at - rests[ 0 ].at ) > 4 ) ) wrong.push( `${ engine } ${ lang } ${ width } ${ kind || 'five' } ${ name }, letters 0, 0, 60, 150 and 400 ms late: ${ JSON.stringify( rests ) }` );
+		}
+		// A count that comes or goes chooses again, but not under a finger, nor while the row runs on after it; a page put
+		// in place, and Profile's own answer, have the padding before they are drawn.
+		const site = rendered( 'en', 'six' );
+		const context = await browser.newContext( { viewport: { width: 390, height: 800 }, hasTouch: true } );
+		await serve( context, ( pathname, route ) => html_( route, document_( site, 'en', Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname ) || 'dashboard' ) ) );
+		const tab = await context.newPage();
+		await tab.goto( ORIGIN + site.pages.dashboard.path );
+		await tab.waitForTimeout( 500 );
+		const pad = () => tab.evaluate( () => document.documentElement.style.getPropertyValue( '--mizzey-nav-pad' ) );
+		const words = ( text ) => tab.evaluate( ( to ) => { const row = [ ...document.querySelectorAll( '.mizzey-account-nav__links' ) ].find( ( one ) => one.getClientRects().length ); row.querySelector( 'li:nth-child(2) a' ).firstChild.data = to; }, text );
+		const touch = ( type ) => tab.evaluate( ( name ) => [ ...document.querySelectorAll( '.mizzey-account-nav__links' ) ].find( ( one ) => one.getClientRects().length ).dispatchEvent( new Event( name, { bubbles: true } ) ), type );
+		const first = await pad();
+		if ( ! first ) wrong.push( `${ engine }: no padding is set at 390 in English` );
+		await touch( 'touchstart' );
+		await words( 'Orders and all of them' );
+		await tab.waitForTimeout( 400 );
+		if ( first !== await pad() ) wrong.push( `${ engine }: the padding changed under a finger` );
+		await touch( 'touchend' );
+		await tab.waitForTimeout( 500 );
+		const then = await read( tab );
+		if ( ! then.cuts.length && ! then.fits ) wrong.push( `${ engine }: the row did not choose again when its words changed: ${ JSON.stringify( then ) }` );
+		await words( 'Orders' );
+		await tab.waitForTimeout( 400 );
+		if ( first !== await pad() ) wrong.push( `${ engine }: the row did not go back: ${ await pad() }` );
+		await tab.evaluate( () => document.addEventListener( 'navigation:swapped', () => requestAnimationFrame( () => { window.firstFrame = document.documentElement.style.getPropertyValue( '--mizzey-nav-pad' ); } ) ) );
+		await tab.locator( '.mizzey-account-nav__links a:visible' ).nth( 3 ).click();
+		await tab.waitForFunction( () => undefined !== window.firstFrame );
+		await tab.waitForTimeout( 700 );
+		if ( await tab.evaluate( () => window.firstFrame ) !== await pad() ) wrong.push( `${ engine }: a page put in place is drawn at another padding first` );
+		const kept = await tab.evaluate( () => { const old = document.querySelector( '.mizzey-account' ); const next = old.cloneNode( true ); old.replaceWith( next ); return new Promise( ( done ) => requestAnimationFrame( () => done( getComputedStyle( next.querySelector( '.mizzey-account-nav__links a' ) ).paddingInlineStart ) ) ); } );
+		if ( kept !== await pad() || ! kept ) wrong.push( `${ engine }: a row put on the page by Profile's answer has the padding "${ kept }"` );
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], 'the row of links on a phone\n' + wrong.join( '\n' ) );
+	console.log( 'ok - the edge of the row of links cuts a pill\'s words at rest, or the row fits: 360, 390, 430, 768 and 1440, both languages, with and without the sixth link' );
+}
+
+/**
+ * specs/086 FR-016: one side padding for every section, so the pills stand still from one to the next and on the first way
+ * in from a page outside the account, the placeholder's and the real ones alike. Every frame: only the bold letters of the
+ * current link push the links after it, and the row's own scrolling, which is taken off here.
+ */
+async function pills( { pw, launch }, sites ) {
+	const wrong = [];
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const width of [ 360, 390, 430, 1440 ] ) {
+			const site = sites[ lang ];
+			const context = await browser.newContext( { viewport: { width, height: 800 }, hasTouch: width < 768 } );
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path === pathname );
+				'document' !== route.request().resourceType() && await new Promise( ( done ) => setTimeout( done, 450 ) );
+				return name ? html_( route, document_( site, lang, name ) ).catch( () => {} ) : route.fulfill( { status: 404, body: '' } );
+			} );
+			const tab = await context.newPage();
+			await tab.goto( ORIGIN + site.pages.home.path );
+			await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+			// A shopper reads the page first: the account's script and its letters come meanwhile, at 450 ms a file.
+			await tab.waitForTimeout( 1600 );
+			await tab.evaluate( () => {
+				window.seen = [];
+				const see = () => {
+					const row = [ ...document.querySelectorAll( '.mizzey-nav-skeleton__pills, .mizzey-account-nav__links' ) ].find( ( one ) => one.getClientRects().length );
+					if ( row ) {
+						const rtl = 'rtl' === document.dir;
+						const box = row.getBoundingClientRect();
+						const all = [ ...row.matches( '.mizzey-nav-skeleton__pills' ) ? row.children : row.querySelectorAll( 'li' ) ].filter( ( one ) => one.getClientRects().length );
+						const now = { bones: row.matches( '.mizzey-nav-skeleton__pills' ), links: all.map( ( one ) => { const b = one.getBoundingClientRect(); return { from: ( rtl ? box.right - b.right : b.left - box.left ) + Math.abs( row.scrollLeft ), width: b.width, current: 700 <= getComputedStyle( one.querySelector( 'a' ) || one ).fontWeight }; } ) };
+						// The words an edge cuts, 20 px of them or more showing.
+						now.cut = row.scrollWidth <= row.clientWidth || all.some( ( one ) => { const words = document.createRange(); words.selectNodeContents( one.querySelector( 'a' ) || one ); const b = words.getBoundingClientRect(); const hides = Math.max( box.left - b.left, b.right - box.right ); return hides >= 7.9 && b.width - hides >= 19.9; } );
+						JSON.stringify( now ) === JSON.stringify( seen.at( -1 ) ) || seen.push( now );
+					}
+					requestAnimationFrame( see );
+				};
+				see();
+			} );
+			let boned = false, most = 0, first = null;
+			const uncut = [];
+			for ( const to of [ 'orders', 'edit-address', 'edit-account', 'wishlist', 'orders', 'home', 'edit-account' ] ) {
+				await tab.evaluate( ( href ) => { const link = Object.assign( document.createElement( 'a' ), { href, textContent: 'go' } ); document.querySelector( 'header' ).append( link ); link.click(); link.remove(); }, site.pages[ to ].path );
+				await tab.waitForFunction( ( path ) => location.pathname === path && 'ready' === document.documentElement.dataset.navigationState && ! document.querySelector( '.mizzey-nav-skeleton' ), site.pages[ to ].path );
+				await tab.waitForTimeout( 250 );
+				const seen = await tab.evaluate( () => window.seen.splice( 0 ) );
+				boned ||= seen.some( ( one ) => one.bones );
+				if ( 'home' === to ) continue;
+				const rest = seen.at( -1 ).links;
+				first ??= rest;
+				seen.at( -1 ).cut || uncut.push( to );
+				for ( const { links, bones } of seen ) {
+					let bold = 0;
+					const off = links.length !== first.length ? 99 : Math.max( ...links.map( ( one, i ) => {
+						const by = Math.abs( one.from - first[ i ].from - bold );
+						// A link that starts or stops being the current one has wider or narrower words.
+						one.current !== first[ i ].current && ( bold += one.width - first[ i ].width );
+						most = Math.max( most, Math.abs( bold ) );
+						return Math.max( by, one.current === first[ i ].current ? Math.abs( one.width - first[ i ].width ) : 0 );
+					} ) );
+					if ( off > 1 ) { wrong.push( `${ engine } ${ lang } ${ width } to ${ to }: ${ bones ? 'the placeholder\'s links' : 'the links' } stand off by ${ Math.round( off ) } px: ${ JSON.stringify( [ links, first ] ) }` ); break; }
+				}
+			}
+			if ( ! boned ) wrong.push( `${ engine } ${ lang } ${ width }: no placeholder with links on the way in` );
+			// The heavier letters of the current link, and no more: 12 px of padding would show here.
+			if ( most > 14 ) wrong.push( `${ engine } ${ lang } ${ width }: the current link's letters move the others by ${ Math.round( most ) } px` );
+			// The letters that the placeholder waits for come only after it has gone: the padding is still that of the row that shows.
+			const pad = () => tab.evaluate( () => document.documentElement.style.getPropertyValue( '--mizzey-nav-pad' ) );
+			await tab.evaluate( () => { window.rows = 0; const ready = new Promise( ( done ) => { window.arrive = done; } ); Object.defineProperty( document.fonts, 'ready', { configurable: true, get: () => ready } ); document.addEventListener( 'navigation:row', () => window.rows++ ); } );
+			// From outside the account: only there has the placeholder a row of links.
+			for ( const to of [ 'home', 'orders' ] ) {
+				await tab.evaluate( ( href ) => { const link = Object.assign( document.createElement( 'a' ), { href, textContent: 'go' } ); document.querySelector( 'header' ).append( link ); link.click(); link.remove(); }, site.pages[ to ].path );
+				await tab.waitForFunction( ( path ) => location.pathname === path && 'ready' === document.documentElement.dataset.navigationState && ! document.querySelector( '.mizzey-nav-skeleton' ), site.pages[ to ].path );
+				await tab.waitForTimeout( 250 );
+			}
+			const before = await pad();
+			const waits = await tab.evaluate( () => { arrive(); return window.rows; } );
+			await tab.waitForTimeout( 50 );
+			if ( ! waits ) wrong.push( `${ engine } ${ lang } ${ width }: no placeholder with links waited for its letters` );
+			if ( before !== await pad() ) wrong.push( `${ engine } ${ lang } ${ width }: letters that come after the placeholder has gone turn the padding from ${ before } to ${ await pad() }` );
+			process.argv.includes( '--print' ) && console.log( `${ engine } ${ lang } ${ width }: ${ await pad() }, the current link's letters account for ${ Math.round( 10 * most ) / 10 } px, no words cut in ${ uncut.join( ', ' ) || 'none' }` );
+			await context.close();
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
+	console.log( 'ok - the links stand still from one section to the next and on the way in from outside: 360, 390, 430 and 1440, both engines and languages' );
+}
+
+/**
+ * From 1024 on every link stands on one line, the Saved for later link too (specs/086 FR-015): on the Overview, in every
+ * section and in the placeholder, with the same type and press height as where there is more room.
+ */
+async function line( { pw, launch } ) {
+	const wrong = [];
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) {
+			const site = rendered( lang, 'six' );
+			const context = await browser.newContext( { viewport: { width: 1024, height: 900 } } );
+			let wait = null, answer = () => {};
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+				'document' !== route.request().resourceType() && await wait;
+				return html_( route, name ? document_( site, lang, name ) : '' );
+			} );
+			const tab = await context.newPage();
+			const read = ( count ) => tab.evaluate( ( words ) => {
+				const row = [ ...document.querySelectorAll( '.mizzey-account-nav__links, .mizzey-nav-skeleton__pills' ) ].find( ( one ) => one.getClientRects().length );
+				const all = [ ...row.querySelectorAll( 'a, .mizzey-nav-skeleton__pill' ) ];
+				words && row.querySelectorAll( 'bdi' ).forEach( ( one ) => { one.textContent = words; } );
+				const box = row.getBoundingClientRect();
+				const its = all.map( ( one ) => one.getBoundingClientRect() );
+				return { links: all.length, lines: new Set( its.map( ( one ) => Math.round( one.top ) ) ).size, over: Math.round( Math.max( ...its.map( ( one ) => Math.max( one.right - box.right, box.left - one.left ) ) ) ), tall: Math.min( ...its.map( ( one ) => one.height ) ), type: getComputedStyle( all[ 0 ] ).fontSize, pad: getComputedStyle( all[ 0 ] ).paddingInlineStart, room: Math.round( box.width ), widths: its.map( ( one ) => Math.round( one.width ) ) };
+			}, count );
+			const type = {};
+			for ( const width of [ 1440, 1024, 1064, 1100, 1140, 1199, 1200 ] ) {
+				await tab.setViewportSize( { width, height: 900 } );
+				for ( const name of [ 'dashboard', 'orders', 'edit-address', 'edit-account', 'wishlist' ] ) {
+					await tab.goto( ORIGIN + site.pages[ name ].path );
+					await tab.evaluate( () => document.fonts.ready );
+					for ( const count of [ '', '12', '99' ] ) {
+						const it = await read( count );
+						type.is ??= it.type;
+						process.argv.includes( '--print' ) && console.log( engine, lang, width, name, count, JSON.stringify( it ) );
+						if ( 6 !== it.links || 1 !== it.lines || it.over > 0 || it.tall < 44 || it.type !== type.is ) wrong.push( `${ engine } ${ lang } ${ width } ${ name }${ count && ', ' + count + ' saved' }: ${ JSON.stringify( it ) }` );
+					}
+				}
+			}
+			// The placeholder's row, on the way in from outside the account.
+			await tab.setViewportSize( { width: 1024, height: 900 } );
+			await tab.goto( ORIGIN + site.pages.orders.path );
+			const real = await read();
+			await tab.goto( ORIGIN + site.pages.home.path );
+			await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+			wait = new Promise( ( done ) => { answer = done; } );
+			await tab.evaluate( ( href ) => { const link = Object.assign( document.createElement( 'a' ), { href, textContent: 'go' } ); document.querySelector( 'header' ).append( link ); link.click(); link.remove(); }, site.pages.orders.path );
+			await tab.waitForSelector( '.mizzey-nav-skeleton__pills' );
+			const bones = await read();
+			if ( bones.pad !== real.pad || 1 !== bones.lines || bones.over > 0 || bones.tall !== real.tall ) wrong.push( `${ engine } ${ lang } 1024, the placeholder: ${ JSON.stringify( bones ) }, not ${ JSON.stringify( real ) }` );
+			answer();
+			await context.close();
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], 'the links on one line\n' + wrong.join( '\n' ) );
+	console.log( 'ok - the six links stand on one line from 1024 on, the placeholder\'s too, both engines, both languages' );
+}
+
+/**
+ * A quick answer never leaves a bare page (specs/086 FR-010): from the press to rest, at every frame, what stood under the
+ * card and the row or what takes its place is there, the old where it was, and the page is never shorter than the shorter
+ * of the two. Nothing moves before the browser is at rest (FR-007).
+ */
+async function quick( { pw, launch } ) {
+	const wrong = [];
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const width of [ 390, 1440 ] ) {
+			const site = rendered( lang );
+			const context = await browser.newContext( { viewport: { width, height: 900 } } );
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+				'document' === route.request().resourceType() || await new Promise( ( done ) => setTimeout( done, 160 ) );
+				return html_( route, name ? document_( site, lang, name ) : '' );
+			} );
+			for ( const [ from, to ] of [ [ 'dashboard', 'orders' ], [ 'orders', 'dashboard' ], [ 'dashboard', 'wishlist' ], [ 'wishlist', 'dashboard' ], [ 'noted', 'orders' ], [ 'wishlist', 'view-order' ], [ 'orders', 'view-order' ], [ 'view-order', 'orders' ] ] ) {
+				// A landing on a busy machine may come too late to be a quick answer, and says nothing then: once more.
+				let seen;
+				for ( let round = 0; round < 5 && ! ( seen?.landing <= 290 ); round++ ) {
+					const tab = await context.newPage();
+					await tab.goto( ORIGIN + site.pages[ from ].path );
+					await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && performance.getEntriesByName( location.origin + '/assets/js/account-morph.js' ).length );
+					await tab.waitForTimeout( 400 );
+					seen = await tab.evaluate( ( path ) => new Promise( ( done ) => {
+						const parts = '.mizzey-hub__tile, .woocommerce-MyAccount-content > :not(.mizzey-hub), .mizzey-wishlist > *, .mizzey-order > *, .mizzey-order__head, .mizzey-card, .mizzey-notice';
+						const part = ( root ) => [ ...root?.querySelectorAll( parts ) || [] ].find( ( one ) => one.getClientRects().length );
+						const ink = ( el ) => { let all = el && 'visible' === getComputedStyle( el ).visibility ? 1 : 0; for ( ; all && el; el = el.parentElement ) all *= getComputedStyle( el ).opacity; return all; };
+						const box = ( el ) => { const b = el.getBoundingClientRect(); return [ b.left, b.top, b.width, b.height ].map( Math.round ).join(); };
+						const foot = () => document.querySelector( 'footer' ).getBoundingClientRect().top;
+						// Every part, what the store's runtime draws too (a product card, the notice): all of it stays.
+						const boxes = ( root ) => [ ...root.querySelectorAll( parts ) ].filter( ( one ) => one.getClientRects().length ).map( box ).join( ' ' );
+						const old = boxes( document.querySelector( 'main' ) );
+						// Between two sections nothing travels: what is left of the old page stands under the card and the links.
+						const stays = ! document.querySelector( 'main .mizzey-hub' );
+						let lies = 0;
+						const frames = [], begins = foot(), pressed = performance.now();
+						let landed = 0, ready = 0, moved = 0, copy = null;
+						document.addEventListener( 'navigation:swapped', () => { landed = performance.now(); } );
+						document.addEventListener( 'navigation:ready', () => { ready = performance.now(); } );
+						const frame = () => {
+							const over = document.querySelector( 'body > [data-navigation-left]' );
+							const row = [ ...document.querySelectorAll( 'main .mizzey-account-nav__links' ) ].find( ( one ) => one.getClientRects().length );
+							over && ( copy ??= boxes( over ) );
+							const nav = stays && ! document.querySelector( 'main .mizzey-hub' ) && row.closest( '.mizzey-account-nav' ).getBoundingClientRect();
+							if ( over && nav ) {
+								const top = over.getBoundingClientRect().top + ( parseFloat( getComputedStyle( over ).clipPath.slice( 6 ) ) || 0 );
+								for ( const one of over.querySelectorAll( '.mizzey-account > :not(.mizzey-account-nav)' ) ) {
+									const b = one.getBoundingClientRect();
+									b.height && b.left < nav.right - 1 && b.right > nav.left + 1 && Math.max( b.top, top ) < nav.bottom && ( lies = Math.max( lies, Math.min( b.bottom, nav.bottom ) - Math.max( b.top, top, nav.top ) ) );
+								}
+							}
+							landed && ! moved && row.getAnimations().some( ( one ) => 'running' === one.playState ) && ( moved = performance.now() );
+							frames.push( { shows: 1 - ( 1 - ink( part( over ) ) ) * ( 1 - ink( part( document.querySelector( 'main' ) ) ) ), foot: foot() } );
+							if ( ! landed || performance.now() - landed < 1300 ) return requestAnimationFrame( frame );
+							const ends = foot();
+							done( { landing: Math.round( landed - pressed ), least: Math.min( ...frames.map( ( one ) => one.shows ) ), short: Math.round( Math.min( begins, ends ) - Math.min( ...frames.map( ( one ) => one.foot ) ) ), old, copy, waits: Math.round( moved - landed ), early: ! nav && ( ! moved || moved < ready ), lies: Math.round( lies ), left: !! over || document.querySelector( 'main' ).style.minHeight } );
+						};
+						requestAnimationFrame( frame );
+						const link = [ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].find( ( one ) => one.getClientRects().length && one.pathname === path ) || document.querySelector( 'main a[href]' ).cloneNode();
+						// One order has no link in the row: one from the header's menu.
+						link.isConnected || document.querySelector( 'header nav' ).append( Object.assign( link, { href: path } ) );
+						link.click();
+					} ), site.pages[ to ].path );
+					await tab.close();
+				}
+				const label = `${ engine } ${ lang } ${ width } ${ from } to ${ to }`;
+				process.argv.includes( '--print' ) && console.log( label, JSON.stringify( seen ) );
+				if ( seen.landing > 290 ) wrong.push( `${ label }: landed after ${ seen.landing } ms the fifth time too, too late to be a quick answer` );
+				if ( seen.least < 0.8 ) wrong.push( `${ label }: only ${ seen.least.toFixed( 2 ) } of the old or the new shows at one moment` );
+				if ( seen.short > 1 ) wrong.push( `${ label }: the footer jumps up ${ seen.short } px past where it stands on either page` );
+				if ( seen.copy !== seen.old ) wrong.push( `${ label }: what stood there is at ${ seen.copy }, not at ${ seen.old }` );
+				if ( seen.early || seen.waits > 450 ) wrong.push( `${ label }: the movement starts ${ seen.waits } ms after the landing${ seen.early ? ', before the page is ready' : '' }` );
+				if ( seen.lies > 0 ) wrong.push( `${ label }: what stood there lies ${ seen.lies } px over the card and the links` );
+				if ( seen.left ) wrong.push( `${ label }: the page left is still held at rest` );
+			}
+			await context.close();
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], 'a quick answer\n' + wrong.join( '\n' ) );
+	console.log( 'ok - with a quick answer the old content stays until the new one shows, both engines, both languages, 390 and 1440' );
+}
+
+/**
+ * What is not seen yet is not pressed (specs/086 FR-010): while the page left stands over the new one, a tap there meets no
+ * card and no button of the new page, and from the moment they come in it does; the links and the header answer all the way.
+ * A width changed or another section pressed in the middle leaves nothing behind, and reduced motion never holds a page.
+ */
+async function unseen( { pw, launch } ) {
+	const wrong = [];
+	const watch = () => {
+		window.pressed = [];
+		window.copied = 0;
+		new MutationObserver( ( all ) => all.forEach( ( { addedNodes } ) => addedNodes.forEach( ( one ) => { copied += one.dataset?.navigationLeft === '' ? 1 : 0; } ) ) ).observe( document, { childList: true, subtree: true } );
+		// Five times as long, so that a real tap falls where it is meant to.
+		window.slow = () => { for ( let step = 1; step < 11; step++ ) { const name = `--mizzey-motion-duration-${ step }`; document.documentElement.style.setProperty( name, 5 * parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( name ) ) + 'ms' ); } };
+		const middle = ( el ) => { const b = el.getBoundingClientRect(); return [ b.left + b.width / 2, b.top + b.height / 2 ]; };
+		const inside = ( [ x, y ] ) => x > 0 && x < innerWidth && y > 0 && y < innerHeight;
+		const answers = ( el ) => !! document.elementFromPoint( ...middle( el ) )?.closest( 'a, .mizzey-card' )?.isSameNode( el );
+		window.look = () => {
+			const page = document.querySelector( 'main:not([data-navigation-left])' );
+			const card = [ ...page.querySelectorAll( '.mizzey-card, .mizzey-orders__card' ) ].find( ( one ) => inside( middle( one ) ) );
+			let ink = card ? 1 : 0;
+			for ( let el = card; el; el = el.parentElement ) ink *= getComputedStyle( el ).opacity;
+			const links = [ ...page.querySelectorAll( '.mizzey-account-nav__links a' ) ].filter( ( one ) => one.getClientRects().length && inside( middle( one ) ) );
+			return { ink, at: card && middle( card ), hit: !! card && answers( card ), links: links.length > 1 && links.every( answers ), header: [ ...document.querySelectorAll( 'header a[href]' ) ].filter( ( one ) => ! one.closest( 'main' ) && one.getClientRects().length && inside( middle( one ) ) ).every( answers ),
+				heading: document.activeElement.matches( 'main h1' ), over: document.querySelectorAll( 'body > [data-navigation-left]' ).length, tall: page.style.minHeight };
+		};
+		// Every frame from the landing on.
+		document.addEventListener( 'navigation:swapped', () => {
+			window.frames = [];
+			window.landings = ( window.landings || 0 ) + 1;
+			const mine = landings;
+			const frame = () => { if ( mine !== landings ) return; frames.push( look() ); requestAnimationFrame( frame ); };
+			requestAnimationFrame( frame );
+		} );
+		addEventListener( 'click', ( { target } ) => pressed.push( !! target.closest( 'main .mizzey-card, main .mizzey-orders__card' ) ) );
+	};
+	const press = ( tab, href ) => tab.evaluate( ( path ) => [ ...document.querySelectorAll( 'main .mizzey-account-nav__links a' ) ].find( ( one ) => one.getClientRects().length && one.pathname === path ).click(), href );
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const [ lang, width ] of [ [ 'en', 390 ], [ 'ar', 390 ], [ 'en', 1440 ] ] ) {
+			const site = rendered( lang );
+			const path_ = ( name ) => site.pages[ name ].path;
+			const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: true } );
+			await context.addInitScript( watch );
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => path_( key ).toLowerCase() === pathname.toLowerCase() );
+				return html_( route, name ? document_( site, lang, name ) : '' );
+			} );
+			for ( const [ from, to, how ] of [ [ 'dashboard', 'wishlist' ], [ 'view-order', 'orders' ], [ 'dashboard', 'orders', 'width' ], [ 'dashboard', 'wishlist', 'orders' ], [ 'view-order', 'wishlist', 'orders' ], [ 'dashboard', 'wishlist', 'still' ], [ 'view-order', 'orders', 'still' ] ] ) {
+				const label = `${ engine } ${ lang } ${ width } ${ from } to ${ to }${ how ? ', ' + how : '' }`;
+				const tab = await context.newPage();
+				'still' === how && await tab.emulateMedia( { reducedMotion: 'reduce' } );
+				await tab.goto( ORIGIN + path_( from ) );
+				await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && performance.getEntriesByName( location.origin + '/assets/js/account-morph.js' ).length );
+				await tab.waitForTimeout( 300 );
+				'still' === how || await tab.evaluate( () => slow() );
+				await press( tab, path_( to ) );
+				await tab.waitForFunction( () => window.frames?.length > 2 );
+				const first = await tab.evaluate( () => look() );
+				if ( 'still' === how ) {
+					await tab.waitForTimeout( 300 );
+					const held = await tab.evaluate( () => copied );
+					if ( held || ! first.hit || 1 !== first.ink ) wrong.push( `${ label }: with reduced motion ${ held } copies, ${ JSON.stringify( first ) }` );
+					await tab.close();
+					continue;
+				}
+				if ( first.ink > 0.01 || ! first.over || ! first.tall ) wrong.push( `${ label }: no hold to press in: ${ JSON.stringify( first ) }` );
+				if ( ! first.heading ) wrong.push( `${ label }: the heading does not have the focus in the hold` );
+				if ( ! how ) {
+					await tab.touchscreen.tap( ...first.at );
+					const early = await tab.evaluate( () => ( { ink: look().ink, pressed } ) );
+					if ( early.ink > 0.01 ) wrong.push( `${ label }: the tap came too late to say anything` );
+					if ( early.pressed.includes( true ) ) wrong.push( `${ label }: a tap in the hold presses what is not seen yet` );
+					if ( 'dashboard' === from ) {
+						// The title waits longer than what is under it, also once the hold is over: a browser's play() starts a part
+						// that was set back from its beginning.
+						const back = await tab.waitForFunction( () => {
+							const parts = [ ...document.querySelectorAll( 'main:not([data-navigation-left]) .mizzey-account-nav' ) ].flatMap( ( nav ) => [ ...nav.parentElement.children ].filter( ( one ) => one !== nav ) );
+							const fades = parts.map( ( part ) => part.getAnimations().find( ( one ) => ! one.pending && 'running' === one.playState && 'opacity' in one.effect.getKeyframes()[ 0 ] ) );
+							return fades[ 0 ] && fades[ 1 ] && { by: fades[ 1 ].currentTime - fades[ 0 ].currentTime, wait: fades[ 1 ].effect.getTiming().delay };
+						} ).then( ( one ) => one.jsonValue() );
+						// 10% of the way, where what is under it waits 15%.
+						if ( Math.abs( back.by - back.wait / 1.5 ) > 1 ) wrong.push( `${ label }: the title comes in ${ Math.round( back.by ) } ms after the rest, drawn ${ Math.round( back.wait / 1.5 ) }` );
+					}
+					await tab.waitForFunction( () => look().ink > 0.1 );
+					await tab.touchscreen.tap( ...first.at );
+					const after = await tab.evaluate( () => ( { ink: look().ink, pressed } ) );
+					if ( ! after.pressed.at( -1 ) ) wrong.push( `${ label }: a tap on what came in presses nothing: ${ JSON.stringify( after ) }` );
+				} else if ( 'width' === how ) {
+					await tab.setViewportSize( { width: width + 40, height: 900 } );
+				} else {
+					await press( tab, path_( how ) );
+					await tab.waitForFunction( () => 2 === window.landings && window.frames.length > 2 );
+				}
+				await tab.waitForFunction( () => ! document.getAnimations().some( ( one ) => 'running' === one.playState || 'paused' === one.playState ), null, { timeout: 12000 } );
+				const { frames, rest } = await tab.evaluate( () => ( { frames, rest: look() } ) );
+				process.argv.includes( '--print' ) && console.log( label, frames.length, frames.filter( ( one ) => one.ink < 0.01 ).length, JSON.stringify( rest ) );
+				if ( frames.some( ( one ) => one.tall && one.ink < 0.01 && one.hit ) ) wrong.push( `${ label }: at some frame what is not seen can be pressed` );
+				const deaf = frames.find( ( one ) => one.ink > 0.2 && ! one.hit );
+				if ( deaf ) wrong.push( `${ label }: at some frame what is seen cannot be pressed: ${ JSON.stringify( deaf ) }` );
+				const lost = frames.find( ( one ) => ! one.links || ! one.header );
+				if ( lost ) wrong.push( `${ label }: at some frame a link or the header does not answer: ${ JSON.stringify( lost ) }` );
+				if ( ! rest.hit || 1 !== rest.ink || rest.over || rest.tall ) wrong.push( `${ label }: at rest ${ JSON.stringify( rest ) }` );
+				await tab.close();
+			}
+			await context.close();
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], 'what is not seen is not pressed\n' + wrong.join( '\n' ) );
+	console.log( 'ok - what is not seen yet is not pressed, and nothing is left of the page before, both engines, 390 and 1440' );
+}
+
+/**
+ * On the phone a press on the visible part of a cut link moves the row sideways to show that link whole: it glides there,
+ * and only with reduced motion does it stand there at once (specs/086 FR-016).
+ */
+async function glide( { pw, launch } ) {
+	const wrong = [];
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const still of [ false, true ] ) {
+			// A busy machine draws too few frames to tell a glide from a snap; a snap is one in every round.
+			let mine;
+			for ( let round = 0; round < 4 && ( ! mine || ( mine.length && mine.every( ( one ) => one.includes( 'places between' ) ) ) ); round++ ) {
+				mine = [];
+				const site = rendered( lang, 'six' );
+				const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: still ? 'reduce' : 'no-preference' } );
+				await serve( context, async ( pathname, route ) => {
+					const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+					return html_( route, name ? document_( site, lang, name ) : '' );
+				} );
+				const tab = await context.newPage();
+				await tab.goto( ORIGIN + site.pages.orders.path );
+				await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+				await tab.evaluate( () => document.fonts.ready );
+				await tab.waitForTimeout( 600 );
+				for ( const [ way, to ] of [ [ 'on', 'ar' === lang ? 'edit-account' : 'wishlist' ], [ 'back', 'edit-address' ] ] ) {
+					const spot = await tab.evaluate( ( [ path, end ] ) => {
+						const row = document.querySelector( '.mizzey-account-nav__links' );
+						const one = [ ...row.querySelectorAll( 'a' ) ].find( ( link ) => link.pathname.toLowerCase() === path.toLowerCase() );
+						// Swiped to where only the start of the link shows at the row's end, or only its end at the row's start.
+						const rtl = 'rtl' === getComputedStyle( row ).direction;
+						const right = end !== rtl;
+						const its = () => one.getBoundingClientRect();
+						row.scrollLeft += right ? its().left - row.getBoundingClientRect().right + 12 : its().right - row.getBoundingClientRect().left - 12;
+						const box = row.getBoundingClientRect(), b = its();
+						window.log = [];
+						const frame = () => { const its = document.querySelector( '.mizzey-account-nav__links' ); log.push( Math.abs( its.scrollLeft ) ); window.stop || requestAnimationFrame( frame ); };
+						window.stop = false;
+						requestAnimationFrame( frame );
+						return { x: right ? box.right - 6 : box.left + 6, y: b.top + b.height / 2, shows: Math.round( right ? box.right - b.left : b.right - box.left ) };
+					}, [ site.pages[ to ].path, 'on' === way ] );
+					const label = `${ engine } ${ lang } ${ still ? 'reduced motion ' : '' }${ way }`;
+					if ( spot.shows < 8 || spot.shows > 70 ) mine.push( `${ label }: ${ spot.shows } px of the link show, so it is not cut` );
+					await tab.touchscreen.tap( spot.x, spot.y );
+					await tab.waitForFunction( ( path ) => path.toLowerCase() === location.pathname.toLowerCase() && 'ready' === document.documentElement.dataset.navigationState, site.pages[ to ].path, { timeout: 4000 } ).catch( () => mine.push( `${ label }: the press is lost` ) );
+					await tab.waitForTimeout( 1100 );
+					const seen = await tab.evaluate( () => { window.stop = true; const row = document.querySelector( '.mizzey-account-nav__links' ); const box = row.getBoundingClientRect(); const its = row.querySelector( '[aria-current]' ).getBoundingClientRect(); return { log, whole: its.left >= box.left - 1 && its.right <= box.right + 1 }; } );
+					const [ first, last ] = [ seen.log[ 0 ], seen.log.at( -1 ) ];
+					const between = new Set( seen.log.filter( ( one ) => one > Math.min( first, last ) + 1 && one < Math.max( first, last ) - 1 ) ).size;
+					const step = Math.max( ...seen.log.slice( 1 ).map( ( one, i ) => Math.abs( one - seen.log[ i ] ) ) );
+					process.argv.includes( '--print' ) && console.log( `${ label }: ${ first } to ${ last }, ${ between } places between, ${ step.toFixed( 0 ) } px at once at most` );
+					if ( ! seen.whole ) mine.push( `${ label }: the pressed link does not show whole` );
+					if ( Math.abs( last - first ) < 20 ) mine.push( `${ label }: the row moves only ${ last - first } px, so this shows nothing` );
+					if ( still ? between : between < 2 || step > 0.75 * Math.abs( last - first ) ) mine.push( `${ label }: from ${ first } to ${ last } px with ${ between } places between, ${ step.toFixed( 0 ) } px at once` );
+				}
+				await context.close();
+			}
+			wrong.push( ...mine );
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], 'the phone\'s row after a press on a cut link\n' + wrong.join( '\n' ) );
+	console.log( 'ok - the phone\'s row glides to the link that was cut, at once with reduced motion, both engines, both languages' );
+}
+
+/** The movement stands still from the landing until the browser is at rest (FR-007): then, or when nothing is to move. */
+const BEGUN = `window.begun = ( then ) => { const from = performance.now(); const look = () => document.getAnimations().some( ( one ) => 'paused' === one.playState ) && performance.now() - from < 600 ? requestAnimationFrame( look ) : then(); setTimeout( look ); };`;
+
+/**
+ * The page never gets wider than the window while the card and the links travel (specs/086 FR-008): read at every 16 ms of
+ * the movement, held still, with the header where it stands and the first tile's shadow uncut.
+ */
+async function clipped( { pw, launch } ) {
+	const wrong = [];
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) {
+			const site = rendered( lang );
+			const context = await browser.newContext( { viewport: { width: 1440, height: 900 } } );
+			await context.addInitScript( BEGUN );
+			await serve( context, ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+				return html_( route, name ? document_( site, lang, name ) : '' );
+			} );
+			for ( const width of [ 390, 1100, 1440, 1920 ] ) for ( const [ from, to ] of [ [ 'dashboard', 'orders' ], [ 'orders', 'dashboard' ] ] ) {
+				const tab = await context.newPage();
+				await tab.setViewportSize( { width, height: 900 } );
+				await tab.goto( ORIGIN + site.pages[ from ].path );
+				await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && performance.getEntriesByName( location.origin + '/assets/js/account-morph.js' ).length );
+				await tab.waitForTimeout( 300 );
+				const seen = await tab.evaluate( ( path ) => new Promise( ( done ) => {
+					document.addEventListener( 'navigation:swapped', () => begun( () => {
+						const all = document.getAnimations();
+						all.forEach( ( one ) => one.pause() );
+						const page = document.scrollingElement;
+						const frames = [];
+						for ( let time = 0; time < 600; time += 16 ) {
+							all.forEach( ( one ) => { one.currentTime = time; } );
+							let cuts = 0;
+							for ( let el = document.querySelector( '.mizzey-hub__tile' ); el && el !== document.body; el = el.parentElement ) { const { left, right } = el.getBoundingClientRect(); if ( 'visible' !== getComputedStyle( el ).overflowX && ( left > 0 || right < page.clientWidth ) ) cuts++; }
+							frames.push( { over: page.scrollWidth - page.clientWidth, head: document.querySelector( 'header' ).getBoundingClientRect().top, cuts } );
+						}
+						done( { frames, moves: !! document.querySelector( '.mizzey-account-morph' ) } );
+					} ) );
+					[ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].find( ( one ) => one.getClientRects().length && one.pathname === path ).click();
+				} ), site.pages[ to ].path );
+				const label = `${ engine } ${ lang } ${ width } ${ from } to ${ to }`;
+				const over = Math.max( ...seen.frames.map( ( one ) => one.over ) );
+				process.argv.includes( '--print' ) && console.log( `${ label }: ${ over } px too wide at most` );
+				if ( ! seen.moves ) wrong.push( `${ label }: nothing travels` );
+				if ( over > 0 ) wrong.push( `${ label }: the page is ${ over } px wider than the window on the way` );
+				if ( new Set( seen.frames.map( ( one ) => one.head ) ).size > 1 || seen.frames[ 0 ].head ) wrong.push( `${ label }: the header moves` );
+				if ( seen.frames.some( ( one ) => one.cuts ) ) wrong.push( `${ label }: a tile's shadow is cut` );
+				await tab.close();
+			}
+			await context.close();
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], 'the page is as wide as the window\n' + wrong.join( '\n' ) );
+	console.log( 'ok - the page is never wider than the window while the card and the links travel: 390, 1100, 1440 and 1920, both engines, both languages' );
+}
+
+/**
+ * Between the Overview and a section the member card and the row of links travel together from the places they had to the
+ * places they have (specs/086 slice 2), in every browser the same way. `--print` says the boxes and times measured.
+ */
+async function morph( { pw, launch } ) {
+	const wrong = [];
+	const near = ( a, b, by = 1 ) => a && b && a.length === b.length && a.every( ( value, i ) => Math.abs( value - b[ i ] ) <= by );
+	// Said before any script of the page: what the customer last saw, and a landing held still at its first moment.
+	const watch = () => {
+		const shown = ( query ) => [ ...document.querySelectorAll( query ) ].find( ( one ) => one.getClientRects().length );
+		const box = ( el ) => { const b = el?.getBoundingClientRect(); return b && [ b.left, b.top, b.width, b.height ]; };
+		// The first link's start edge: its look as the current one is 2 px wider.
+		const edge = ( el ) => { const b = el?.getBoundingClientRect(); return b && [ 'rtl' === getComputedStyle( el ).direction ? b.right : b.left, b.top ]; };
+		const ink = ( el ) => { let all = 1; for ( ; el; el = el.parentElement ) all *= getComputedStyle( el ).opacity; return all; };
+		const part = ( query ) => { const el = shown( query ); return el ? ink( el ) : null; };
+		window.at = () => {
+			const copy = document.querySelector( '.mizzey-account-morph' );
+			const card = shown( '.mizzey-hub__head > .mizzey-auth__member, .mizzey-account-nav > .mizzey-auth__member' );
+			const first = shown( '.mizzey-account-nav__links' )?.querySelector( 'a' );
+			return { card: box( copy || card ), links: edge( first ), copies: document.querySelectorAll( '.mizzey-account-morph' ).length, real: card && getComputedStyle( card ).visibility,
+				clip: copy && getComputedStyle( copy ).overflowX, faces: copy && [ ...copy.children ].map( ( one ) => +getComputedStyle( one.firstElementChild ).opacity ), title: part( '.mizzey-account__title, .mizzey-wishlist__title' ), content: part( '.woocommerce-MyAccount-content > *' ), greeting: part( '.mizzey-hub__greeting' ), tiles: part( '.mizzey-hub__grid' ),
+				ground: +getComputedStyle( shown( '.mizzey-account-nav' ) || document.body, '::before' ).opacity };
+		};
+		window.way = () => { const row = shown( '.mizzey-account-nav__links' ); return row?.getAnimations().find( ( one ) => one.effect.getKeyframes().some( ( { transform } ) => transform ) ); };
+		window.timing = () => { const one = way(); return one && { ...one.effect.getComputedTiming(), now: one.currentTime, curve: one.effect.getTiming().easing }; };
+		window.to = ( time ) => { stopped.forEach( ( one ) => { one.currentTime = time; } ); return { ...at(), share: way()?.effect.getComputedTiming().progress ?? null }; };
+		window.go = () => stopped.forEach( ( one ) => one.play() );
+		window.transitions = 0;
+		const { startViewTransition } = Document.prototype;
+		startViewTransition && ( Document.prototype.startViewTransition = function ( ...how ) { window.transitions++; return startViewTransition.apply( this, how ); } );
+		window.scrolls = 0;
+		document.addEventListener( 'navigation:before-leave', () => { window.before = at(); }, true );
+		document.addEventListener( 'navigation:swapped', () => {
+			window.stopped = null;
+			if ( ! window.hold ) return;
+			setTimeout( () => { window.held_ = at(); } );
+			begun( () => { window.stopped = document.getAnimations(); stopped.forEach( ( one ) => one.pause() ); } );
+		}, true );
+	};
+	const press = ( tab, href ) => tab.evaluate( ( path ) => [ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].find( ( one ) => one.getClientRects().length && one.pathname === path ).click(), href );
+	const ready = ( tab ) => tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+	const landedOn = ( tab, name ) => tab.waitForFunction( ( title ) => title === document.title && ( ! window.hold || window.stopped ), name );
+	const settled = ( tab ) => tab.waitForFunction( () => ! document.getAnimations().some( ( one ) => 'running' === one.playState ) && ! document.querySelector( '.mizzey-account-morph' ) );
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const width of [ 390, 1440 ] ) {
+			const phone = 390 === width;
+			const site = rendered( lang );
+			const path_ = ( name ) => site.pages[ name ].path;
+			let wait = null, answer = () => {}, refuse = false;
+			const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: phone } );
+			await context.addInitScript( BEGUN );
+			await context.addInitScript( watch );
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+				if ( 'document' !== route.request().resourceType() ) { await wait; if ( refuse ) return route.abort().catch( () => {} ); }
+				return html_( route, name ? document_( site, lang, name ).replace( `<title>${ name }`, `<title>${ 'typical' === name ? 'dashboard' : name }` ) : '' );
+			} );
+			const say = ( ...words ) => wrong.push( [ engine, lang, width, ...words ].join( ' ' ) );
+			const errors = [];
+			const open = async ( name, options = {} ) => {
+				const tab = await context.newPage();
+				options.still && await tab.emulateMedia( { reducedMotion: 'reduce' } );
+				tab.on( 'pageerror', ( error ) => errors.push( error.message ) );
+				await tab.goto( ORIGIN + path_( name ) );
+				await ready( tab );
+				await tab.evaluate( () => document.fonts.ready );
+				await tab.waitForFunction( () => performance.getEntriesByName( location.origin + '/assets/js/account-morph.js' ).length, null, { timeout: 3000 } ).catch( () => say( 'the module did not come after the page' ) );
+				await tab.waitForTimeout( 400 );
+				return tab;
+			};
+			const line = await ( async () => { const tab = await open( 'dashboard' ); const it = await tab.evaluate( () => document.querySelector( 'header' ).getBoundingClientRect().bottom ); await tab.close(); return it; } )();
+			const full = phone ? 450 : 600;
+			for ( const [ from, to ] of [ [ 'dashboard', 'orders' ], [ 'orders', 'dashboard' ] ] ) {
+				const way = `${ from } to ${ to }`;
+				const rest = await ( async () => { const tab = await open( to ); const it = await tab.evaluate( () => at() ); it.shot = await tab.screenshot( { animations: 'allow' } ); await tab.close(); return it; } )();
+				const tab = await open( from );
+				const old = await tab.evaluate( () => at() );
+				await tab.evaluate( () => { window.hold = true; } );
+				await press( tab, path_( to ) );
+				await landedOn( tab, to );
+				const timing = await tab.evaluate( () => timing() );
+				if ( ! timing ) { say( way, 'nothing moves' ); await tab.close(); continue; }
+				const start = await tab.evaluate( () => to( 0 ) );
+				const middle = [];
+				for ( const share of [ 0.15, 0.3, 0.5, 0.75 ] ) middle.push( await tab.evaluate( ( time ) => to( time ), share * full ) );
+				const end = await tab.evaluate( ( time ) => to( time ), full - 0.01 );
+				if ( process.argv.includes( '--print' ) ) {
+					const from_ = ( [ x, y, w, h ] ) => [ x, y - line, w, h ].map( ( value ) => Math.round( value * 10 ) / 10 ).join( ', ' );
+					console.log( `${ engine } ${ lang } ${ width } ${ way }: ${ timing.duration } ms ${ timing.curve }; card ${ [ start, ...middle, end ].map( ( one ) => from_( one.card ) ).join( ' | ' ) }; links ${ [ start, ...middle, end ].map( ( one ) => from_( one.links ) ).join( ' | ' ) }` );
+				}
+				if ( process.env.SHOTS ) for ( const [ i, share ] of [ 0, 0.33, 0.67, 0.999 ].entries() ) { await tab.evaluate( ( time ) => to( time ), share * full ); await tab.screenshot( { path: path.join( process.env.SHOTS, `${ engine }-${ lang }-${ width }-${ from }-${ i }.png` ) } ); }
+				if ( timing.duration !== full || ! /cubic-bezier\(0?\.3, 0?\.1, 0?\.2, 1\)/.test( timing.curve ) ) say( way, `takes ${ timing.duration } ms on ${ timing.curve }` );
+				if ( ! near( start.card, old.card ) || ! near( start.links, old.links ) ) say( way, `starts at ${ start.card } and ${ start.links }, not at ${ old.card } and ${ old.links }` );
+				if ( ! near( end.card, rest.card ) || ! near( end.links, rest.links ) ) say( way, `ends at ${ end.card } and ${ end.links }, not at ${ rest.card } and ${ rest.links }` );
+				if ( near( old.links, rest.links, 20 ) || ( ! phone && near( old.card.slice( 2 ), rest.card.slice( 2 ), 20 ) ) ) say( way, 'the two places are the same' );
+				// Together and in straight lines: every part has gone the same share of its way.
+				for ( const [ i, one ] of middle.entries() ) {
+					const there = ( a, b ) => a.map( ( value, n ) => value + ( b[ n ] - value ) * one.share );
+					if ( ! ( one.share > 0.02 && one.share < 0.999 ) || ! near( one.card, there( old.card, rest.card ) ) || ! near( one.links, there( old.links, rest.links ) ) ) say( way, `step ${ i }: at ${ one.share } the card is at ${ one.card } and the links at ${ one.links }` );
+				}
+				for ( const one of [ start, ...middle ] ) if ( 1 !== one.copies || 'hidden' !== one.real ) say( way, `${ one.copies } copies, the real card ${ one.real }` );
+				if ( ! near( start.faces, [ 1, 1 ], 0.01 ) ) say( way, `the faces start at ${ start.faces }` );
+				const crossed = await tab.evaluate( () => [ to( 100 ), to( 200 ) ].map( ( one ) => one.faces ) );
+				if ( ! near( crossed[ 0 ], [ 1, 0.5 ], 0.02 ) || ! near( crossed[ 1 ], [ 1, 0 ], 0.01 ) ) say( way, `the faces cross as ${ JSON.stringify( crossed ) }` );
+				// What the links pass over comes in after them.
+				const lies = await tab.evaluate( ( times ) => times.map( ( time ) => to( time ) ), 'orders' === to ? [ full * 0.15 - 5, full * 0.15 + 160, full * 0.15 + 320, 160, 320 ] : [ full - 205, full - 100, full, 160, 320 ] );
+				const inks = lies.map( ( one ) => 'orders' === to ? [ one.title, one.content ] : [ one.greeting ] );
+				if ( inks[ 0 ].some( ( value ) => value > 0.01 ) || inks[ 1 ].some( ( value ) => ! ( value > 0.1 && value < 1 ) ) || inks[ 2 ].some( ( value ) => value < 0.99 ) ) say( way, `what lies under comes in as ${ JSON.stringify( inks ) }` );
+				if ( 'dashboard' === to && ! ( start.tiles < 0.01 && lies[ 3 ].tiles > 0.1 && lies[ 3 ].tiles < 1 && lies[ 4 ].tiles > 0.99 ) ) say( way, `the tiles come in as ${ [ start, lies[ 3 ], lies[ 4 ] ].map( ( one ) => one.tiles ) }` );
+				if ( 'orders' === to && ! phone && ! ( 0 === start.ground && lies[ 3 ].ground > 0.1 && lies[ 3 ].ground < 1 && lies[ 4 ].ground > 0.99 ) ) say( way, `the ground comes in as ${ [ start, lies[ 3 ], lies[ 4 ] ].map( ( one ) => one.ground ) }` );
+				// The link that is pressed halfway is the one under the pointer.
+				const under = await tab.evaluate( ( time ) => { to( time ); return [ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].filter( ( one ) => one.getClientRects().length ).slice( 0, 3 ).map( ( one ) => { const b = one.getBoundingClientRect(); return one === document.elementFromPoint( Math.min( b.right, innerWidth ) - 6, b.top + b.height / 2 )?.closest( 'a' ); } ); }, full / 2 );
+				if ( ! under.every( Boolean ) ) say( way, `halfway something lies over the links: ${ under }` );
+				await tab.evaluate( () => { to( 0 ); window.hold = false; go(); } );
+				await settled( tab );
+				const after = await tab.evaluate( () => ( { ...at(), focus: document.activeElement?.tagName, scroll: scrollY, transitions: window.transitions } ) );
+				if ( after.copies || 'visible' !== after.real || ! near( after.card, rest.card, 0.1 ) || ! near( after.links, rest.links, 0.1 ) ) say( way, `at rest ${ JSON.stringify( after ) }, not ${ JSON.stringify( { ...rest, shot: 0 } ) }` );
+				if ( 'H1' !== after.focus || after.scroll ) say( way, `the focus is on ${ after.focus }, the page at ${ after.scroll }` );
+				if ( after.transitions ) say( way, `the browser's own page change ran ${ after.transitions } times` );
+				await tab.close();
+			}
+			// A second press halfway: from where the eye is, in the share of the time that is left.
+			{
+				const tab = await open( 'dashboard' );
+				const home = await tab.evaluate( () => at() );
+				await tab.evaluate( () => { window.hold = true; } );
+				await press( tab, path_( 'orders' ) );
+				await landedOn( tab, 'orders' );
+				const section = await tab.evaluate( ( time ) => to( time ), full - 0.01 );
+				for ( const share of [ 0.12, 0.35 ] ) {
+					const seen = await tab.evaluate( ( time ) => to( time ), share * full );
+					await tab.evaluate( () => { window.held_ = window.stopped = null; } );
+					await press( tab, path_( 'dashboard' ) );
+					await landedOn( tab, 'dashboard' );
+					const [ start, timing, before ] = await tab.evaluate( () => [ to( 0 ), timing(), window.before ] );
+					const left = Math.abs( seen.links[ 1 ] - home.links[ 1 ] ) / Math.abs( section.links[ 1 ] - home.links[ 1 ] );
+					const long = Math.max( 240, full * left );
+					if ( ! timing || ! near( before.card, seen.card ) || ! near( start.card, seen.card ) || ! near( start.links, seen.links ) ) say( `a press at ${ share }: starts at ${ start.card } and ${ start.links }, not at ${ seen.card } and ${ seen.links }` );
+					else if ( Math.abs( timing.duration - long ) > 12 ) say( `a press at ${ share }: ${ timing.duration } ms for ${ left } of the way, not ${ long }` );
+					if ( process.argv.includes( '--print' ) ) console.log( `${ engine } ${ lang } ${ width } a press at ${ share }: ${ left.toFixed( 2 ) } of the way left, ${ timing?.duration.toFixed( 0 ) } ms` );
+					if ( start.copies !== 1 || Math.abs( start.faces?.[ 1 ] - seen.faces[ 0 ] + seen.faces[ 1 ] ) > 0.02 ) say( `a press at ${ share }: ${ start.copies } copies, faces ${ start.faces } after ${ seen.faces }` );
+					// A rounded clip on this layer stops the browser's frames the first time it is drawn.
+					if ( start.clip !== 'visible' ) say( `the card's copy clips what is in it (${ start.clip })` );
+					await tab.evaluate( () => { window.hold = false; go(); } );
+					await settled( tab );
+					await tab.evaluate( () => { window.hold = true; } );
+					await press( tab, path_( 'orders' ) );
+					await landedOn( tab, 'orders' );
+				}
+				// From here on to another section: the same movement goes on.
+				const seen = await tab.evaluate( ( time ) => to( time ), full / 2 );
+				await tab.evaluate( () => { window.stopped = null; } );
+				await press( tab, path_( 'edit-address' ) );
+				await landedOn( tab, 'edit-address' );
+				const on = await tab.evaluate( () => ( { ...at(), now: timing()?.now } ) );
+				if ( ! near( on.card, seen.card, 2 ) || ! near( on.links, seen.links, 2 ) ) say( `on to another section: the card and links jump from ${ seen.card } and ${ seen.links } to ${ on.card } and ${ on.links }` );
+				await tab.evaluate( () => { window.hold = false; go(); } );
+				await settled( tab );
+				// Section to section, at rest: nothing travels.
+				await tab.evaluate( () => { window.hold = true; } );
+				await press( tab, path_( 'orders' ) );
+				await landedOn( tab, 'orders' );
+				const still = await tab.evaluate( () => ( { ...at(), moves: !! way() } ) );
+				if ( still.moves || still.copies ) say( 'from section to section the card or the links travel' );
+				await tab.evaluate( () => { window.hold = false; go(); } );
+				await settled( tab );
+				// A real press on a moving link.
+				await press( tab, path_( 'dashboard' ) );
+				await landedOn( tab, 'dashboard' );
+				await tab.waitForTimeout( 60 );
+				const spot = await tab.evaluate( ( path ) => { const b = [ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].find( ( one ) => one.getClientRects().length && one.pathname === path ).getBoundingClientRect(); return [ b.left + b.width / 2, b.top + b.height / 2 ]; }, path_( 'orders' ) );
+				await tab.mouse.click( ...spot );
+				await landedOn( tab, 'orders' ).catch( () => say( 'a link pressed on its way did not take the press' ) );
+				// Resized on its way: the page at rest.
+				await press( tab, path_( 'dashboard' ) );
+				await landedOn( tab, 'dashboard' );
+				await tab.setViewportSize( { width: width - 20, height: 900 } );
+				// The browser says so with its next frame, which on a busy machine is late: still well inside the movement.
+				await tab.waitForFunction( () => ! at().copies, null, { timeout: 300 } ).catch( () => {} );
+				const sized = await tab.evaluate( () => ( { ...at(), moves: !! way() } ) );
+				if ( sized.copies || sized.moves || 'visible' !== sized.real ) say( `resized on its way: ${ JSON.stringify( sized ) }` );
+				await tab.close();
+			}
+			// The browser's Back and Forward: the same movement, from where the card and the links stood to where they stand.
+			{
+				const tab = await open( 'dashboard' );
+				const places = { dashboard: await tab.evaluate( () => at() ) };
+				await press( tab, path_( 'orders' ) );
+				await landedOn( tab, 'orders' );
+				await settled( tab );
+				places.orders = await tab.evaluate( () => at() );
+				for ( const [ how, from, to ] of [ [ 'goBack', 'orders', 'dashboard' ], [ 'goForward', 'dashboard', 'orders' ] ] ) {
+					await tab.evaluate( () => { window.stopped = null; window.hold = true; } );
+					await tab.evaluate( ( back ) => back ? history.back() : history.forward(), 'goBack' === how );
+					await landedOn( tab, to );
+					const start = await tab.evaluate( () => ( { ...to( 0 ), moves: !! way() } ) );
+					if ( ! start.moves || 1 !== start.copies || ! near( start.card, places[ from ].card ) || ! near( start.links, places[ from ].links ) ) say( `${ how }: starts at ${ start.card } and ${ start.links }, ${ start.copies } copies, not at ${ places[ from ].card } and ${ places[ from ].links }` );
+					await tab.evaluate( () => { window.hold = false; go(); } );
+					await settled( tab );
+					const rest = await tab.evaluate( () => at() );
+					if ( rest.copies || 'visible' !== rest.real || ! near( rest.card, places[ to ].card ) || ! near( rest.links, places[ to ].links ) ) say( `${ how }: at rest ${ JSON.stringify( rest ) }, not ${ JSON.stringify( places[ to ] ) }` );
+				}
+				await tab.close();
+			}
+			// The answer is slow: the placeholder first, the card and links where they were, then the movement.
+			{
+				const tab = await open( 'dashboard' );
+				const old = await tab.evaluate( () => at() );
+				await tab.evaluate( () => { window.hold = true; } );
+				wait = new Promise( ( done ) => { answer = done; } );
+				await press( tab, path_( 'orders' ) );
+				await tab.waitForSelector( '.mizzey-nav-skeleton' );
+				await tab.waitForTimeout( 200 );
+				const during = await tab.evaluate( () => ( { ...at(), moves: !! way() } ) );
+				if ( during.copies || during.moves || ! near( during.card, old.card ) || ! near( during.links, old.links ) ) say( `while the answer is awaited: ${ JSON.stringify( during ) }` );
+				answer();
+				wait = null;
+				await landedOn( tab, 'orders' );
+				const start = await tab.evaluate( () => ( { ...to( 0 ), moves: !! way() } ) );
+				if ( ! start.moves || ! near( start.card, old.card ) || ! near( start.links, old.links ) ) say( `after the placeholder: ${ JSON.stringify( start ) }` );
+				// It goes as the page comes in: at every moment the two together show 0.85 of one of them (FR-010). The least measured
+				// is 0.87; the 0.03 under the promise is for measuring, at every 10 ms and with the engine's own rounding.
+				const least = 0.82;
+				const both = await tab.evaluate( ( times ) => times.map( ( time ) => { const { content } = to( time ); const bones = document.querySelector( 'body > .mizzey-nav-skeleton' ); return 1 - ( 1 - ( bones ? +getComputedStyle( bones ).opacity : 0 ) ) * ( 1 - content ); } ), Array.from( { length: full / 10 }, ( one, i ) => 10 * i ) );
+				if ( process.argv.includes( '--print' ) ) console.log( `${ engine } ${ lang } ${ width } after a slow answer: at least ${ Math.min( ...both ).toFixed( 2 ) } shows, under ${ least } for ${ 10 * both.filter( ( one ) => one < least ).length } ms` );
+				if ( both.some( ( one ) => one < least ) ) say( `after the placeholder only ${ Math.min( ...both ).toFixed( 2 ) } shows, under ${ least } for ${ 10 * both.filter( ( one ) => one < least ).length } ms` );
+				await tab.close();
+			}
+			// Out of the window, reduced motion, and an answer that never comes.
+			{
+				const tab = await open( 'typical' );
+				await tab.evaluate( () => { document.body.style.minHeight = '3000px'; scrollTo( 0, 1200 ); window.hold = true; } );
+				await press( tab, path_( 'orders' ) );
+				await landedOn( tab, 'orders' );
+				if ( await tab.evaluate( () => !! way() || document.querySelectorAll( '.mizzey-account-morph' ).length ) ) say( 'a card and links that were out of the window travel' );
+				await tab.close();
+				const quiet = await open( 'dashboard', { still: true } );
+				await quiet.evaluate( () => { window.hold = true; } );
+				await press( quiet, path_( 'orders' ) );
+				await landedOn( quiet, 'orders' );
+				const calm = await quiet.evaluate( () => ( { ...at(), moves: stopped.length } ) );
+				if ( calm.moves || calm.copies || 1 !== calm.content || 1 !== calm.title ) say( `with reduced motion: ${ JSON.stringify( calm ) }` );
+				await quiet.close();
+				const lost = await open( 'dashboard' );
+				refuse = true;
+				await press( lost, path_( 'orders' ) );
+				await lost.waitForFunction( () => 'orders' === document.title );
+				refuse = false;
+				if ( await lost.evaluate( () => document.querySelectorAll( '.mizzey-account-morph' ).length ) ) say( 'an answer that did not come leaves a copy' );
+				await lost.close();
+			}
+			errors.length && say( errors.join( '; ' ) );
+			await context.close();
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], 'the card and the links between the Overview and a section\n' + wrong.join( '\n' ) );
+	console.log( 'ok - the card and the links travel between the Overview and a section, both engines, both languages, 390 and 1440' );
+}
+
 ( async () => {
 	const loaded = loadPlaywright();
 	if ( ! loaded ) {
@@ -1393,8 +2252,8 @@ async function boards( { pw, launch }, sites ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, rail, pills, line, quick, unseen, glide, clipped, morph, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, rail, pills, line, quick, unseen, glide, clipped, morph, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );
@@ -1448,7 +2307,7 @@ async function boards( { pw, launch }, sites ) {
 		const trips = [];
 		for ( let trip = 0; trip < 3; trip++ ) {
 			await go( 'edit-address' );
-			assert.equal( await tab.locator( `${ PILLS } [aria-current="page"]` ).getAttribute( 'href' ), hrefOf( 'edit-address' ), `${ label }: the Addresses pill is the current one` );
+			assert.equal( await tab.locator( `${ PILLS } [aria-current="page"]` ).first().getAttribute( 'href' ), hrefOf( 'edit-address' ), `${ label }: the Addresses pill is the current one` );
 			assert.equal( new URL( tab.url() ).pathname.toLowerCase(), at( 'edit-address' ).toLowerCase(), `${ label }: the address follows` );
 			assert.equal( await tab.evaluate( () => document.activeElement.matches( 'h1' ) && document.activeElement.textContent === document.querySelector( 'main h1' ).textContent ), true, `${ label }: the heading has the focus` );
 			assert.equal( await tab.evaluate( () => document.activeElement.matches( ':focus-visible' ) && getComputedStyle( document.activeElement ).outlineStyle !== 'none' ), false, `${ label }: no ring after a press` );

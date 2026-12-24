@@ -41,6 +41,12 @@
 .mizzey-order__item .mizzey-hub__thumb img { inline-size: var(--mizzey-control-target-min); block-size: var(--mizzey-control-target-min); }
 .mizzey-order__item-text { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
 .mizzey-order__item-name { font-weight: var(--mizzey-font-weight-medium); }
+/* The picture and the name lead to the product (specs/086 FR-004): at rest they look as a line without links does. */
+.mizzey-order__item-picture { display: flex; flex-shrink: 0; border-radius: var(--mizzey-radius-sm); }
+a.mizzey-order__item-name { align-self: start; color: inherit; text-decoration: none; }
+@media (hover: hover) {
+	a.mizzey-order__item-name:hover { text-decoration: underline; text-underline-offset: var(--mizzey-border-indicator); }
+}
 .mizzey-order__item-price { flex-shrink: 0; font-weight: var(--mizzey-font-weight-bold); }
 .mizzey-order__money { font-family: var(--mizzey-font-family-numeric); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mizzey-order__money .woocommerce-Price-currencySymbol:lang(ar), .mizzey-order__money .mizzey-price-unit:lang(ar) { font-family: var(--mizzey-font-family-arabic); }
