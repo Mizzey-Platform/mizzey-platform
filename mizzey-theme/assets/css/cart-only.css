@@ -234,16 +234,11 @@
 	transform: scaleX(-1);
 }
 
-/* ---- The totals: on a phone without a card, a heading or Checkout (the bar carries it). The code row sits 16 below
-   the last line's divider and 24 above the subtotal. */
-
-.mizzey-cart__summary {
-	margin-block-start: var(--mizzey-space-4);
-}
+/* ---- The totals: on a phone without a heading or Checkout (the bar carries it), the code row 16 above the subtotal. */
 
 @media (max-width: 767.98px) {
 	.mizzey-cart__summary > .mizzey-cart__code {
-		margin-block-end: var(--mizzey-space-5);
+		margin-block-end: var(--mizzey-space-4);
 	}
 }
 
@@ -312,7 +307,6 @@ body:has(.mizzey-cart-bar) {
 
 .mizzey-cart__empty {
 	gap: var(--mizzey-space-2);
-	padding: var(--mizzey-space-6) var(--mizzey-space-4);
 }
 
 .mizzey-cart__empty-title {
@@ -376,7 +370,7 @@ body:has(.mizzey-cart-bar) {
 	}
 }
 
-/* ---- 768 (C1-Cart-Widths): the 32 margin, the 96 tile, the lines under a hairline, the summary in its card with two
+/* ---- 768 (C1-Cart-Widths): the 32 margin, the 96 tile, the summary in its card with two
    columns, the totals and Checkout at the end. */
 
 @media (min-width: 768px) {
@@ -403,10 +397,6 @@ body:has(.mizzey-cart-bar) {
 		margin-block-start: var(--mizzey-space-5);
 	}
 
-	.mizzey-cart__lines {
-		border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border);
-	}
-
 	.mizzey-cart__line {
 		gap: var(--mizzey-space-4);
 	}
@@ -431,7 +421,6 @@ body:has(.mizzey-cart-bar) {
 		column-gap: var(--mizzey-space-5);
 		row-gap: var(--mizzey-space-4);
 		align-items: start;
-		margin-block-start: var(--mizzey-space-2);
 		padding: var(--mizzey-space-5);
 		border-radius: var(--mizzey-radius-card);
 		background-color: var(--mizzey-color-role-surface);
@@ -481,12 +470,17 @@ body:has(.mizzey-cart-bar) {
 	}
 }
 
-/* ---- 1024: the summary 336 wide beside the lines, sticky 24 under the header; no Checkout bar. */
+/* ---- 1024: the lines under a hairline, the summary 336 wide beside them, sticky 24 under the header; no Checkout bar. */
 
 @media (min-width: 1024px) {
 	.mizzey-cart-page {
 		padding-block-start: var(--mizzey-space-6);
 	}
+
+	.mizzey-cart__lines {
+		border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border);
+	}
+
 	.mizzey-cart__count {
 		font: var(--mizzey-type-body-strong);
 	}
@@ -1448,10 +1442,10 @@ body:has(.mizzey-cart-bar--note) {
 	text-align: start;
 }
 
-/* Under an empty cart: on the 840 measure, 40 under Start shopping (56 from 768). */
+/* Under an empty cart: on the 840 measure, 40 under its card (56 from 768). */
 .mizzey-cart--empty > .mizzey-saved {
 	max-inline-size: var(--mizzey-layout-reading-width);
-	margin-block-start: calc(var(--mizzey-space-7) - var(--mizzey-space-6));
+	margin-block-start: var(--mizzey-space-7);
 	margin-inline: auto;
 }
 
@@ -1571,18 +1565,89 @@ body {
 	to { clip-path: inset(0 0 100%); opacity: 0; }
 }
 
-@media (max-width: 767.98px) {
-	/* A cart line's links on a phone: one row, 12 apart. */
+/* ---- One column, under 1024 (C1-Cart-Cards): white cards 12 apart on the page's ground: free delivery, the items, the
+   code with the totals; the empty cart is one card. From 1024 the cart has none of this. */
+
+@media (max-width: 1023.98px) {
+	.mizzey-cart__delivery--top,
+	.mizzey-cart__form,
+	.mizzey-cart__summary,
+	.mizzey-cart__empty {
+		border-radius: var(--mizzey-radius-card);
+		background-color: var(--mizzey-color-role-surface-raised);
+		box-shadow: var(--mizzey-elevation-1);
+	}
+
+	.mizzey-cart__delivery--top,
+	.mizzey-cart__grid > .mizzey-cart__notices {
+		margin-block-end: var(--mizzey-space-3);
+	}
+
+	.mizzey-cart__form {
+		padding-inline: var(--mizzey-space-4);
+	}
+
+	/* Every line removed, Undo still offered: no empty card. */
+	.mizzey-cart__form:not(:has(.mizzey-cart__line:not([hidden]))) {
+		box-shadow: none;
+	}
+
+	.mizzey-cart__summary {
+		margin-block-start: var(--mizzey-space-3);
+		padding: var(--mizzey-space-4);
+	}
+
+	/* The margin under it meets the saved list's or the rail's, and the larger one stands. */
+	.mizzey-cart__empty {
+		margin-block: var(--mizzey-space-4) var(--mizzey-space-7);
+		padding: var(--mizzey-space-5) var(--mizzey-space-4);
+	}
+
+	/* The links are 44 high for the finger, so 4 under them reads as 16. */
+	.mizzey-cart__line {
+		--mizzey-cart-lead: calc(var(--mizzey-control-cart-tile-phone) + var(--mizzey-space-3));
+		padding-block-end: var(--mizzey-space-1);
+	}
+
+	/* What travels closes from 12 under it: the links, near the foot of the line, are whole while their press shows. */
+	.mizzey-cart__line.is-flying {
+		clip-path: inset(0 0 calc(-1 * var(--mizzey-space-3)) round var(--mizzey-radius-xs));
+	}
+
+	/* A hairline between the lines that show, none under the last. */
+	.mizzey-cart__line:not(:has(~ .mizzey-cart__line:not([hidden], .is-saving))) {
+		border-block-end-width: 0;
+	}
+
+	/* The price is never broken: a stepper that does not fit beside it goes under it, at the line's end. */
+	.mizzey-cart__row {
+		flex-wrap: wrap;
+		row-gap: var(--mizzey-space-2);
+	}
+
+	.mizzey-cart__stepper {
+		margin-inline-start: auto;
+	}
+
+	/* The limit words and the links take the card's width, from the picture's edge. */
+	.mizzey-cart__line :is(.mizzey-cart__says--limit, .mizzey-cart__links) {
+		align-self: stretch;
+		margin-inline-start: calc(-1 * var(--mizzey-cart-lead));
+	}
+
+	.mizzey-cart__says--limit {
+		justify-content: flex-end;
+	}
+
 	.mizzey-cart__line .mizzey-cart__links {
-		flex-wrap: nowrap;
-		gap: var(--mizzey-space-3);
+		justify-content: space-between;
+		gap: 0 var(--mizzey-space-2);
 	}
 }
 
-/* Too narrow beside the picture: the row starts at the line's edge, under it (C1-Save-For-Later 1, the 360 frame). */
-@media (max-width: 374.98px) {
-	.mizzey-cart__line .mizzey-cart__links {
-		margin-inline-start: calc(-1 * (var(--mizzey-control-cart-tile-phone) + var(--mizzey-space-3)));
+@media (min-width: 768px) and (max-width: 1023.98px) {
+	.mizzey-cart__line {
+		--mizzey-cart-lead: calc(var(--mizzey-control-cart-tile) + var(--mizzey-space-4));
 	}
 }
 

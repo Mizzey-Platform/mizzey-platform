@@ -816,8 +816,8 @@ async function touchNotes( browser, name, check ) {
 				for ( const [ l, r ] of boxes ) assert.ok( l >= edge[ 0 ] - 0.5 && r <= edge[ 1 ] + 0.5, `Inside the line ${ edge }, got ${ l }..${ r }` );
 				const rows = [ ...new Set( boxes.map( ( x ) => x[ 2 ] ) ) ];
 				assert.equal( rows.length, 1, 'One row, got ' + rows );
-				if ( width < 375 ) assert.ok( Math.abs( ar ? edge[ 1 ] - boxes[ 0 ][ 1 ] : boxes[ 0 ][ 0 ] - edge[ 0 ] ) <= 0.5, `From the line's edge ${ edge }, got ${ boxes[ 0 ] }` );
-				assert.equal( await links.evaluate( ( el ) => getComputedStyle( el ).columnGap ), width < 768 ? '12px' : '16px' );
+				if ( width < 768 ) assert.ok( Math.abs( ar ? edge[ 1 ] - boxes[ 0 ][ 1 ] : boxes[ 0 ][ 0 ] - edge[ 0 ] ) <= 0.5, `From the line's edge ${ edge }, got ${ boxes[ 0 ] }` );
+				assert.equal( await links.evaluate( ( el ) => getComputedStyle( el ).columnGap ), width < 768 ? '8px' : '16px' );
 				const doc = await tab.evaluate( () => document.documentElement.scrollWidth );
 				assert.ok( doc <= width, 'Nothing overflows, got ' + doc );
 				await made.close();
@@ -878,13 +878,14 @@ async function touchNotes( browser, name, check ) {
 			await made.close();
 		} );
 
-		await check( `${ w.lang } 390 and 1440: under an empty cart the box stands 40 (56 from 768) under Start shopping`, async () => {
+		await check( `${ w.lang } 390 and 1440: under an empty cart the box stands 40 under its card (1440: 56 under Start shopping)`, async () => {
 			for ( const [ width, gap ] of [ [ 390, 40 ], [ 1440, 56 ] ] ) {
 				const { made, tab } = await open( chromium, w, 3, width, { empty: true } );
 				assert.equal( await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => el.open ), true );
-				const start = await box4( tab, '.mizzey-cart__start' );
+				const over = width < 1024 ? '.mizzey-cart__empty' : '.mizzey-cart__start';
+				const start = await box4( tab, over );
 				const lid = await box4( tab, '.mizzey-saved__summary' );
-				assert.equal( lid.y - end( start ), gap, width + ': ' + gap + ' under Start shopping' );
+				assert.equal( lid.y - end( start ), gap, width + ': ' + gap + ' under ' + over );
 				if ( width === 390 ) assert.deepEqual( [ lid.x, lid.w ], [ 16, 358 ], 'Lid x16 w358' );
 				else assert.equal( lid.w, 840, 'On the 840 measure' );
 				await made.close();

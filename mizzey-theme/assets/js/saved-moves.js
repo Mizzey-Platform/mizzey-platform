@@ -20,7 +20,8 @@ const fresh = ( root ) => [ ...root.querySelectorAll( '.mizzey-cart__line' ) ].f
  * where it will rest.
  */
 function hold( root, last ) {
-	const by = rect( fresh( root ) ).y < 0
+	// (A phone draws no Continue shopping: with the saved box gone too, the lines keep their place.)
+	const by = rect( fresh( root ) ).y < 0 && ( boxed( root ) || root.querySelector( '.mizzey-cart__continue' )?.offsetWidth )
 		? [ '.mizzey-saved', '.mizzey-cart__continue' ].map( ( one ) => rect( root.querySelector( one ) ).y - last.get( one.slice( 1 ) )?.y ).find( isFinite )
 		: last.bare === bare( root ) && last.scroll && top( root ) - last.top;
 	if ( ! ( by * by > 1 ) ) return;
