@@ -236,7 +236,7 @@ const loadingSizes = ( page ) => page.evaluate( ( s ) => {
 	};
 }, DIALOG );
 
-/** The busy line: its loader's dots and width, inside the stepper's value slot, and its controls waiting. */
+/** The busy line: its loader's dots and width, inside the stepper's value slot, and the steppers waiting. */
 const busySizes = ( page ) => page.evaluate( ( s ) => {
 	const line = [ ...document.querySelectorAll( s + ' .mizzey-minicart__line.is-busy' ) ][ 0 ];
 	if ( ! line ) {
@@ -251,7 +251,7 @@ const busySizes = ( page ) => page.evaluate( ( s ) => {
 		dots,
 		width: lb ? Math.round( lb.width ) : 0,
 		inside: !! lb && lb.left >= sb.left - 0.5 && lb.right <= sb.right + 0.5 && lb.top >= sb.top - 0.5 && lb.bottom <= sb.bottom + 0.5,
-		waiting: [ ...document.querySelectorAll( s + ' .mizzey-stepper__button, ' + s + ' .mizzey-minicart__remove' ) ].every( ( b ) => b.disabled || b.getAttribute( 'aria-disabled' ) === 'true' ),
+		waiting: [ ...document.querySelectorAll( s + ' .mizzey-stepper__button' ) ].every( ( b ) => b.disabled || b.getAttribute( 'aria-disabled' ) === 'true' ),
 		busy: document.querySelector( s + ' .mizzey-minicart__body' ).getAttribute( 'aria-busy' ),
 	};
 }, DIALOG );
@@ -629,10 +629,10 @@ async function language( browser, lang ) {
 	await page.click( `${ DIALOG } .mizzey-minicart__line:has(.mizzey-minicart__name:text-is("${ L.variation.name.replace( /"/g, '\\"' ) }")) .mizzey-minicart__remove` );
 	await page.waitForTimeout( 300 );
 	const removing = await read( page );
-	const rm = await busySizes( page );
-	measured[ `${ lang }-1440-removing` ] = rm;
-	const removingLine = removing.lines.find( ( l ) => l.name === L.variation.name ) || {};
-	check( removingLine.busy && removing.lines.filter( ( l ) => l.busy ).length === 1 && removing.lines.length === beforeRemove.lines.length && removing.subtotal === beforeRemove.subtotal && !! rm && rm.dots.join() === '6,6,6' && rm.inside && rm.waiting, `CART-12 ${ where( 1440 ) } while a removal is with the server the line stays, shows the 6 px i-dots inside its stepper, and the subtotal stays (${ JSON.stringify( { busy: removingLine.busy, lines: removing.lines.length, rm } ) })` );
+	const totals = await page.evaluate( ( s ) => document.querySelector( s + ' .mizzey-minicart__subtotal' ).getAttribute( 'aria-busy' ), DIALOG );
+	const shows = await page.evaluate( ( s ) => [ ...document.querySelectorAll( s + ' .mizzey-minicart__name' ) ].filter( ( el ) => el.getClientRects().length ).map( ( el ) => el.textContent.trim() ), DIALOG );
+	measured[ `${ lang }-1440-removing` ] = { shows, totals };
+	check( shows.length === beforeRemove.lines.length - 1 && ! shows.includes( L.variation.name ) && removing.subtotal === beforeRemove.subtotal && totals === 'true' && ( await headerCount( page ) ) === '3', `CART-12 ${ where( 1440 ) } a removed line goes at the press; the subtotal and the header's count wait for the server (${ JSON.stringify( { shows, totals, subtotal: removing.subtotal } ) })` );
 	if ( lang === 'en' ) {
 		await page.screenshot( { path: path.join( plan.shots, `t113-${ lang }-1440-removing.png` ) } );
 	}

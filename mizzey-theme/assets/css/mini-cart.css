@@ -189,10 +189,9 @@
 	color: var(--mizzey-color-neutral-muted);
 }
 
-.mizzey-minicart .mizzey-minicart__remove[aria-disabled="true"] {
-	background-color: transparent;
-	color: var(--mizzey-color-neutral-muted);
-	box-shadow: none;
+/* Removed, its answer still to come. */
+.mizzey-minicart__line[hidden] {
+	display: none;
 }
 
 .mizzey-minicart__option:not([hidden]) {

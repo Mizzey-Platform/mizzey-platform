@@ -74,7 +74,7 @@ function refuse( target, message ) {
  * repaint's new button too, until the page goes. A refused code gives it back (cart-code.js).
  */
 function hold() {
-	if ( tools.going ) root.querySelectorAll( 'a:is(.mizzey-cart__checkout, .mizzey-cart-bar__checkout):not([aria-busy])' ).forEach( ( el ) => {
+	if ( tools.going ) root.querySelectorAll( 'a[class*=__checkout]:not([aria-busy])' ).forEach( ( el ) => {
 		el.was = [ ...el.childNodes ];
 		el.setAttribute( 'aria-busy', true );
 		el.setAttribute( 'aria-disabled', true );
@@ -96,6 +96,8 @@ function paint( page ) {
 	const fragment = document.createElement( 'template' );
 	fragment.innerHTML = page.html;
 	const empty = ! page.count;
+	// What a refused line says stays over the next answer, until the next press.
+	const errors = root.querySelectorAll( '[data-key] .mizzey-cart__error' );
 	const region = document.querySelector( '.mizzey-cart-toasts' );
 	const kept = root.querySelector( '.mizzey-saved' );
 	// The free delivery box: the fill and the van go on from where they were (C1-Motion-Moments); the tick pops only
@@ -135,9 +137,10 @@ function paint( page ) {
 		const wanted = rail.dataset.cartRail === 'popular' ? empty : ! empty && ! emptied;
 		if ( wanted || ( rail !== adding && ! rail.contains( document.activeElement ) ) ) rail.hidden = ! wanted;
 	}
+	for ( const el of errors ) lineFor( el.closest( '[data-key]' ).dataset.key )?.querySelector( '.mizzey-cart__links' ).before( el );
 	for ( const id of leaving ) lineFor( id )?.setAttribute( 'hidden', '' );
 	scrollBy( 0, lines() - place || 0 );
-	if ( key && lineFor( key ) ) focus( step( lineFor( key ), control ) );
+	if ( lineFor( key ) ) focus( step( lineFor( key ), control ) );
 }
 
 /** One write. `keepalive`: a link followed while it is on its way does not take it back. */
@@ -238,6 +241,7 @@ function undo( keys, whole ) {
 function remove( line, how = '' ) {
 	const save = how === 'save';
 	const keys = line ? [ line.dataset.key ] : [ ...root.querySelectorAll( '[data-key]' ) ].map( ( el ) => el.dataset.key );
+	root.querySelectorAll( '[data-key] .mizzey-cart__error' ).forEach( gone );
 	let after = line;
 	do {
 		after = after?.nextElementSibling;
@@ -435,9 +439,13 @@ if ( root && status ) {
 	} );
 
 	// On the cart page the header's cart goes to the top of the cart, never a new load; instant under reduced motion.
+	// The other language's link goes once every change asked for has its answer: that page writes the cart it read (its lines'
+	// products in its own language), so asked for meanwhile it would bring a removed line back. With none on its way, the press is the browser's.
 	document.addEventListener( 'click', ( event ) => {
-		if ( ! event.target.closest?.( '.mizzey-header__cart' ) || ! root.isConnected || event.button || event.altKey || aside( event ) ) return;
+		const link = event.target.closest( '.mizzey-header__cart, [hreflang]' );
+		if ( ! link || ! root.isConnected || ! busy && link.hreflang || aside( event ) ) return;
 		event.preventDefault();
+		if ( went = link.hreflang ) return queue.then( () => link.click() );
 		scrollTo( { top: 0, behavior: matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 'instant' : 'smooth' } );
 		focus();
 	}, true );
@@ -449,7 +457,7 @@ if ( root && status ) {
 	root.addEventListener( 'focusin', saves );
 	root.addEventListener( 'pointerover', code );
 	root.addEventListener( 'focusin', code );
-	// Back from the browser memory after the code went the browser's own way, or a Checkout was held or went on: the cart as it is now.
+	// Back from the browser memory after the code went the browser's own way, or a Checkout or the other language was held or went on: the cart as it is now.
 	addEventListener( 'pageshow', ( event ) => event.persisted && ( plain || went || tools.going ) && location.reload() );
 	if ( root.querySelector( '.mizzey-cart__link' ) ) ( window.requestIdleCallback || setTimeout )( saves );
 	// What the saved list says once on arrival (two lists joined, the 50 newest kept).
@@ -464,7 +472,7 @@ if ( root && status ) {
 		if ( more ) return show_all( more, ! all );
 		// Checkout stays Indigo while the totals wait; a press waits, then goes on once the new total is back. A code refused
 		// meanwhile keeps the shopper here (cart-code.js puts `going` out).
-		const checkout = event.target.closest( 'a:is(.mizzey-cart__checkout, .mizzey-cart-bar__checkout)' );
+		const checkout = event.target.closest( 'a[class*=__checkout]' );
 		if ( checkout && busy && ! aside( event ) ) {
 			event.preventDefault();
 			const go = () => {
@@ -473,7 +481,7 @@ if ( root && status ) {
 				// Stopped on its way (Escape, or the browser's Stop), a later press is a new one.
 				tools.going = 0;
 				went = 1;
-				location.assign( root.querySelector( 'a.mizzey-cart__checkout' )?.href || checkout.href );
+				location = checkout;
 			};
 			if ( tools.going ) return;
 			tools.going = 1;

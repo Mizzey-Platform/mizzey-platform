@@ -1,7 +1,7 @@
 <?php
 /**
- * Undo restores through WooCommerce, from a copy of each removed line kept in the session for ten minutes:
- * WooCommerce itself forgets its removed lines on the next page view (072 FR-003).
+ * Undo restores through WooCommerce, from a copy of each removed line kept in the session for ten minutes, with the
+ * place it held: WooCommerce's own removed lines have neither the place nor the time (072 FR-003).
  */
 declare(strict_types=1);
 
@@ -23,7 +23,8 @@ final class CartChanges
     private const REMOVED = 'mizzey_cart_removed';
     private const GROUP = 'mizzey_removed_group';
     private const KEEP = 10 * MINUTE_IN_SECONDS;
-    private const MOST = 50;
+    /** The most lines one Undo may ask for, and so the most removed lines kept. */
+    public const MOST = 50;
     private const DROPPED = 'mizzey_code_dropped';
 
     /** @var array<string, int> the last WooCommerce error number of each code in this request */
@@ -377,7 +378,7 @@ final class CartChanges
         if (! $wanted || count($wanted) !== count($keys) || array_intersect_key($current, $wanted) || ! self::available($wanted, $cart)) {
             return new \WP_Error('mizzey_cart_changed', __('Something went wrong with your cart. Please try again.', 'mizzey-site'), ['status' => 409]);
         }
-        // WooCommerce restores only from its own removed lines, which it clears on other page views.
+        // WooCommerce restores only from its own removed lines, and keeps no more than the newest (RemovedLines).
         $cart->set_removed_cart_contents($wanted + $cart->get_removed_cart_contents());
         foreach ($keys as $key) {
             $cart->restore_cart_item($key);

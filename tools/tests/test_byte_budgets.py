@@ -112,6 +112,10 @@ BUDGETS = {
     # specs/076: Remove of a saved card in the drawer and its Undo, the gap closing and opening; mini-cart.js imports it on
     # the first one, in no page's load; measured 22 December 2026 at 0.6 KB, on top of the runtime counted for every entry.
     "mini cart gap": {"styles": 0, "scripts": 17 * KB, "images": 0},
+    # CART-01 and CART-12: the look of a link that waits for the cart's changes, and what a page left meanwhile sends,
+    # imported by mini-cart.js with the first change, so in no page's load; measured 24 December 2026 at 0.9 KB, on top of the
+    # runtime counted for every entry.
+    "mini cart leave": {"styles": 0, "scripts": 17 * KB, "images": 0},
     # specs/076: the cart page's saved actions, a module cart-page.js imports when the page is idle or a pointer
     # or the focus reaches the cart, in no page's load; measured 23 December 2026 at 2.3 KB (as shipped, without comments), on top of the runtime counted for every entry.
     "saved moves": {"styles": 0, "scripts": 18 * KB, "images": 0},
@@ -296,6 +300,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     saves = {"styles": [THEME / "assets" / "css" / "mini-cart-saves.css"], "scripts": [THEME / "assets" / "js" / "mini-cart-saves.js"], "images": []}
     moves = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-moves.js"], "images": []}
     gap = {"styles": [], "scripts": [THEME / "assets" / "js" / "mini-cart-gap.js"], "images": []}
+    leave = {"styles": [], "scripts": [THEME / "assets" / "js" / "mini-cart-leave.js"], "images": []}
     refusal = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-refusal.js"], "images": []}
     code = {"styles": [], "scripts": [THEME / "assets" / "js" / "cart-code.js"], "images": []}
     flight = {"styles": [], "scripts": [THEME / "assets" / "js" / "saved-flight.js"], "images": []}
@@ -337,7 +342,7 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     sheet = {"styles": [], "scripts": [THEME / "assets" / "js" / "address-sheet.js"], "images": []}
     look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
     bot = {"styles": [], "scripts": [SITE / "assets" / "turnstile.js"], "images": []}
-    return {"bot check": bot, "checkout page": checkout, "checkout language": language, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "account morph": morph, "address sheet": sheet, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "mini cart gap": gap, "saved moves": moves, "saved flight": flight, "saved room": room, "saved refusal": refusal, "cart code": code, "search panel": panel, "search": search,
+    return {"bot check": bot, "checkout page": checkout, "checkout language": language, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "account morph": morph, "address sheet": sheet, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "mini cart gap": gap, "mini cart leave": leave, "saved moves": moves, "saved flight": flight, "saved room": room, "saved refusal": refusal, "cart code": code, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 
