@@ -49,6 +49,12 @@ final class PayTabsProvider implements PaymentProvider
 
     public const DEFAULT_ENDPOINT = 'https://secure-egypt.paytabs.com';
 
+    /** What can stop the connection (specs/087 FR-005). */
+    public const PROFILE_MISSING = 'profile_missing';
+    public const PROFILE_INVALID = 'profile_invalid';
+    public const KEY_MISSING = 'key_missing';
+    public const ADDRESS_NOT_SECURE = 'address_not_secure';
+
     /** The method the gate is handed to ask PayTabs about a transaction, server to server. */
     public const QUERY = 'QUERY';
 
@@ -158,23 +164,79 @@ final class PayTabsProvider implements PaymentProvider
     /** The provider configured in `wp-config.php`, or null when a key is missing or the endpoint is not HTTPS. */
     public static function fromConstants(): ?self
     {
-        $profile  = defined('MIZZEY_PAYTABS_PROFILE_ID') ? (string) constant('MIZZEY_PAYTABS_PROFILE_ID') : '';
-        $key      = defined('MIZZEY_PAYTABS_SERVER_KEY') ? (string) constant('MIZZEY_PAYTABS_SERVER_KEY') : '';
-        $endpoint = defined('MIZZEY_PAYTABS_ENDPOINT') ? (string) constant('MIZZEY_PAYTABS_ENDPOINT') : self::DEFAULT_ENDPOINT;
-        $mode     = defined('MIZZEY_PAYTABS_MODE') ? (string) constant('MIZZEY_PAYTABS_MODE') : 'test';
-
-        return self::with($profile, $key, $endpoint, $mode);
+        return self::with(...self::constants());
     }
 
     /** A provider for the given keys, or null when they cannot be used. Tests build one with fixture keys. */
     public static function with(string $profileId, #[\SensitiveParameter] string $serverKey, string $endpoint = self::DEFAULT_ENDPOINT, string $mode = 'test'): ?self
     {
-        $endpoint = untrailingslashit(trim($endpoint));
-        if (! preg_match('/^[1-9]\d{0,18}$/D', trim($profileId)) || trim($serverKey) === '' || ! str_starts_with($endpoint, 'https://')) {
+        if (self::problemsIn($profileId, $serverKey, $endpoint) !== []) {
             return null;
         }
 
-        return new self((int) trim($profileId), trim($serverKey), $endpoint, $mode === 'live' ? 'live' : 'test');
+        return new self((int) trim($profileId), trim($serverKey), untrailingslashit(trim($endpoint)), $mode === 'live' ? 'live' : 'test');
+    }
+
+    /**
+     * What stops the connection, from the constants alone: names of problems, never a value (specs/087 FR-005).
+     *
+     * @return list<self::PROFILE_MISSING|self::PROFILE_INVALID|self::KEY_MISSING|self::ADDRESS_NOT_SECURE>
+     */
+    public static function problems(): array
+    {
+        [$profile, $key, $endpoint] = self::constants();
+
+        return self::problemsIn($profile, $key, $endpoint);
+    }
+
+    /** The host of the configured address, or '' when the address is not a secure one (specs/087 FR-007). */
+    public static function host(): string
+    {
+        return self::secureHost(self::constants()[2]);
+    }
+
+    private static function secureHost(string $endpoint): string
+    {
+        $endpoint = trim($endpoint);
+
+        return str_starts_with($endpoint, 'https://') ? (string) wp_parse_url($endpoint, PHP_URL_HOST) : '';
+    }
+
+    /** Whether the constants say that the keys are live ones. */
+    public static function isLive(): bool
+    {
+        return self::constants()[3] === 'live';
+    }
+
+    /** @return array{0:string,1:string,2:string,3:string} Profile id, server key, address and mode, as on the server. */
+    private static function constants(): array
+    {
+        return [
+            defined('MIZZEY_PAYTABS_PROFILE_ID') ? (string) constant('MIZZEY_PAYTABS_PROFILE_ID') : '',
+            defined('MIZZEY_PAYTABS_SERVER_KEY') ? (string) constant('MIZZEY_PAYTABS_SERVER_KEY') : '',
+            defined('MIZZEY_PAYTABS_ENDPOINT') ? (string) constant('MIZZEY_PAYTABS_ENDPOINT') : self::DEFAULT_ENDPOINT,
+            defined('MIZZEY_PAYTABS_MODE') ? (string) constant('MIZZEY_PAYTABS_MODE') : 'test',
+        ];
+    }
+
+    /** @return list<string> */
+    private static function problemsIn(string $profileId, #[\SensitiveParameter] string $serverKey, string $endpoint): array
+    {
+        $profileId = trim($profileId);
+        $problems = [];
+        if ($profileId === '') {
+            $problems[] = self::PROFILE_MISSING;
+        } elseif (! preg_match('/^[1-9]\d{0,18}$/D', $profileId)) {
+            $problems[] = self::PROFILE_INVALID;
+        }
+        if (trim($serverKey) === '') {
+            $problems[] = self::KEY_MISSING;
+        }
+        if (self::secureHost($endpoint) === '') {
+            $problems[] = self::ADDRESS_NOT_SECURE;
+        }
+
+        return $problems;
     }
 
     /** The cart id of one payment attempt of an order. */

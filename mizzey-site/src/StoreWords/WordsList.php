@@ -88,6 +88,7 @@ final class WordsList
         'src/Payments/PaymentRecord.php',
         'src/Payments/PayTabs/PayTabsCheckout.php::keyNotice',
         'src/Payments/PayTabs/PayTabsGateway.php::__construct',
+        'src/Payments/PayTabs/PayTabsGateway.php::generate_settings_html',
         'src/Payments/PayTabs/PayTabsGateway.php::process_refund',
         'src/Payments/PayTabs/PayTabsProvider.php',
         'src/Payments/RefundLedger.php',

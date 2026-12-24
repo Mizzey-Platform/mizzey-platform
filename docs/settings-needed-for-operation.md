@@ -190,6 +190,23 @@ Open Settings, Marketing tags.
 | Product feeds | The two addresses to give Google Merchant Center and the Meta catalogue | Manager, Marketing | Each | Made by the store | Not applicable |
 | Consent banner words | WooCommerce, Store words, Cookies | Manager | Each | The shipped words | The shipped words are shown |
 
+## PayTabs connection
+
+Card payments need four values that are kept on the server, never in the dashboard, so nobody can read or change them
+from the administration. To set or change one:
+
+1. Take the profile ID and the server key from the store's PayTabs account.
+2. The store's hosting contact sets them in the server's configuration, under the names below.
+3. Open WooCommerce, Settings, Payments, PayTabs. The Connection block says whether each value is set. It never shows
+   the profile ID or the server key.
+
+| Setting | What it does | Who | Language | Default | When empty |
+|---|---|---|---|---|---|
+| `MIZZEY_PAYTABS_PROFILE_ID` | Says which PayTabs profile receives the payments. Digits only | The store's hosting contact | Both | Set on the server. None | The Card method is hidden at checkout, and the dashboard says that the profile ID is missing |
+| `MIZZEY_PAYTABS_SERVER_KEY` | Proves to PayTabs that a request comes from the store, and to the store that an answer comes from PayTabs. Keep it secret | The store's hosting contact | Both | Set on the server. None | The Card method is hidden at checkout, and the dashboard says that the server key is missing |
+| `MIZZEY_PAYTABS_ENDPOINT` | The PayTabs address for the account's country. It must be a secure (https) address | The store's hosting contact | Both | Set on the server only when it differs. PayTabs' address for Egypt | Left out, the default is used. Set but empty, the Card method is hidden at checkout |
+| `MIZZEY_PAYTABS_MODE` | Says whether the profile and key are PayTabs' test ones or live ones: `test` or `live` | The store's hosting contact | Both | Set on the server. `test` | `test`. The dashboard warns when the live store says `test`, or another copy of the store says `live` |
+
 ## Emails and email delivery
 
 | Setting | What it does | Who | Language | Default | When empty |
