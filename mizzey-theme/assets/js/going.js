@@ -337,6 +337,10 @@ export function start( end ) {
 	const morph = () => document.querySelector( ROW ) && import( 'mizzey-theme/account-morph' ).catch( () => {} );
 	morph();
 	document.addEventListener( 'navigation:swapped', morph );
-	// On a phone the links' side padding, chosen before the account's loading state shows them (FR-016).
-	document.querySelector( '.logged-in' ) && matchMedia( '(max-width: 1023px)' ).matches && import( 'mizzey-theme/account-hub' ).catch( () => {} );
+	// Before the account's loading state shows the links: their letters, and on a phone their side padding (FR-016).
+	if ( document.querySelector( '.logged-in' ) ) {
+		const { direction, fontFamily } = getComputedStyle( document.body );
+		const letters = [ 500, 700 ].map( ( weight ) => document.fonts?.load( `${ weight } 1em ${ fontFamily }`, 'rtl' === direction ? 'ع' : 'a' ) );
+		Promise.allSettled( letters ).then( () => matchMedia( '(max-width: 1023px)' ).matches && import( 'mizzey-theme/account-hub' ) ).catch( () => {} );
+	}
 }

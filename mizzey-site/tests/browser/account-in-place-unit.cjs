@@ -1421,9 +1421,9 @@ async function rail( { pw, launch } ) {
 			fade: getComputedStyle( row ).webkitMaskImage, type: looks.fontSize + ' ' + looks.lineHeight, whole: pills.filter( ( one ) => one.matches( '[aria-current]' ) ).every( ( one ) => { const its = one.getBoundingClientRect(); return its.left >= box.left - 1 && its.right <= box.right + 1; } ) };
 	} );
 	const wrong = [];
-	for ( const engine of [ 'chromium', 'webkit' ] ) {
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
 		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
-		for ( const lang of [ 'en', 'ar' ] ) for ( const kind of [ '', 'six' ] ) {
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const kind of [ '', 'six' ] ) {
 			const site = rendered( lang, kind );
 			for ( const width of [ 360, 390, 430, 768, 1440 ] ) {
 				const context = await browser.newContext( { viewport: { width, height: 800 }, hasTouch: width < 768 } );
@@ -1453,6 +1453,25 @@ async function rail( { pw, launch } ) {
 				if ( uncut.some( ( name ) => 'edit-account' !== name ) ) wrong.push( `${ engine } ${ lang } ${ width } ${ kind || 'five' }: no words are cut in ${ uncut }` );
 				await context.close();
 			}
+		}
+		// Letters that arrive late leave the row as letters that were there: the same padding, a cut, and
+		// resting in the same place but for a step of the padding (4 px).
+		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const [ width, kind, name ] of [ [ 360, '', 'wishlist' ], [ 360, 'six', 'dashboard' ], [ 430, 'six', 'dashboard' ] ] ) {
+			const site = rendered( lang, kind );
+			const rests = [];
+			for ( const late of [ 0, 0, 60, 150, 400 ] ) {
+				const context = await browser.newContext( { viewport: { width, height: 800 }, hasTouch: true } );
+				await serve( context, ( pathname, route ) => html_( route, document_( site, lang, name ) ) );
+				await context.route( /\.woff2/, async ( route ) => { await new Promise( ( done ) => setTimeout( done, late ) ); await route.fallback(); } );
+				const tab = await context.newPage();
+				await tab.goto( ORIGIN + site.pages[ name ].path );
+				await tab.evaluate( () => document.fonts.ready );
+				await tab.waitForTimeout( 450 );
+				const is = await read( tab );
+				rests.push( { pad: is.set, at: Math.round( is.scrolled ), cut: is.cuts.length > 0 } );
+				await context.close();
+			}
+			if ( rests.some( ( one ) => ! one.cut || one.pad !== rests[ 0 ].pad || Math.abs( one.at - rests[ 0 ].at ) > 4 ) ) wrong.push( `${ engine } ${ lang } ${ width } ${ kind || 'five' } ${ name }, letters 0, 0, 60, 150 and 400 ms late: ${ JSON.stringify( rests ) }` );
 		}
 		// A count that comes or goes chooses again, but not under a finger, nor while the row runs on after it; a page put
 		// in place, and Profile's own answer, have the padding before they are drawn.
@@ -1511,7 +1530,8 @@ async function pills( { pw, launch }, sites ) {
 			const tab = await context.newPage();
 			await tab.goto( ORIGIN + site.pages.home.path );
 			await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
-			await tab.waitForTimeout( 400 );
+			// A shopper reads the page first: the account's script and its letters come meanwhile, at 450 ms a file.
+			await tab.waitForTimeout( 1600 );
 			await tab.evaluate( () => {
 				window.seen = [];
 				const see = () => {

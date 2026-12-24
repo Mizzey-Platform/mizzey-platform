@@ -205,19 +205,21 @@ that can be swiped.
   changes, the same on every pill: of 16 (as drawn), 14, 18, 12 and 20 px, the one that gives the cut in the most
   sections, and the first in that order where several do. If none does, the row stays as drawn. Height, type, gap and
   fade do not change. Where the row fits, nothing changes.
-- **FR-016**: The padding MUST be chosen by `account-hub.js`, once more if the fonts then change the row's length, and
-  be one for every page of the account, so that the pills stand still from section to section and when the account is
-  entered from another page. It is one custom property on the root element, always a plain value (16 px too), read by
-  the row and by the placeholder's row alike. It is chosen again only when the width, the words or the letters of the
-  row change; the remembered value is then kept unless another cuts in more sections, or it was chosen for other
-  letters. On the way in from outside the account the same choice is made on the placeholder's row before it is seen.
-  It MUST NOT move the row while it is being swiped or during the movement of slice 2. Built, at 360, 390, 430 and
-  1440: English 16, 18, 14 and 16; Arabic 18, 12, 12 and 16.
+- **FR-016**: The padding MUST be chosen by `account-hub.js`, once more when the store's letters arrive after it,
+  whether or not the browser announces them (Safari does not), and be one for every page of the account, so that the
+  pills stand still from section to section and when the account is entered from another page. It is one custom
+  property on the root element, always a plain value (16 px too), read by the row and by the placeholder's row alike.
+  It is chosen again only when the width, the words or the letters of the row change; the remembered value is then kept
+  unless another cuts in more sections, or it was chosen for other letters. On the way in from outside the account the
+  same choice is made on the placeholder's row before it is seen; for that `going.js` asks for the row's two weights of
+  letters, then for the script, once a page of a signed-in shopper has loaded. It MUST NOT move the row while it is
+  being swiped or during the movement of slice 2. Built, at 360, 390, 430 and 1440: English 16, 18, 14 and 16; Arabic
+  18, 12, 12 and 16.
 - **Limits of FR-015 and FR-016**, taken so that the pills stand still:
   - Profile is the last pill, so with it filled the row rests at its end, where at several widths no pill is cut. A
     page opened from Profile can keep that scroll and show no cut either.
   - A full page load draws the row at 16 px until the script runs, so the pills may move by a step once per full load.
-    The same holds for a press made before the script has been loaded on idle.
+    The same holds for a press made before the script and the letters have been loaded.
   - Full loads of two different sections can choose paddings a step apart; within one load the choice stands. A
     section where that one padding gives no cut goes without it.
 

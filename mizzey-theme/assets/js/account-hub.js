@@ -45,8 +45,9 @@ function reveal(pill, instant) {
 const root = document.documentElement;
 /** The rail that the padding was chosen for: its width and its words. */
 let chosen = '';
-/** How long the rail was then: other letters make it another length, and a padding chosen for those is not kept. */
-let long = 0;
+/** The width of every link then, or in the rail opened since: other letters have others, and the padding chosen for those is not kept. */
+let wide = '';
+const widths = (rail) => [...rail.querySelectorAll('li')].map((item) => item.getBoundingClientRect().width).join();
 let fresh = true;
 
 /** The padding for this rail or the loading state's, from the widths of its words: the one there is while they stay the same. */
@@ -95,6 +96,7 @@ function choose() {
         later = setTimeout(choose, STILL);
         return;
     }
+    const was = chosen;
     const pad = `${padding(rail)}px`;
     if (pad !== root.style.getPropertyValue(PROPERTY)) {
         const current = rail.querySelector('[aria-current]');
@@ -102,7 +104,7 @@ function choose() {
         root.style.setProperty(PROPERTY, pad);
         whole && reveal(current, true);
     }
-    long = rail.scrollWidth;
+    if (was !== chosen) { wide = widths(rail); }
 }
 
 /** A rail that is new on the page: its padding, then its current pill, before it is drawn. */
@@ -112,6 +114,8 @@ function open(at) {
     held = false;
     scrolled = -STILL;
     choose();
+    // Another section's link is the bold one here: its widths are no sign of other letters.
+    wide = widths(rail);
     at === undefined || (rail.scrollLeft = at);
     const current = rail.querySelector('[aria-current]');
     current && reveal(current, true);
@@ -154,14 +158,22 @@ function mount() {
     words.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
     open();
     // Letters that arrive after the page was drawn change every width. A rail swiped since stays where it is.
-    document.fonts?.addEventListener('loadingdone', () => {
-        if (!rail || rail.scrollWidth === long) { return; }
+    const letters = () => {
+        if (stop.signal.aborted || !rail || widths(rail) === wide) { return; }
         const current = rail.querySelector('[aria-current]');
         chosen = '';
         fresh = true;
+        if (!swiped) {
+            // Its own scroll is no swipe; and it rests where it would have with these letters from the first.
+            scrolled = -STILL;
+            rail.scrollLeft = 0;
+        }
         choose();
         current && !swiped && reveal(current, true);
-    }, { signal: stop.signal });
+    };
+    document.fonts?.addEventListener('loadingdone', letters, { signal: stop.signal });
+    // Safari never sends that event.
+    document.fonts?.status === 'loading' && document.fonts.ready.then(letters);
     return () => {
         stop.abort();
         size.disconnect();
