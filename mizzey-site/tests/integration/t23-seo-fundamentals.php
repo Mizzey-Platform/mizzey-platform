@@ -222,10 +222,20 @@ run(
 				$ok = false;
 			}
 		}
-		$arabic = \MizzeySite\Seo\PlainText::of( '<ul><li>تركيز مضاعف</li><li>هل يناسبك؟</li><li>صنع في أمريكا</li></ul>' );
-		if ( 'تركيز مضاعف. هل يناسبك؟ صنع في أمريكا' !== $arabic ) {
-			$s->note( "FAIL FR-009 (038): the Arabic lines read '{$arabic}'" );
-			$ok = false;
+		$lines = array(
+			'the Arabic marks'            => array( '<ul><li>تركيز مضاعف</li><li>هل يناسبك؟</li><li>صنع في أمريكا</li></ul>', 'تركيز مضاعف. هل يناسبك؟ صنع في أمريكا' ),
+			'a text straight into a list' => array( 'Key benefits<ul><li>Strong</li><li>Sizes<ul><li>Small</li></ul></li></ul>', 'Key benefits. Strong. Sizes. Small' ),
+			'a table'                     => array( '<table><tr><td>Weight</td><td>500 g</td></tr><tr><td>Colour</td><td>Red</td></tr></table>', 'Weight 500 g. Colour Red' ),
+			'the editor\'s blank line'    => array( "First point\n\nSecond\npoint", 'First point. Second point' ),
+			'a comment with markup'       => array( '<p>Kept</p><!-- <p>Old price 100</p> hidden --><p>Next</p>', 'Kept. Next' ),
+			'quotes and signs'            => array( '<p>&quot;Really good.&quot;</p><p>Brand&reg;</p><p>End</p>', '&quot;Really good.&quot; Brand&reg;. End' ),
+		);
+		foreach ( $lines as $case => list( $html, $want ) ) {
+			$got = \MizzeySite\Seo\PlainText::of( $html );
+			if ( $want !== $got ) {
+				$s->note( "FAIL FR-009 (038): {$case} reads '{$got}'" );
+				$ok = false;
+			}
 		}
 
 		$s->note( 'AC-242-13 structured-data types on the product page: '
