@@ -9977,3 +9977,11 @@ msgstr "بلا رقم"
 #: mizzey-site/src/Security/SecuritySummary.php
 msgid "Turnstile check failed"
 msgstr "فشل فحص Turnstile"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Nothing saved for later"
+msgstr "لا توجد منتجات محفوظة لوقت لاحق"
+
+#: mizzey-theme/inc/cart-page.php
+msgid "Set an item aside from your cart with “Save for later”, and it will wait for you here."
+msgstr "ضع منتجًا جانبًا من سلتك بالضغط على «احفظ لوقت لاحق»، وسيبقى هنا بانتظارك."

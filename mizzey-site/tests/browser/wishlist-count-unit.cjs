@@ -26,6 +26,7 @@ export const getContext = () => ( { rest: '${ ORIGIN }/wp-json/mizzey/v1/header'
 export const withSyncEvent = ( fn ) => fn;`;
 const FILES = {
 	'/wishlist-page.js': asset( 'js', 'wishlist-page.js' ),
+	'/move-moment.js': asset( 'js', 'move-moment.js' ),
 	'/header.js': asset( 'js', 'header.js' ),
 	'/api.js': API,
 	'/lazy.js': 'export const tuck = () => {}; export const reached = () => () => {};',
@@ -37,7 +38,7 @@ const itemOf = ( { id, picture = true } ) => `<li class="mizzey-wishlist__item">
 <h3 class="mizzey-card__name"><a href="#">Green powder</a></h3>
 <button type="button" class="mizzey-wishlist__move" data-mizzey-wishlist-move="${ id }">Move to cart</button></article></li>`;
 const pageOf = ( lang, count, items ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${ CSS }</style>
-<script type="importmap">{"imports":{"@wordpress/interactivity":"/api.js","mizzey-theme/header-lazy":"/lazy.js"}}</script>
+<script type="importmap">{"imports":{"@wordpress/interactivity":"/api.js","mizzey-theme/header-lazy":"/lazy.js","mizzey-theme/move-moment":"/move-moment.js"}}</script>
 <script>window.inPlaceNavigation = { push( fn ) { fn( { register( name, script ) { window.leavePage = script.mount( document.body ); } } ); } };</script></head><body>
 <header class="mizzey-header"><a class="mizzey-header__cart" href="/cart/" style="display:inline-flex;position:relative;inline-size:44px;block-size:44px">
 <span class="mizzey-count" aria-hidden="true"${ count ? '' : ' hidden' }>${ count }</span><span class="mizzey-header__cart-label"></span></a></header>

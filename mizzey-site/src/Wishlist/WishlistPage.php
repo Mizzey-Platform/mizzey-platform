@@ -78,12 +78,7 @@ final class WishlistPage
         }
         $head = $account ? self::banner($counts[$total]) : (is_user_logged_in() ? '' : self::guestCard());
         $foot = $pages > 1 ? self::pages($page, $pages, $from, $total, $account) : '';
-        $moved = '<template data-mizzey-wishlist-moved><div class="mizzey-wishlist__moved" role="status" tabindex="-1">'
-            . '<span class="mizzey-wishlist__moved-icon" aria-hidden="true">' . self::icon('check') . '</span>'
-            . '<span class="mizzey-wishlist__moved-title">' . esc_html__('Moved to your cart', 'mizzey-site') . '</span>'
-            . '<span class="mizzey-wishlist__moved-name"></span>'
-            . sprintf('<a class="mizzey-wishlist__moved-link" href="%s">%s</a>', esc_url((string) wc_get_cart_url()), esc_html__('View cart', 'mizzey-site'))
-            . '</div></template>' . self::removedToast();
+        $moved = '<template data-mizzey-wishlist-moved>' . self::movedPlace() . '</template>' . self::removedToast();
 
         return sprintf(
             '<div class="mizzey-wishlist alignwide" data-mizzey-wishlist="%s" data-nonce="%s" data-wishlist-nonce="%s" data-counts="%s" data-failed="%s">%s<ul class="mizzey-wishlist__list" role="list">%s</ul>%s%s%s</div>',
@@ -234,18 +229,42 @@ final class WishlistPage
         );
     }
 
-    /** Nothing saved (C1-Wishlist, empty): the card centred at 640, with the heart, the title and the way to shop. */
+    /** What a moved card's place says (C1-Motion-Moments 4.8); the account's Saved for later says the same. */
+    public static function movedPlace(): string
+    {
+        return '<div class="mizzey-wishlist__moved" role="status" tabindex="-1">'
+            . '<span class="mizzey-wishlist__moved-icon" aria-hidden="true">' . self::icon('check') . '</span>'
+            . '<span class="mizzey-wishlist__moved-title">' . esc_html__('Moved to your cart', 'mizzey-site') . '</span>'
+            . '<span class="mizzey-wishlist__moved-name"></span>'
+            . sprintf('<a class="mizzey-wishlist__moved-link" href="%s">%s</a>', esc_url((string) wc_get_cart_url()), esc_html__('View cart', 'mizzey-site'))
+            . '</div>';
+    }
+
+    /** Nothing saved (C1-Wishlist, empty): the card with the heart, the title and the way to shop. */
     private static function emptyCard(bool $account): string
     {
-        $tag = $account ? 'h1' : 'h2';
+        return self::nothing(
+            self::heart('mizzey-wishlist__empty-heart'),
+            __('Your wishlist is empty', 'mizzey-site'),
+            __('Save a product with the heart on its card or its page, and it will wait for you here.', 'mizzey-site'),
+            $account ? 'h1' : 'h2'
+        );
+    }
 
+    /**
+     * A list with nothing in it: one card, for the Wishlist (at most 640 wide) and the account's Saved for later.
+     *
+     * @param string $picture Printed as it is: the caller's own escaped markup.
+     */
+    public static function nothing(string $picture, string $title, string $text, string $tag = 'h1'): string
+    {
         return sprintf(
             '<div class="mizzey-wishlist mizzey-wishlist--empty alignwide"><div class="mizzey-wishlist__empty">%s<%s class="mizzey-wishlist__empty-title" tabindex="-1">%s</%s><p class="mizzey-wishlist__empty-text">%s</p><a class="mizzey-button mizzey-button--primary mizzey-wishlist__shop" href="%s">%s</a></div></div>',
-            self::heart('mizzey-wishlist__empty-heart'),
+            $picture,
             $tag,
-            esc_html__('Your wishlist is empty', 'mizzey-site'),
+            esc_html($title),
             $tag,
-            esc_html__('Save a product with the heart on its card or its page, and it will wait for you here.', 'mizzey-site'),
+            esc_html($text),
             esc_url((string) wc_get_page_permalink('shop')),
             esc_html__('Start shopping', 'mizzey-site')
         );
