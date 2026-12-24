@@ -132,6 +132,10 @@
 		holder.classList.add('mizzey-staff-code');
 		holder.setAttribute('data-mizzey-code-enhanced', '');
 		function paint(event) {
+			/* A digit typed is no move of the focus: the last one brings no ring round the full row. */
+			if (event && 'input' === event.type) {
+				root.setAttribute('data-mizzey-input', 'pointer');
+			}
 			/* After a refusal the first new digit starts the code again. */
 			if (event && 'input' === event.type && null !== refused) {
 				var value = input.value;
