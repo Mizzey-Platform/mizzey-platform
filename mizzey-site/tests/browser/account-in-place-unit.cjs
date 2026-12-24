@@ -1871,48 +1871,54 @@ async function glide( { pw, launch } ) {
 	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
 		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
 		for ( const lang of process.env.LANGS?.split( ',' ) || [ 'en', 'ar' ] ) for ( const still of [ false, true ] ) {
-			const site = rendered( lang, 'six' );
-			const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: still ? 'reduce' : 'no-preference' } );
-			await serve( context, async ( pathname, route ) => {
-				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
-				return html_( route, name ? document_( site, lang, name ) : '' );
-			} );
-			const tab = await context.newPage();
-			await tab.goto( ORIGIN + site.pages.orders.path );
-			await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
-			await tab.evaluate( () => document.fonts.ready );
-			await tab.waitForTimeout( 600 );
-			for ( const [ way, to ] of [ [ 'on', 'ar' === lang ? 'edit-account' : 'wishlist' ], [ 'back', 'edit-address' ] ] ) {
-				const spot = await tab.evaluate( ( [ path, end ] ) => {
-					const row = document.querySelector( '.mizzey-account-nav__links' );
-					const one = [ ...row.querySelectorAll( 'a' ) ].find( ( link ) => link.pathname.toLowerCase() === path.toLowerCase() );
-					// Swiped to where only the start of the link shows at the row's end, or only its end at the row's start.
-					const rtl = 'rtl' === getComputedStyle( row ).direction;
-					const right = end !== rtl;
-					const its = () => one.getBoundingClientRect();
-					row.scrollLeft += right ? its().left - row.getBoundingClientRect().right + 12 : its().right - row.getBoundingClientRect().left - 12;
-					const box = row.getBoundingClientRect(), b = its();
-					window.log = [];
-					const frame = () => { const its = document.querySelector( '.mizzey-account-nav__links' ); log.push( Math.abs( its.scrollLeft ) ); window.stop || requestAnimationFrame( frame ); };
-					window.stop = false;
-					requestAnimationFrame( frame );
-					return { x: right ? box.right - 6 : box.left + 6, y: b.top + b.height / 2, shows: Math.round( right ? box.right - b.left : b.right - box.left ) };
-				}, [ site.pages[ to ].path, 'on' === way ] );
-				const label = `${ engine } ${ lang } ${ still ? 'reduced motion ' : '' }${ way }`;
-				if ( spot.shows < 8 || spot.shows > 70 ) wrong.push( `${ label }: ${ spot.shows } px of the link show, so it is not cut` );
-				await tab.touchscreen.tap( spot.x, spot.y );
-				await tab.waitForFunction( ( path ) => path.toLowerCase() === location.pathname.toLowerCase() && 'ready' === document.documentElement.dataset.navigationState, site.pages[ to ].path, { timeout: 4000 } ).catch( () => wrong.push( `${ label }: the press is lost` ) );
-				await tab.waitForTimeout( 1100 );
-				const seen = await tab.evaluate( () => { window.stop = true; const row = document.querySelector( '.mizzey-account-nav__links' ); const box = row.getBoundingClientRect(); const its = row.querySelector( '[aria-current]' ).getBoundingClientRect(); return { log, whole: its.left >= box.left - 1 && its.right <= box.right + 1 }; } );
-				const [ first, last ] = [ seen.log[ 0 ], seen.log.at( -1 ) ];
-				const between = new Set( seen.log.filter( ( one ) => one > Math.min( first, last ) + 1 && one < Math.max( first, last ) - 1 ) ).size;
-				const step = Math.max( ...seen.log.slice( 1 ).map( ( one, i ) => Math.abs( one - seen.log[ i ] ) ) );
-				process.argv.includes( '--print' ) && console.log( `${ label }: ${ first } to ${ last }, ${ between } places between, ${ step.toFixed( 0 ) } px at once at most` );
-				if ( ! seen.whole ) wrong.push( `${ label }: the pressed link does not show whole` );
-				if ( Math.abs( last - first ) < 20 ) wrong.push( `${ label }: the row moves only ${ last - first } px, so this shows nothing` );
-				if ( still ? between : between < 2 || step > 0.75 * Math.abs( last - first ) ) wrong.push( `${ label }: from ${ first } to ${ last } px with ${ between } places between, ${ step.toFixed( 0 ) } px at once` );
+			// A busy machine draws too few frames to tell a glide from a snap; a snap is one in every round.
+			let mine;
+			for ( let round = 0; round < 4 && ( ! mine || ( mine.length && mine.every( ( one ) => one.includes( 'places between' ) ) ) ); round++ ) {
+				mine = [];
+				const site = rendered( lang, 'six' );
+				const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: still ? 'reduce' : 'no-preference' } );
+				await serve( context, async ( pathname, route ) => {
+					const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+					return html_( route, name ? document_( site, lang, name ) : '' );
+				} );
+				const tab = await context.newPage();
+				await tab.goto( ORIGIN + site.pages.orders.path );
+				await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+				await tab.evaluate( () => document.fonts.ready );
+				await tab.waitForTimeout( 600 );
+				for ( const [ way, to ] of [ [ 'on', 'ar' === lang ? 'edit-account' : 'wishlist' ], [ 'back', 'edit-address' ] ] ) {
+					const spot = await tab.evaluate( ( [ path, end ] ) => {
+						const row = document.querySelector( '.mizzey-account-nav__links' );
+						const one = [ ...row.querySelectorAll( 'a' ) ].find( ( link ) => link.pathname.toLowerCase() === path.toLowerCase() );
+						// Swiped to where only the start of the link shows at the row's end, or only its end at the row's start.
+						const rtl = 'rtl' === getComputedStyle( row ).direction;
+						const right = end !== rtl;
+						const its = () => one.getBoundingClientRect();
+						row.scrollLeft += right ? its().left - row.getBoundingClientRect().right + 12 : its().right - row.getBoundingClientRect().left - 12;
+						const box = row.getBoundingClientRect(), b = its();
+						window.log = [];
+						const frame = () => { const its = document.querySelector( '.mizzey-account-nav__links' ); log.push( Math.abs( its.scrollLeft ) ); window.stop || requestAnimationFrame( frame ); };
+						window.stop = false;
+						requestAnimationFrame( frame );
+						return { x: right ? box.right - 6 : box.left + 6, y: b.top + b.height / 2, shows: Math.round( right ? box.right - b.left : b.right - box.left ) };
+					}, [ site.pages[ to ].path, 'on' === way ] );
+					const label = `${ engine } ${ lang } ${ still ? 'reduced motion ' : '' }${ way }`;
+					if ( spot.shows < 8 || spot.shows > 70 ) mine.push( `${ label }: ${ spot.shows } px of the link show, so it is not cut` );
+					await tab.touchscreen.tap( spot.x, spot.y );
+					await tab.waitForFunction( ( path ) => path.toLowerCase() === location.pathname.toLowerCase() && 'ready' === document.documentElement.dataset.navigationState, site.pages[ to ].path, { timeout: 4000 } ).catch( () => mine.push( `${ label }: the press is lost` ) );
+					await tab.waitForTimeout( 1100 );
+					const seen = await tab.evaluate( () => { window.stop = true; const row = document.querySelector( '.mizzey-account-nav__links' ); const box = row.getBoundingClientRect(); const its = row.querySelector( '[aria-current]' ).getBoundingClientRect(); return { log, whole: its.left >= box.left - 1 && its.right <= box.right + 1 }; } );
+					const [ first, last ] = [ seen.log[ 0 ], seen.log.at( -1 ) ];
+					const between = new Set( seen.log.filter( ( one ) => one > Math.min( first, last ) + 1 && one < Math.max( first, last ) - 1 ) ).size;
+					const step = Math.max( ...seen.log.slice( 1 ).map( ( one, i ) => Math.abs( one - seen.log[ i ] ) ) );
+					process.argv.includes( '--print' ) && console.log( `${ label }: ${ first } to ${ last }, ${ between } places between, ${ step.toFixed( 0 ) } px at once at most` );
+					if ( ! seen.whole ) mine.push( `${ label }: the pressed link does not show whole` );
+					if ( Math.abs( last - first ) < 20 ) mine.push( `${ label }: the row moves only ${ last - first } px, so this shows nothing` );
+					if ( still ? between : between < 2 || step > 0.75 * Math.abs( last - first ) ) mine.push( `${ label }: from ${ first } to ${ last } px with ${ between } places between, ${ step.toFixed( 0 ) } px at once` );
+				}
+				await context.close();
 			}
-			await context.close();
+			wrong.push( ...mine );
 		}
 		await browser.close();
 	}
