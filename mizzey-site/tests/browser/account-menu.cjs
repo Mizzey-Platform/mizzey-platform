@@ -259,8 +259,9 @@ const moreLook = ( page ) => page.evaluate( () => {
 			// The keyboard: a ring, Escape closes and the focus comes back.
 			await page.keyboard.press( 'Tab' );
 			await button.focus();
-			await page.keyboard.press( 'Shift+Tab' );
+			// On and back again, not back and on: the search before it opens its suggestions, whose own button then comes first.
 			await page.keyboard.press( 'Tab' );
+			await page.keyboard.press( 'Shift+Tab' );
 			s = await state( page );
 			check( s.focusOnButton && s.ring, `${ lang } FR-013 the keyboard focus shows a ring on the button` );
 			await sleep( 500 ); // the page still scrolls back from the footer's focus, and a scroll closes the menu

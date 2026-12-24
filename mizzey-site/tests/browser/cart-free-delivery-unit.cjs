@@ -181,12 +181,12 @@ const PAGE = ( dir, args ) => `<!doctype html><html lang="${ 'rtl' === dir ? 'ar
 	await reached.close();
 
 	const phone = await open( 390, [ 'items', 1, 67 ] );
-	await check( 'B2 on the phone: the box over the lines, 8 under the title row, 358 wide, the first line straight after it; none in the summary', async () => {
+	await check( 'B2 on the phone: the box over the lines, 8 under the title row, 358 wide, the items card 12 under it; none in the summary', async () => {
 		assert.equal( await phone.$eval( S, ( el ) => getComputedStyle( el ).display ), 'none' );
 		const top = await rect( phone, '.mizzey-cart__delivery--top' );
 		near( top.top - ( await rect( phone, '.mizzey-cart__head' ) ).bottom, 8, 'under the title row' );
 		near( top.width, 358, 'box width' );
-		near( ( await rect( phone, '.mizzey-cart__line' ) ).top - top.bottom, 0, 'first line after the box' );
+		near( ( await rect( phone, '.mizzey-cart__line' ) ).top - top.bottom, 12, 'the items card after the box' );
 		await geometry( phone, '.mizzey-cart__delivery--top', 0.67, false );
 	} );
 	await phone.close();

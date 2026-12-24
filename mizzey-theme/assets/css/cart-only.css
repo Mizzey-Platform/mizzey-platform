@@ -5,9 +5,10 @@
    side is logical. */
 
 /* The cart page (specs/072 slice 1; C1-Cart-Desktop, C1-Cart-Phone, C1-Cart-Arabic, C1-Cart-Widths, groups A and G).
-   Phone first: the lines, then the totals without a card, and the Checkout bar at the foot of the screen below 1024.
-   From 768 the totals sit in the Order summary card; from 1024 the card stands beside the lines, sticky, and the bar
-   goes. The rails ("Add to your order", "Popular now") are the shared rail and keep their own page margins. */
+   Under 1024 the free delivery, the lines, and the code with the totals each stand on a white card (this file's block
+   "One column"), over the Checkout bar at the foot of the screen. From 768 the last one is the Order summary, with its
+   title and Checkout; from 1024 it stands beside the lines, sticky, and the bar goes. The rails ("Add to your order",
+   "Popular now") are the shared rail and keep their own page margins. */
 
 .mizzey-cart-page {
 	--mizzey-cart-margin: var(--mizzey-layout-margin-phone);
@@ -234,16 +235,11 @@
 	transform: scaleX(-1);
 }
 
-/* ---- The totals: on a phone without a card, a heading or Checkout (the bar carries it). The code row sits 16 below
-   the last line's divider and 24 above the subtotal. */
-
-.mizzey-cart__summary {
-	margin-block-start: var(--mizzey-space-4);
-}
+/* ---- The totals: on a phone without a heading or Checkout (the bar carries it), the code row 16 above the subtotal. */
 
 @media (max-width: 767.98px) {
 	.mizzey-cart__summary > .mizzey-cart__code {
-		margin-block-end: var(--mizzey-space-5);
+		margin-block-end: var(--mizzey-space-4);
 	}
 }
 
@@ -312,7 +308,6 @@ body:has(.mizzey-cart-bar) {
 
 .mizzey-cart__empty {
 	gap: var(--mizzey-space-2);
-	padding: var(--mizzey-space-6) var(--mizzey-space-4);
 }
 
 .mizzey-cart__empty-title {
@@ -376,7 +371,7 @@ body:has(.mizzey-cart-bar) {
 	}
 }
 
-/* ---- 768 (C1-Cart-Widths): the 32 margin, the 96 tile, the lines under a hairline, the summary in its card with two
+/* ---- 768 (C1-Cart-Widths): the 32 margin, the 96 tile, the summary in its card with two
    columns, the totals and Checkout at the end. */
 
 @media (min-width: 768px) {
@@ -403,10 +398,6 @@ body:has(.mizzey-cart-bar) {
 		margin-block-start: var(--mizzey-space-5);
 	}
 
-	.mizzey-cart__lines {
-		border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border);
-	}
-
 	.mizzey-cart__line {
 		gap: var(--mizzey-space-4);
 	}
@@ -431,7 +422,6 @@ body:has(.mizzey-cart-bar) {
 		column-gap: var(--mizzey-space-5);
 		row-gap: var(--mizzey-space-4);
 		align-items: start;
-		margin-block-start: var(--mizzey-space-2);
 		padding: var(--mizzey-space-5);
 		border-radius: var(--mizzey-radius-card);
 		background-color: var(--mizzey-color-role-surface);
@@ -481,12 +471,17 @@ body:has(.mizzey-cart-bar) {
 	}
 }
 
-/* ---- 1024: the summary 336 wide beside the lines, sticky 24 under the header; no Checkout bar. */
+/* ---- 1024: the lines under a hairline, the summary 336 wide beside them, sticky 24 under the header; no Checkout bar. */
 
 @media (min-width: 1024px) {
 	.mizzey-cart-page {
 		padding-block-start: var(--mizzey-space-6);
 	}
+
+	.mizzey-cart__lines {
+		border-block-start: var(--mizzey-border-hairline) solid var(--mizzey-color-role-border);
+	}
+
 	.mizzey-cart__count {
 		font: var(--mizzey-type-body-strong);
 	}
@@ -1448,10 +1443,10 @@ body:has(.mizzey-cart-bar--note) {
 	text-align: start;
 }
 
-/* Under an empty cart: on the 840 measure, 40 under Start shopping (56 from 768). */
+/* Under an empty cart: on the 840 measure, 40 under its card (56 from 768). */
 .mizzey-cart--empty > .mizzey-saved {
 	max-inline-size: var(--mizzey-layout-reading-width);
-	margin-block-start: calc(var(--mizzey-space-7) - var(--mizzey-space-6));
+	margin-block-start: var(--mizzey-space-7);
 	margin-inline: auto;
 }
 
@@ -1545,6 +1540,11 @@ body {
 	animation: mizzey-saved-fade var(--mizzey-motion-duration-3) linear forwards;
 }
 
+/* The place it had is after the margin over it, which left .mizzey-cart. */
+.mizzey-cart--veil > .mizzey-cart__empty:first-child {
+	margin-block-start: 0;
+}
+
 .mizzey-cart--veil .mizzey-saved {
 	visibility: hidden;
 }
@@ -1571,18 +1571,157 @@ body {
 	to { clip-path: inset(0 0 100%); opacity: 0; }
 }
 
-@media (max-width: 767.98px) {
-	/* A cart line's links on a phone: one row, 12 apart. */
+/* ---- One column, under 1024 (C1-Cart-Cards): white cards 12 apart on the page's ground: free delivery, the items, the
+   code with the totals; the empty cart is one card. From 1024 the cart has none of this. */
+
+@media (max-width: 1023.98px) {
+	.mizzey-cart__delivery--top,
+	.mizzey-cart__form,
+	.mizzey-cart__summary,
+	.mizzey-cart__empty {
+		border-radius: var(--mizzey-radius-card);
+		background-color: var(--mizzey-color-role-surface-raised);
+		box-shadow: var(--mizzey-elevation-1);
+	}
+
+	.mizzey-cart__delivery--top,
+	.mizzey-cart__grid > .mizzey-cart__notices {
+		margin-block-end: var(--mizzey-space-3);
+	}
+
+	.mizzey-cart__form {
+		padding-inline: var(--mizzey-space-4);
+	}
+
+	/* Every line removed, Undo still offered: no empty card. */
+	.mizzey-cart__form:not(:has(.mizzey-cart__line:not([hidden]))) {
+		box-shadow: none;
+	}
+
+	.mizzey-cart__summary {
+		margin-block-start: var(--mizzey-space-3);
+		padding: var(--mizzey-space-4);
+	}
+
+	/* The margin under it meets the saved list's or the rail's, and the larger one stands. With neither it is still the
+	   cart's own height (saved-room.js moves the footer by that). */
+	.mizzey-cart__empty {
+		margin-block: var(--mizzey-space-4) var(--mizzey-space-7);
+		padding: var(--mizzey-space-5) var(--mizzey-space-4);
+	}
+
+	.mizzey-cart--empty::after {
+		content: "";
+		display: table;
+	}
+
+	/* The old cart fades outside the page's block, which holds this. */
+	.mizzey-cart--veil {
+		--mizzey-cart-margin: var(--mizzey-layout-margin-phone);
+	}
+
+	/* The links are 44 high for the finger, so 4 under them reads as 16. */
+	.mizzey-cart__line {
+		--mizzey-cart-lead: calc(var(--mizzey-control-cart-tile-phone) + var(--mizzey-space-3));
+		padding-block-end: var(--mizzey-space-1);
+	}
+
+	/* What travels closes from 12 under it: the links, near the foot of the line, are whole while their press shows. */
+	.mizzey-cart__line.is-flying {
+		clip-path: inset(0 0 calc(-1 * var(--mizzey-space-3)) round var(--mizzey-radius-xs));
+	}
+
+	/* A hairline between the lines that show, none under the last. */
+	.mizzey-cart__line:not(:has(~ .mizzey-cart__line:not([hidden], .is-saving))) {
+		border-block-end-width: 0;
+	}
+
+	/* The price is never broken: a stepper that does not fit beside it goes under it, at the line's end. */
+	.mizzey-cart__row {
+		flex-wrap: wrap;
+		row-gap: var(--mizzey-space-2);
+	}
+
+	/* At the row's start, so what the price gains under it never moves the plus from the finger. */
+	.mizzey-cart__row > .mizzey-cart__stepper {
+		align-self: flex-start;
+		margin-inline-start: auto;
+	}
+
+	/* "EGP 1,650 each" has the room the price leaves, and never asks for more: only the price sends the stepper under. */
+	.mizzey-cart__prices {
+		flex: 1 1 auto;
+	}
+
+	.mizzey-cart__each {
+		inline-size: 0;
+		min-inline-size: 100%;
+	}
+
+	/* A code's saving is never cut: the chip goes under "Code applied" where it does not fit beside it, and only the
+	   code's own name is cut short. */
+	.mizzey-cart__code-row {
+		flex-wrap: wrap;
+	}
+
+	.mizzey-cart__code-text {
+		display: flex;
+		white-space: pre;
+	}
+
+	.mizzey-cart__code-text > :first-child {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* The limit words and the links take the card's width, from the picture's edge. */
+	.mizzey-cart__line :is(.mizzey-cart__says--limit, .mizzey-cart__links) {
+		align-self: stretch;
+		margin-inline-start: calc(-1 * var(--mizzey-cart-lead));
+	}
+
+	.mizzey-cart__says--limit {
+		justify-content: flex-end;
+	}
+
 	.mizzey-cart__line .mizzey-cart__links {
-		flex-wrap: nowrap;
-		gap: var(--mizzey-space-3);
+		justify-content: space-between;
+		gap: 0 var(--mizzey-space-2);
 	}
 }
 
-/* Too narrow beside the picture: the row starts at the line's edge, under it (C1-Save-For-Later 1, the 360 frame). */
-@media (max-width: 374.98px) {
+/* "Total before delivery" and its amount stay on one row down to 360: from the gap first, then the label's size. */
+@media (max-width: 767.98px) {
+	.mizzey-cart__sum--total {
+		gap: var(--mizzey-space-1);
+	}
+}
+
+@media (max-width: 389.98px) {
+	.mizzey-cart__sum--total dt {
+		font-size: var(--mizzey-type-body-strong-font-size);
+	}
+}
+
+@media (min-width: 600px) and (max-width: 1023.98px) {
+	.mizzey-cart--veil {
+		--mizzey-cart-margin: var(--mizzey-layout-margin-tablet);
+	}
+}
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+	.mizzey-cart--veil {
+		--mizzey-cart-margin: var(--mizzey-layout-margin-desktop);
+	}
+
+	.mizzey-cart__line {
+		--mizzey-cart-lead: calc(var(--mizzey-control-cart-tile) + var(--mizzey-space-4));
+	}
+
+	/* Wide enough for the links to stand together. */
 	.mizzey-cart__line .mizzey-cart__links {
-		margin-inline-start: calc(-1 * (var(--mizzey-control-cart-tile-phone) + var(--mizzey-space-3)));
+		justify-content: flex-start;
+		gap: var(--mizzey-space-4);
 	}
 }
 
