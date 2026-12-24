@@ -17,13 +17,21 @@ Live status. First action each session: read this, then continue from **Next**.
   of `save-for-later-unit` that reads a smooth 172 px glide as a step when the test browser's frame clock wobbles. It
   found one fault of the store: on Apache the page cache took every guest for a signed-in caller (#734). Staging and its
   server were not affected.
-- **Staging runs v0.1.54** (24 December): all of Stage 3. Backup `20261224-031832-before-v0.1.54`; build without
-  problems; the security baseline all pass; the staging check 5 of 6 (the sixth, mail captured and not sent, fails by
-  design since staging sends real mail). Seen there in a browser at 1440 and 390: every main page with no script error,
-  the page cache serving guests, and a guest's order up to PayTabs' payment page in test mode. No card was entered; the
-  last sandbox payment is of 20 December. The unpaid stock hold is set to 30 minutes.
-- **After it, merged for the next release:** the saved items' own page in My Account (076, #736, change request) and what
-  the order screens tell staff (087, #739). In review: the order's product links and the Overview's movement (086, #738).
+- **Staging runs v0.1.55** (24 December, second release of the three in D-53): all of Stage 3, and the owner's three
+  requests: the products of an order lead to their pages and the Overview is seen to move into a section (086, #738), and
+  the saved items' own page in My Account (076, #736, change request). With it: what the order screens tell staff (087,
+  #739), descriptions for search engines that keep a list's lines apart (038, #741), and a scenario repair (#742). Backup
+  `20261224-063602-before-v0.1.55`; build without problems; the security baseline all pass; the staging check 5 of 6 (the
+  sixth, mail captured and not sent, fails by design since staging sends real mail). Seen there in a browser at 1440 and
+  390: the main pages, the movement and the saved page in both languages, an order's product link and Back to the same
+  scroll, with no script error.
+- **The courier's status messages are proven on staging** (041 T006): on the way, out for delivery, delivered by card and
+  by cash, a failed attempt, a return, a delivery after each of them, and a wrong secret refused, on temporary orders in
+  both languages that were deleted after it. No email or outside call left.
+- **Not proven:** how the Overview's movement feels on a real iPhone. The WebKit test browser on Windows draws too few
+  frames to say.
+- **v0.1.54** (24 December) was the first release with all of Stage 3; a guest's order was followed there up to PayTabs'
+  payment page in test mode. No card was entered; the last sandbox payment is of 20 December.
 - **Left for Stage 3:** its submission and the client's acceptance.
 
 ## Now (22 December 2026): history
