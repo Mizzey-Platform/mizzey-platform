@@ -2,14 +2,45 @@
 
 Live status. First action each session: read this, then continue from **Next**.
 
-## Now (22 December 2026)
+## Now (24 December 2026)
+
+- **Every piece of Stage 3 is built and merged.** Merged since 22 December: every press answers at once (071, #710) and My
+  Account's sections in place (#722); every email in the store's design (077, #725); Place order takes only the order the
+  shopper reviewed (074, #727); cart notices and dropped items (072, #723); the cart's code box (#718); the checkout's
+  footer (#705), the buying screens and their refusals (#716); the magnifier and shared links (#708); turned pictures
+  (#704); signing out (#703); the password rule answers several times faster with the same verdicts (068, #726); the small
+  email icons on soft chips (077, #728); search and cart repairs (#706, #709, #711 to #714,
+  #721); a press on a card's plus that outlives the page's quiet refresh (071, #732); scenario repairs (#707, #715, #717, #720, #724, #729 to #731), with every browser unit now run by one suite. Save for later in My Account (076, #719) is change request
+  MS-CHG-2026-028, not Stage 3 work. D-49 to D-52 record the rulings.
+- **The full regression has passed** on the joined main: every site scenario has a pass (the last ones, t112, t118, t121
+  and t135, after repairs of the scenarios themselves in #733, #735 and #737), and every browser unit passes but one line
+  of `save-for-later-unit` that reads a smooth 172 px glide as a step when the test browser's frame clock wobbles. It
+  found one fault of the store: on Apache the page cache took every guest for a signed-in caller (#734). Staging and its
+  server were not affected.
+- **Staging runs v0.1.54** (24 December): all of Stage 3. Backup `20261224-031832-before-v0.1.54`; build without
+  problems; the security baseline all pass; the staging check 5 of 6 (the sixth, mail captured and not sent, fails by
+  design since staging sends real mail). Seen there in a browser at 1440 and 390: every main page with no script error,
+  the page cache serving guests, and a guest's order up to PayTabs' payment page in test mode. No card was entered; the
+  last sandbox payment is of 20 December. The unpaid stock hold is set to 30 minutes.
+- **After it, merged for the next release:** the saved items' own page in My Account (076, #736, change request) and what
+  the order screens tell staff (087, #739). In review: the order's product links and the Overview's movement (086, #738).
+- **Left for Stage 3:** its submission and the client's acceptance.
+
+## Now (22 December 2026): history
 
 - **Stage 3 is mostly merged.** Sign-in and account (068, 069), the cart (072, parts 1 to 4), checkout (074), the
   PayTabs card method (073, slices 1 to 3), Quick Look (075), in-place navigation (071, slices 1 to 3, now also for
   staff with the toolbar), the emails and the invoice (077), staff sign-in (078), the ERP stock exchange on our side
   (079), checkout that never waits on the courier (080), the orders admin (084, #679), the drawn busy buttons and the
-  storefront text check that reads strings (#683). D-41 to D-47 record the rulings.
-- **Staging:** the last staging release is v0.1.50 (3 December). None of the Stage 3 work after it is on staging yet.
+  storefront text check that reads strings (#683). D-41 to D-46 record the rulings.
+- **Merged on 22 December:** launch security (070, slices 1 to 6: sign-in locks, the bot check on public forms, request,
+  scraping and order limits, longest inputs, the daily summary: #687, #689, #693, #698, #699, #701); the order confirmed
+  page and the invoice's address (#700); the Wishlist in place when signed in and the no-results page (#690); typing kept
+  on return (#696); the Wishlist and address repairs (#695); the courier's status table and reviews (#694); the console
+  warning (085, #685); scenario repairs (#686, #688, #691); Quick Look's loading frame (#702). Save for later (076, #697) is change request
+  MS-CHG-2026-028, not Stage 3 work. D-48 to D-51 record the rulings.
+- **Staging:** v0.1.52 (19 December: accounts, sign-in and the PayTabs card method). The rest of the Stage 3 work is not
+  on staging yet.
 
 ## Now (3 December 2026): history
 
@@ -60,12 +91,22 @@ Live status. First action each session: read this, then continue from **Next**.
   the home page (#566). Staging runs v0.1.31 with staging-only sample content (home page, menus, strip, logo); the
   logo files sit on the server, not in this repository.
 
-## Next (22 December 2026)
+## Next (23 December 2026)
 
-1. Finish Stage 3: the baseline scenario fixes and the remaining scenario failures; alongside it, save for later (076, a change request).
-2. The Stage 3 staging release.
-3. Stage 4: the payment sandbox on staging, the courier proof, SEO, and analytics last.
-4. The full regression across the four stages.
+1. The full regression on the joined main: two local test sites on the newest WordPress and WooCommerce, and a third on
+   the versions the release ships, with the page cache scenario. Every scenario needs a pass; one that ran out of time on
+   a loaded machine is run again.
+2. The Stage 3 staging release, with the order limits' baseline and a check that the staff sign-in address is on.
+3. Three owner requests of 23 December, then a second staging release: product links in the order summary and a visible
+   motion between My Account's Overview and its sections (spec 086), and a Saved for later page inside My Account (spec 076,
+   change request MS-CHG-2026-028). That page has an address of its own, so `wp mizzey languages provision` runs after
+   the deploy.
+4. Stage 4, then a third staging release: the payment sandbox on staging, the courier proof, an SEO check on staging (spec 038 is built; the Google
+   and Bing codes are entered at go-live), and analytics last.
+5. The full regression across the four stages.
+6. At go-live: set the store's stock source to its own stock (a new site starts on the ERP source, which nothing reads yet),
+   the trusted proxy ranges, the request limits' baseline, and the search engine codes. The mail provider adds no
+   unsubscribe header to code and order emails.
 
 ## Next (3 December 2026): history
 

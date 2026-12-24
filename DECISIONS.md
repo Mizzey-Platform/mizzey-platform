@@ -2577,7 +2577,7 @@ ruling departs from a closed board, the ruling wins and the board is not redrawn
 | Passwords (7 Dec, 13 Dec, 14 Dec) | At least 10 characters, judged by strength (zxcvbn score 3 or more) with "mizzey" and the account's own email, name and phone counted against; no composition rules; on registration, reset, edit account and checkout. A live four-segment meter; red for Weak, amber for Fair, green for Good and Strong (14 Dec, departs from the board's single colour). The server's score decides |
 | Sign-up (13 Dec) | Email, password and consent only; the email code first, then "Complete your profile" (name and phone), which can be skipped and returns the shopper where they were going. A card with no name shows "Member since" only; no part of the email is ever shown as a name |
 | The name at sign-up (14 Dec) | Required: "Complete your profile" asks for the first and last name and cannot skip them; the phone stays optional. AUTH-01 asks only for email and password, so this adds a field and departs from nothing contracted |
-| The checkout's frame (14 Dec) | The secure header and no footer, as the board draws it |
+| The checkout's frame (14 Dec) | The secure header and no footer, as the board draws it (the footer: replaced by D-51 on 22 December) |
 | Bosta (14 Dec) | The account and its mode are the owner's to settle with Bosta; nothing Bosta is switched off. Placing an order never waits on Bosta: a slow or failed courier call leaves the order placed and is retried |
 | Keep me signed in (7 Dec) | On the sign-in form, unticked by default |
 | My Account (7 Dec) | The Wishlist opens inside My Account; the header's account icon opens a small menu with Sign out; the first pill is "Overview"; the greeting uses the first name or a plain "Hello"; the Overview shows the section links like every inner page |
@@ -2738,3 +2738,93 @@ constitution (version 2.1.0). It adds no register row and changes no fee, stage 
 | How is it recorded? | Its pull request is `change-request`, cites no register row and never passes as contracted work. It cannot list itself |
 | What does the client owe? | Nothing. It is not delivered or charged until it is agreed in writing under MS-CHG-2026-028 |
 | First entry | Save for later (spec 076), released on 21 December 2026 (D-46) |
+
+## 2026-12-22 - D-49: launch security limits, the courier's codes, and the known limits of the Stage 3 build
+
+**Status: decided in the build on 22 December 2026, under the owner's word to take the recommended option. Working
+defaults, `client_confirmed: false`.** They add no register row and change no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| Launch security numbers (spec 070) | Every request limit has a recommended number that the store changes on WooCommerce, Limits. The numbers are sized for a new store and are reviewed after the first month of real orders |
+| Email limits for the whole store (spec 070, slice 3) | Sign-in links and email change codes, 300 an hour; sign-up codes, 200 an hour. Staff are told at 80 percent |
+| The order rule (spec 070 FR-007, #422) | Narrowed to cash on delivery: at most 3 open cash orders in the last 90 days for each phone number and each email. A card order is never counted and never refused by it |
+| The daily security summary (spec 070, slice 6) | Sent at 08:00 for the day before, to administrators until the owner names others. An empty day sends nothing |
+| A delivery the courier reports while a review is open (spec 041) | It waits for staff, and applies once when they mark the review done. A delivery after one failed attempt applies at once |
+| Paying by card, how long the page stays open (spec 070, slice 5) | 20 minutes, inside the time the order holds its stock |
+
+**Known limits, recorded and not fixed.** On a phone the cart can move sideways by 4 to 8 px for about 0.2 of a second.
+The empty Wishlist words show under the "Moved" cards until the page is opened again. A screen reader on a phone may
+not stay on the address notice. A card's add to cart that is still on its way when a Wishlist move lands can show the
+older cart number until the next change.
+
+## 2026-12-22 - D-50: the order confirmed moment, and the way back to saved items
+
+**Status: decided by the owner on 22 December 2026, `client_confirmed: false`.** It adds no register row and changes no
+fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| The order confirmed page's celebration (spec 074 FR-010) | A short burst of paper pieces from behind the mark, which falls and is gone in about two seconds. It replaces the board's "brand dots", which stayed on the page; the owner's newer word wins over the drawn option. With reduced motion there is no burst |
+| Where a customer finds what they saved for later (spec 076 FR-010, change request MS-CHG-2026-028) | "Saved for later" and its number follow Wishlist in the account menu and in My Account, while there is something saved. A guest reaches the list from the cart and the mini cart |
+
+## 2026-12-22 - D-51: presses, the checkout's footer, signing out, turned pictures and shared links
+
+**Status: decided by the owner on 22 December 2026, the details marked "build" taken in the build under the owner's word to take
+the recommended option. `client_confirmed: false`.** It adds no register row and changes no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| A press (spec 071 FR-018 to FR-024) | Every press answers at once and stays drawn while the next page is on its way. In the menu only the line marks the place, with no round ground behind it. The heart and the cart move when pressed. Moving between My Account's sections shows the section's skeleton |
+| The end of the checkout (spec 074 FR-016) | Every step ends with the compact footer of Order confirmed and Pay for your order. Its Privacy and Terms open the terms popup; its other pages open a new tab, so nothing typed is left behind (build). It replaces the 14 December line "no footer" |
+| Signing out (spec 069 FR-013) | A customer lands on the home page in the shopper's language |
+| The staff sign-in address (spec 070 FR-001a, build) | No page, redirect or letter tells a visitor or a customer the staff address. WordPress's usual address keeps working by specs/009 FR-001 and FR-002; blocking it is the owner's switch |
+| Quick Look while it loads (spec 075) | The side panel shows the same loading frame as the popup |
+| The product page's photo (spec 055, a recorded gift with D-26) | A mouse over the photo shows the magnifier beside the zoom window that a press opens; the cursor is Mizzey's own magnifying glass, in both places |
+| A shared product (spec 055, a recorded gift with D-26) | A sentence goes before the link: "Found this on Mizzey: " and the product's name, in the shopper's language, on WhatsApp, X, email, the phone's share sheet and Copy link. Facebook takes no words from a site |
+| Pictures in Arabic (spec 066) | Banner and brand pictures turn with their words. A picture marked "Has writing" in the media library never turns |
+| The language link on the checkout (spec 074 FR-018, build, a recorded gift beside NAV-02) | What the open step holds and the store does not have yet is kept in the browser's tab, for the same shopper and 15 minutes at most, and shown once on the same step in the other language. Never a password, a card field or a one-time code |
+| My Account (spec 071 FR-025) | The sections open in place. No page of the account is kept in the store's page memory or asked for before it is pressed, and a page whose sign-in ended is loaded in full, whatever was typed in it (build) |
+| The empty cart on a phone (SSC-07, SSC-08) | The compact header with its search button, and the tab bar, as the board draws it (C1-Cart-Phone 8) |
+| Leaving while a page changes (spec 071 FR-022, build) | The page asked for last is the one that opens, in Safari too |
+| Save for later's motion (spec 076, change request MS-CHG-2026-028) | The item travels as one object, as drawn. The page never scrolls by itself: what the shopper is looking at keeps its place (build) |
+
+**Known limits, recorded and not fixed.** In Safari a full page load shows the browser's own bar, not the store's line. The
+development tools name one advisory, in PHPUnit's own tree (random_compat); it is a test dependency and is not shipped.
+
+## 2026-12-23 - D-52: the emails' design, the order the shopper reviewed, and dropped items
+
+**Status: decided in the build on 23 December 2026, under the owner's word to take the recommended option; the lines marked
+"owner" are the owner's own. `client_confirmed: false`.** They add no register row and change no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| Which emails wear the store's design (spec 077, owner) | Every email a customer gets, and the notices staff act on. About 19 rare WordPress system notices keep their plain look |
+| The emails' header (spec 077, owner) | One calm band with the logo. No curve or arc |
+| How an email is judged (spec 077) | As Gmail shows it on a phone, not only in a browser |
+| Small pictures in an email (spec 077) | Icons and the footer logo carry a light ground with soft corners, so they stay readable when a mail app darkens the email |
+| The verification code (spec 077) | The subject and the first words say it is a code, so a mail program can offer to copy it. An email cannot hold a copy button of its own |
+| WordPress's "Password Changed" notice to staff | Switched off: a customer changing a password is not staff work |
+| Placing an order whose total moved (spec 074 FR-004) | Place order takes only the order the shopper reviewed. When a price, an item, a discount or the delivery cost changed since, nothing is placed, the page says "Your order changed." and shows it, and the next press places that |
+| The delivery address in that check | Left out: WooCommerce rewrites address text, and a shopper who changed nothing would be refused |
+| An item the store dropped from a cart (spec 072) | Said once, on the cart or the checkout, in the language being read. A name is given only while the store still shows the product |
+| Long product names in a message | Two lines, from 60 characters. In Arabic the verb before the name stays on its first line |
+| The password check's speed (spec 068) | The scorer looks each piece of a password up once. The rule and its verdicts did not change |
+
+**Known limits, recorded and not fixed.** In Gmail on a phone some total labels take two or three lines, and Outlook on a computer
+shows the phone's paddings. When the answer that names a dropped item is lost on the way, the next press still says the order
+changed, but not which item.
+
+## 2026-12-24 - D-53: three staging releases, the shipped versions as a test site, and the refresh that waits
+
+**Status: the order of the releases is the owner's (23 December 2026); the rest was decided in the build.
+`client_confirmed: false`.** It adds no register row and changes no fee, stage or date.
+
+| Question | Ruling or decision |
+|---|---|
+| When staging is updated (owner) | Three times: with Stage 3, then with the owner's three requests of 23 December, then with Stage 4 |
+| Which WordPress and WooCommerce the tests run on | The local sites follow the newest versions. A third local site runs the exact versions the release ships (WordPress 7.1.4, WooCommerce 11.1.0), with InnoDB tables as on staging. Which versions go live is decided at go-live and tested there first |
+| A plus pressed while a page shown again by Back refreshes itself (spec 071) | The refresh waits until the card is answered, then asks for the page again, so neither the press nor the header's count is lost. When that second answer does not come, the page on screen stays |
+
+**Known limit, recorded and not fixed.** A shopper who keeps adding from card after card for 15 seconds while that refresh
+waits gets the page loaded in full, as for any page that takes that long.

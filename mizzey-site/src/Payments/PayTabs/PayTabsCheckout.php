@@ -170,6 +170,7 @@ final class PayTabsCheckout
         }
     }
 
+    /** Tells staff what customers lose while the connection is not complete, what is missing and who sets it (specs/087 FR-006). */
     public static function keyNotice(): void
     {
         if (! current_user_can('manage_woocommerce') || self::provider() !== null
@@ -178,9 +179,22 @@ final class PayTabsCheckout
         }
         $file = 'assets/paytabs-notice.js';
         wp_enqueue_script('mizzey-paytabs-notice', plugins_url('mizzey-site/' . $file), [], (string) filemtime(dirname(__DIR__, 3) . '/' . $file), true);
-        printf('<div class="notice notice-warning"><form id="mizzey-paytabs-notice" method="post" action="%s"><p>%s <button class="button-link" type="submit">%s</button></p>',
-            esc_url(admin_url('admin-post.php')),
-            esc_html__('Card payments are hidden. Ask the site administrator to check the PayTabs keys in wp-config.php.', 'mizzey-site'),
+        $missing = array_intersect_key([
+            PayTabsProvider::PROFILE_MISSING    => __('The PayTabs profile ID is missing.', 'mizzey-site'),
+            PayTabsProvider::PROFILE_INVALID    => __('The PayTabs profile ID is not a number.', 'mizzey-site'),
+            PayTabsProvider::KEY_MISSING        => __('The PayTabs server key is missing.', 'mizzey-site'),
+            PayTabsProvider::ADDRESS_NOT_SECURE => __('The PayTabs address is not a secure (https) address.', 'mizzey-site'),
+        ], array_flip(PayTabsProvider::problems()));
+        printf('<div class="notice notice-warning"><form id="mizzey-paytabs-notice" method="post" action="%s">', esc_url(admin_url('admin-post.php')));
+        printf('<p><strong>%s</strong> %s</p>',
+            esc_html__('Customers cannot pay by card: the Card method is hidden at checkout.', 'mizzey-site'),
+            esc_html(implode(' ', [...$missing, __('Other payment methods are not affected.', 'mizzey-site')])));
+        printf('<p>%s %s</p>',
+            esc_html__('The PayTabs values are kept on the server and cannot be typed in the dashboard.', 'mizzey-site'),
+            esc_html__("Ask the person who manages the store's hosting to set them; the steps are in the handover documentation under PayTabs connection.", 'mizzey-site'));
+        printf('<p><a href="%s">%s</a> <button class="button-link" type="submit">%s</button></p>',
+            esc_url(admin_url('admin.php?page=wc-settings&tab=checkout&section=' . PayTabsProvider::ID)),
+            esc_html__('See what is set in WooCommerce, Settings, Payments, PayTabs', 'mizzey-site'),
             esc_html__('Dismiss this notice', 'mizzey-site'));
         printf('<input type="hidden" name="action" value="%s">', esc_attr(self::DISMISS));
         wp_nonce_field(self::DISMISS);

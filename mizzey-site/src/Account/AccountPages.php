@@ -24,6 +24,8 @@ defined('ABSPATH') || exit;
  *   `wishlist` endpoint (`/my-account/wishlist/`, specs/069 FR-014), drawing the list the storefront's Wishlist page
  *   draws (WishlistPage::render); the storefront page (IA-11, `/wishlist/` and `/ar/wishlist/`) sends a signed-in
  *   customer there and stays the guest's page with their temporary list.
+ * - Saved for later (076 FR-011 to FR-017): the account's own `saved` endpoint (`/my-account/saved/`), the cart page's
+ *   saved cards on a page of their own. A signed-out visitor gets My Account's sign-in there, never a guest's saves.
  *
  * The dashboard, profile and password, order history and order detail (ACCT-01, ACCT-02, ACCT-03, ACCT-05, ACCT-06) are
  * WooCommerce's own account pages; the address book is AddressBook. The designed screens are PRE-03b's.
@@ -35,6 +37,8 @@ final class AccountPages
     /** The account menu item's key. */
     public const WISHLIST = 'wishlist';
 
+    /** The Saved for later page's key: one word in both languages, after the account's own address. */
+    public const SAVED = 'saved';
 
     public static function register(): void
     {
@@ -44,19 +48,21 @@ final class AccountPages
         add_filter('woocommerce_get_query_vars', [self::class, 'queryVars']);
         add_filter('woocommerce_endpoint_' . self::WISHLIST . '_title', [self::class, 'wishlistTitle']);
         add_action('woocommerce_account_' . self::WISHLIST . '_endpoint', [self::class, 'wishlist']);
+        add_filter('woocommerce_endpoint_' . self::SAVED . '_title', [self::class, 'savedTitle']);
+        add_action('woocommerce_account_' . self::SAVED . '_endpoint', [self::class, 'saved']);
         add_action('template_redirect', [self::class, 'toAccountWishlist'], 5);
     }
 
     /**
-     * The account's Wishlist is a WooCommerce account endpoint; its Arabic slug is LanguageSetup's, and the rewrite
-     * rules are made again by `wp mizzey languages provision`.
+     * The account's Wishlist and Saved for later are WooCommerce account endpoints; the Wishlist's Arabic slug is
+     * LanguageSetup's, and the rewrite rules are made again by `wp mizzey languages provision`, run after every deploy.
      *
      * @param mixed $vars
      * @return mixed
      */
     public static function queryVars($vars)
     {
-        return is_array($vars) ? $vars + [self::WISHLIST => self::WISHLIST] : $vars;
+        return is_array($vars) ? $vars + [self::WISHLIST => self::WISHLIST, self::SAVED => self::SAVED] : $vars;
     }
 
     /** @param mixed $title */
@@ -69,6 +75,20 @@ final class AccountPages
     public static function wishlist(): void
     {
         echo WishlistPage::render(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built escaped.
+    }
+
+    /** @param mixed $title */
+    public static function savedTitle($title): string
+    {
+        return __('Saved for later', 'mizzey-site');
+    }
+
+    /** The signed-in customer's saves, drawn by the theme with the cart page's own cards. */
+    public static function saved(): void
+    {
+        if (function_exists('MizzeySite\\Theme\\CartPage\\account_saved')) {
+            echo \MizzeySite\Theme\CartPage\account_saved(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built escaped.
+        }
     }
 
     /** The storefront Wishlist page sends a signed-in customer to the account's (302; the address holds nothing private). */

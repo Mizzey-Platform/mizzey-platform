@@ -139,7 +139,7 @@ checks for unpaid orders every 30 minutes, so at 30 an order is released 30 to 6
 `stack.lock.json` records, and the file that carries its header:
 
 ```json
-{"slug": "sitepress-multilingual-cms", "version": "4.9.7", "main_file": "sitepress-multilingual-cms/sitepress.php"}
+{"slug": "sitepress-multilingual-cms", "version": "5.3.0", "main_file": "sitepress-multilingual-cms/sitepress.php"}
 ```
 
 The server adds them at deploy time from a folder of its own and checks each `Version:` header against that

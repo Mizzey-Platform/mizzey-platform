@@ -130,6 +130,23 @@ class HiddenColumns(unittest.TestCase):
         self.assertIn("MizzeySite\\Admin\\OrderListTidy::register();", main)
 
 
+class CourierLeftovers(unittest.TestCase):
+    """specs/087-orders-admin-fixes, slice 4: hidden by our sheet, never by editing the courier's plugin."""
+
+    def test_ac10_send_all_orders_is_hidden_and_the_couriers_other_buttons_are_not(self) -> None:
+        self.assertIn("display: none", exact(".wrap .tablenav #send-all-orders-btn"))
+        hidden = [sel for sels, body in re.findall(r"([^{}]+)\{([^{}]*)\}", sheet()) if "display: none" in body for sel in sels.split(",")]
+        for shown in ("bosta_custom_button", "orders-button", "danger-button", "bulkactions", "button"):
+            self.assertEqual([], [sel for sel in hidden if re.search(rf"[ .]{shown}$", sel.strip())], shown)
+
+    def test_ac10_the_empty_box_and_its_screen_options_tick_are_hidden(self) -> None:
+        self.assertIn("display: none", exact('#wporg_box_id, label[for="wporg_box_id-hide"]'))
+
+    def test_fr016_the_box_is_hidden_not_removed_so_its_warning_still_runs(self) -> None:
+        for path in (SITE / "src").rglob("*.php"):
+            self.assertNotIn("wporg_box_id", path.read_text(encoding="utf-8"), path.name)
+
+
 class CourierRow(unittest.TestCase):
     ROW = ".wrap .tablenav.top:has(.bosta_custom_buttons_div)"
 

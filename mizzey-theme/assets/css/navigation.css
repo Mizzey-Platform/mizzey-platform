@@ -314,7 +314,7 @@ main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
 }
 
 /* A list whose cards the server counted is as long as the one that lands. */
-.mizzey-nav-skeleton:has(> .mizzey-nav-skeleton__orders--known, > .mizzey-nav-skeleton__addresses--known) {
+.mizzey-nav-skeleton:has(> .mizzey-nav-skeleton__orders--known, > .mizzey-nav-skeleton__addresses--known, > .mizzey-nav-skeleton__saved--known) {
 	block-size: auto;
 	min-block-size: 0;
 }
@@ -714,7 +714,7 @@ main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel) {
 	--mizzey-skeleton-inline: 40%;
 }
 
-body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-icon--heart ~ .mizzey-header__account-hint, main .is-wished, main [class*="heart"][aria-pressed="true"])) .mizzey-nav-skeleton__wishlist {
+body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-icon--heart ~ .mizzey-header__account-hint > bdi:not(:empty), main .is-wished, main [class*="heart"][aria-pressed="true"])) .mizzey-nav-skeleton__wishlist {
 	> .mizzey-nav-skeleton__banner,
 	> .mizzey-nav-skeleton__banner-title.mizzey-nav-skeleton__banner-title,
 	> .mizzey-nav-skeleton__grid {
@@ -726,20 +726,179 @@ body:has(.mizzey-header__account-item > .mizzey-icon--heart):not(:has(.mizzey-ic
 	}
 }
 
-.mizzey-nav-skeleton[data-type="wishlist"] .mizzey-nav-skeleton__account-title,
+/* Saved for later (specs/076): the lid holds the title, then the open box with its cards as cart-only.css sizes them; the
+   blank card alone when nothing is saved, which the number beside the section's link says as items come and go. */
+.mizzey-nav-skeleton__saved {
+	--mizzey-saved-lid: calc(var(--mizzey-control-target-min) + var(--mizzey-space-4));
+	--mizzey-saved-edge: var(--mizzey-space-2);
+	--mizzey-saved-card: calc(var(--mizzey-space-9) * 2 + var(--mizzey-space-6));
+	--mizzey-saved-blank: calc(var(--mizzey-space-9) * 5 - var(--mizzey-space-3) + var(--mizzey-border-hairline));
+}
+
+.mizzey-nav-skeleton__lid {
+	display: flex;
+	align-items: center;
+	gap: var(--mizzey-space-3);
+	box-sizing: border-box;
+	min-block-size: var(--mizzey-saved-lid);
+	padding-inline: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-brand-white);
+	box-shadow: var(--mizzey-elevation-2);
+}
+
+.mizzey-nav-skeleton__lid > .mizzey-nav-skeleton__picture {
+	--mizzey-skeleton-inline: calc(var(--mizzey-saved-lid) - var(--mizzey-space-4) - var(--mizzey-space-1));
+	--mizzey-skeleton-block: calc(var(--mizzey-saved-lid) - var(--mizzey-space-4) - var(--mizzey-space-1));
+	border-radius: var(--mizzey-radius-thumbnail);
+}
+
+.mizzey-nav-skeleton .mizzey-nav-skeleton__lid > .mizzey-nav-skeleton__account-title:not(:empty) {
+	font: var(--mizzey-font-weight-black) var(--mizzey-type-body-font-size) / var(--mizzey-type-body-line-height) var(--mizzey-type-body-font-family);
+	letter-spacing: normal;
+}
+
+.mizzey-nav-skeleton__saved-box {
+	--mizzey-saved-ten: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
+	display: grid;
+	gap: var(--mizzey-saved-ten);
+	margin-block-start: var(--mizzey-saved-ten);
+	margin-inline: calc(var(--mizzey-space-1) * 1.5);
+	padding: calc(var(--mizzey-space-1) * 1.5) var(--mizzey-saved-ten) var(--mizzey-saved-ten);
+	border: var(--mizzey-saved-edge) solid var(--mizzey-color-brand-white);
+	border-radius: var(--mizzey-radius-tile);
+	background-color: var(--mizzey-color-indigo-700);
+	box-shadow: var(--mizzey-elevation-2);
+}
+
+/* The row of the logo over the cards, empty until the page lands. */
+.mizzey-nav-skeleton__saved-box--logo::before {
+	content: "";
+	grid-column: 1 / -1;
+	block-size: calc(var(--mizzey-space-5) + var(--mizzey-border-control));
+}
+
+.mizzey-nav-skeleton__saved-card {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-content: start;
+	gap: var(--mizzey-space-3);
+	box-sizing: border-box;
+	min-block-size: var(--mizzey-saved-card);
+	padding: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
+	border-radius: var(--mizzey-radius-card);
+	background-color: var(--mizzey-color-brand-white);
+}
+
+/* One with a line of options, by what that line adds. */
+.mizzey-nav-skeleton__saved-card--lined {
+	min-block-size: calc(var(--mizzey-saved-card) + var(--mizzey-saved-line, 0px));
+}
+
+.mizzey-nav-skeleton__saved-card > .mizzey-nav-skeleton__picture {
+	--mizzey-skeleton-inline: calc(var(--mizzey-control-cart-tile) - var(--mizzey-space-1));
+	--mizzey-skeleton-block: calc(var(--mizzey-control-cart-tile) - var(--mizzey-space-1));
+	grid-row: span 3;
+}
+
+.mizzey-nav-skeleton__saved-card > .mizzey-nav-skeleton__action {
+	--mizzey-skeleton-inline: 100%;
+	--mizzey-skeleton-block: var(--mizzey-control-target-min);
+	border-radius: var(--mizzey-radius-pill);
+}
+
+body:not(:has([data-saved-way] bdi:not(:empty))) .mizzey-nav-skeleton__saved {
+	> .mizzey-nav-skeleton__lid,
+	> .mizzey-nav-skeleton__saved-box {
+		display: none;
+	}
+
+	> .mizzey-nav-skeleton__blank {
+		display: grid;
+		min-block-size: var(--mizzey-saved-blank);
+		max-inline-size: none;
+		margin-block-start: 0;
+	}
+}
+
+/* Arabic's lines are taller, and on a phone the empty card's sentence takes one more. */
+.mizzey-nav-skeleton__saved:lang(ar) {
+	--mizzey-saved-blank: calc(var(--mizzey-space-9) * 5 + var(--mizzey-space-6) - var(--mizzey-space-1));
+	--mizzey-saved-line: var(--mizzey-border-control);
+}
+
+@media (min-width: 768px) {
+	.mizzey-nav-skeleton__saved {
+		--mizzey-saved-lid: var(--mizzey-space-9);
+		--mizzey-saved-edge: calc(var(--mizzey-space-2) + var(--mizzey-border-control));
+		--mizzey-saved-card: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-6) + var(--mizzey-space-1) + var(--mizzey-border-control));
+		--mizzey-saved-line: calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton__saved:lang(ar) {
+		--mizzey-saved-blank: calc(var(--mizzey-space-9) * 5 - var(--mizzey-space-1));
+		--mizzey-saved-card: calc(var(--mizzey-space-9) * 4 + var(--mizzey-space-7) + var(--mizzey-space-1) + var(--mizzey-border-control));
+		--mizzey-saved-line: calc(var(--mizzey-space-4) + var(--mizzey-space-1) + var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton .mizzey-nav-skeleton__lid > .mizzey-nav-skeleton__account-title:not(:empty) {
+		font: var(--mizzey-type-checkout-section-title-desktop);
+	}
+
+	.mizzey-nav-skeleton__saved-box {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--mizzey-space-4);
+		margin-inline: var(--mizzey-space-2);
+		padding: calc(var(--mizzey-space-4) + var(--mizzey-border-control)) calc(var(--mizzey-space-4) + var(--mizzey-space-1)) calc(var(--mizzey-space-4) + var(--mizzey-space-1));
+		border-radius: var(--mizzey-radius-sheet);
+	}
+
+	.mizzey-nav-skeleton__saved-box--logo::before {
+		block-size: calc(var(--mizzey-space-6) - var(--mizzey-border-control));
+	}
+
+	.mizzey-nav-skeleton__saved-card {
+		grid-template-columns: minmax(0, 1fr);
+		padding: var(--mizzey-space-3);
+	}
+
+	.mizzey-nav-skeleton__saved-card > .mizzey-nav-skeleton__picture {
+		--mizzey-skeleton-inline: calc(var(--mizzey-space-9) * 2 - var(--mizzey-space-4));
+		--mizzey-skeleton-block: calc(var(--mizzey-space-9) * 2 - var(--mizzey-space-4));
+		grid-row: auto;
+		justify-self: center;
+	}
+
+	.mizzey-nav-skeleton__saved-box--folded > .mizzey-nav-skeleton__saved-card:nth-child(4) {
+		display: none;
+	}
+}
+
+@media (min-width: 1280px) {
+	.mizzey-nav-skeleton__saved-box {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.mizzey-nav-skeleton__saved-box--folded > .mizzey-nav-skeleton__saved-card:nth-child(4) {
+		display: grid;
+	}
+}
+
+.mizzey-nav-skeleton:is([data-type="wishlist"], [data-type="saved"]) .mizzey-nav-skeleton__account-heading > .mizzey-nav-skeleton__account-title,
 .mizzey-nav-skeleton--panel > .mizzey-nav-skeleton__account-nav,
 .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel .mizzey-nav-skeleton__crumb {
 	display: none;
 }
 
-/* To the Wishlist, the title of the section being left goes: the next one stands in the banner. */
-.mizzey-account:has(.mizzey-nav-skeleton--panel[data-type="wishlist"]) > .mizzey-account__head > h1 {
+/* To the Wishlist and the saved list, the title of the section being left goes: the next one stands in the banner or
+   the lid. */
+.mizzey-account:has(.mizzey-nav-skeleton--panel:is([data-type="wishlist"], [data-type="saved"])) > .mizzey-account__head > h1 {
 	display: none;
 }
 
 /* A whole account page: as the real one starts, at the region's edge (the Overview 8 nearer the header on a phone),
    with the space the account keeps above it (.mizzey-page); a listing and a product have none. */
-main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"], [data-type="saved"]) {
 	margin-block-start: var(--mizzey-space-5);
 	padding-block: 0 var(--mizzey-space-7);
 }
@@ -773,9 +932,9 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		letter-spacing: var(--mizzey-type-latin-account-heading-phone-letter-spacing);
 	}
 
-	/* The Wishlist has no head there: its banner is the first thing under the links. */
-	.mizzey-nav-skeleton[data-type="wishlist"] > .mizzey-nav-skeleton__account-heading,
-	.mizzey-account:has(.mizzey-nav-skeleton--panel[data-type="wishlist"]) > .mizzey-account__head {
+	/* The Wishlist and the saved list have no head there: the banner or the lid is the first thing under the links. */
+	.mizzey-nav-skeleton:is([data-type="wishlist"], [data-type="saved"]) > .mizzey-nav-skeleton__account-heading,
+	.mizzey-account:has(.mizzey-nav-skeleton--panel:is([data-type="wishlist"], [data-type="saved"])) > .mizzey-account__head {
 		display: none;
 	}
 
@@ -805,7 +964,7 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		margin-block-start: calc(var(--mizzey-space-3) - var(--mizzey-space-4));
 	}
 
-	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel[data-type="wishlist"] {
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel:is([data-type="wishlist"], [data-type="saved"]) {
 		margin-block-start: 0;
 	}
 
@@ -844,7 +1003,7 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 }
 
 @media (min-width: 600px) {
-	.mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+	.mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"], [data-type="saved"]) {
 		padding-inline: var(--mizzey-layout-margin-tablet);
 	}
 }
@@ -858,7 +1017,7 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		max-inline-size: calc(var(--mizzey-layout-content-width) + var(--mizzey-layout-margin-desktop) * 2);
 	}
 
-	main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+	main > .mizzey-nav-skeleton:not(.mizzey-nav-skeleton--panel):is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"], [data-type="saved"]) {
 		padding-inline: var(--mizzey-layout-margin-desktop);
 		padding-block-end: var(--mizzey-space-9);
 	}
@@ -903,7 +1062,7 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		padding-block-start: var(--mizzey-control-target-min);
 	}
 
-	.mizzey-nav-skeleton:is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"]) {
+	.mizzey-nav-skeleton:is([data-type="overview"], [data-type="orders"], [data-type="order"], [data-type="addresses"], [data-type="profile"], [data-type="wishlist"], [data-type="saved"]) {
 		gap: var(--mizzey-space-6);
 	}
 
@@ -1040,7 +1199,7 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		margin-block-start: calc(var(--mizzey-space-6) - var(--mizzey-space-5));
 	}
 
-	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel[data-type="wishlist"] {
+	.mizzey-account:has(.mizzey-profile) .mizzey-nav-skeleton--panel.mizzey-nav-skeleton--panel:is([data-type="wishlist"], [data-type="saved"]) {
 		margin-block-start: 0;
 	}
 
@@ -1078,17 +1237,34 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 		min-block-size: calc(var(--mizzey-space-9) + var(--mizzey-control-button-regular));
 	}
 
-	/* The Wishlist: 8 from the breadcrumb to its banner, 24 to the cards. */
+	/* The Wishlist: 8 from the breadcrumb to its banner, 24 to the cards. The saved list: 16 around the breadcrumb. */
 	.mizzey-account:has(.mizzey-nav-skeleton--panel[data-type="wishlist"]) > .mizzey-account__head,
 	.mizzey-nav-skeleton[data-type="wishlist"] > .mizzey-nav-skeleton__account-heading {
 		margin-block-end: calc(var(--mizzey-space-2) - var(--mizzey-space-6));
 	}
 
-	.mizzey-nav-skeleton[data-type="wishlist"] .mizzey-nav-skeleton__crumb {
+	.mizzey-account.mizzey-account:has(.mizzey-nav-skeleton--panel[data-type="saved"]) > .mizzey-account__head,
+	.mizzey-nav-skeleton[data-type="saved"] > .mizzey-nav-skeleton__account-heading {
+		margin-block: calc(var(--mizzey-space-4) - var(--mizzey-space-6));
+	}
+
+	.mizzey-nav-skeleton__saved {
+		--mizzey-saved-blank: calc(var(--mizzey-space-9) * 5 + var(--mizzey-space-5) + var(--mizzey-border-hairline));
+	}
+
+	.mizzey-nav-skeleton__saved:lang(ar) {
+		--mizzey-saved-blank: calc(var(--mizzey-space-9) * 5 + var(--mizzey-space-6) - var(--mizzey-space-1));
+	}
+
+	.mizzey-nav-skeleton--panel[data-type="saved"] > .mizzey-nav-skeleton__account-heading {
+		display: none;
+	}
+
+	.mizzey-nav-skeleton:is([data-type="wishlist"], [data-type="saved"]) .mizzey-nav-skeleton__crumb {
 		margin-block-end: calc((var(--mizzey-control-target-min) - var(--mizzey-space-3)) / 2);
 	}
 
-	.mizzey-account:has(.mizzey-nav-skeleton--panel:not([data-type="wishlist"])) > .mizzey-account__head:not(:has(h1)) {
+	.mizzey-account:has(.mizzey-nav-skeleton--panel:not([data-type="wishlist"], [data-type="saved"])) > .mizzey-account__head:not(:has(h1)) {
 		margin-block-end: calc(var(--mizzey-space-1) - var(--mizzey-space-6));
 	}
 

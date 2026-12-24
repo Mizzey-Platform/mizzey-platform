@@ -221,9 +221,9 @@ the local address. **No tunnel has been opened, and no public address exists yet
 ## The copy on the developer's server
 
 D-16 puts the reviewed staging copy on the developer's own server at
-`https://staging.mizzey.com`, behind Cloudflare Access. This section is how the same tool is run there. **None
-of it has been run on the server yet**: it is unit-tested with a stand-in for the container
-(`tools/tests/test_staging_server.py`) and nothing more, until the first reset there is recorded.
+`https://staging.mizzey.com`, behind Cloudflare Access. This section is how the same tool is run there. It
+has run on the server since October 2026, and `tools/tests/test_staging_server.py` tests it with a stand-in for the
+container.
 
 The tool hands over to `mizzey-site/tests/staging/staging_server.py` when its profile is `server`, which it is
 on anything but Windows. The commands keep their names. What differs is who owns what:
@@ -355,8 +355,8 @@ web server with it switched off for that process. If the log is ever shared, sea
 - **A public address.** See above.
 - **An ERP connection of any kind.** No adapter exists until #245. Stock on staging is the store's own invented
   figure and is not evidence for any ERP row.
-- **A payment provider or a carrier.** No provider plugin is selected and the carrier plugin has no account. The
-  test payment method and cash on delivery stand in.
+- **Live payments or live shipments.** The card method runs with PayTabs test keys, and the carrier plugin with a
+  demonstration key.
 - **A licence for the translation plugin.** It is the same unlicensed local test copy as development, and it
   shows a notice in the admin. The client holds the production licence.
 - **The approved interface design.** The theme is the bare baseline. What staging shows is structure, not design.

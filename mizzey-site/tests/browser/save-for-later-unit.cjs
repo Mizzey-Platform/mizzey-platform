@@ -370,7 +370,7 @@ const SAVES = [ 1, 2, 3 ].map( ( id ) => ( { id, product_id: 10 + id, variation_
 	label: id === 2 ? 'Not available now' : '', image: '/coming-soon.webp', srcset: '' } ) );
 const LINE = { key: 'k1', name: 'Tea', permalink: '#t', images: [], variation: [], prices: { price: '175000', ...PRICES }, quantity: 1, quantity_limits: { minimum: 1, maximum: 10, multiple_of: 1, editable: true } };
 
-/** The two ways back to the saved list (specs/076 FR-010) as account_menu() and section_links() print them. */
+/** The two ways to the saved list (specs/076 FR-010, FR-011) as account_menu() and section_links() print them. */
 const WAYS = `namespace MizzeySite\\Cart { class SavedForLater { static function count(): int { return (int) $GLOBALS['argv'][3]; } } }
 namespace { $GLOBALS['mizzey_preview_locale'] = $argv[1]; $theme = $argv[2]; require $theme . '/tests/wp-shim.php';
 function esc_html__($t, $d = 'default') { return esc_html(__($t, $d)); } function _x($t, $c, $d = 'default') { return __($t, $d); }
@@ -388,13 +388,13 @@ const ways = ( w, count ) => {
 <script type="module">import '@wordpress/interactivity'; import { tuck } from 'mizzey-theme/header-lazy'; const root = document.createElement( 'div' );
 root.dataset.wpContext = '{"rest":"/wp-json/mizzey/v1/header","nonce":"n"}'; tuck( root, () => {} ); document.documentElement.dataset.lazy = '';</script>`;
 };
-/** What each way back says now: "hidden", or its number and its hidden words. */
+/** What each way says now: its number and its hidden words, both empty with nothing saved; "hidden" if it is not shown. */
 const wayWords = ( tab ) => tab.evaluate( () => [ ...document.querySelectorAll( '[data-saved-way]' ) ].map( ( li ) => ( li.hidden ? 'hidden' : li.querySelector( 'bdi' ).textContent + ( li.querySelector( '.mizzey-visually-hidden' )?.textContent || '' ) ) ) );
 const waysSay = async ( tab, want, label = '' ) => {
 	for ( let i = 0; i < 50 && JSON.stringify( await wayWords( tab ) ) !== JSON.stringify( want ); i++ ) await tab.waitForTimeout( 100 );
 	assert.deepEqual( await wayWords( tab ), want, label );
 };
-const allWays = ( count, copies = 1 ) => Array( copies ).fill( count ? [ String( count ), `${ count }, ${ count } saved item${ count > 1 ? 's' : '' }` ] : [ 'hidden', 'hidden' ] ).flat();
+const allWays = ( count, copies = 1 ) => Array( copies ).fill( count ? [ String( count ), `${ count }, ${ count } saved item${ count > 1 ? 's' : '' }` ] : [ '', '' ] ).flat();
 
 /** A shop page with the mini cart open at `width`; the server is this test: `seen` keeps every request to the APIs. */
 async function openMini( browser, w, width, options = {} ) {
@@ -2316,8 +2316,8 @@ async function touchNotes( browser, name, check ) {
 		await made.close();
 	} );
 
-	// What a visitor is sent before any script: nothing saved, the way back is there but hidden and says nothing; one or more,
-	// it shows its number, and the menu says it in words, in the right Arabic form.
+	// What a visitor is sent before any script: the way is always there (FR-011) and leads to the account's page. Nothing
+	// saved, it says no number; one or more, it shows it, and the menu says it in words, in the right Arabic form.
 	for ( const [ lang, title, spoken ] of [ [ 'en', 'Saved for later', { 1: '1 saved item', 2: '2 saved items' } ], [ 'ar', 'محفوظ لوقت لاحق', { 1: 'منتج واحد محفوظ', 2: 'منتجان محفوظان' } ] ] ) {
 		await check( `FR-010, ${ lang }: the way back as PHP prints it in the menu and the pills, with none, one and two saved`, async () => {
 			const tab = await chromium.newPage();
@@ -2325,12 +2325,12 @@ async function touchNotes( browser, name, check ) {
 				const parts = wayParts( lang, count );
 				for ( const place of [ 'menu', 'pills' ] ) {
 					await tab.setContent( parts[ place ] );
-					const said = await tab.evaluate( () => [ ...document.querySelectorAll( '[data-saved-way]' ) ].map( ( li ) => ( { hidden: li.hidden, bound: li.dataset.wpInteractive + ' ' + li.getAttribute( 'data-wp-bind--hidden' ),
+					const said = await tab.evaluate( () => [ ...document.querySelectorAll( '[data-saved-way]' ) ].map( ( li ) => ( { hidden: li.hidden, bound: li.dataset.wpInteractive,
 						live: li.querySelector( 'bdi' ).dataset.wpText, number: li.querySelector( 'bdi' ).textContent, unheard: li.querySelector( 'bdi' ).ariaHidden, words: li.querySelector( '.mizzey-visually-hidden' )?.textContent ?? null,
 						title: li.querySelector( '.mizzey-header__account-label' )?.textContent ?? li.querySelector( 'a > span' ).firstChild.textContent.trim(), after: li.previousElementSibling.querySelector( 'a' ).getAttribute( 'href' ), to: li.querySelector( 'a' ).getAttribute( 'href' ) } ) ) );
 					const menu = place === 'menu';
-					assert.deepEqual( said, [ { hidden: ! count, bound: 'mizzey/mini-cart !state.savedCount', live: 'state.savedCount', number: count ? String( count ) : '', unheard: menu ? 'true' : null,
-						words: menu ? ( count ? ', ' + spoken[ count ] : '' ) : null, title, after: '/account/wishlist/', to: '/cart/#saved' } ], `${ place }, ${ count } saved` );
+					assert.deepEqual( said, [ { hidden: false, bound: 'mizzey/mini-cart', live: 'state.savedCount', number: count ? String( count ) : '', unheard: menu ? 'true' : null,
+						words: menu ? ( count ? ', ' + spoken[ count ] : '' ) : null, title, after: '/account/wishlist/', to: '/account/saved/' } ], `${ place }, ${ count } saved` );
 				}
 			}
 			await tab.close();
@@ -2339,23 +2339,23 @@ async function touchNotes( browser, name, check ) {
 
 	// The number and the press need no motion: the same with saved-moves.js, without it, and with a flight that never comes.
 	for ( const [ how, options ] of [ [ 'with the motion', {} ], [ 'saved-moves.js not loaded', { noMoves: true } ], [ 'the motion still on its way', { slow: 60000 } ] ] ) {
-		await check( `FR-010: the ways back to the saved list keep their number and open the list, ${ how }`, async () => {
+		await check( `FR-010 and FR-011: the ways to the saved list keep their number and lead to the account's page, ${ how }`, async () => {
 			const { tab, made } = await openMoves( chromium, EN, [ 'a', 'b' ], 1, { ...options, ways: ways( EN, 1 ), context: { viewport: { width: 390, height: 844 } } } );
 			await tab.waitForSelector( '[data-lazy]', { state: 'attached' } );
 			await waysSay( tab, allWays( 1 ) );
 			const now = () => tab.evaluate( () => [ document.querySelector( '.mizzey-saved' ).open, document.querySelector( '#mizzey-header-account-menu' ).matches( ':popover-open' ) ] );
 			assert.deepEqual( await now(), [ false, false ], 'folded on a phone' );
 			await tab.locator( '#menu-button' ).click();
-			// A press that asks for a new tab or window is the browser's: nothing opens or closes here.
-			for ( const press of [ { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 } ] ) {
+			// Every press is the browser's, on the cart page too: the box here neither opens nor closes the menu.
+			for ( const press of [ {}, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 } ] ) {
 				await tab.locator( '#mizzey-header-account-menu [data-saved-way] a' ).evaluate( ( a, init ) => {
 					a.addEventListener( 'click', ( event ) => event.preventDefault(), { once: true } );
 					a.dispatchEvent( new MouseEvent( 'click', { bubbles: true, cancelable: true, ...init } ) );
 				}, press );
 				assert.deepEqual( await now(), [ false, true ], 'left to the browser: ' + JSON.stringify( press ) );
 			}
-			await tab.locator( '#mizzey-header-account-menu [data-saved-way] a' ).click();
-			assert.deepEqual( await now(), [ true, false ] );
+			await tab.keyboard.press( 'Escape' );
+			await tab.locator( '.mizzey-saved > summary' ).click();
 			await tab.locator( '.mizzey-cart__save' ).first().click();
 			await waysSay( tab, allWays( 2 ), 'a second save' );
 			for ( const want of [ 1, 0 ] ) {
@@ -2367,16 +2367,6 @@ async function touchNotes( browser, name, check ) {
 			await made.close();
 		} );
 	}
-	await check( 'FR-010: a press before the header\'s script has come still opens the list and closes the menu', async () => {
-		const early = ways( EN, 1 ).replace( 'tuck( root, () => {} );', 'await new Promise( ( go ) => ( window.go = go ) ); tuck( root, () => {} );' );
-		const { tab, made } = await openMoves( chromium, EN, [ 'a' ], 1, { noMoves: true, ways: early, context: { viewport: { width: 390, height: 844 } } } );
-		await tab.waitForFunction( () => window.go );
-		await tab.locator( '#menu-button' ).click();
-		await tab.locator( '#mizzey-header-account-menu [data-saved-way] a' ).click();
-		await tab.evaluate( () => window.go() );
-		await tab.waitForFunction( () => document.querySelector( '.mizzey-saved' ).open && ! document.querySelector( '#mizzey-header-account-menu' ).matches( ':popover-open' ), null, { timeout: 3000 } );
-		await made.close();
-	} );
 	if ( INTERACTIVITY && fs.existsSync( INTERACTIVITY ) ) {
 		await check( 'FR-010: Move to cart in the mini cart changes both ways back, a copy put in after the load too', async () => {
 			const { tab, made } = await openMini( chromium, EN, 1440, { count: undefined, ways: ways( EN, 3 ), waysCount: 3 } );

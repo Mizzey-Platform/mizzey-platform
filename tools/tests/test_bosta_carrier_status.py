@@ -125,7 +125,7 @@ class WC_Order {
     public function update_status($s, $note = '', $manual = false) { $this->set_status($s, $note, $manual); $this->save(); return true; }
     public function add_order_note($n, $c = 0, $u = false) { $GLOBALS['db'][$this->id]['notes'][] = $n; }
 }
-foreach (['Orders/StatusModel', 'Orders/CustomerStatus', 'Orders/CancellationField', 'Orders/TransitionGuard', 'Roles/RefundCapability', 'Shipping/Carrier', 'Shipping/BostaCarrier', 'Shipping/CodReconciliation', 'Shipping/CarrierStatus'] as $class) {
+foreach (['Orders/StatusModel', 'Orders/CustomerStatus', 'Orders/CancellationField', 'Orders/TransitionGuard', 'Roles/RefundCapability', 'Payments/PaymentEvent', 'Payments/PaymentRecord', 'Shipping/Carrier', 'Shipping/BostaCarrier', 'Shipping/CodReconciliation', 'Shipping/CarrierStatus'] as $class) {
     require $argv[1] . '/src/' . $class . '.php';
 }
 use MizzeySite\Orders\CancellationField;
@@ -399,6 +399,25 @@ class DeliveryDuringAReview(Sequences):
             self.state(shot, status=status, review="", codes="", held="", collected="", notices=[])
             self.assertEqual(self.notes(shot, "45 (Delivered) was not applied"), 1)
 
+    def test_a_cash_parcel_reported_delivered_after_it_was_failed_can_still_be_refunded(self):
+        # specs/087 FR-011: with the carrier's word that it was delivered, the cash may have been taken.
+        for steps in ([DELIVERED], [DELIVERED, REVIEWED], [DELIVERED, REVIEWED, ["bosta", 46]]):
+            with self.subTest(steps=steps):
+                last = walk(*steps, ["form", "", "refunded"], method="cod", status=FAILED)[-1]
+                self.state(last, status="refunded", notices=[])
+
+    def test_a_held_cash_delivery_failed_by_hand_can_still_be_refunded(self):
+        for review in ([], [REVIEWED]):
+            with self.subTest(review=review):
+                shots = walk(["bosta", 46], DELIVERED, ["form", "", FAILED], *review, ["form", "", "refunded"], method="cod")
+                self.state(shots[2], status=FAILED)
+                self.state(shots[-1], status="refunded", notices=[])
+
+    def test_a_refund_of_cash_the_carrier_never_delivered_is_refused(self):
+        last = walk(["bosta", 46], ["form", "reviewed", "refunded"], method="cod")[-1]
+        self.state(last, status=SHIPPED, collected="")
+        self.assertIn("no payment was taken for this cash on delivery order", last["notices"][0])
+
     def test_another_request_that_moves_the_order_first_leaves_no_cash_and_a_review(self):
         for before in ([], [["bosta", 47]]):
             with self.subTest(before=before):
@@ -429,7 +448,7 @@ class Reviews(Sequences):
             self.assertIn("check the parcel with Bosta, mark this reviewed, then set the order status by hand", text)
             self.assertNotIn("map the code", text)
         text = walk(["bosta", 77])[-1]["review"]
-        self.assertIn("map the code in Settings, Shipping, Carrier statuses", text)
+        self.assertIn("map the code in WooCommerce, Settings, Shipping, Carrier statuses.", text)
 
     def test_the_same_code_again_after_a_clear_opens_a_new_review(self):
         first, cleared, saved, form, denied, again = walk(["bosta", 47], REVIEWED, ["save"], ["form", "not reviewed"], ["refused-call"], ["bosta", 47])

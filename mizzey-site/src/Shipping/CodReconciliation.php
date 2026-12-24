@@ -19,9 +19,10 @@ defined('ABSPATH') || exit;
  * repeat changes nothing. Remitted: the amount, the date and the reference of the carrier's remittance, entered by
  * staff on the order (OD-20 decides later whether they are imported from a statement). Recording the remittance moves
  * the order from COD Collected to Delivered, the owner's cash route (specs/010). The orders list can show the cash
- * orders collected and not yet remitted.
+ * orders collected and not yet remitted. A remittance that differs from the cash collected is recorded like any other,
+ * and the save, the timeline and the panel say by how much.
  *
- * Register ids: SHIP-16. See specs/041-bosta.
+ * Register ids: SHIP-16. See specs/041-bosta and specs/087-orders-admin-fixes, FR-001 and FR-002.
  */
 final class CodReconciliation
 {
@@ -84,7 +85,10 @@ final class CodReconciliation
         $reference = mb_substr(sanitize_text_field($reference), 0, 100);
         $amount    = trim($amount);
         $day       = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
-        if (preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1 || (float) $amount <= 0 || ! $day) {
+        if ($amount !== '' && preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1) {
+            return __('Type the amount remitted in figures with no comma and at most two decimals, for example 1250.50.', 'mizzey-site');
+        }
+        if ($amount === '' || (float) $amount <= 0 || ! $day) {
             return __('Give the amount remitted and its date.', 'mizzey-site');
         }
         if ((string) $order->get_meta(CarrierStatus::REVIEW) !== '') {
@@ -99,12 +103,37 @@ final class CodReconciliation
         $order->update_meta_data(self::REFERENCE, $reference);
         $order->save();
         $user = wp_get_current_user();
-        $order->add_order_note(sprintf(__('Cash remitted by the carrier: %1$s on %2$s, reference %3$s (recorded by %4$s).', 'mizzey-site'), $amount, $date, $reference !== '' ? $reference : '-', $user->exists() ? $user->user_login : '-'), 0, false);
+        $note = sprintf(__('Cash remitted by the carrier: %1$s on %2$s, reference %3$s (recorded by %4$s).', 'mizzey-site'), $amount, $date, $reference !== '' ? $reference : '-', $user->exists() ? $user->user_login : '-');
+        $differs = self::difference($order);
+        $order->add_order_note($differs !== '' ? $note . ' ' . $differs : $note, 0, false);
         if ($order->has_status(StatusModel::COD_COLLECTED)) {
             $order->update_status('completed', __('The carrier remitted the cash.', 'mizzey-site'));
         }
 
         return null;
+    }
+
+    /** How the remittance on the order differs from the cash collected, in a sentence, or '' when it does not. */
+    private static function difference(\WC_Order $order): string
+    {
+        $r = self::of($order);
+        if ($r['collected'] === '' || $r['remitted'] === '') {
+            return '';
+        }
+        // Both at two decimal places, then as whole piastres: money is never compared as floats.
+        $collected = (string) wc_format_decimal($r['collected'], 2);
+        $remitted  = (string) wc_format_decimal($r['remitted'], 2);
+        $piastres  = (int) str_replace('.', '', $remitted) - (int) str_replace('.', '', $collected);
+        if ($piastres === 0) {
+            return '';
+        }
+        $gap = sprintf('%d.%02d', intdiv(abs($piastres), 100), abs($piastres) % 100);
+
+        return $piastres < 0
+            /* translators: 1: the amount remitted, 2: the difference, 3: the amount collected. */
+            ? sprintf(__('The amount remitted (%1$s) is %2$s less than the amount collected (%3$s). Check it with the carrier.', 'mizzey-site'), $remitted, $gap, $collected)
+            /* translators: 1: the amount remitted, 2: the difference, 3: the amount collected. */
+            : sprintf(__('The amount remitted (%1$s) is %2$s more than the amount collected (%3$s). Check it with the carrier.', 'mizzey-site'), $remitted, $gap, $collected);
     }
 
     /** @param mixed $order */
@@ -131,6 +160,10 @@ final class CodReconciliation
             esc_html__('reference', 'mizzey-site'),
             esc_attr($r['reference'])
         );
+        $differs = self::difference($order);
+        if ($differs !== '') {
+            printf('<p class="description">%s</p>', esc_html($differs));
+        }
         echo '</div>';
     }
 
@@ -141,7 +174,7 @@ final class CodReconciliation
     public static function save($orderId, $order = null): void
     {
         $nonce = isset($_POST[self::NONCE . '_nonce']) ? sanitize_text_field(wp_unslash((string) $_POST[self::NONCE . '_nonce'])) : '';
-        if ($nonce === '' || ! wp_verify_nonce($nonce, self::NONCE) || ! current_user_can('edit_shop_orders') || empty($_POST['mizzey_cod_remitted'])) {
+        if ($nonce === '' || ! wp_verify_nonce($nonce, self::NONCE) || ! current_user_can('edit_shop_orders') || ! isset($_POST['mizzey_cod_remitted'])) {
             return;
         }
         $order = $order instanceof \WC_Order ? $order : wc_get_order((int) $orderId);
@@ -154,13 +187,35 @@ final class CodReconciliation
         if ($amount === (string) $order->get_meta(self::REMITTED) && $date === (string) $order->get_meta(self::REMITTED_AT) && $ref === (string) $order->get_meta(self::REFERENCE)) {
             return;
         }
+        if ($amount === '') {
+            // A recorded remittance is never cleared here: the order has already moved to Delivered.
+            if ((string) $order->get_meta(self::REMITTED) !== '') {
+                self::tell(__('The recorded remittance was not changed. To correct it, type the right amount and date.', 'mizzey-site'));
+            } elseif ($date !== '' || $ref !== '') {
+                self::tell(__('Give the amount remitted and its date.', 'mizzey-site'));
+            }
+            return;
+        }
         $problem = self::remit($order, $amount, $date, $ref);
-        if ($problem !== null && class_exists('\WC_Admin_Meta_Boxes')) {
-            \WC_Admin_Meta_Boxes::add_error($problem);
-        } elseif ($problem === null) {
+        if ($problem !== null) {
+            self::tell($problem);
+        } else {
             // WooCommerce's own save runs next and sets the status from the form, which still says COD Collected: it
             // is told the status the remittance moved the order to, so the timeline records no refused change.
             $_POST['order_status'] = 'wc-' . wc_get_order($order->get_id())->get_status();
+            $differs = self::difference($order);
+            if ($differs !== '') {
+                /* translators: %s: a sentence saying how the amount remitted differs from the amount collected. */
+                self::tell(sprintf(__('Recorded. %s', 'mizzey-site'), $differs));
+            }
+        }
+    }
+
+    /** One of WooCommerce's own notices, on the next order screen. */
+    private static function tell(string $message): void
+    {
+        if (class_exists('\WC_Admin_Meta_Boxes', false)) {
+            \WC_Admin_Meta_Boxes::add_error($message);
         }
     }
 

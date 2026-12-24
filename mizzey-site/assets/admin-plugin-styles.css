@@ -64,6 +64,15 @@
 /* The unpaid cash orders filter: its checkbox and label on the filters row (specs/084, FR-012). */
 .wrap .tablenav .mizzey-unremitted { display: inline-flex; align-items: center; gap: 4px; margin: 0; margin-inline-end: 6px; line-height: 32px; }
 
+/* The courier's "Send all Orders to Bosta" sends every order on the first page whatever its status or the filter in
+   use. Staff send the orders they choose with the bulk action "Send To Bosta" (specs/087, FR-015). */
+.wrap .tablenav #send-all-orders-btn { display: none; }
+
+/* The courier's "My Field" box on the order screen is always empty. It is hidden with its Screen Options tick, not
+   removed: the callback behind it prints the warning on a parcel already with the courier (specs/087, FR-016). */
+#wporg_box_id,
+label[for="wporg_box_id-hide"] { display: none; }
+
 /* The courier's "Filter with ..." captions: each select already opens on its own name, so the caption is read out
    but not shown, as WordPress does for its own filters (specs/084, FR-010). */
 .wrap .tablenav .bosta_custom_p {

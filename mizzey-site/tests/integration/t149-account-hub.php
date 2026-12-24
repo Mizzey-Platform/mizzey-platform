@@ -117,7 +117,7 @@ run(
                 // The Wishlist tab reads المفضلة in Arabic, as the hub's tile does.
                 $check(str_contains($strip, 'ar' === $locale ? '>المفضلة<' : '>Wishlist<') && ! str_contains($strip, 'قائمة الأمنيات'),
                     "$locale: the Wishlist tab carries the store's word for the wishlist");
-                foreach (['orders', 'edit-address', 'wishlist', 'edit-account'] as $endpoint) {
+                foreach (['orders', 'edit-address', 'wishlist', 'saved', 'edit-account'] as $endpoint) {
                     $check(str_contains($strip, 'href="' . esc_url(wc_get_account_endpoint_url($endpoint)) . '"'), "$locale: the Overview links to $endpoint");
                 }
                 $check(strpos($html, 'mizzey-hub__head') < strpos($html, 'mizzey-account-nav__links')
