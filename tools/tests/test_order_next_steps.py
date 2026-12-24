@@ -73,12 +73,25 @@ class WC_Order {
     public function get_payment_method() { return $this->d['method'] ?? 'paytabs_all'; }
     public function get_meta($key, $single = true) { return $this->d['meta'][$key] ?? ''; }
     public function get_remaining_refund_amount() { return $this->d['left'] ?? 100.0; }
+    // What the guard before a save reads and writes.
+    private $status_transition = false;
+    public $written = [];
+    public function moving($to, $manual) { $this->status_transition = ['from' => $this->d['status'], 'to' => $to, 'note' => '', 'manual' => $manual]; $this->d['to'] = $to; }
+    public function get_changes() { return isset($this->d['to']) ? ['status' => $this->d['to']] : []; }
+    public function get_data() { return ['status' => $this->d['status']]; }
+    public function update_meta_data($k, $v) { $this->written[] = $k; }
 }
 require $argv[1] . '/src/Roles/RefundCapability.php';
 require $argv[1] . '/src/Orders/StatusModel.php';
 require $argv[1] . '/src/Orders/CancellationField.php';
 require $argv[1] . '/src/Orders/TransitionGuard.php';
 require $argv[1] . '/src/Orders/NextSteps.php';
+require $argv[1] . '/src/Payments/PaymentEvent.php';
+require $argv[1] . '/src/Payments/PaymentRecord.php';
+require $argv[1] . '/src/Shipping/CodReconciliation.php';
+require $argv[1] . '/src/Shipping/CarrierStatus.php';
+use MizzeySite\Orders\CancellationField;
+use MizzeySite\Orders\TransitionGuard;
 use MizzeySite\Orders\NextSteps;
 use MizzeySite\Orders\StatusModel;
 
@@ -101,6 +114,20 @@ foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
             ob_start();
             NextSteps::render($order);
             $out[] = ob_get_clean();
+            break;
+        case 'check':
+            $out[] = TransitionGuard::check($order, $order->get_status(), $case['to'], 'given', $case['staff'] ?? true);
+            break;
+        case 'before_save': // WooCommerce's own move, or a person's, as the guard before every save sees it.
+            $GLOBALS['stored'] = $order->get_status();
+            $order->moving($case['to'], $case['manual']);
+            TransitionGuard::beforeSave($order);
+            $out[] = $order->written;
+            break;
+        case 'reason_field':
+            ob_start();
+            CancellationField::render($order);
+            $out[] = [ob_get_clean(), StatusModel::allowed($order->get_status(), 'cancelled')];
             break;
         case 'take':
             $_POST = $case['post'];
@@ -150,11 +177,13 @@ echo json_encode($out);
 """
 
 REVIEW = "_mizzey_carrier_needs_review"
+COLLECTED = "_mizzey_cod_collected"
 STATUSES = ["pending", "failed", "on-hold", "processing", "preparing", "shipped", "out-for-delivery", "cod-collected",
             "completed", "delivery-failed", "cancelled", "refunded"]
 
 # FR-002, as a table: what the order is in, and its buttons in order. "delivered" is Mark as delivered for a card
-# order and COD collected for a cash order.
+# order and COD collected for a cash order. Refund is not offered on a cash order nothing was collected for, except once
+# it is COD Collected or Delivered (specs/087, FR-011).
 FR002 = {
     "pending": ["cancelled"],
     "failed": ["cancelled"],
@@ -175,12 +204,15 @@ LABELS = {
     "shipped": "Mark as shipped",
     "out-for-delivery": "Mark as out for delivery",
     "completed": "Mark as delivered",
-    "cod-collected": "COD collected",
+    "cod-collected": "Mark as COD collected, awaiting remittance",
     "delivery-failed": "Delivery failed",
     "cancelled": "Cancel order",
     "refunded": "Refund",
 }
 FORWARD = {"processing", "preparing", "shipped", "out-for-delivery", "completed", "cod-collected"}
+
+
+CASH_TAKEN = {"cod-collected", "completed"}
 
 
 def expected(status: str, cash: bool, review: bool, refund: bool, left: float = 100.0) -> list[list[object]]:
@@ -190,15 +222,16 @@ def expected(status: str, cash: bool, review: bool, refund: bool, left: float = 
             if review:
                 continue
             step = "cod-collected" if cash else "completed"
-        if step == "refunded" and (not refund or left <= 0):
+        if step == "refunded" and (not refund or left <= 0 or (cash and status not in CASH_TAKEN)):
             continue
         shown.append(step)
     first = next((s for s in shown if s in FORWARD), None)
     return [[s, LABELS[s], s == first] for s in shown]
 
 
-def order(status: str, cash: bool = False, review: bool = False, left: float = 100.0) -> dict:
-    return {"status": status, "method": "cod" if cash else "paytabs_all", "meta": {REVIEW: "47: returned"} if review else {}, "left": left}
+def order(status: str, cash: bool = False, review: bool = False, left: float = 100.0, collected: str = "") -> dict:
+    meta = ({REVIEW: "47: returned"} if review else {}) | ({COLLECTED: collected} if collected else {})
+    return {"status": status, "method": "cod" if cash else "paytabs_all", "meta": meta, "left": left}
 
 
 def caps(refund: bool) -> list[str]:
@@ -230,7 +263,7 @@ class WhichButtons(unittest.TestCase):
     def test_ac1_shipped_cash_order_has_cod_collected_in_place_of_delivered(self) -> None:
         card, cash = run([{"do": "buttons", "order": order("shipped")}, {"do": "buttons", "order": order("shipped", cash=True)}])
         self.assertEqual([b[1] for b in card], ["Mark as out for delivery", "Mark as delivered", "Delivery failed"])
-        self.assertEqual([b[1] for b in cash], ["Mark as out for delivery", "COD collected", "Delivery failed"])
+        self.assertEqual([b[1] for b in cash], ["Mark as out for delivery", "Mark as COD collected, awaiting remittance", "Delivery failed"])
 
     def test_ac1_every_candidate_is_a_move_the_status_model_allows(self) -> None:
         pairs = run([{"do": "candidates"}])[0]

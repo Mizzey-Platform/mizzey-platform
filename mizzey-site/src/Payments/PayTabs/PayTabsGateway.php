@@ -35,6 +35,41 @@ final class PayTabsGateway extends \WC_Payment_Gateway
         add_action('woocommerce_update_options_payment_gateways_' . $this->id, [$this, 'process_admin_options']);
     }
 
+    /**
+     * The settings form, with what the server holds for the connection above it (specs/087 FR-007). It is not a field of
+     * the form, because WooCommerce saves every field; it names each value's state and never shows a key or a profile id.
+     */
+    public function generate_settings_html($form_fields = [], $echo = true)
+    {
+        $problems = PayTabsProvider::problems();
+        $set = __('Set', 'mizzey-site');
+        $missing = __('Missing', 'mizzey-site');
+        $host = PayTabsProvider::host();
+        $rows = [
+            __('Profile ID', 'mizzey-site') => match (true) {
+                in_array(PayTabsProvider::PROFILE_MISSING, $problems, true) => $missing,
+                in_array(PayTabsProvider::PROFILE_INVALID, $problems, true) => __('Not a number', 'mizzey-site'),
+                default => $set,
+            },
+            __('Server key', 'mizzey-site') => in_array(PayTabsProvider::KEY_MISSING, $problems, true) ? $missing : $set,
+            __('Address', 'mizzey-site')    => $host !== '' ? $host : __('Not a secure address', 'mizzey-site'),
+            __('Mode', 'mizzey-site')       => PayTabsProvider::isLive() ? __('Live', 'mizzey-site') : __('Test', 'mizzey-site'),
+        ];
+        $html = $this->generate_title_html('connection', [
+            'title'       => esc_html__('Connection', 'mizzey-site'),
+            'description' => esc_html__('The PayTabs values are kept on the server and cannot be typed in the dashboard.', 'mizzey-site'),
+        ]);
+        foreach ($rows as $name => $state) {
+            $html .= sprintf('<tr><th scope="row" class="titledesc">%s</th><td class="forminp">%s</td></tr>', esc_html($name), esc_html($state));
+        }
+        $html .= '</table><table class="form-table">' . parent::generate_settings_html($form_fields, false);
+        if ($echo) {
+            echo $html; // Every part is escaped above or by WooCommerce.
+        }
+
+        return $html;
+    }
+
     /** The method's name in the current language, recorded on the order in the shopper's language. */
     public function __get(string $name): mixed
     {
