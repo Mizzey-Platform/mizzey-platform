@@ -91,7 +91,7 @@ async function view( pw, name ) {
 		}
 		const page = await context.newPage();
 		page.on( 'pageerror', ( error ) => errors.push( String( error.message ).slice( 0, 200 ) ) );
-		const state = () => page.evaluate( () => ( { origin: performance.timeOrigin, marker: 1 === window.mizzeyMark, href: location.href, at: scrollY, rings: [ ...new Set( window.mizzeyRings || [] ) ] } ) );
+		const state = () => page.evaluate( () => ( { origin: performance.timeOrigin, marker: 1 === window.mizzeyMark, href: location.href, at: scrollY, line: Math.round( scrollY + ( document.querySelector( '.mizzey-order__item' )?.getBoundingClientRect().top ?? 0 ) ), tall: document.documentElement.scrollHeight, rings: [ ...new Set( window.mizzeyRings || [] ) ] } ) );
 		const settled = async ( address ) => {
 			await page.waitForFunction( ( want ) => want === location.href && 'loading' !== document.documentElement.dataset.navigationState, address, { timeout: 10000 } ).catch( () => {} );
 			// The entrance, and the quiet refresh after Back.
@@ -123,7 +123,7 @@ async function view( pw, name ) {
 			await page.goBack();
 			const back = await settled( order );
 			check( back.href === order && back.origin === before.origin && back.marker, `${ name }: Back returns to the order in place (${ back.href })` );
-			check( Math.abs( back.at - before.at ) <= 1, `${ name }: Back returns to the same scroll (${ before.at } then ${ back.at })` );
+			check( Math.abs( back.at - before.at ) <= 1, `${ name }: Back returns to the same scroll (${ before.at } then ${ back.at }; the line at ${ before.line } then ${ back.line }, the page ${ before.tall } then ${ back.tall } high)` );
 			check( back.marker && 0 === back.rings.length, `${ name }: no ring from the press to the return, on the ${ part } or on what has the focus (${ back.rings.join( ', ' ) })` );
 		}
 		check( 0 === errors.length, `${ name }: no script error (${ errors.join( ' | ' ) })` );
