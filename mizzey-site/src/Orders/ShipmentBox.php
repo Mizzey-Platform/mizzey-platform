@@ -85,7 +85,8 @@ final class ShipmentBox
             'tracking' => is_string($raw['tracking'] ?? null) ? $raw['tracking'] : '',
             'url'      => $url,
         ]);
-        if ($refused && class_exists('\WC_Admin_Meta_Boxes')) {
+        // Only where the order screen has loaded it: loading it here would hook WooCommerce's own boxes into this save.
+        if ($refused && class_exists('\WC_Admin_Meta_Boxes', false)) {
             $message = __('The tracking address was not saved: it must be a full web address that starts with http:// or https://, for example https://carrier.com/track/123.', 'mizzey-site');
             if ($stored !== '') {
                 $message .= ' ' . __('The address already on the order was kept.', 'mizzey-site');

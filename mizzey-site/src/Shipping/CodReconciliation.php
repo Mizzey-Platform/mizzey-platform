@@ -214,7 +214,7 @@ final class CodReconciliation
     /** One of WooCommerce's own notices, on the next order screen. */
     private static function tell(string $message): void
     {
-        if (class_exists('\WC_Admin_Meta_Boxes')) {
+        if (class_exists('\WC_Admin_Meta_Boxes', false)) {
             \WC_Admin_Meta_Boxes::add_error($message);
         }
     }
