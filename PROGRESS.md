@@ -2,7 +2,7 @@
 
 Live status. First action each session: read this, then continue from **Next**.
 
-## Now (23 December 2026)
+## Now (24 December 2026)
 
 - **Every piece of Stage 3 is built and merged.** Merged since 22 December: every press answers at once (071, #710) and My
   Account's sections in place (#722); every email in the store's design (077, #725); Place order takes only the order the
@@ -12,8 +12,19 @@ Live status. First action each session: read this, then continue from **Next**.
   email icons on soft chips (077, #728); search and cart repairs (#706, #709, #711 to #714,
   #721); a press on a card's plus that outlives the page's quiet refresh (071, #732); scenario repairs (#707, #715, #717, #720, #724, #729 to #731), with every browser unit now run by one suite. Save for later in My Account (076, #719) is change request
   MS-CHG-2026-028, not Stage 3 work. D-49 to D-52 record the rulings.
-- **Left for Stage 3:** the full regression on the joined main, then the staging release.
-- **Staging:** v0.1.52 (19 December). The rest of the Stage 3 work is not on staging yet.
+- **The full regression has passed** on the joined main: every site scenario has a pass (the last ones, t112, t118, t121
+  and t135, after repairs of the scenarios themselves in #733, #735 and #737), and every browser unit passes but one line
+  of `save-for-later-unit` that reads a smooth 172 px glide as a step when the test browser's frame clock wobbles. It
+  found one fault of the store: on Apache the page cache took every guest for a signed-in caller (#734). Staging and its
+  server were not affected.
+- **Staging runs v0.1.54** (24 December): all of Stage 3. Backup `20261224-031832-before-v0.1.54`; build without
+  problems; the security baseline all pass; the staging check 5 of 6 (the sixth, mail captured and not sent, fails by
+  design since staging sends real mail). Seen there in a browser at 1440 and 390: every main page with no script error,
+  the page cache serving guests, and a guest's order up to PayTabs' payment page in test mode. No card was entered; the
+  last sandbox payment is of 20 December. The unpaid stock hold is set to 30 minutes.
+- **After it, merged for the next release:** the saved items' own page in My Account (076, #736, change request) and what
+  the order screens tell staff (087, #739). In review: the order's product links and the Overview's movement (086, #738).
+- **Left for Stage 3:** its submission and the client's acceptance.
 
 ## Now (22 December 2026): history
 
