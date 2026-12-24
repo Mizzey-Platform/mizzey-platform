@@ -220,7 +220,7 @@ final class PayTabsProvider implements PaymentProvider
     }
 
     /** @return list<string> */
-    private static function problemsIn(string $profileId, #[\SensitiveParameter] string $serverKey, string $endpoint): array
+    private static function problemsIn(#[\SensitiveParameter] string $profileId, #[\SensitiveParameter] string $serverKey, string $endpoint): array
     {
         $profileId = trim($profileId);
         $problems = [];

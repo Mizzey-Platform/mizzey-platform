@@ -115,7 +115,7 @@ def run(profile: str | None = None, key: str | None = None, address: str | None 
     case = {"constants": {k: v for k, v in given.items() if v is not None}, **more}
     done = subprocess.run([php, "-r", RUN, str(SITE)], input=json.dumps(case), capture_output=True, text=True,
                           encoding="utf-8", timeout=60, check=False)
-    if done.returncode != 0 or not done.stdout.startswith("{"):
+    if done.returncode != 0 or done.stderr or not done.stdout.startswith("{"):
         raise AssertionError(done.stdout + done.stderr)
     return json.loads(done.stdout)
 

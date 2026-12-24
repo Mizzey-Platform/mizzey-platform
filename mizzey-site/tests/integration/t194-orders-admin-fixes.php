@@ -399,8 +399,11 @@ $t194_part_c = static function ( Scenario $s ): bool {
 		if ( '' === $value ) {
 			continue;
 		}
-		$stored = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_value LIKE %s", '%' . $wpdb->esc_like( $value ) . '%' ) );
-		$check( 0 === $stored && ! str_contains( $list['body'] . $screen['body'], $value ), 'AC-5 ' . $constant . ' is on neither screen and in no option or transient' );
+		// As a whole word: a short profile id can stand inside a longer number that has nothing to do with it.
+		$whole  = '/(?<![0-9A-Za-z])' . preg_quote( $value, '/' ) . '(?![0-9A-Za-z])/';
+		$found  = $wpdb->get_col( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_value LIKE %s", '%' . $wpdb->esc_like( $value ) . '%' ) );
+		$stored = count( preg_grep( $whole, $found ) );
+		$check( 0 === $stored && 1 !== preg_match( $whole, $list['body'] . $screen['body'] ), 'AC-5 ' . $constant . ' is on neither screen and in no option or transient' );
 	}
 	return $ok;
 };
@@ -424,6 +427,8 @@ $t194_part_d = static function ( Scenario $s ): bool {
 	$screen = t194_screen( $order, $cookies )['body'];
 	$check( t194_at( $screen, 'wporg_box_id' ) > 0 && t194_at( $screen, 'wporg_box_id-hide' ) > 0, 'AC-10 the courier\'s box and its Screen Options tick are still on the order screen, so its warning can run' );
 	$check( t194_at( $screen, 'mizzey-admin-plugin-styles-css' ) >= 0, 'AC-10 our sheet is on the order screen' );
+	$served = 1 === preg_match( '/id=[\'"]mizzey-admin-plugin-styles-css[\'"][^>]*href=[\'"]([^\'"]+)/', $screen, $m ) ? two_factor_http( 'GET', html_entity_decode( $m[1] ), array(), $cookies )['body'] : '';
+	$check( 1 === preg_match( '/#send-all-orders-btn\s*\{[^}]*display:\s*none/', $served ) && 1 === preg_match( '/#wporg_box_id,\s*label\[for="wporg_box_id-hide"\]\s*\{[^}]*display:\s*none/', $served ), 'AC-10 the sheet the screen loads hides the send all button, the empty box and its tick' );
 	return $ok;
 };
 
