@@ -379,9 +379,10 @@ const boxes = ( tab, at ) => tab.evaluate( ( one ) => [ ...document.querySelecto
 		await close();
 	} );
 
-	await check( 'FR-011: the state that goes with every answer carries the number on the Wishlist', async () => {
+	await check( 'FR-011: the state that goes with every answer of this page carries the number on the Wishlist, the cart page\'s does not', async () => {
 		assert.equal( server( 'state', 'en', { wished: 3 } ).wished, 3 );
 		assert.equal( server( 'state', 'en', { wished: 0 } ).wished, 0 );
+		assert.equal( 'wished' in server( 'state', 'en', { wished: 3, place: 'cart' } ), false );
 	} );
 
 	for ( const width of [ 390, 1440 ] ) for ( const action of [ 'cart', 'remove', 'wishlist' ] ) await check( `FR-012 ${ width }: after a refused ${ action } every button is at rest again`, async () => {

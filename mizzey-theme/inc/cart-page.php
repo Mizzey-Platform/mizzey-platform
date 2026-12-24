@@ -276,10 +276,12 @@ function fragment($response, $handler, \WP_REST_Request $request)
 }
 
 /** What a repaint carries beside its markup: the cart's numbers and fresh nonces. */
-function page_state(string $html): array
+function page_state(string $html, bool $account = false): array
 {
     $cart = WC()->cart;
-    return [
+    // The Wishlist's number in the header's menu, which the saved list's page alone reads (account-saved.js).
+    $wished = $account && class_exists(\MizzeySite\Wishlist\Wishlist::class) ? ['wished' => count(\MizzeySite\Wishlist\Wishlist::ids())] : [];
+    return $wished + [
         'html' => $html,
         'count' => $cart->get_cart_contents_count(),
         'items' => array_values(array_map(static fn (array $line): array => [
@@ -289,8 +291,6 @@ function page_state(string $html): array
         'wishlistNonce' => wishlist_nonce(),
         // The mini cart's "Saved for later (N)": the count only, which asks nothing about stock.
         'saved' => class_exists(SavedForLater::class) ? SavedForLater::count() : 0,
-        // The Wishlist's number in the header's menu, for the saved list's page (account-saved.js).
-        'wished' => class_exists(\MizzeySite\Wishlist\Wishlist::class) ? count(\MizzeySite\Wishlist\Wishlist::ids()) : 0,
     ];
 }
 
@@ -303,7 +303,7 @@ function account_fragment($response, \WP_REST_Request $request)
     }
     $paint = static fn (): string => account_box(false);
     $html  = SavedForLater::inSession($paint) ?? $paint();
-    $response->set_data($response->get_data() + ['mizzey_page' => page_state($html)]);
+    $response->set_data($response->get_data() + ['mizzey_page' => page_state($html, true)]);
     return $response;
 }
 

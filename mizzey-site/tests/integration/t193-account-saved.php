@@ -182,6 +182,7 @@ run(
 		$check( $bad['status'] >= 400 && $bad['status'] < 500 && 2 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE owner_id = %s", (string) $first['id'] ) ), "FR-008 a bad nonce changes nothing ({$bad['status']})" ); // phpcs:ignore WordPress.DB
 		$read = sign_in_json( 'GET', rest_url( 'mizzey/v1/saved' ), null, $heads, $jar );
 		$html = (string) ( $read['data']['mizzey_page']['html'] ?? '' );
+		$check( is_int( $read['data']['mizzey_page']['wished'] ?? null ), 'FR-011 the answer carries the number on the Wishlist for the header' );
 		$kept = strtolower( sign_in_header( $read, 'Cache-Control' ) );
 		$check( 200 === $read['status'] && str_contains( $html, "$tag lamp" ) && ! str_contains( $html, "$tag theirs" ) && str_contains( $html, 'mizzey-saved--page' ) && str_contains( $kept, 'no-store' ) && str_contains( $kept, 'private' ), "FR-013 FR-015 the list read in place is this account's page, no-store, private ({$read['status']}, $kept)" );
 

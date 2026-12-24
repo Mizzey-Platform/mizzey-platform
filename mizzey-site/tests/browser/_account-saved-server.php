@@ -183,7 +183,7 @@ namespace {
             require_once $theme . '/inc/navigation.php';
             return \MizzeySite\Theme\Navigation\loading_look();
         })(),
-        'state' => \MizzeySite\Theme\CartPage\page_state(''),
+        'state' => \MizzeySite\Theme\CartPage\page_state('', 'cart' !== ($given['place'] ?? '')),
         'back'  => \MizzeySite\Cart\SavedRoutes::back($given['action'], ['code' => $given['code'] ?? ''], $given['id'] ?? 0, ...(isset($given['place']) ? [$given['place']] : [])),
     };
     echo json_encode(['html' => $out, 'events' => $GLOBALS['events'], 'sent' => $GLOBALS['sent']], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);

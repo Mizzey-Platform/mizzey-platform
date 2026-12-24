@@ -28,7 +28,7 @@ namespace MizzeySite\\Accounts { class CustomerKey { public static function nati
 		public static function __callStatic($name, $a) { return ['errors' => [], 'notice' => '', 'place' => '', 'card' => '', 'takeSuccess' => ''][$name] ?? ('kept' === $name ? null : false); } } }
 // Saved for later is always in the row (specs/076 FR-011). With 'six' one item is saved, so its link carries the number.
 namespace MizzeySite\\Cart { class SavedForLater { public static function count() { return empty($GLOBALS['argv'][3]) ? 0 : 1; } } }
-namespace MizzeySite\\Theme\\CartPage { const SAVED_FOLD = 12; }
+namespace MizzeySite\\Theme\\CartPage { const SAVED_FOLD = 12; function saved_logo() { return ''; } }
 namespace MizzeySite\\Theme\\AccountOrders { function order_query($a) { return []; } }
 namespace MizzeySite\\Theme\\Account { use function MizzeySite\\Theme\\Components\\{element, field, zz};
 	${ member }
