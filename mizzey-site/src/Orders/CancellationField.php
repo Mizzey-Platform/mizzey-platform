@@ -14,7 +14,7 @@ defined('ABSPATH') || exit;
  * The cancellation reason on the order screen, and its line in the order timeline. The admin is English only
  * (ADM-159).
  *
- * Register id: ORD-08. See specs/010-order-status-model, FR-003.
+ * Register id: ORD-08. See specs/010-order-status-model, FR-003, and specs/087-orders-admin-fixes, FR-010.
  */
 final class CancellationField
 {
@@ -26,11 +26,17 @@ final class CancellationField
         add_action('woocommerce_order_status_cancelled', [self::class, 'note'], 10, 2);
     }
 
+    /** The reason of a cancelled order, or the field for one, only where the order can still be cancelled. */
     public static function render(\WC_Order $order): void
     {
+        $status    = (string) $order->get_status();
+        $cancelled = $status === 'cancelled';
+        if (! $cancelled && ! StatusModel::allowed($status, 'cancelled')) {
+            return;
+        }
         $stored = (string) $order->get_meta(StatusModel::REASON_META, true);
         echo '<p class="form-field form-field-wide mizzey-cancellation-reason">';
-        if ($order->get_status() === 'cancelled') {
+        if ($cancelled) {
             printf(
                 '<strong>%s</strong> %s',
                 esc_html__('Cancellation reason:', 'mizzey-site'),

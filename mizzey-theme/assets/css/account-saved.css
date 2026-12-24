@@ -1,0 +1,139 @@
+/* My Account > Saved for later (specs/076 slice 5, C1-Account-Saved 1 and 2), over the cart page's own box and cards
+   (cart-only.css) and the Wishlist's moved place and empty card (page.css). Only what the page draws another way is
+   here: the box always open at the column's full width, up to four cards in a row, the moved place, the empty card's
+   picture. Loaded on this page alone. */
+
+.mizzey-cart.mizzey-account-saved > .mizzey-account-saved__page {
+	inline-size: 100%;
+}
+
+.mizzey-account-saved__page > .mizzey-saved {
+	margin-block-start: 0;
+}
+
+/* The lid holds the page's title: it opens nothing, and a closed box's strip never shows under it. */
+.mizzey-saved--page .mizzey-saved__summary {
+	cursor: default;
+}
+
+/* WooCommerce sizes every picture of its account pages (.woocommerce-page img) and would draw the box's logo as wide as
+   the box. */
+.mizzey-saved--page .mizzey-saved__logo-image {
+	block-size: var(--mizzey-saved-logo);
+}
+
+.mizzey-saved.mizzey-saved--page::after {
+	content: none;
+}
+
+/* Focused only to be read out. */
+.mizzey-account-saved :is(.mizzey-saved__title, .mizzey-wishlist__empty-title, .mizzey-wishlist__moved):focus {
+	outline: 0;
+}
+
+/* 28 under the box on this page's board: the 16 between its blocks and the line's own 12 (the cart keeps the 12). */
+.mizzey-saved--page .mizzey-saved__box + .mizzey-saved__kept {
+	margin-block-start: var(--mizzey-space-4);
+}
+
+.mizzey-saved--page .mizzey-saved__kept[hidden] {
+	display: none;
+}
+
+/* A card on its way out stands over the list where it was (its place is written on it) while the others close up. */
+.mizzey-saved--page .mizzey-saved__list {
+	position: relative;
+}
+
+.mizzey-saved--page .is-leaving {
+	position: absolute;
+	box-sizing: border-box;
+	pointer-events: none;
+}
+
+/* The card's place once its picture has landed: no card, the quiet panel on the box. */
+.mizzey-saved--page .mizzey-saved__row.is-moved {
+	display: flex;
+	padding: 0;
+	background: none;
+	box-shadow: none;
+}
+
+.mizzey-saved--page .is-moved > .mizzey-wishlist__moved {
+	min-inline-size: 0;
+}
+
+/* The empty card's picture: the lid's own, 96, on its own ring. */
+.mizzey-account-saved__picture {
+	inline-size: var(--mizzey-control-cart-tile);
+	block-size: var(--mizzey-control-cart-tile);
+	border-radius: var(--mizzey-radius-tile);
+	box-shadow: var(--mizzey-elevation-2), 0 0 0 var(--mizzey-border-hairline) color-mix(in srgb, var(--mizzey-color-brand-royal-indigo) 8%, transparent);
+	object-fit: cover;
+	object-position: 50% 56%;
+}
+
+/* The empty card fills the column (the Wishlist's own is 640 wide), its heading 25 on a computer. */
+.mizzey-account-saved .mizzey-wishlist__empty {
+	max-inline-size: none;
+}
+
+.mizzey-account-saved__page > .mizzey-saved + .mizzey-wishlist {
+	margin-block-start: var(--mizzey-space-5);
+}
+
+@media (max-width: 1023px) {
+	.mizzey-account:has(.mizzey-account-saved) > .mizzey-account__head {
+		display: none;
+	}
+
+	.mizzey-account.mizzey-account .mizzey-account-saved :is(.mizzey-wishlist, .mizzey-wishlist__empty) {
+		margin-block-start: 0;
+	}
+
+	/* Under the places that say what moved: 16, as between the links and the lid. */
+	.mizzey-account.mizzey-account .mizzey-account-saved__page > .mizzey-saved + .mizzey-wishlist {
+		margin-block-start: var(--mizzey-space-4);
+	}
+}
+
+/* The breadcrumb 16 under the links, the lid or the empty card 16 under it. */
+@media (min-width: 1024px) {
+	.mizzey-account-saved .mizzey-wishlist__empty-title {
+		font: var(--mizzey-type-panel-title);
+		letter-spacing: var(--mizzey-type-panel-title-letter-spacing);
+	}
+
+	.mizzey-account.mizzey-account:has(.mizzey-account-saved) > .mizzey-account__head {
+		margin-block: calc(var(--mizzey-space-4) - var(--mizzey-space-6));
+	}
+}
+
+/* Three in a row from 768, four from 1280; folded at 12, the first row shows. */
+@media (min-width: 768px) {
+	.mizzey-saved--page .mizzey-saved__list {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.mizzey-saved--page .mizzey-saved__list--folded > .mizzey-saved__row.is-moved:nth-child(3) {
+		display: flex;
+	}
+
+	.mizzey-saved--page .mizzey-saved__list--folded > .mizzey-saved__row:nth-child(3):not(.is-moved) {
+		display: grid;
+	}
+}
+
+@media (min-width: 1280px) {
+	.mizzey-saved--page .mizzey-saved__list {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.mizzey-saved--page .mizzey-saved__list--folded > .mizzey-saved__row.is-moved:nth-child(4) {
+		display: flex;
+	}
+
+	.mizzey-saved--page .mizzey-saved__list--folded > .mizzey-saved__row:nth-child(4):not(.is-moved) {
+		display: grid;
+	}
+}

@@ -26,8 +26,9 @@ namespace MizzeySite\\Accounts { class CustomerKey { public static function nati
 	class MarketingConsent { public static function given($id) { return false; } }
 	class Profile { const CARD = 'mizzey_profile_card'; const NEWS = 'mizzey_news'; const CARDS = ['password' => ['password_current', 'password_1', 'password_2']];
 		public static function __callStatic($name, $a) { return ['errors' => [], 'notice' => '', 'place' => '', 'card' => '', 'takeSuccess' => ''][$name] ?? ('kept' === $name ? null : false); } } }
-// With 'six' one item is saved for later, so the row shows that link; without, it is in the row and hidden (specs/076).
+// Saved for later is always in the row (specs/076 FR-011). With 'six' one item is saved, so its link carries the number.
 namespace MizzeySite\\Cart { class SavedForLater { public static function count() { return empty($GLOBALS['argv'][3]) ? 0 : 1; } } }
+namespace MizzeySite\\Theme\\CartPage { const SAVED_FOLD = 12; function saved_logo() { return ''; } }
 namespace MizzeySite\\Theme\\AccountOrders { function order_query($a) { return []; } }
 namespace MizzeySite\\Theme\\Account { use function MizzeySite\\Theme\\Components\\{element, field, zz};
 	${ member }
@@ -141,7 +142,7 @@ const ROOM = `body{margin:0}.wp-site-blocks{display:flex;flex-direction:column}.
 // English, then Arabic): the pass below holds the placeholders to them.
 const TYPICAL = `.mizzey-addresses__card,.mizzey-hub__tile,.mizzey-order__panel,.mizzey-orders__card,.mizzey-wishlist .mizzey-card{box-sizing:border-box}
 .mizzey-orders__card{position:relative;display:block;min-height:196px}.x-pictures{position:absolute;inset-inline:16px;top:88px;height:56px}.x-pictures:lang(ar){top:92px}
-.mizzey-wishlist .mizzey-card{display:block;position:relative;height:328px}[data-mizzey-profile-card="news"]:lang(ar){box-sizing:border-box;min-height:230px}.x-foot{position:absolute;inset-inline:12px;bottom:12px;height:56px}.x-foot>i{position:absolute;inset-inline:0;bottom:0;height:44px}.mizzey-account-nav__links bdi::before{content:'('}.mizzey-account-nav__links bdi::after{content:')'}
+.mizzey-wishlist .mizzey-card{display:block;position:relative;height:328px}[data-mizzey-profile-card="news"]:lang(ar){box-sizing:border-box;min-height:230px}.x-foot{position:absolute;inset-inline:12px;bottom:12px;height:56px}.x-foot>i{position:absolute;inset-inline:0;bottom:0;height:44px}
 .mizzey-hub__tile{height:377px}.mizzey-hub__tile:nth-child(2){height:136px}.mizzey-hub__tile:nth-child(3){height:116px}.mizzey-hub__tile:nth-child(4){height:204px}.mizzey-hub__tile:nth-child(5){height:236px}.mizzey-hub__sign-out{height:52px}
 .mizzey-order__status{height:461px}.mizzey-order__tracking{height:117px}.mizzey-order__address{height:191px}.mizzey-order__invoice{height:121px}.mizzey-order__summary{height:308px}
 ${ [ [ '.mizzey-hub__tile:nth-child(4)', 205 ], [ '.mizzey-hub__tile:nth-child(5)', 216 ], [ '.mizzey-addresses__card', 276 ], [ '.mizzey-order__status', 468 ], [ '.mizzey-order__tracking', 124 ], [ '.mizzey-order__address', 204 ], [ '.mizzey-order__invoice', 124 ], [ '.mizzey-order__summary', 317 ], [ '.mizzey-orders__card', 203 ], [ '.mizzey-wishlist .mizzey-card', 330 ] ].map( ( [ part, height ] ) => `${ part }:lang(ar){height:${ height }px}` ).join( '' ) }
@@ -170,7 +171,7 @@ const document_ = ( { pages, config, away, bar = false }, lang, name, signedIn =
 ${ [ 'tokens', 'base', 'components', 'header', 'page', 'policies', 'account', 'account-hub', ...( own.css || [] ) ].map( sheet ).join( '' ) }
 <script type="importmap">${ JSON.stringify( { imports: IMPORTS } ) }</script></head><body class="${ signedIn ? 'logged-in ' : '' }woocommerce-account woocommerce-page${ bar ? ' admin-bar' : '' }">${ bar ? BAR : '' }
 <div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ { home: 'home', product: 'compact' }[ name ] || 'listing' }"><div class="mizzey-header__bar">${ 'product' === name ? '<button type="button" class="mizzey-button mizzey-button--icon mizzey-header__search-toggle" aria-label="Search"></button>' : '' }<div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"><button type="button" id="x-all" hidden data-wp-interactive="x">All categories</button></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
-<nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span>${ saved ? `<span class="mizzey-header__account-hint">${ saved }</span>` : '' }</a></nav>${ 'product' === name ? '' : '<nav class="mizzey-tabbar" data-wp-interactive="x">' + tabs( pages, name ) + '</nav><section class="mizzey-categories" id="mizzey-categories" hidden data-wp-interactive="x"></section>' }<dialog id="mizzey-mini-cart"></dialog></header>
+<nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span><span class="mizzey-header__account-hint"><bdi aria-hidden="true">${ saved || '' }</bdi></span></a></nav>${ 'product' === name ? '' : '<nav class="mizzey-tabbar" data-wp-interactive="x">' + tabs( pages, name ) + '</nav><section class="mizzey-categories" id="mizzey-categories" hidden data-wp-interactive="x"></section>' }<dialog id="mizzey-mini-cart"></dialog></header>
 ${ 'product' === name ? `<div class="wp-block-group woocommerce product is-layout-flow"><main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow"><div class="x-room"></div><div><div class="x-gallery"></div></div><h1>Home</h1></main></div>` : PLAIN[ name ] ? `<main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow" style="margin-top:0"><h1>Home</h1></main>` : `<main class="entry-content mizzey-page wp-block-post-content is-layout-flow"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
 <script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( PLAIN[ name ] && ! bar && away || config ) }</script>
 ${ ( own.js || [] ).map( ( file ) => `<script src="/assets/js/${ file }.js" defer></script>` ).join( '' ) }
@@ -268,7 +269,7 @@ async function measure( { pw, launch }, sites ) {
 	parts.noted = [ ...parts.dashboard, [ 'note', BONE + 'note', '.mizzey-hub__note-card .mizzey-notice', 'near' ] ];
 	// `words`: where the words themselves are drawn, for a title whose own box is wider.
 	const box = ( tab, query, words ) => tab.evaluate( ( [ q, inside ] ) => { const el = [ ...document.querySelectorAll( q ) ].find( ( one ) => one.getClientRects().length ); if ( ! el ) return null; const range = document.createRange(); range.selectNodeContents( el ); const b = ( inside ? range : el ).getBoundingClientRect(); return { top: Math.round( b.top + scrollY ), left: Math.round( b.left ), width: Math.round( b.width ), height: Math.round( b.height ), right: Math.round( b.right ) }; }, [ query, words ] );
-	// `staff`: with WordPress's toolbar. `six`: one item saved for later, so a sixth link in the row. The
+	// `staff`: with WordPress's toolbar. `six`: one item saved for later, so its link, the fifth of the six, is wider by its number. The
 	// settings of an account page are from before it was saved: the row on screen is what counts there, and outside the
 	// account the settings that page was printed with (FR-026).
 	const profile = [ 'home', 'orders', 'wishlist' ].map( ( from ) => [ from, 'edit-account' ] );
@@ -324,8 +325,8 @@ async function measure( { pw, launch }, sites ) {
 			if ( stays !== ( whole && ! PLAIN[ from ] && ! PLAIN[ to ] ) ) wrong.push( `${ label }: the real card and links ${ stays ? '' : 'do not ' }stay` );
 			// A whole page holds a bone's place for the Wishlist's title, and the panel its words.
 			const links = await tab.evaluate( ( row ) => [ ...document.querySelectorAll( row + ', .mizzey-nav-skeleton__pills' ) ].filter( ( one ) => one.getClientRects().length ).map( ( one ) => [ ...one.querySelectorAll( 'a, i' ) ].filter( ( link ) => link.getClientRects().length ).length ), PILLS );
-			if ( ( ! links.length && 'product' !== to ) || links.some( ( count ) => count !== ( 'six' === kind ? 6 : 5 ) ) ) wrong.push( `${ label }: ${ links } links in the row` );
-			const looked = [ ...( whole && ! [ 'dashboard', 'noted', 'product' ].includes( to ) ? nav : whole && 'dashboard' === to ? nav.slice( 2 ) : [] ), ...parts[ to ] ].filter( ( [ name ] ) => 'six' === kind || 'pill 6' !== name ).filter( ( [ , , , how ] ) => ! whole || 'text' !== how ).filter( ( [ name ] ) => ! stays || ! /^(member|pill|title|greeting)/.test( name ) );
+			if ( ( ! links.length && 'product' !== to ) || links.some( ( count ) => count !== 6 ) ) wrong.push( `${ label }: ${ links } links in the row` );
+			const looked = [ ...( whole && ! [ 'dashboard', 'noted', 'product' ].includes( to ) ? nav : whole && 'dashboard' === to ? nav.slice( 2 ) : [] ), ...parts[ to ] ].filter( ( [ , , , how ] ) => ! whole || 'text' !== how ).filter( ( [ name ] ) => ! stays || ! /^(member|pill|title|greeting)/.test( name ) );
 			const drawn = [];
 			for ( const [ , bone, there, how ] of looked ) drawn.push( await box( tab, bone, 'text' === how ) || ( whole ? null : await box( tab, '.mizzey-account__head h1' ) && there === '.mizzey-account__title' && await box( tab, there ) ) );
 			const cards = await tab.evaluate( () => [ ...document.querySelectorAll( '.mizzey-nav-skeleton__card, .mizzey-nav-skeleton__banner' ) ].filter( ( one ) => one.getClientRects().length ).length );
@@ -375,7 +376,7 @@ async function measure( { pw, launch }, sites ) {
 	await browser.close();
 	extra = '';
 	assert.deepEqual( wrong, [], wrong.join( '\n' ) );
-	console.log( 'ok - every part of the account lands where its placeholder was, 390, 768 and 1440, both directions, and with a sixth link' );
+	console.log( 'ok - every part of the account lands where its placeholder was, 390, 768 and 1440, both directions, and with an item saved for later' );
 }
 
 /** The header becomes the next page's: the chips row and the form of the bar go and come, and what a script did stays. */
@@ -1099,6 +1100,8 @@ async function overtaken( { pw, launch }, sites ) {
 	const site = { ...sites.en, config: { ...sites.en.config, timeout: 700 } };
 	const wrong = [];
 	const at = ( name ) => ORIGIN + site.pages[ name ].path;
+	// `x-saved` is the mini cart's own link to the saved items, which stays the cart's (specs/076 FR-016), a part of a page
+	// that loads in full; the row's link leads to the account's page and changes in place like its neighbours.
 	const EXTRA = `<p><a id="x-cart" href="/cart/">Cart</a> <a id="x-saved" href="/cart/#saved">Saved for later</a> <a id="x-out" href="${ at( 'dashboard' ) }customer-logout/?_wpnonce=1">Sign out</a> <button type="button" id="x-save">Save</button></p>
 <form id="x-form" method="post" action="/sent/"><input name="a" value="1"></form><form id="x-search" action="/search/"><input name="s" value="tea"></form>
 <script>document.querySelector( '#x-save' ).addEventListener( 'click', () => fetch( '/save/', { method: 'POST', body: 'a=1' } ).then( ( got ) => got.text() ).then( ( text ) => { sessionStorage.save = text; }, () => { sessionStorage.save = 'cut'; } ) );</script>`;

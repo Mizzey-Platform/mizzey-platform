@@ -93,8 +93,9 @@ class TheRulesTheBoardDraws(unittest.TestCase):
         section = page[page.index("function saved_section("):]
         section = section[:section.index("\n}\n")]
         drawn = section[section.rindex("return element('details'"):]
-        self.assertTrue(-1 < drawn.find("$note") < drawn.find("mizzey-saved__box"), "without script the note stands before the folded box")
-        self.assertFalse("$note" in drawn[drawn.index("mizzey-saved__box"):], "no notice inside the box")
+        self.assertTrue(-1 < drawn.find("saved_said($viewed)") < drawn.find("saved_box($items)"), "without script the note stands before the folded box")
+        box = page[page.index("function saved_box("):]
+        self.assertFalse("saved_said" in box[:box.index("\n}\n")], "no notice inside the box")
         self.assertTrue("$toast('note', '')" in page, "the note has a card of its own")
 
     def test_each_notice_has_its_own_icon(self) -> None:

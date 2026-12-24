@@ -49,6 +49,8 @@ final class CarrierStatus
     public const REVIEW_CODES = '_mizzey_carrier_review_codes';
     /** The delivery that waits for the review: "code|when|label". */
     public const HELD     = '_mizzey_carrier_held';
+    /** The carrier reported the parcel delivered, applied or not; it stays. A cash order with it may have been paid for. */
+    public const DELIVERED = '_mizzey_carrier_reported_delivered';
     public const LOG_SOURCE = 'mizzey-shipping';
     public const NONCE    = 'mizzey_carrier_map';
 
@@ -368,9 +370,12 @@ final class CarrierStatus
             self::mark($order, $carrier, $code, self::reviewMark($key, $status));
             $why = isset(self::DEFAULT_MAP[$code]) || in_array($code, self::DEFAULT_REVIEW, true)
                 ? __('%1$s sent status code %2$s (%3$s), which staff look at. The order was not moved: check the parcel with %1$s, mark this reviewed, then set the order status by hand.', 'mizzey-site')
-                : __('%1$s sent status code %2$s (%3$s), which has no mapping yet. The order was not moved: map the code in Settings, Shipping, Carrier statuses.', 'mizzey-site');
+                : __('%1$s sent status code %2$s (%3$s), which has no mapping yet. The order was not moved: map the code in WooCommerce, Settings, Shipping, Carrier statuses.', 'mizzey-site');
             self::review($order, $codes, $status, sprintf($why, $carrier->name(), $code, $label));
             return;
+        }
+        if ($state === 'delivered') {
+            $order->update_meta_data(self::DELIVERED, '1'); // Saved with whatever this report leads to.
         }
         $target = self::STATES[$state];
         $cash   = $state === 'delivered' && StatusModel::isCash($order);

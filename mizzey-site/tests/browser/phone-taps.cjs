@@ -524,9 +524,10 @@ async function resumes( browser ) {
  * Changing page (spec 071). A link between store pages changes the page in place (FR-001), so the browser's
  * speculation rules are kept for the links that load in full only (FR-014: the language switch, the cart, the
  * full-load list), and a page is fetched ahead by the router when the pointer rests on its link. The change plays the
- * drawn same-document transition (FR-002): the old page out in 120 ms, the new one in over 320 ms after 80 (a view
- * transition of the root, or on the content region where one is not used, as in WebKit); nothing moves under reduced
- * motion.
+ * drawn same-document transition (FR-002): the old page out in 120 ms, the new one in over 320 ms after 80, as a view
+ * transition of the root. WebKit draws it on the content region itself (swap.js): a quick page comes in when the old one
+ * is out; a page slow enough for the loading look (300 ms) comes in after 80 under the placeholder, which goes out in
+ * 120. Nothing moves under reduced motion.
  */
 async function navigation( browser ) {
 	// Speculation rules: written by the navigation module once the page is idle, for the links that load in full (FR-014),
@@ -601,21 +602,31 @@ async function navigation( browser ) {
 		await ready( pg );
 		const start = loads;
 		await pg.evaluate( () => {
-			// Every animation of the change, read each frame: the root's view transition, or the content region's own.
+			// Every animation of the change, read each frame: the root's view transition, or the content region's own and
+			// the placeholder's.
 			window.__vtTimes = [];
 			const seen = new WeakSet();
+			const note = ( a ) => {
+				const effect = a.effect || {};
+				const pseudo = String( effect.pseudoElement || '' );
+				const on = effect.target;
+				const target = pseudo || ( on && ( 'MAIN' === on.tagName ? 'main' : on.parentElement === document.body && /-skeleton( |$)/.test( on.className ) ? 'placeholder' : '' ) ) || '';
+				if ( target && ! seen.has( a ) && ( /\((root|mizzey-header|mizzey-tabbar)\)/.test( pseudo ) || [ 'main', 'placeholder' ].includes( target ) ) ) {
+					seen.add( a );
+					const t = effect.getTiming();
+					window.__vtTimes.push( `${ target }:${ Math.round( t.duration ) }+${ Math.round( t.delay ) }` );
+				}
+			};
 			const look = () => {
-				document.getAnimations().forEach( ( a ) => {
-					const effect = a.effect || {};
-					const pseudo = String( effect.pseudoElement || '' );
-					const target = pseudo ? pseudo : ( effect.target && effect.target.tagName === 'MAIN' ? 'main' : '' );
-					if ( target && ! seen.has( a ) && ( /\((root|mizzey-header|mizzey-tabbar)\)/.test( pseudo ) || 'main' === target ) ) {
-						seen.add( a );
-						const t = effect.getTiming();
-						window.__vtTimes.push( `${ target }:${ Math.round( t.duration ) }+${ Math.round( t.delay ) }` );
-					}
-				} );
+				document.getAnimations().forEach( note );
 				requestAnimationFrame( look );
+			};
+			// One a script starts is noted at its start: a fade of 120 ms can pass between two frames of a busy page.
+			const { animate } = Element.prototype;
+			Element.prototype.animate = function ( ...how ) {
+				const animation = animate.apply( this, how );
+				note( animation );
+				return animation;
 			};
 			requestAnimationFrame( look );
 		} );
@@ -625,12 +636,14 @@ async function navigation( browser ) {
 		await sleep( 800 );
 		const times = await pg.evaluate( () => window.__vtTimes || [] );
 		const inPlace = loads === start;
-		const out = times.find( ( t ) => /^(::view-transition-old\(root\)|main):120\+0$/.test( t ) );
-		const enter = times.find( ( t ) => /^(::view-transition-new\(root\)|main):320\+80$/.test( t ) );
+		const ways = 'webkit' === browser.browserType().name()
+			? [ [ 'main:120+0', 'main:320+0' ], [ 'placeholder:120+0', 'main:320+80' ] ]
+			: [ [ '::view-transition-old(root):120+0', '::view-transition-new(root):320+80' ] ];
+		const drawn = ways.some( ( way ) => way.every( ( one ) => times.includes( one ) ) );
 		if ( reduced ) {
 			check( inPlace && times.length === 0, `FR-002 under reduced motion the page changes in place and nothing moves (${ times.join( ', ' ) || 'no animation' })` );
 		} else {
-			check( inPlace && out && enter, `FR-002 the page changes in place with the drawn transition, the old page out in 120 ms and the new one in over 320 ms after 80 (${ times.join( ', ' ) || 'none' })` );
+			check( inPlace && drawn, `FR-002 the page changes in place with the drawn transition, the old page out in 120 ms and the new one in over 320 ms (${ times.join( ', ' ) || 'none' })` );
 			check( ! times.some( ( t ) => /mizzey-(header|tabbar)/.test( t ) && ! t.endsWith( ':0+0' ) ), 'the header and the tab bar hold still through the page change' );
 		}
 		await ctx.close();

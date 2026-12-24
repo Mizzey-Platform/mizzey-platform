@@ -14,9 +14,10 @@ const { loadPlaywright, THEME } = require( './_theme-preview.cjs' );
 const ORIGIN = 'http://store.test';
 const SCRIPT = fs.readFileSync( path.join( THEME, 'assets', 'js', 'wishlist-page.js' ), 'utf8' );
 const TOAST = fs.readFileSync( path.join( THEME, 'assets', 'js', 'toast.js' ), 'utf8' );
+const MOMENT = fs.readFileSync( path.join( THEME, 'assets', 'js', 'move-moment.js' ), 'utf8' );
 const CSS = [ 'tokens', 'base', 'components', 'page' ].map( ( file ) => fs.readFileSync( path.join( THEME, 'assets', 'css', file + '.css' ), 'utf8' ) ).join( '\n' );
 const PICTURE = 'data:image/svg+xml,' + encodeURIComponent( '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#263b73"/></svg>' );
-const NAV = `<script type="importmap">{"imports":{"mizzey-theme/toast":"/toast.js"}}</script><script>window.inPlaceNavigation = { push( fn ) { fn( { register( name, script ) {
+const NAV = `<script type="importmap">{"imports":{"mizzey-theme/toast":"/toast.js","mizzey-theme/move-moment":"/move-moment.js"}}</script><script>window.inPlaceNavigation = { push( fn ) { fn( { register( name, script ) {
 	window.unmount = script.mount( document.body );
 } } ); } };</script>`;
 const TOASTS = `<div class="mizzey-card-toasts" aria-live="polite"></div>
@@ -61,8 +62,8 @@ const PAGE = `<!doctype html><html lang="en"><head><style>${ CSS }</style></head
 		await page.route( ORIGIN + '/**', ( route ) => {
 			const request = route.request();
 			const url = new URL( request.url() );
-			if ( url.pathname === '/wishlist-page.js' || url.pathname === '/toast.js' ) {
-				return route.fulfill( { status: 200, contentType: 'text/javascript', body: url.pathname === '/toast.js' ? TOAST : SCRIPT } );
+			if ( [ '/wishlist-page.js', '/toast.js', '/move-moment.js' ].includes( url.pathname ) ) {
+				return route.fulfill( { status: 200, contentType: 'text/javascript', body: { '/toast.js': TOAST, '/move-moment.js': MOMENT }[ url.pathname ] || SCRIPT } );
 			}
 			if ( request.method() !== 'GET' ) {
 				const body = answer.status === 200 ? '{"items":[]}' : '{"message":"Out of stock"}';

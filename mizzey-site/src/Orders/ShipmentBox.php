@@ -19,7 +19,7 @@ defined('ABSPATH') || exit;
  * Every change is written to the order's notes with who made it, and the customer sees the carrier and tracking
  * number on the order in their account.
  *
- * Register ids: ADM-89. See specs/030-order-management.
+ * Register ids: ADM-89. See specs/030-order-management and specs/087-orders-admin-fixes, FR-004.
  */
 final class ShipmentBox
 {
@@ -77,29 +77,41 @@ final class ShipmentBox
             return;
         }
         $raw = wp_unslash($_POST['mizzey_shipment']); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each field is sanitised below.
+        $url = is_string($raw['url'] ?? null) ? trim($raw['url']) : '';
+        $stored = (string) $order->get_meta(Shipped::URL);
+        $refused = $url !== '' && $url !== $stored && self::url($url) === '';
         self::set($order, [
             'carrier'  => is_string($raw['carrier'] ?? null) ? $raw['carrier'] : '',
             'tracking' => is_string($raw['tracking'] ?? null) ? $raw['tracking'] : '',
-            'url'      => is_string($raw['url'] ?? null) ? $raw['url'] : '',
+            'url'      => $url,
         ]);
+        // Only where the order screen has loaded it: loading it here would hook WooCommerce's own boxes into this save.
+        if ($refused && class_exists('\WC_Admin_Meta_Boxes', false)) {
+            $message = __('The tracking address was not saved: it must be a full web address that starts with http:// or https://, for example https://carrier.com/track/123.', 'mizzey-site');
+            if ($stored !== '') {
+                $message .= ' ' . __('The address already on the order was kept.', 'mizzey-site');
+            }
+            \WC_Admin_Meta_Boxes::add_error($message);
+        }
     }
 
     /**
-     * Attach or correct the shipment, noting the change with the staff member who made it.
+     * Attach or correct the shipment, noting the change with the staff member who made it. An empty address clears the
+     * one on the order; one that is not accepted leaves it as it is.
      *
      * @param array{carrier:string,tracking:string,url:string} $values
      */
     public static function set(\WC_Order $order, array $values): bool
     {
-        $new = [
-            'carrier'  => mb_substr(sanitize_text_field($values['carrier']), 0, self::MAX),
-            'tracking' => mb_substr(sanitize_text_field($values['tracking']), 0, self::MAX),
-            'url'      => self::url($values['url']),
-        ];
         $old = [
             'carrier'  => (string) $order->get_meta(Shipped::CARRIER),
             'tracking' => (string) $order->get_meta(Shipped::TRACKING),
             'url'      => (string) $order->get_meta(Shipped::URL),
+        ];
+        $new = [
+            'carrier'  => mb_substr(sanitize_text_field($values['carrier']), 0, self::MAX),
+            'tracking' => mb_substr(sanitize_text_field($values['tracking']), 0, self::MAX),
+            'url'      => trim($values['url']) === '' ? '' : (self::url($values['url']) ?: $old['url']),
         ];
         if ($new === $old) {
             return false;
@@ -113,6 +125,10 @@ final class ShipmentBox
         $note = $old['carrier'] === '' && $old['tracking'] === ''
             ? sprintf(__('Shipment attached by %1$s: carrier %2$s, tracking number %3$s.', 'mizzey-site'), $who, $new['carrier'] ?: '-', $new['tracking'] ?: '-')
             : sprintf(__('Shipment corrected by %1$s: carrier %2$s to %3$s, tracking number %4$s to %5$s.', 'mizzey-site'), $who, $old['carrier'] ?: '-', $new['carrier'] ?: '-', $old['tracking'] ?: '-', $new['tracking'] ?: '-');
+        if ($new['url'] !== $old['url']) {
+            /* translators: %s: the tracking address. */
+            $note .= ' ' . ($new['url'] !== '' ? sprintf(__('Tracking address: %s', 'mizzey-site'), $new['url']) : __('Tracking address removed.', 'mizzey-site'));
+        }
         $order->add_order_note($note, 0, false);
         // A Shipped email that went out without these details promised them: they are sent now (NOTF-04).
         Shipped::followUp($order);
