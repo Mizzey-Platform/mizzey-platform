@@ -33,8 +33,20 @@ function add_filter(...$a) {}
 /* As WPML answers: the record of the page's language, or null when it has none and the original is not asked for. */
 function apply_filters($hook, $value, ...$rest) {
     if ('wpml_object_id' !== $hook || ! $GLOBALS['ar']) { return $value; }
-    return $GLOBALS['translations'][$value] ?? (($rest[1] ?? false) ? $value : null);
+    $known = 'product' === substr($rest[0], 0, 7) ? $GLOBALS['translations'] : $GLOBALS['term_translations'];
+    return $known[$value] ?? (($rest[1] ?? false) ? $value : null);
 }
+function taxonomy_exists($name) { return str_starts_with($name, 'pa_'); }
+class WP_Term { public function __construct(public int $term_id, public string $slug) {} }
+$GLOBALS['terms'] = [101 => 's', 102 => 'm', 103 => 'l', 201 => 's-ar', 203 => 'l-ar'];
+$GLOBALS['term_translations'] = [101 => 201, 103 => 203];
+function get_term($id, $taxonomy) { return isset($GLOBALS['terms'][$id]) ? new WP_Term($id, $GLOBALS['terms'][$id]) : null; }
+/* As WPML: the lookup by slug knows the terms of the page's language only. */
+function get_term_by($field, $slug, $taxonomy) { $id = array_search($slug, $GLOBALS['terms'], true); return $id > 200 ? get_term($id, $taxonomy) : false; }
+$GLOBALS['wpdb'] = new class { public $terms = 'terms'; public $term_taxonomy = 'tt';
+    public function prepare($sql, ...$values) { return $values; }
+    public function get_var($values) { return array_search($values[1], $GLOBALS['terms'], true) ?: null; } };
+class WC_Product_Attribute { public function __construct(private array $options) {} public function get_options() { return $this->options; } }
 class WC_Order { public function get_currency() { return 'EGP'; } public function get_item_subtotal(...$a) { return 5; } }
 class WC_Product {
     public function __construct(public int $id, public array $d) {}
@@ -43,17 +55,21 @@ class WC_Product {
     /* A member of staff sees a draft too, as WooCommerce's own is_viewable() lets them. */
     public function is_visible() { return 'hidden' !== ($this->d['shown'] ?? ''); }
     public function get_permalink($item = null) { return 'https://shop.test/' . $this->d['slug'] . '/'; }
+    public function get_attributes() { return array_map(static fn ($options) => new WC_Product_Attribute($options), $this->d['own'] ?? []); }
 }
+/* As WooCommerce's: the options come from an order line, from a list given as 'variation', or are the variation's own; an open one is left out. */
 class WC_Product_Variation extends WC_Product {
+    public function get_variation_attributes() { return $this->d['options']; }
     public function get_permalink($item = null) {
-        $chosen = null === $item ? $this->d['options'] : $item->chosen;
-        return wc_get_product($this->d['parent'])->get_permalink() . '?' . http_build_query($chosen);
+        $chosen = array_filter(is_object($item) ? $item->chosen : (($item['variation'] ?? []) ?: $this->d['options']), 'strlen');
+        return wc_get_product($this->d['parent'])->get_permalink() . ($chosen ? '?' . http_build_query($chosen) : '');
     }
 }
 class WC_Order_Item_Product {
     public string $options; public array $chosen;
     public function __construct(private int $product, private int $variation, array $chosen) { $this->chosen = $chosen; $this->options = implode(', ', $chosen); }
     public function get_product_id() { return $this->product; }
+    public function get_meta($key) { return $this->chosen['attribute_' . $key] ?? ''; }
     public function get_variation_id() { return $this->variation; }
     public function get_product() { return wc_get_product($this->variation ?: $this->product); }
     public function get_quantity() { return 1; }
@@ -65,14 +81,21 @@ function wc_get_product($id) {
         10 => ['slug' => 'shirt'], 11 => ['parent' => 10, 'options' => ['attribute_pa_colour' => 'red', 'attribute_pa_size' => 'l']],
         12 => ['parent' => 10, 'status' => 'private', 'options' => []],
         20 => ['slug' => 'ar/shirt'], 21 => ['parent' => 20, 'options' => ['attribute_pa_colour' => 'red-ar', 'attribute_pa_size' => 'l-ar']],
+        40 => ['slug' => 'cap'], 41 => ['parent' => 40, 'options' => ['attribute_pa_colour' => 'red', 'attribute_pa_size' => '']],
+        50 => ['slug' => 'ar/cap'], 51 => ['parent' => 50, 'options' => ['attribute_pa_colour' => 'red-ar', 'attribute_pa_size' => '']],
+        60 => ['slug' => 'mug', 'own' => ['print' => ['Sun', 'Moon']]], 61 => ['parent' => 60, 'options' => ['attribute_print' => '']],
+        70 => ['slug' => 'ar/mug', 'own' => ['print' => ['Sun-ar', 'Moon-ar']]], 71 => ['parent' => 70, 'options' => ['attribute_print' => '']],
+        80 => ['slug' => 'pen', 'own' => ['print' => ['Sun', 'Moon', 'Star']]], 81 => ['parent' => 80, 'options' => ['attribute_print' => '']],
+        90 => ['slug' => 'ar/pen', 'own' => ['print' => ['Moon-ar', 'Star-ar']]], 91 => ['parent' => 90, 'options' => ['attribute_print' => '']],
         30 => ['slug' => 'jug'], 31 => ['slug' => 'ar/jug', 'status' => 'draft'],
     ];
     if (! isset($all[$id])) { return false; }
     return isset($all[$id]['parent']) ? new WC_Product_Variation($id, $all[$id]) : new WC_Product($id, $all[$id]);
 }
-$GLOBALS['translations'] = [10 => 20, 11 => 21, 30 => 31];
+$GLOBALS['translations'] = [10 => 20, 11 => 21, 30 => 31, 40 => 50, 41 => 51, 60 => 70, 61 => 71, 80 => 90, 81 => 91];
 [$inc, $case] = [$argv[1], json_decode($argv[2], true)];
 $GLOBALS['ar'] = $case['ar'];
+if (is_file($inc . '/../../mizzey-site/src/Checkout/OrderedOptions.php')) { require $inc . '/../../mizzey-site/src/Checkout/OrderedOptions.php'; }
 foreach (['components', 'account-order'] as $part) { require $inc . '/' . $part . '.php'; }
 echo json_encode(MizzeySite\Theme\AccountOrder\order_item(new WC_Order_Item_Product($case['product'], $case['variation'], $case['chosen']), new WC_Order()));
 }
@@ -134,6 +157,25 @@ class OrderLineLinks(unittest.TestCase):
 
     def test_the_arabic_page_opens_the_arabic_product_with_its_own_options(self):
         self.assertEqual(linked("https://shop.test/ar/shirt/?attribute_pa_colour=red-ar&#038;attribute_pa_size=l-ar", "red, l", ar=True), line(10, 11, RED, ar=True))
+
+    def test_an_open_option_is_kept_in_the_words_of_the_page_when_they_are_known(self):
+        cap = {"attribute_pa_colour": "red", "attribute_pa_size": "l"}
+        self.assertEqual(linked("https://shop.test/cap/?attribute_pa_colour=red&#038;attribute_pa_size=l", "red, l"), line(40, 41, cap))
+        self.assertEqual(linked("https://shop.test/ar/cap/?attribute_pa_colour=red-ar&#038;attribute_pa_size=l-ar", "red, l", ar=True), line(40, 41, cap, ar=True))
+        self.assertEqual(linked("https://shop.test/ar/mug/?attribute_print=Moon-ar", "Moon", ar=True), line(60, 61, {"attribute_print": "Moon"}, ar=True))
+
+    def test_the_store_loads_the_service_the_link_asks(self) -> None:
+        # The plugin names each of its files: a class that is not named would end the order's page.
+        self.assertIn("require_once __DIR__ . '/src/Checkout/OrderedOptions.php';",
+                      (ROOT / "mizzey-site" / "mizzey-site.php").read_text(encoding="utf-8"))
+
+    def test_an_open_option_with_no_known_words_is_left_out_of_the_link(self):
+        for size in ("m", "gone"):
+            cap = {"attribute_pa_colour": "red", "attribute_pa_size": size}
+            self.assertEqual(linked("https://shop.test/ar/cap/?attribute_pa_colour=red-ar", f"red, {size}", ar=True), line(40, 41, cap, ar=True))
+        for product, variation, option in ((60, 61, "Star"), (80, 81, "Moon")):
+            address = {60: "ar/mug", 80: "ar/pen"}[product]
+            self.assertEqual(linked(f"https://shop.test/{address}/", option, ar=True), line(product, variation, {"attribute_print": option}, ar=True))
 
     def test_the_arabic_page_without_a_published_translation_has_no_link(self):
         for product in (1, 30):

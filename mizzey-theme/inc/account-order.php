@@ -15,6 +15,7 @@ use MizzeySite\Accounts\AccountAccess;
 use MizzeySite\Address\AddressDirectory;
 use MizzeySite\Checkout\EgyptianAddress;
 use MizzeySite\Checkout\CheckoutAddress;
+use MizzeySite\Checkout\OrderedOptions;
 use MizzeySite\Checkout\OrderWords;
 use MizzeySite\Emails\Shipped;
 use MizzeySite\Invoices\InvoiceNumber;
@@ -171,7 +172,8 @@ function money(string|float $amount, \WC_Order $order): string
 
 /**
  * The page of a line's product in the language of this page, or '' when a shopper cannot open it there (specs/086 FR-002,
- * FR-003). A variation opens its parent with the ordered options chosen; a translated one says them in its own words.
+ * FR-003). A variation opens its parent with the ordered options chosen; a translated one says them in its own words,
+ * and leaves out one it has no words for.
  */
 function product_url(\WC_Order_Item_Product $line): string
 {
@@ -190,7 +192,7 @@ function product_url(\WC_Order_Item_Product $line): string
     if (null === $variation) {
         return (string) $product->get_permalink();
     }
-    return (string) $variation->get_permalink($variation->get_id() === $ordered ? $line : null);
+    return (string) $variation->get_permalink($variation->get_id() === $ordered ? $line : ['variation' => OrderedOptions::shown($line, $variation, $product)]);
 }
 
 /** Stored line subtotals before the separately listed discounts. Product objects supply only the picture and the link. */

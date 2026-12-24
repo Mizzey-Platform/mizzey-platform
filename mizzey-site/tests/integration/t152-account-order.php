@@ -73,6 +73,43 @@ function t152_has_price(string $html, string|float $amount): bool
     return false;
 }
 
+/** Runs the browser part (order-links.cjs) on a plan and reads its last line. */
+function t152_browser(array $plan): array
+{
+    $file = wp_tempnam('t152-plan');
+    try {
+        file_put_contents($file, wp_json_encode($plan)); // phpcs:ignore WordPress.WP.AlternativeFunctions
+        $out = [];
+        exec('node ' . escapeshellarg(dirname(__DIR__) . '/browser/order-links.cjs') . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+        $said = json_decode((string) end($out), true);
+        return is_array($said) ? $said : ['error' => implode("\n", array_slice($out, -20))];
+    } finally {
+        wp_delete_file($file);
+    }
+}
+
+/** specs/086 FR-001, FR-004 and FR-005 on the served page: the press, the way back, the ring and the resting look. */
+function t152_press(\WC_Order $order, int $product, int $customer, callable $check): void
+{
+    $expires = time() + HOUR_IN_SECONDS;
+    $token = \WP_Session_Tokens::get_instance($customer)->create($expires);
+    $plan = [
+        'order' => $order->get_view_order_url(),
+        'product' => get_permalink($product),
+        'signIn' => ['name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie($customer, $expires, 'logged_in', $token)],
+    ];
+    foreach (['chromium', 'webkit'] as $engine) {
+        $said = t152_browser(['engine' => $engine] + $plan);
+        $checks = $said['checks'] ?? [];
+        foreach ($checks as $one) {
+            $check((bool) $one['ok'], 'browser: ' . $one['what']);
+        }
+        // Two views of 15: a run that ends early says so.
+        $check(30 === count($checks), "browser: $engine made its 30 checks (" . count($checks) . ')'
+            . (isset($said['skipped']) || isset($said['error']) ? ': ' . ($said['skipped'] ?? $said['error']) : ''));
+    }
+}
+
 /** specs/086 FR-001 to FR-003: a line opens its product in the page's language, and has no link where a shopper cannot. */
 function t152_links(Scenario $s, int $customer, callable $check): void
 {
@@ -120,6 +157,8 @@ function t152_links(Scenario $s, int $customer, callable $check): void
         $found = $links('simple', 'ar');
         $check($found === array_fill(0, 2, get_permalink($arabic)) && $found[0] !== get_permalink($simple), 'ar: the links open the Arabic page');
         $check([] === $links('single', 'ar'), 'ar: a product with no Arabic page has no link');
+        do_action('wpml_switch_language', 'en');
+        t152_press(wc_get_order($lines['simple']->get_id()), $simple, $customer, $check);
     } finally {
         do_action('wpml_switch_language', 'en');
     }

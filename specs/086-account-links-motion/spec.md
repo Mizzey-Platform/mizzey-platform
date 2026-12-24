@@ -56,7 +56,7 @@ None. No price, date or scope changes.
 
 ## Contractual acceptance criteria [checked]
 
-| # | Criterion | Rows | State |
+| # | Criterion | Traces | Status |
 |---|---|---|---|
 | AC-1 | In one order's page, each line's name and picture open the product's page when the product can be seen in the store | ACCT-06 | provisional |
 | AC-2 | The Overview and every section keep their ways to each other, and the change between them is seen as one movement of the card and the links, in both languages and with reduced motion respected | ACCT-01, ACCT-08 | provisional |
@@ -128,7 +128,9 @@ that can be swiped.
 - **FR-002**: The link MUST exist only when the product still exists, is published, and is visible in the catalogue.
   Otherwise the line renders exactly as today (name and picture, no link). A variation links to its parent with the
   line's attributes in the address, so the page opens with those options chosen; when the variation itself is gone but
-  the parent can be seen, the link goes to the parent without options.
+  the parent can be seen, the link goes to the parent without options. An option the variation leaves open ("any") is
+  known only from the line: on a page in another language it is said in that language when its translation is known,
+  and otherwise left out of the address, never written in the other language's words.
 - **FR-003**: The address MUST be the product's in the language of the page (WPML). When the product has no published
   translation in that language, there is no link.
 - **FR-004**: The look MUST not change at rest: the name keeps its colour, size and weight and has no underline; the
@@ -152,11 +154,13 @@ that can be swiped.
 - **FR-008** (what moves): The card and the row of links MUST move together as one movement, on a straight line each,
   never on a curve.
   - The row of links is the real row, moved with `transform` only; its links stay pressable all the way.
-  - The card travels as a copy that holds both faces, placed over the page (`position: fixed`, `aria-hidden`,
-    `pointer-events: none`), whose width, height, radius and shadow go from the old box to the new; the real card is
+  - The card travels as a copy that holds both faces, placed over the page (`position: absolute` in the page's own
+    measures, so it scrolls with it; `aria-hidden`, `pointer-events: none`), whose width, height, radius and shadow go from the old box to the new; the real card is
     hidden in place meanwhile and shown at the end, when the copy is removed. Nothing in the page's flow changes size,
     so nothing else moves. The large face gives way to the small one (or back) by opacity in the first 200 ms.
   - The card is drawn above the links, so where their ways cross the links pass under it.
+  - While a movement runs, what stands past the page's sides is clipped (`overflow-x: clip` on the store's page box),
+    so the row on its way makes no sideways scrollbar. Nothing else changes: the header stays, no shadow is cut.
 - **FR-009** (measures; from the header's lower edge, left to right, mirrored in Arabic):
 
 | Width | The card, Overview | The card, section | The links, Overview | The links, section | Time |
@@ -168,10 +172,13 @@ that can be swiped.
   those two widths. The time is 450 ms under 1024 and 600 ms from 1024 (the way there is about 400 px; at 450 ms one
   frame would step over 30 px). The curve is the travel curve, `cubic-bezier(.3,.1,.2,1)`. Every value comes from a
   motion token; no new token is needed.
-- **FR-010** (what lies under): What the links pass over MUST come in after them, so nothing is drawn over anything
-  else. To a section: the section's breadcrumbs, title and content fade in over 320 ms starting at 40% of the time
-  (180 ms on a phone, 240 ms at 1440), and at 1440 the strip's tinted ground fades in over 320 ms from the start. To
-  the Overview: the tiles fade in over the first 320 ms and the greeting over the last 200 ms.
+- **FR-010** (what lies under): What the links pass over MUST come in after them, and no moment may show neither the
+  placeholder nor the page. To a section: the content fades in over 320 ms from 15% of the time (68 ms on a phone,
+  90 ms at 1440); the breadcrumbs and the title, the only words that lie under the links' words on their way, from 25%
+  (113 ms and 150 ms). When the answer was slow, the placeholder stays whole until the content starts and the two
+  cross: together at least 0.85 of one of them shows at every frame. At 1440 the strip's tinted ground fades in over
+  320 ms from the start. To the Overview: the tiles fade in over the first 320 ms and the greeting over the last
+  200 ms.
 - **FR-011** (interrupted): A press during a movement MUST work at once. When its page lands, the movement in progress
   is stopped where it is and the next one starts from the boxes on the screen at that instant; its time is the full
   time multiplied by the share of the way still to go, never under 240 ms. Nothing jumps to an end state first.
@@ -183,24 +190,36 @@ that can be swiped.
   focus ring and no stuck highlight on a link (WebKit with touch); a keyboard press keeps its ring on the heading as
   today. The copy of the card is never reachable by keyboard or announced.
 - **FR-014** (bytes): No recorded byte budget is raised. The movement lives in one new module
-  (`assets/js/account-morph.js`, about 1.2 KB compressed, expected under 1.5 KB), loaded after the page is idle on
+  (`assets/js/account-morph.js`, about 2.4 KB compressed), loaded after the page is idle on
   account pages only, by the import that already brings `going.js`; it gets its own new budget entry in
   `tools/tests/test_byte_budgets.py` in the form of the other lazy modules (the runtime plus the module, 18 KB). The
-  switch in `swap.js` is about 60 B and the import about 40 B, both in files outside the page budgets. Styles are
+  switch in `swap.js` and the import in `going.js` are each about 0.1 KB, both in files outside the page budgets. Styles are
   about 0.3 KB in `account-hub.css`, which no page budget counts. If the module cannot fit, the slice stops and
   reports; it does not raise a number.
 
 **Slice 3: the row of links on a phone**
 
-- **FR-015**: Where the row of links overflows its box, at rest (scrolled to its start, or to where the current pill
-  shows whole) the edge MUST cut a pill's words: at least 24 px of the words show and at least 8 px are hidden, the
-  closed 16 px fade lying over the cut. Only the pills' side padding changes, the same on every pill: the first of 16
-  (as drawn), 14, 18, 12 and 20 px that gives the cut is used. If none does, the row stays as drawn. Height, type,
-  gap and fade do not change. Where the row fits, nothing changes.
-- **FR-016**: The padding MUST be chosen by `account-hub.js` when the row is mounted, after the fonts are ready, and
-  again on resize and when a count in a pill changes; it is set as one custom property on the row. It MUST NOT move
-  the row while it is being swiped or during the movement of slice 2. Expected at 390 with the built words: Arabic 12,
-  English 18 (measured on the board with the store's fonts).
+- **FR-015**: Where the row of links overflows its box, the edge MUST cut a pill's words where the row rests: at its
+  start, or scrolled to where the current pill shows whole. At least 8 px of the words are hidden and at least 24 px
+  show; where no padding gives 24, 20 is enough. The closed 16 px fade lies over the cut. Only the pills' side padding
+  changes, the same on every pill: of 16 (as drawn), 14, 18, 12 and 20 px, the one that gives the cut in the most
+  sections, and the first in that order where several do. If none does, the row stays as drawn. Height, type, gap and
+  fade do not change. Where the row fits, nothing changes.
+- **FR-016**: The padding MUST be chosen by `account-hub.js`, once more if the fonts then change the row's length, and
+  be one for every page of the account, so that the pills stand still from section to section and when the account is
+  entered from another page. It is one custom property on the root element, always a plain value (16 px too), read by
+  the row and by the placeholder's row alike. It is chosen again only when the width, the words or the letters of the
+  row change; the remembered value is then kept unless another cuts in more sections, or it was chosen for other
+  letters. On the way in from outside the account the same choice is made on the placeholder's row before it is seen.
+  It MUST NOT move the row while it is being swiped or during the movement of slice 2. Built, at 360, 390, 430 and
+  1440: English 16, 18, 14 and 16; Arabic 18, 12, 12 and 16.
+- **Limits of FR-015 and FR-016**, taken so that the pills stand still:
+  - Profile is the last pill, so with it filled the row rests at its end, where at several widths no pill is cut. A
+    page opened from Profile can keep that scroll and show no cut either.
+  - A full page load draws the row at 16 px until the script runs, so the pills may move by a step once per full load.
+    The same holds for a press made before the script has been loaded on idle.
+  - Full loads of two different sections can choose paddings a step apart; within one load the choice stands. A
+    section where that one padding gives no cut goes without it.
 
 ### Key Entities
 
@@ -257,7 +276,8 @@ slice 2, since the padding sets the row's width that slice 2 measures.
 - **Rows**: ACCT-06. **FRs**: FR-001 to FR-005. Test first (PHP): a simple product, a variation with two options, a
   variation whose parent is the only thing left, a deleted product, a draft, a product hidden from the catalogue, and
   an Arabic page with and without a translation; each asserts the link's address or its absence and that the markup
-  without a link is byte for byte today's. Browser: the press opens the product in place and Back returns to the order
+  without a link is byte for byte today's; an open option in the words of the page's language. Browser (in t152): the
+  press opens the product in place and Back returns to the order
   at its scroll position; a tap in WebKit leaves no ring; the look at rest matches the frame to the pixel.
 
 ### Slice 2: the movement
@@ -267,15 +287,16 @@ slice 2, since the padding sets the row's width that slice 2 measures.
   between, and the new (the table of FR-009); the copy is gone and the real card shown at the end; a second press at
   half way starts from the measured boxes and never under 240 ms; reduced motion plays nothing; a slow answer shows
   the skeleton with the card and links unmoved, then the movement; a link pressed during the movement takes the press;
-  the focus is on the heading and the scroll position is the layer's; a failed landing leaves no copy. A unit test
+  the focus is on the heading and the scroll position is the layer's; a failed landing leaves no copy; no frame is wider
+  than the window, and no frame shows neither the placeholder nor the page. A unit test
   covers the time for a shortened way. The byte budget test gains the module's entry and passes.
 
 ### Slice 3: the row of links
 
 - **Rows**: ACCT-01, ACCT-08. **FRs**: FR-015, FR-016. Test first (browser, 360, 390 and 430 wide, both languages,
-  with and without a count in "Saved for later"): at rest the edge lies inside a pill's words by the two measures, or
+  with and without a count in "Saved for later"): where the row rests the edge lies inside a pill's words by the two measures, or
   the row fits; the padding is one of the five values; height, gap and fade are unchanged; at 768 and up nothing
-  changes.
+  changes; no pill moves from section to section or on the way in from outside, but for the current one's bold words.
 
 ## Assumptions
 
@@ -290,10 +311,11 @@ slice 2, since the padding sets the row's width that slice 2 measures.
   3. The card travels as a copy; the row is the real row. A card that changed size in the page's flow would push
      everything under it for the length of the movement.
   4. 600 ms at desktop widths, 450 ms on a phone, one curve, straight lines. The owner asked for a movement that is
-     plain to see without feeling slow; the content can be read from 40% of the time on.
+     plain to see without feeling slow; the content starts at 15% of the time, so no moment is blank.
   5. An interrupted movement goes on from where it is, with the time cut to the way left and a floor of 240 ms.
   6. The rule of FR-015 is about the words, because a pill that is not current is only its words; the padding is the
-     one thing that changes, by at most 4 px, so the drawn pills stay.
+     one thing that changes, by at most 4 px, so the drawn pills stay. Where standing still and the cut cannot both
+     be had, standing still wins.
   7. A product that cannot be seen keeps its line without a link, rather than a link to a page that is not found.
   8. The picture's link is not a second stop for the keyboard or a screen reader.
 

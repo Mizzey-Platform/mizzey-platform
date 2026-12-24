@@ -337,4 +337,6 @@ export function start( end ) {
 	const morph = () => document.querySelector( ROW ) && import( 'mizzey-theme/account-morph' ).catch( () => {} );
 	morph();
 	document.addEventListener( 'navigation:swapped', morph );
+	// On a phone the links' side padding, chosen before the account's loading state shows them (FR-016).
+	document.querySelector( '.logged-in' ) && matchMedia( '(max-width: 1023px)' ).matches && import( 'mizzey-theme/account-hub' ).catch( () => {} );
 }

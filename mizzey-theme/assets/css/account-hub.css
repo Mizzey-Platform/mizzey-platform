@@ -301,3 +301,5 @@
 	.is-morphing > .mizzey-account-nav { position: relative; background: none; }
 	.is-morphing > .mizzey-account-nav::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--mizzey-gradient-panel); }
 }
+/* A row that starts wider than the place it goes to runs past the window: cut there, and nowhere else. */
+.wp-site-blocks:has(.is-morphing) { overflow-x: clip; }

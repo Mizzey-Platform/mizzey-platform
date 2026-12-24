@@ -25,17 +25,17 @@ function places() {
 	if ( ! list ) { return null; }
 	const hub = ! row.closest( '.mizzey-account-nav' );
 	const card = document.querySelector( hub ? `.mizzey-hub__head > ${ CARD }` : `.mizzey-account-nav > ${ CARD }` );
-	const { left, right, top, bottom } = list.getBoundingClientRect();
+	const at = list.getBoundingClientRect();
 	const drawn = run?.copy || card;
 	const box = drawn?.getBoundingClientRect();
 	const { borderRadius, boxShadow } = drawn ? getComputedStyle( drawn ) : {};
-	const inView = ( above, below ) => below > 0 && above < innerHeight;
+	const inView = ( one ) => one?.bottom > 0 && one.top < innerHeight;
 	return {
 		hub, row, list, card, box, borderRadius, boxShadow,
 		scroll: row.scrollLeft,
-		x: ( 'rtl' === getComputedStyle( row ).direction ? right : left ) + row.scrollLeft,
-		y: top,
-		seen: inView( top, bottom ) || ( box && inView( box.top, box.bottom ) ),
+		x: ( 'rtl' === getComputedStyle( row ).direction ? at.right : at.left ) + row.scrollLeft,
+		y: at.top,
+		seen: inView( at ) || inView( box ),
 	};
 }
 
@@ -115,9 +115,12 @@ function land( url ) {
 		fade( root.querySelectorAll( '.mizzey-hub__greeting' ), 4, duration - ms( 4 ) );
 	} else {
 		innerWidth < 1024 || fade( [ to.row.parentElement ], 6, 0, { pseudoElement: '::before' } );
-		fade( root.querySelectorAll( ':scope > :not(.mizzey-account-nav)' ), 6, 0.4 * duration )
-			// Another section's content was never in.
-			.forEach( ( one ) => { url === cut?.url || ( one.currentTime = Math.min( one.currentTime, 0.4 * duration ) ); } );
+		// The content, from early on (its title once the row is off it); until then the placeholder that stood here (navigation/swap.js) stays.
+		const under = 0.15 * duration;
+		// Another section's content was never in.
+		const now = on ? ( url === cut.url ? cut.now : Math.min( cut.now, under ) ) : 0;
+		fade( root.querySelectorAll( ':scope > :not(.mizzey-account-nav)' ), 6, under ).forEach( ( one, i ) => { one.currentTime = now - ( i ? 0 : 0.1 * duration ); } );
+		document.querySelector( 'body > .mizzey-nav-skeleton' )?.getAnimations().forEach( ( one ) => one.effect.updateTiming( { delay: under - now } ) );
 	}
 	run = { ...run, from: start, start: on ? cut.start : from, way, url, duration, all, copy, root, card: to.card };
 	const mine = run;

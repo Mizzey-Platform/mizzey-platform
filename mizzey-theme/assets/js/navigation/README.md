@@ -73,6 +73,7 @@ Sent on `document`, each with a `detail`:
 |---|---|---|
 | `navigation:before-leave` | the page is about to be replaced, before the unmounts | `{ root, url }` (the page leaving) |
 | `navigation:fading` | the page left starts to fade out, where the change is drawn on the region (`config.transition`) and no skeleton stands | `{ url }` (the page leaving) |
+| `navigation:row` | the skeleton's row of links (`config.progress.panel.row`) is in the page and not drawn yet, and once more when its letters are here: a page's script may size it | the row |
 | `navigation:swapped` | the new region is in, the persistent parts marked, before its scripts run | `{ root, url }` |
 | `navigation:ready` | the page is on screen, its scripts mounted; also once on a full load | `{ root, url, title }` |
 | `navigation:failed` | a change could not be made in place. `full`: its address loads in full next, and until it is here the state stays `loading` with the look of the change; `router.cancel()`, a newer change (it stops that load through `router.halt`, below) or `timeout` ms end it | `{ url, reason, full }` |

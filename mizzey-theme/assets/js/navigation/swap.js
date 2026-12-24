@@ -228,10 +228,16 @@ export function skeleton( href = '', link = null ) {
 	const title = words && skin.panel?.title && bones.querySelector( skin.panel.title );
 	title && ( title.textContent = words );
 	main.prepend( bones );
-	sameLinks( rowOf( bones ), links );
-	settle( rowOf( bones ), at );
+	const drawn = rowOf( bones );
+	sameLinks( drawn, links );
+	// A page's own script may size the row before it is seen (the event 'navigation:row').
+	const place = () => {
+		drawn && emit( 'row', drawn );
+		settle( drawn, at );
+	};
+	place();
 	// Its words may be the first in their letters: the row again once those are here.
-	document.fonts?.ready.then( () => settle( rowOf( bones ), at ) );
+	document.fonts?.ready.then( place );
 	scrollTo( 0, 0 );
 }
 

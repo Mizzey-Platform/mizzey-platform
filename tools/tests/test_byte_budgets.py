@@ -188,7 +188,7 @@ BUDGETS = {
     # found locally (17,342 B), rounded up to a whole KB.
     "console warning": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/086 slice 2: the account's card and links on their way, imported by going.js after the page has loaded, on
-    # the account's pages only, so in no page's load. Measured 23 December 2026 at 2,286 B gzip-compressed (as
+    # the account's pages only, so in no page's load. Measured 24 December 2026 at 2,355 B gzip-compressed (as
     # shipped) plus the runtime as recorded (16,070 B), rounded up to a whole KB.
     "account morph": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.

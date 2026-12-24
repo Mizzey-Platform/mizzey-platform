@@ -5,12 +5,14 @@
  * where the last one was scrolled to, with its current pill in view, before it is drawn (navigation/swap.js).
  *
  * Where the rail runs past the edge, the edge cuts a pill's words, so that it reads as one that can be swiped (specs/086
- * FR-015): the pills' side padding is the first of PADS that does it, or stays as drawn.
+ * FR-015): the pills' side padding is the one of PADS that does it in the most sections. It stands on the root element, so
+ * every section's rail and the loading state's (navigation.css) have the same one, and the pills stand still between them.
  */
 (() => {
 const RAIL = '.mizzey-account-nav__links';
+const PROPERTY = '--mizzey-nav-pad';
 const PADS = [16, 14, 18, 12, 20];
-/** So much of the words shows; where no padding gives the first, the second (the current pill's heavier letters take a few px). */
+/** So much of the words shows: the first before the second, where both cut in as many sections. */
 const SHOWS = [24, 20];
 const HIDES = 8;
 /** How long the rail stands still, in ms, before its padding may change. */
@@ -24,8 +26,10 @@ function away(pill, rail) {
     const box = rail.getBoundingClientRect();
     const its = pill.getBoundingClientRect();
     const pad = parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0;
-    const left = its.left - box.left - pad;
-    const by = left < 0 ? left : Math.max(its.right - box.right + pad, 0);
+    // Without the way the links still have to go inside the rail (account-morph.js).
+    const { m41 } = new DOMMatrix(getComputedStyle(rail.firstElementChild).transform);
+    const left = its.left - m41 - box.left - pad;
+    const by = left < 0 ? left : Math.max(its.right - m41 - box.right + pad, 0);
     return Math.abs(by) < 1 ? 0 : by;
 }
 
@@ -38,30 +42,44 @@ function reveal(pill, instant) {
     }
 }
 
-/** The padding for this rail, from the widths of its words: '' where it fits, is not a phone's, or none cuts a pill. */
+const root = document.documentElement;
+/** The rail that the padding was chosen for: its width and its words. */
+let chosen = '';
+/** How long the rail was then: other letters make it another length, and a padding chosen for those is not kept. */
+let long = 0;
+let fresh = true;
+
+/** The padding for this rail or the loading state's, from the widths of its words: the one there is while they stay the same. */
 function padding(rail) {
-    const pills = [...rail.querySelectorAll('a')].filter((pill) => pill.getClientRects().length);
-    if (!pills.length || matchMedia('(min-width: 1024px)').matches) { return ''; }
-    // The item's own width: a pressed pill is drawn smaller than it is.
-    const words = pills.map((pill) => parseFloat(getComputedStyle(pill.parentElement).width) - 2 * parseFloat(getComputedStyle(pill).paddingInlineStart));
-    const gap = parseFloat(getComputedStyle(rail.firstElementChild).columnGap) || 0;
-    const start = parseFloat(getComputedStyle(rail).paddingInlineStart);
+    const items = [...(rail.matches(RAIL) ? rail.querySelectorAll('li') : rail.children)].filter((item) => item.getClientRects().length);
+    const has = parseFloat(root.style.getPropertyValue(PROPERTY));
     const edge = rail.getBoundingClientRect().width;
-    if (words.reduce((sum, width) => sum + width + 2 * PADS[0] + gap, 2 * start - gap) <= edge) { return ''; }
-    const cut = (pad, least) => {
-        let from = start + pad;
-        return words.findIndex((width) => {
-            const shows = edge - from;
-            from += width + 2 * pad + gap;
-            return shows >= least && width - shows >= HIDES;
+    const its = [edge, ...items.map((item) => item.textContent.trim())].join();
+    if (its === chosen && has) { return has; }
+    chosen = its;
+    if (!items.length || matchMedia('(min-width: 1024px)').matches) { return PADS[0]; }
+    // The item's own width: a pressed pill is drawn smaller than it is.
+    const words = items.map((item) => item.getBoundingClientRect().width - 2 * parseFloat(getComputedStyle(item.querySelector('a') || item).paddingInlineStart));
+    const gap = parseFloat(getComputedStyle(items[0].parentElement).columnGap) || 0;
+    const start = parseFloat(getComputedStyle(rail).paddingInlineStart);
+    if (words.reduce((sum, width) => sum + width + 2 * PADS[0] + gap, 2 * start - gap) <= edge) { return PADS[0]; }
+    // In how many sections an edge cuts a pill, where the rail rests with that section's pill whole.
+    const cuts = (pad, least) => {
+        let end = start - gap;
+        const at = words.map((width) => {
+            const from = end + gap + pad;
+            end = from + width + pad;
+            return [from, from + width];
         });
+        return at.filter(([, to]) => {
+            const rest = Math.min(Math.max(to + pad + start - edge, 0), end + start - edge);
+            return at.some(([from, till]) => (from <= rest + edge - least && till >= rest + edge + HIDES) || (from <= rest - HIDES && till >= rest + least));
+        }).length;
     };
-    // The current pill shows whole at rest, so the pill that is cut is one after it; where none is, the rail rests
-    // scrolled, and its start is what the padding is for.
-    const current = pills.findIndex((pill) => pill.matches('[aria-current]'));
-    const first = (least) => PADS.find((pad) => cut(pad, least) > current) ?? PADS.find((pad) => cut(pad, least) >= 0);
-    const pad = first(SHOWS[0]) ?? first(SHOWS[1]) ?? PADS[0];
-    return pad === PADS[0] ? '' : `${pad}px`;
+    const worth = (pad) => 9 * cuts(pad, SHOWS[1]) + cuts(pad, SHOWS[0]);
+    const first = fresh ? PADS[0] : has || PADS[0];
+    fresh = false;
+    return [first, ...PADS].reduce((best, pad) => (worth(pad) > worth(best) ? pad : best));
 }
 
 let held = false;
@@ -77,12 +95,14 @@ function choose() {
         later = setTimeout(choose, STILL);
         return;
     }
-    const pad = padding(rail);
-    if (pad === rail.style.getPropertyValue('--mizzey-nav-pad')) { return; }
-    const current = rail.querySelector('[aria-current]');
-    const whole = current && !away(current, rail);
-    rail.style.setProperty('--mizzey-nav-pad', pad);
-    whole && reveal(current, true);
+    const pad = `${padding(rail)}px`;
+    if (pad !== root.style.getPropertyValue(PROPERTY)) {
+        const current = rail.querySelector('[aria-current]');
+        const whole = current && !away(current, rail);
+        root.style.setProperty(PROPERTY, pad);
+        whole && reveal(current, true);
+    }
+    long = rail.scrollWidth;
 }
 
 /** A rail that is new on the page: its padding, then its current pill, before it is drawn. */
@@ -100,6 +120,8 @@ function open(at) {
 let left;
 document.addEventListener('navigation:before-leave', () => { left = shown()?.scrollLeft; });
 document.addEventListener('navigation:swapped', () => open(left));
+// The first visit from a page without the rail: the loading state's has the padding before it is drawn (navigation/swap.js).
+document.addEventListener('navigation:row', ({ detail }) => root.style.setProperty(PROPERTY, `${padding(detail)}px`));
 
 function mount() {
     const stop = new AbortController();
@@ -133,7 +155,10 @@ function mount() {
     open();
     // Letters that arrive after the page was drawn change every width. A rail swiped since stays where it is.
     document.fonts?.addEventListener('loadingdone', () => {
-        const current = rail?.querySelector('[aria-current]');
+        if (!rail || rail.scrollWidth === long) { return; }
+        const current = rail.querySelector('[aria-current]');
+        chosen = '';
+        fresh = true;
         choose();
         current && !swiped && reveal(current, true);
     }, { signal: stop.signal });

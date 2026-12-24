@@ -34,8 +34,8 @@ module.exports = { chromium: engine, webkit: engine };
 
 # Scripts that reach the browser with a plan this empty, and print one JSON line.
 PLAIN = [
-    "banners", "card-motion", "error-and-shop-pages", "in-place-signed-in", "price-display",
-    "product-card", "product-details", "product-page", "search", "term-pages",
+    "banners", "card-motion", "error-and-shop-pages", "in-place-signed-in", "order-links",
+    "price-display", "product-card", "product-details", "product-page", "search", "term-pages",
 ]
 
 
