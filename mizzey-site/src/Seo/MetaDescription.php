@@ -111,12 +111,11 @@ final class MetaDescription
     }
 
     /**
-     * Strip markup and shortcodes, collapse whitespace, and cut on a word boundary.
+     * The text in one plain line, cut on a word boundary.
      */
     private static function shorten(string $text): string
     {
-        $text = wp_strip_all_tags(strip_shortcodes($text), true);
-        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+        $text = PlainText::of($text);
         if ('' === $text) {
             return '';
         }

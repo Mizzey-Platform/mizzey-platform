@@ -115,6 +115,9 @@ MKT-13 is marked [key] in the register.
   and, once the brand identity gives one, the logo (AC-5).
 - **FR-008**: The title, canonical and robots values MUST be checked when printed, whatever route stored them: the
   title escaped, the canonical a full web address, the robots value one of the four choices (AC-1, AC-4).
+- **FR-009**: Where a text leaves its page without markup (the search description, the sharing tags, a product's
+  structured data, the product feeds), its lines MUST stay apart: a list item or paragraph that ends without a mark
+  gets a full stop, never joined to the next one.
 
 ## Optional safeguards (not owed)
 

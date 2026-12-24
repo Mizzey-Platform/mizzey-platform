@@ -197,8 +197,7 @@ final class ProductFeed
         $w->startElement('item');
         self::put($w, 'g:id', self::id($product));
         self::put($w, 'g:title', wp_strip_all_tags($product->get_name()));
-        $description = wp_strip_all_tags((string) ($base->get_short_description() !== '' ? $base->get_short_description() : $base->get_description()));
-        self::put($w, 'g:description', mb_substr(trim((string) preg_replace('/\s+/', ' ', $description)), 0, 5000));
+        self::put($w, 'g:description', mb_substr(\MizzeySite\Seo\PlainText::ofProduct($base), 0, 5000));
         self::put($w, 'g:link', (string) $product->get_permalink());
         $images = array_values(array_filter(array_merge([(int) $product->get_image_id() ?: (int) $base->get_image_id()], array_map('intval', $base->get_gallery_image_ids()))));
         foreach (array_slice($images, 0, 11) as $i => $image) {

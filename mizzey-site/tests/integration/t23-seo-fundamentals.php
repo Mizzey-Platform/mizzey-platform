@@ -194,6 +194,40 @@ run(
 				}
 			}
 		}
+		// ---- specs/038 FR-009: the lines of a text stay apart where it leaves the page without markup -------
+		$listed = '<ul><li>Double strength, 60 capsules</li><li>Relaxation support!</li></ul><p>Made in&nbsp;USA</p>Sold<br />here';
+		$told   = 'Double strength, 60 capsules. Relaxation support! Made in USA. Sold here';
+		$lined  = $s->simple_product( 't23 listed description', '250', null );
+		$lined->set_short_description( $listed );
+		$lined->save();
+		$page_of = t23_get( (string) get_permalink( $lined->get_id() ) )['body'];
+		preg_match( '/<meta name="description" content="([^"]*)"/i', $page_of, $m );
+		preg_match( '/<meta property="og:description" content="([^"]*)"/i', $page_of, $og );
+		preg_match_all( '#<script type="application/ld\+json">(.*?)</script>#s', $page_of, $found );
+		$data = '';
+		foreach ( $found[1] as $json ) {
+			$block = json_decode( trim( $json ), true );
+			foreach ( $block['@graph'] ?? array( $block ) as $node ) {
+				$data = 'Product' === ( $node['@type'] ?? '' ) ? (string) ( $node['description'] ?? '' ) : $data;
+			}
+		}
+		$writer = new \XMLWriter();
+		$writer->openMemory();
+		( new \ReflectionMethod( \MizzeySite\Marketing\ProductFeed::class, 'item' ) )->invoke( null, $writer, wc_get_product( $lined->get_id() ), null );
+		preg_match( '#<g:description>(.*?)</g:description>#s', $writer->outputMemory(), $fed );
+		$said = array( 'search' => $m[1] ?? '', 'sharing' => $og[1] ?? '', 'data' => $data, 'feed' => $fed[1] ?? '' );
+		foreach ( $said as $place => $text ) {
+			if ( $told !== $text ) {
+				$s->note( "FAIL FR-009 (038): the {$place} description reads '{$text}'" );
+				$ok = false;
+			}
+		}
+		$arabic = \MizzeySite\Seo\PlainText::of( '<ul><li>تركيز مضاعف</li><li>هل يناسبك؟</li><li>صنع في أمريكا</li></ul>' );
+		if ( 'تركيز مضاعف. هل يناسبك؟ صنع في أمريكا' !== $arabic ) {
+			$s->note( "FAIL FR-009 (038): the Arabic lines read '{$arabic}'" );
+			$ok = false;
+		}
+
 		$s->note( 'AC-242-13 structured-data types on the product page: '
 			. ( $types ? implode( ', ', array_unique( $types ) ) : 'none' ) );
 
