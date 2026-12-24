@@ -631,6 +631,26 @@ async function transition( update, signal, both, doc ) {
 
 /** Put a fetched page on screen, with its motion and, unless quiet (a refresh where it is), the focus moved. */
 export async function show( doc, url, scroll, quiet, { feedback = null, current = () => true, commit = () => {}, refresh = false, signal } = {} ) {
+	// A quiet refresh waits for a part at work (config.hold): replaced now, its press would seem lost. What was fetched
+	// before that press was answered is old by then (the header's count), so it is asked for again. A newer change, or the
+	// time limit (router.js), ends the wait. When that second page does not come, the one on screen stays: the first answer
+	// was for the same sign-in, and its cards have the cart's truth.
+	for ( let held = false; refresh && config.hold && ! doc.refused && current(); ) {
+		if ( mainOf( document ).querySelector( config.hold ) ) {
+			held = true;
+			await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
+		} else if ( held ) {
+			held = false;
+			try {
+				const got = await load( url.href, signal );
+				( { doc } = parse( got, url.href ) );
+				if ( 500 === got.status ) { return null; }
+			} catch ( error ) {
+				if ( error?.state ) { throw error; }
+				return null;
+			}
+		} else { break; }
+	}
 	if ( refresh && doc.refused ) { return null; }
 	let fresh = null;
 	const update = async ( arrive ) => ( fresh = await swap( doc, url, scroll, current, commit, refresh, arrive ) );

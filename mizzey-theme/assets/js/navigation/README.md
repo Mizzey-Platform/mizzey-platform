@@ -132,6 +132,7 @@ custom property, read as the page computes it.
 |---|---|---|
 | `region` | `main` | The content region that changes |
 | `persist` | `header` | The persistent parts whose current item follows the page; with the toolbar shown, the toolbar is added |
+| `hold` | `''` | Parts of the region at work (a press still being answered): a quiet refresh waits until none matches and then asks for the page again, a newer change ends the wait |
 | `sync` | `''` | Parts of the persistent parts copied from the new page (counts, the account; the toolbar's menus, matched by id) |
 | `form` (site) | none | `{ root, prefix, part, needs, without, beside }`: a persistent part drawn in a form of its own on some pages. `root` takes the new page's class starting with `prefix`, and gains or loses `part`; the element itself, its state and its other classes stay. A root printed without the control `needs` takes the form named `without` for a form that has it |
 | `links` | `''` | Links outside the region whose address is copied from the new page (the language switch), matched by class and `hreflang` |
