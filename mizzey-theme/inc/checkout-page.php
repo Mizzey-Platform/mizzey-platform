@@ -146,6 +146,8 @@ function assets(): void
         // What the language link keeps for the other language's page (FR-018), imported when the link is wanted.
         wp_register_script_module('mizzey-theme/checkout-language', get_theme_file_uri('assets/js/checkout-language.js'), [], (string) filemtime(get_theme_file_path('assets/js/checkout-language.js')));
         $deps[] = ['id' => 'mizzey-theme/checkout-language', 'import' => 'dynamic'];
+        // The picker's sheet above a phone's keyboard, imported by address-picker.js when the sheet opens.
+        $deps[] = ['id' => \MizzeySite\Theme\AccountAddresses\sheet_module(), 'import' => 'dynamic'];
     }
     wp_enqueue_script_module('mizzey-theme/checkout-page', get_theme_file_uri($script), $deps, (string) filemtime(get_theme_file_path($script)));
 }
@@ -493,7 +495,7 @@ function address(array $page, bool $open): string
         . element('div', ['class' => 'mizzey-checkout__done-text'],
             element('h2', ['class' => 'mizzey-checkout__done-title'], esc_html__('Address', 'mizzey-site'))
             . element('p', ['class' => 'mizzey-checkout__done-line', 'dir' => 'auto', 'data-checkout-done-line' => ''], esc_html((string) $page['line'])))
-        . element('a', ['class' => 'mizzey-checkout__change', 'href' => esc_url(CheckoutAddress::addressUrl()), 'data-checkout-change' => ''], esc_html__('Change', 'mizzey-site')));
+        . element('a', ['class' => 'mizzey-checkout__change', 'href' => esc_url(CheckoutAddress::addressUrl()), 'data-checkout-change' => '', 'data-checkout-change-step' => 'address'], esc_html__('Change', 'mizzey-site')));
     $choices = '';
     $form_open = true;
     if (! $page['guest']) {
