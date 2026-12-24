@@ -65,6 +65,18 @@ class NothingToRefund(unittest.TestCase):
                 self.assertIsNone(refusal(order))
                 self.assertNotIn("no payment was taken", screen.run([{"do": "render", "order": order, "caps": CAPS}])[0])
 
+    def test_ac8_a_cash_order_also_paid_by_card_may_be_refunded_and_is_never_called_unpaid(self) -> None:
+        # The shopper left the card page, placed the order as cash, then paid in the old tab (specs/073).
+        def paid(status: str, outcome: str) -> dict:
+            event = {"provider": "paytabs", "kind": "payment", "reference": "TST1", "outcome": outcome, "amount": 10000, "currency": "EGP"}
+            return screen.order(status, cash=True) | {"meta": {"_mizzey_payment_events": [event]}}
+        for status in BEFORE_CASH:
+            with self.subTest(status=status):
+                self.assertTrue(refund_shown(paid(status, "success")))
+                self.assertIsNone(refusal(paid(status, "success")))
+                self.assertNotIn("no payment was taken", screen.run([{"do": "render", "order": paid(status, "success"), "caps": CAPS}])[0])
+                self.assertFalse(refund_shown(paid(status, "failed")), "a card attempt that failed took nothing")
+
     def test_ac8_card_orders_collected_cash_and_delivered_cash_keep_refund(self) -> None:
         kept = [screen.order(s) for s in BEFORE_CASH] + [screen.order(s, cash=True, collected="100") for s in BEFORE_CASH]
         kept += [screen.order("completed", cash=True), screen.order("cod-collected", cash=True)]

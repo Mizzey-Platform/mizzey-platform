@@ -215,7 +215,9 @@ Provisional until checked on staging through real browser requests and accepted 
   `NextSteps::buttons` asks the guard, so the Refund button goes with it. The rule does not apply once
   the carrier has reported the parcel delivered, applied or not: `CarrierStatus::move` keeps that word on the order
   (`_mizzey_carrier_reported_delivered`), because the cash may then have been taken whatever the status says, so the
-  refund stays open and no text says that no payment was taken. Before the parcel leaves, Cancel is the way
+  refund stays open and no text says that no payment was taken. Nor does it apply to a cash order that also holds a
+  successful card payment (specs/073: the shopper went back, placed the order as cash, then paid in the old tab):
+  that money was taken and can be refunded. Before the parcel leaves, Cancel is the way
   to end the order. `StatusModel::TRANSITIONS` is not changed, and `beforeSave` is not given the rule, so
   WooCommerce's own move after a recorded refund still passes (AC-8).
 - **FR-012 The closing line, and no stock.** `NextSteps::notes` adds one line on a Delivery Failed order. Cash with
@@ -374,7 +376,10 @@ Files: `mizzey-site/assets/admin-plugin-styles.css`, `tools/tests/test_order_lis
   not a refund typed by hand there.
 - An order whose delivery report came before this change carries no such word until the carrier reports again. The store
   is not live, so this is staging's test orders only.
-- A signed-in API request that changes the payment method and sets Refunded in one call is judged by the new method.
+- A signed-in API request that changes the payment method, or writes the collection's own fields, and sets Refunded in
+  one call is judged by the new values. It needs the refund permission.
+- A tracking address that starts with `http://` is kept and linked in My Account, but the shipping email links only
+  `https://` addresses, as before.
 - A remittance corrected and Refunded chosen in the same save: the remittance is saved and the order stays Delivered.
 - A member of staff who dismissed the PayTabs notice sees a later loss of keys only on the PayTabs settings screen.
 - "Send all Orders to Bosta" is hidden from sight, not switched off: its address still answers a signed request.

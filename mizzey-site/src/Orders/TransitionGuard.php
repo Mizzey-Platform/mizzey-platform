@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Orders;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
+use MizzeySite\Payments\PaymentRecord;
 use MizzeySite\Roles\RefundCapability;
 use MizzeySite\Shipping\CarrierStatus;
 use MizzeySite\Shipping\CodReconciliation;
@@ -328,13 +329,15 @@ final class TransitionGuard
     /**
      * Whether this is a cash order in a status before its cash is taken, with nothing collected for it and no word from
      * the carrier that the parcel was delivered: with that word the cash may have been taken, whatever the status says.
+     * Nor with a card payment recorded on it, as when the shopper paid in an old tab after placing it as cash.
      */
     public static function neverPaid(\WC_Order $order, string $from): bool
     {
         return StatusModel::isCash($order)
             && ! in_array(StatusModel::bare($from), ['completed', StatusModel::COD_COLLECTED], true)
             && (string) $order->get_meta(CodReconciliation::COLLECTED) === ''
-            && (string) $order->get_meta(CarrierStatus::DELIVERED) === '';
+            && (string) $order->get_meta(CarrierStatus::DELIVERED) === ''
+            && PaymentRecord::otherPayment($order, '') === null;
     }
 
     /** Why the move is refused by the table or for a missing reason, or null when it is allowed. */
