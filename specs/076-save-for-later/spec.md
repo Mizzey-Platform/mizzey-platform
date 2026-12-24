@@ -168,7 +168,7 @@ the account, and is built as drawn; the owner judges it on staging, and a change
   header's account menu and My Account's pills MUST show "Saved for later" with its number after Wishlist, leading to the
   list on the cart page, opened. With nothing saved there is no link. A guest reaches the list from the cart and the mini cart.
   Changed by FR-011 on 23 December 2026: the link leads to the page inside My Account and shows with nothing saved too.
-- **FR-011** (owner, 23 December 2026, slice 5): A signed-in customer's saved items MUST have a page of their own inside
+- **FR-011**: (owner, 23 December 2026, slice 5) A signed-in customer's saved items MUST have a page of their own inside
   My Account, at the account address `saved` (a WooCommerce account endpoint beside `wishlist`: `/my-account/saved/`,
   and the same word after the Arabic My Account page's address; the key is not translated, as the Wishlist's is not).
   It uses the account's inner layout with "Saved for later" current. The header's account menu and My Account's pills
