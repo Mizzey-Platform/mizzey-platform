@@ -147,6 +147,8 @@ async function exercise( browser, lang, width, place ) {
 		assert.equal( await search.getAttribute( 'aria-activedescendant' ), first );
 		await page.keyboard.press( 'Escape' );
 		assert.equal( await box.getAttribute( 'aria-expanded' ), 'false' );
+		// A phone's sheet is still leaving, and a press on the field then would close it, not open it again.
+		await page.waitForFunction( () => ! document.querySelector( '#mizzey-checkout-district-popup' ).open );
 		// "My area is not listed": the list closes, the field keeps the focus and is typed under its own helper, and
 		// "Choose from the list" goes back to the whole list (074 FR-021).
 		await box.click();

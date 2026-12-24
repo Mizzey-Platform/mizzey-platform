@@ -648,7 +648,7 @@ const measure = ( page ) => page.evaluate( () => {
 	} );
 
 	// Rings for the keyboard only.
-	await check( 'no ring after a click on the code or Confirm; a ring on the row from the keyboard', async () => {
+	await check( 'no ring after a click on the code or Confirm, nor round the row while a box is active; a full row has it from the keyboard', async () => {
 		const { context, page } = await open( chromium, 'en', 'totp' );
 		const ring = ( selector ) => page.evaluate( ( s ) => getComputedStyle( document.querySelector( s ) ).outlineStyle, selector );
 		await page.click( '#authcode' );
@@ -658,7 +658,22 @@ const measure = ( page ) => page.evaluate( () => {
 		await page.keyboard.press( 'Tab' );
 		assert.equal( await ring( '#wp-submit' ), 'solid', 'Confirm from the keyboard' );
 		await page.keyboard.press( 'Shift+Tab' );
-		assert.equal( await ring( '.mizzey-staff-code__boxes' ), 'solid', 'the row from the keyboard' );
+		// One mark at a time: with a box waiting for a digit that box is the mark, and the row has no ring round it.
+		const active = () => page.evaluate( () => [ ...document.querySelectorAll( '.mizzey-staff-code__box' ) ].findIndex( ( box ) => box.classList.contains( 'is-active' ) ) );
+		assert.equal( await active(), 1, 'the next box from the keyboard' );
+		assert.equal( await ring( '.mizzey-staff-code__boxes' ), 'none', 'no ring round the row while a box is active' );
+		for ( const digit of '2345' ) {
+			await page.keyboard.press( 'End' );
+			await page.keyboard.type( digit );
+			assert.equal( await ring( '.mizzey-staff-code__boxes' ), 'none', 'no ring while typing, at digit ' + digit );
+		}
+		await page.keyboard.press( 'End' );
+		await page.keyboard.type( '6' );
+		assert.equal( await active(), -1, 'a full row has no active box' );
+		assert.equal( await ring( '.mizzey-staff-code__boxes' ), 'none', 'no ring from the last digit' );
+		await page.keyboard.press( 'Tab' );
+		await page.keyboard.press( 'Shift+Tab' );
+		assert.equal( await ring( '.mizzey-staff-code__boxes' ), 'solid', 'a full row reached from the keyboard has the ring' );
 		await context.close();
 	} );
 	if ( webkit ) {

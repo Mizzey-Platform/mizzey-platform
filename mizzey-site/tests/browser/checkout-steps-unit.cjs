@@ -3,7 +3,8 @@
  * ck-address, ck-shipping-method, ck-payment-method, ck-review-place-order and the Checkout steps rows), the order
  * note, and the Kind of place label. The steps are written here as checkout-page.php prints them and served with the
  * theme's own stylesheets and script on a made-up address, so no site and no database are touched.
- * Run: node mizzey-site/tests/browser/checkout-steps-unit.cjs
+ * Run: node mizzey-site/tests/browser/checkout-steps-unit.cjs [landing]
+ * MIZZEY_CHECKOUT_PAGE_JS=<file> serves another checkout-page.js to the landing checks, to see them fail before a fix.
  */
 const assert = require( 'node:assert/strict' );
 const fs = require( 'node:fs' );
@@ -36,9 +37,92 @@ const buying = ( step ) => `<main class="mizzey-checkout" data-step="${ step }">
 
 const page = ( step, lang ) => `<!doctype html><html lang="${ lang }" dir="${ lang === 'ar' ? 'rtl' : 'ltr' }"><head><meta name="viewport" content="width=device-width, initial-scale=1">
 ${ STYLES.map( ( name ) => `<link rel="stylesheet" href="/theme/assets/css/${ name }.css">` ).join( '' ) }
-<script type="importmap">{"imports":{"mizzey-theme/phone":"/theme/assets/js/phone.js"}}</script></head>
-<body>${ step.startsWith( 'buying-' ) ? buying( step.slice( 7 ) ) : `<main class="mizzey-checkout"><div class="mizzey-checkout__page"><div class="mizzey-checkout__main">${ STEPS[ step ] }</div></div></main>` }
+<script src="/theme/assets/js/checkout-history.js"></script><script type="importmap">{"imports":{"mizzey-theme/phone":"/theme/assets/js/phone.js"}}</script></head>
+<body>${ step === 'journey' ? JOURNEY : step.startsWith( 'buying-' ) ? buying( step.slice( 7 ) ) : `<main class="mizzey-checkout"><div class="mizzey-checkout__page"><div class="mizzey-checkout__main">${ STEPS[ step ] }</div></div></main>` }
 <script type="module" src="/theme/assets/js/checkout-page.js"></script></body></html>`;
+
+// The four steps with the parts checkout-page.js reads, long enough to press Continue from low in the Address form.
+const section = ( step, title, body ) => `<section class="mizzey-checkout__section" data-checkout-${ step } hidden><div class="mizzey-checkout__section-head"><h2 class="mizzey-checkout__section-title" id="mizzey-checkout-${ step }-title" tabindex="-1">${ title }</h2></div>${ body }</section>`;
+const change = ( step ) => `<div class="mizzey-checkout__done" data-checkout-done-step="${ step }" hidden><span data-checkout-done-line="${ step }"></span><a href="/?step=${ step }" data-checkout-change-step="${ step }">Change</a></div>`;
+const JOURNEY = `<main class="mizzey-checkout" data-checkout data-step="address" data-cart="/cart" data-store-nonce="n" data-messages="{}"><div class="mizzey-checkout__page"><div class="mizzey-checkout__main"><h1 class="mizzey-checkout__title">Checkout</h1>
+<section class="mizzey-checkout__section" data-checkout-address><div class="mizzey-checkout__section-head"><h2 class="mizzey-checkout__section-title" id="mizzey-checkout-address" tabindex="-1">Address</h2></div>
+<div data-checkout-done hidden><span data-checkout-done-line></span><a href="/" data-checkout-change data-checkout-change-step="address">Change</a></div>
+<div data-checkout-open><form data-checkout-form action="/address" method="post" novalidate><div data-checkout-alert hidden tabindex="-1"><span data-checkout-alert-text></span></div>
+${ Array.from( { length: 14 }, ( _, at ) => field( `low-${ at }`, `Field ${ at }` ) ).join( '' ) }<button class="mizzey-button" data-checkout-continue data-mizzey-busy="Checking">Continue to shipping</button></form></div></section>
+${ change( 'shipping' ) }${ section( 'shipping', 'Shipping', `<form data-checkout-shipping-form action="/shipping" method="post">${ method( 'Flat', '', true ) }<button class="mizzey-button" data-checkout-to-payment data-mizzey-busy="Checking">Continue to payment</button></form>` ) }
+${ change( 'payment' ) }${ section( 'payment', 'Payment', `<form data-checkout-payment-form action="/payment" method="post">${ method( 'Card', '', true ) }${ method( 'Cash', '', false ) }<button class="mizzey-button" data-checkout-to-review data-mizzey-busy="Checking">Continue to review</button></form>` ) }
+${ section( 'review', 'Review', '<div data-checkout-terms></div>' ) }</div>
+<div data-checkout-part="summary" style="block-size: 500px"></div></div></main><footer style="block-size: 1300px">Footer</footer>`;
+
+// A phone's keyboard, as far as a desktop engine can stand in for it: it opens with a field's focus, takes what is
+// seen down to 390 and pans it down to a field that stands under it, and goes within a quarter of a second once the
+// field has lost the focus.
+const KEYBOARD = `{ let open = false, pan = 0;
+	const real = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height').get;
+	Object.defineProperty(visualViewport, 'height', { get: () => open ? 390 : real.call(visualViewport) });
+	Object.defineProperty(visualViewport, 'offsetTop', { get: () => open ? pan : 0 });
+	const turn = () => { const now = Boolean(document.activeElement?.matches('input[type="text"]')); if (now !== open) { open = now; pan = now ? Math.min(454, Math.max(0, document.activeElement.getBoundingClientRect().bottom - 370)) : 0; visualViewport.dispatchEvent(new Event('resize')); } };
+	setInterval(turn, 250); }`;
+
+/** Every step opens at its title, at the top of what is seen: going on, by Change, and by the browser's Back. */
+const landing = async ( browser, engine, lang, { keyboard = false, reduced = false } = {} ) => {
+	const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: reduced ? 'reduce' : 'no-preference' } );
+	const tab = await context.newPage();
+	const errors = [];
+	tab.on( 'pageerror', ( error ) => errors.push( error.message ) );
+	if ( keyboard ) { await tab.addInitScript( KEYBOARD ); }
+	await tab.route( ORIGIN + '/**', async ( route ) => {
+		const url = new URL( route.request().url() );
+		const answer = ( body ) => route.fulfill( { contentType: 'application/json', body: JSON.stringify( body ) } ).catch( () => {} );
+		const wait = ( ms ) => new Promise( ( next ) => { setTimeout( next, ms ); } );
+		const next = { '/address': 'shipping', '/shipping': 'payment', '/payment': 'review' }[ url.pathname ];
+		if ( next ) { await wait( 1500 ); return answer( { ok: true, url: `${ ORIGIN }/?step=${ next }`, line: 'Mona, Cairo', method: 'cod' } ); }
+		if ( url.pathname.startsWith( '/cart' ) ) { await wait( 300 ); return answer( {} ); }
+		if ( url.pathname === '/' ) { return route.fulfill( { contentType: 'text/html; charset=utf-8', body: page( 'journey', lang ) } ); }
+		const old = url.pathname.endsWith( 'checkout-page.js' ) && process.env.MIZZEY_CHECKOUT_PAGE_JS;
+		const file = old || path.join( THEME, url.pathname.replace( /^\/theme\//, '' ) );
+		return fs.existsSync( file ) ? route.fulfill( { contentType: TYPES[ path.extname( file ) ] || 'application/octet-stream', body: fs.readFileSync( file ) } ) : route.fulfill( { status: 404, body: '' } );
+	} );
+	await tab.goto( ORIGIN + '/' );
+	await tab.evaluate( () => document.fonts.ready );
+	const wrong = [];
+	/** Where the open step's title stands under the top of what is seen, once the page has settled. */
+	const at = async ( step, how ) => {
+		await tab.locator( `[data-checkout][data-step="${ step }"]` ).waitFor();
+		await tab.waitForTimeout( 700 );
+		const seen = await tab.evaluate( ( id ) => {
+			const title = document.getElementById( id );
+			const style = getComputedStyle( document.activeElement );
+			return { top: Math.round( title.getBoundingClientRect().top - visualViewport.offsetTop ), ring: style.outlineStyle, left: Math.round( document.documentElement.scrollHeight - innerHeight - scrollY ) };
+		}, step === 'address' ? 'mizzey-checkout-address' : `mizzey-checkout-${ step }-title` );
+		// The section's own padding stands over the title.
+		if ( seen.top < 0 || seen.top > 40 || seen.ring !== 'none' ) { wrong.push( `${ how }: ${ JSON.stringify( seen ) }` ); }
+	};
+	const press = ( selector ) => tab.locator( selector ).tap();
+	const low = async () => { await tab.locator( '#low-13' ).tap(); await tab.waitForTimeout( 400 ); };
+	await low();
+	await press( '[data-checkout-continue]' );
+	await at( 'shipping', 'Continue to shipping' );
+	await press( '[data-checkout-to-payment]' );
+	await at( 'payment', 'Continue to payment' );
+	await press( '[data-checkout-to-review]' );
+	await at( 'review', 'Continue to review' );
+	await tab.goBack();
+	await at( 'payment', 'Back to payment' );
+	await press( '[data-checkout-change-step="shipping"]' );
+	await at( 'shipping', 'Change shipping' );
+	await tab.evaluate( () => scrollTo( 0, 0 ) );
+	await press( '[data-checkout-change]' );
+	await at( 'address', 'Change address' );
+	await low();
+	await press( '[data-checkout-continue]' );
+	await at( 'shipping', 'Continue again' );
+	await tab.goBack();
+	await at( 'address', 'Back to address' );
+	await context.close();
+	assert.deepEqual( errors, [] );
+	assert.deepEqual( wrong, [], `${ engine } ${ lang }: ` + wrong.join( '\n' ) );
+};
 
 // The board's measures, desktop and phone (C1 Checkout boards, read with numbers).
 const BOARD = {
@@ -105,6 +189,17 @@ const BOARD = {
 			note: one( '.mizzey-checkout__order-note-label' ) && box( one( '.mizzey-checkout__order-note-label' ) ),
 		};
 	} );
+
+	// A step opens at its title, not where the form before it was left (the owner landed in the footer), a slow server
+	// and the phone's keyboard included.
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await loaded.pw[ engine ].launch( engine === 'chromium' ? loaded.launch : { headless: true } );
+		for ( const [ name, lang, options ] of [ [ '', 'en', {} ], [ ', keyboard open', 'en', { keyboard: true } ], [ ', keyboard open, reduced motion', 'ar', { keyboard: true, reduced: true } ] ] ) {
+			await check( `[${ engine } ${ lang } 390 touch${ name }] every step opens at its title: going on, by Change, by Back`, () => landing( browser, engine, lang, options ) );
+		}
+		await browser.close();
+	}
+	if ( process.argv[ 2 ] === 'landing' ) { process.exitCode = failures.length ? 1 : 0; return; }
 
 	const chromium = await loaded.pw.chromium.launch( loaded.launch );
 	for ( const lang of [ 'en', 'ar' ] ) {

@@ -160,8 +160,9 @@ body.mizzey-staff--challenge .mizzey-staff-code[data-mizzey-code-enhanced] #auth
 	color: transparent;
 }
 
-/* The keyboard's focus rings the whole row; a tap's leaves none. */
-html:not([data-mizzey-input="pointer"]) .mizzey-staff-code__boxes:has(#authcode:focus-visible) {
+/* A full row, where no box is next, takes the keyboard's ring; while a box is active that box is the only mark, as on
+   the customer's code. A tap leaves none. */
+html:not([data-mizzey-input="pointer"]) .mizzey-staff-code__boxes:has(#authcode:focus-visible):not(:has(.is-active)) {
 	border-radius: var(--mizzey-radius-sm);
 	outline: var(--mizzey-focus-width) solid var(--mizzey-color-role-focus);
 	outline-offset: var(--mizzey-focus-offset);

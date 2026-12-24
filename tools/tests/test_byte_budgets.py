@@ -58,6 +58,8 @@ sends; KB is 1024 bytes):
   load event, so in no page's load; counted on its own budget (18 KB with the runtime).
 - **Account morph** (specs/086): `account-morph.js`, a script module `going.js` imports on the account's pages after
   the page has loaded, so in no page's load; counted on its own budget (18 KB with the runtime).
+- **Address sheet** (specs/041, specs/074): `address-sheet.js`, a script module `address-picker.js` imports when an address
+  field's sheet opens on a phone, so in no page's load; counted on its own budget (18 KB with the runtime).
 
 Not counted: WordPress's and WooCommerce's own assets, which this repository does not ship, the web fonts (their
 own budget), and the content images staff upload.
@@ -195,6 +197,9 @@ BUDGETS = {
     # the account's pages only, so in no page's load. Measured 24 December 2026 at 2,355 B gzip-compressed (as
     # shipped) plus the runtime as recorded (16,070 B), rounded up to a whole KB.
     "account morph": {"styles": 0, "scripts": 18 * KB, "images": 0},
+    # The address picker's sheet above a phone's keyboard, imported as the sheet opens, in no page's load. Measured
+    # 24 December 2026 with the runtime as recorded (16,070 B) or as found locally (17,342 B), rounded up to a whole KB.
+    "address sheet": {"styles": 0, "scripts": 18 * KB, "images": 0},
     # specs/068: WordPress's zxcvbn.min.js, fetched on the first focus of a password field, in no page's load.
     "password meter": {"styles": 0, "scripts": 406 * KB, "images": 0},
 }
@@ -334,9 +339,10 @@ def template_files() -> dict[str, dict[str, list[Path]]]:
     # specs/085: the console warning, imported by ui.js after the load event on every page, so in no page's load.
     console = {"styles": [], "scripts": [SITE / "assets" / "console-warning.js"], "images": []}
     morph = {"styles": [], "scripts": [THEME / "assets" / "js" / "account-morph.js"], "images": []}
+    sheet = {"styles": [], "scripts": [THEME / "assets" / "js" / "address-sheet.js"], "images": []}
     look_popup = {"styles": [quick / "popup.css", *look["styles"][1:]], "scripts": [quick / "popup.js", *look["scripts"][1:]], "images": []}
     bot = {"styles": [], "scripts": [SITE / "assets" / "turnstile.js"], "images": []}
-    return {"bot check": bot, "checkout page": checkout, "checkout language": language, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "account morph": morph, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "mini cart gap": gap, "mini cart leave": leave, "saved moves": moves, "saved flight": flight, "saved room": room, "saved refusal": refusal, "cart code": code, "search panel": panel, "search": search,
+    return {"bot check": bot, "checkout page": checkout, "checkout language": language, "terms popup": popup, "pay page": pay, "quick look": look, "quick look popup": look_popup, "console warning": console, "account morph": morph, "address sheet": sheet, "phone feel": feel, "every page": every, "home": home, "product": product, "listing": listing, "term pages": terms, "mini cart": mini, "mini cart saves": saves, "mini cart gap": gap, "mini cart leave": leave, "saved moves": moves, "saved flight": flight, "saved room": room, "saved refusal": refusal, "cart code": code, "search panel": panel, "search": search,
             "not found": lost, "text page": text}
 
 

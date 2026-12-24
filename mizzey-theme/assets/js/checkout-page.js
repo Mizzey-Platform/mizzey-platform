@@ -408,12 +408,22 @@ if (form) {
         return order.slice(1).includes(step) && complete ? step : 'address';
     };
     // The step that opened in place takes the focus on its heading, so a screen reader hears where it is.
-    const heading = (step) => document.getElementById(step === 'address' ? 'mizzey-checkout-address' : `mizzey-checkout-${step}-title`)?.focus({ preventScroll: true });
+    // It opens at its top: the step before it has folded, so the page would otherwise stand low in the footer.
+    const land = (step) => {
+        state(step);
+        const part = root.querySelector(`[data-checkout-${step}]`);
+        part?.scrollIntoView();
+        part?.querySelector('h2').focus({ preventScroll: true });
+    };
     const go = (step, url) => {
         history.pushState({ step }, '', url);
-        state(step);
-        root.querySelector(`[data-checkout-${step}]`)?.scrollIntoView({ block: 'start' });
-        heading(step);
+        land(step);
+    };
+    // It lands a frame later: the browser first puts the page where that step was left.
+    const back = () => {
+        if (asked() === root.dataset.step) { return; }
+        state(asked());
+        requestAnimationFrame(() => land(asked()));
     };
     // What changed without moving the focus, read out once: the code and the total it leaves.
     const announce = (text) => {
@@ -427,12 +437,6 @@ if (form) {
         event.preventDefault();
         go(change.dataset.checkoutChangeStep ?? 'payment', change.href);
         root.querySelector(`[data-checkout-${root.dataset.step}] input:not([type="hidden"]):not(:disabled)`)?.focus();
-    });
-    root.querySelector('[data-checkout-change]')?.addEventListener('click', (event) => {
-        event.preventDefault();
-        history.pushState({ step: 'address' }, '', event.currentTarget.href);
-        state('address');
-        form.querySelector('input:not([type="hidden"]), select')?.focus();
     });
 
     // A message above the step for a refused write, read out once.
@@ -619,13 +623,11 @@ if (form) {
             alert.hidden = true;
             if (body.ok) {
                 complete = true;
-                history.pushState({ step: 'shipping' }, '', body.url);
                 section.querySelector('[data-checkout-done-line]').textContent = body.line ?? '';
                 // The steps after Address read the customer again, now holding this address, so the Shipping step
                 // opens with the methods for it rather than the empty step drawn before the address.
                 await reload(body.customer ?? {});
-                state('shipping');
-                heading('shipping');
+                go('shipping', body.url);
                 return;
             }
             for (const name in body.errors) { touched.add(name); show(name, body.errors[name]); }
@@ -821,7 +823,7 @@ if (form) {
 
     // Back returns to the Address step as it was left, without sending it again. The steps' own history entries come
     // as mizzey:checkout-step (the page takes them before the interactivity router, which would reload the page).
-    window.addEventListener('popstate', () => { state(asked()); });
+    addEventListener('popstate', back);
     // Back from the secure payment page can bring this page back from the browser's cache as it was left, placing:
     // it comes back as Review, Place order ready again.
     window.addEventListener('pageshow', (event) => {
@@ -840,7 +842,7 @@ if (form) {
         note.style.blockSize = '';
         if (note.scrollHeight > note.clientHeight) { note.style.blockSize = `${note.scrollHeight + note.offsetHeight - note.clientHeight}px`; }
     });
-    window.addEventListener('mizzey:checkout-step', () => { state(asked()); });
+    addEventListener('mizzey:checkout-step', back);
     ready();
 
     // FR-018: the language link keeps what this step holds for the other language's page, which shows it once. Its file

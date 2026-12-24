@@ -99,7 +99,8 @@ const REFUSED = 'This item could not be saved. Try again.';
 /** WooCommerce's own notices over the lines, as a ?add-to-cart= leaves them: on the page as sent, in no answer after it. */
 const above = ( count = 0 ) => count ? `<div class="mizzey-cart__notices">${ '<div class="mizzey-notice" style="block-size:64px">Added to your cart</div>'.repeat( count ) }</div>` : '';
 
-/** The cart page with lines and the box, the real toast module and the cart's notices; `api` answers as the routes do. */
+/** The cart page with lines and the box, the real toast module and the cart's notices; `api` answers as the routes do.
+    (As on the page: .mizzey-cart has no padding, and what stands around it holds the margins that leave it.) */
 async function openMoves( browser, w, keys, count, options = {} ) {
 	// The saved ids as the box holds them: an id leaves with its card and comes back with an Undo.
 	const state = { keys: [ ...keys ], ids: Array.from( { length: count }, ( _, i ) => i + 1 ), sent: [] };
@@ -114,7 +115,7 @@ async function openMoves( browser, w, keys, count, options = {} ) {
 	const html = `<!doctype html><html lang="${ w.lang }" dir="${ w.dir }"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${ CSS }</style>
 <style>${ options.real ? read( 'css', 'components.css' ) : '.mizzey-cart-toasts{position:fixed;inset-block-end:24px;inset-inline-end:24px;display:flex;flex-direction:column}' }</style>
 <script type="importmap">{"imports":{"mizzey-theme/stepper":"/stepper.js","mizzey-theme/toast":"/toast.js","mizzey-theme/saved-moves":"/saved-moves.js","mizzey-theme/saved-refusal":"/saved-refusal.js","mizzey-theme/saved-flight":"/saved-flight.js","mizzey-theme/saved-room":"/saved-room.js","@wordpress/interactivity":"/wp-interactivity.js","mizzey-theme/header-lazy":"/header-lazy.js","mizzey-theme/going":"/going.js"}}</script></head><body style="margin:0">${ options.ways || '' }
-<div class="mizzey-cart-page"><main class="mizzey-cart${ keys.length ? '' : ' mizzey-cart--empty' }" style="max-inline-size:840px;padding:16px;margin-inline:auto">${ inside( w, keys, count ).replace( '<div class="mizzey-cart__grid">', '$&' + above( options.above ) ) }${ w.rail || '' }</main></div>${ options.foot || '' }
+<div class="mizzey-cart-page" style="display:flow-root"><main class="mizzey-cart${ keys.length ? '' : ' mizzey-cart--empty' }" style="max-inline-size:840px;margin-inline:auto">${ inside( w, keys, count ).replace( '<div class="mizzey-cart__grid">', '$&' + above( options.above ) ) }${ w.rail || '' }</main></div>${ options.foot || '' }
 ${ options.real ? toasts( w, { site: '/wp-json/mizzey/v1/', store: '/wp-json/wc/store/v1/cart', failed: FAILED, note: options.arrived || '' } ) : `<div class="mizzey-cart-toasts" aria-live="polite" data-home=".mizzey-cart__toasts-spot"></div>
 <div data-cart-status='{"site":"/wp-json/mizzey/v1/","store":"/wp-json/wc/store/v1/cart","failed":"${ FAILED }","removed":"%s removed","cleared":"All items removed"}' role="status"></div>` }
 ${ options.real ? '' : [ 'saved', 'unsaved', 'note', 'moved', 'removed' ].map( ( kind ) => `<template id="mizzey-cart-toast-${ kind }"><div class="mizzey-notice" role="status"><p class="mizzey-notice__text"></p><a class="mizzey-notice__action" href="#undo">Undo</a></div></template>` ).join( '' ) }
@@ -816,8 +817,8 @@ async function touchNotes( browser, name, check ) {
 				for ( const [ l, r ] of boxes ) assert.ok( l >= edge[ 0 ] - 0.5 && r <= edge[ 1 ] + 0.5, `Inside the line ${ edge }, got ${ l }..${ r }` );
 				const rows = [ ...new Set( boxes.map( ( x ) => x[ 2 ] ) ) ];
 				assert.equal( rows.length, 1, 'One row, got ' + rows );
-				if ( width < 375 ) assert.ok( Math.abs( ar ? edge[ 1 ] - boxes[ 0 ][ 1 ] : boxes[ 0 ][ 0 ] - edge[ 0 ] ) <= 0.5, `From the line's edge ${ edge }, got ${ boxes[ 0 ] }` );
-				assert.equal( await links.evaluate( ( el ) => getComputedStyle( el ).columnGap ), width < 768 ? '12px' : '16px' );
+				if ( width < 768 ) assert.ok( Math.abs( ar ? edge[ 1 ] - boxes[ 0 ][ 1 ] : boxes[ 0 ][ 0 ] - edge[ 0 ] ) <= 0.5, `From the line's edge ${ edge }, got ${ boxes[ 0 ] }` );
+				assert.equal( await links.evaluate( ( el ) => getComputedStyle( el ).columnGap ), width < 768 ? '8px' : '16px' );
 				const doc = await tab.evaluate( () => document.documentElement.scrollWidth );
 				assert.ok( doc <= width, 'Nothing overflows, got ' + doc );
 				await made.close();
@@ -878,13 +879,14 @@ async function touchNotes( browser, name, check ) {
 			await made.close();
 		} );
 
-		await check( `${ w.lang } 390 and 1440: under an empty cart the box stands 40 (56 from 768) under Start shopping`, async () => {
+		await check( `${ w.lang } 390 and 1440: under an empty cart the box stands 40 under its card (1440: 56 under Start shopping)`, async () => {
 			for ( const [ width, gap ] of [ [ 390, 40 ], [ 1440, 56 ] ] ) {
 				const { made, tab } = await open( chromium, w, 3, width, { empty: true } );
 				assert.equal( await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => el.open ), true );
-				const start = await box4( tab, '.mizzey-cart__start' );
+				const over = width < 1024 ? '.mizzey-cart__empty' : '.mizzey-cart__start';
+				const start = await box4( tab, over );
 				const lid = await box4( tab, '.mizzey-saved__summary' );
-				assert.equal( lid.y - end( start ), gap, width + ': ' + gap + ' under Start shopping' );
+				assert.equal( lid.y - end( start ), gap, width + ': ' + gap + ' under ' + over );
 				if ( width === 390 ) assert.deepEqual( [ lid.x, lid.w ], [ 16, 358 ], 'Lid x16 w358' );
 				else assert.equal( lid.w, 840, 'On the 840 measure' );
 				await made.close();
@@ -1876,6 +1878,37 @@ async function touchNotes( browser, name, check ) {
 		await level( tab );
 		await made.close();
 	} ) );
+	for ( const [ name, run, w ] of [ [ 'chromium', inChromium, EN ], [ 'chromium', inChromium, AR ], [ 'webkit', inWebkit, EN ] ] ) for ( const width of [ 390, 1440 ] ) for ( const saved of [ 0, 2 ] ) await check( `cart cards, ${ name } ${ width } ${ w.lang }, ${ saved } saved: the empty cart fades where it stood, and what is under the cart never jumps`, () => run( async ( own ) => {
+		const { made, tab } = await openMoves( own, clear( w ), lines( 2 ), saved, { delay: 300, foot, context: { viewport: { width, height: 1300 } } } );
+		await tab.waitForTimeout( 500 );
+		for ( const one of [ '.mizzey-cart__clear', '.mizzey-notice__action' ] ) {
+			const stood = await tab.evaluate( () => document.querySelector( '.mizzey-cart__empty' )?.getBoundingClientRect().y );
+			await film( tab, [ '.foot', '.mizzey-cart--veil .mizzey-cart__empty' ], 1800 );
+			await tab.locator( one ).evaluate( ( el ) => el.click() );
+			const frames = await filmed( tab, 1800 );
+			stays( frames, [ 'The foot' ] );
+			const veiled = frames.filter( ( each ) => each.seen[ 1 ] ).map( ( each ) => Math.round( each.seen[ 1 ].y - stood ) );
+			assert.equal( veiled.length > 2, stood !== undefined, 'The empty cart fades as the lines come back' );
+			assert.deepEqual( veiled.filter( Boolean ), [], 'Never out of its place' );
+			await level( tab );
+		}
+		await made.close();
+	} ) );
+	for ( const [ name, run, w ] of [ [ 'chromium', inChromium, EN ], [ 'chromium', inChromium, AR ], [ 'webkit', inWebkit, EN ] ] ) for ( const width of [ 390, 700, 768 ] ) await check( `cart cards, ${ name } ${ width } ${ w.lang }: Remove all, the old cart fades where it stood, as wide as it was`, () => run( async ( own ) => {
+		const { made, tab } = await openMoves( own, clear( w ), lines( 2 ), 0, { delay: 300, foot, context: { viewport: { width, height: 1300 } } } );
+		await tab.waitForTimeout( 500 );
+		const parts = [ '.mizzey-cart__grid', '.mizzey-cart__lines' ];
+		const stood = await tab.evaluate( ( all ) => all.map( ( one ) => ( ( { x, width: w } ) => [ x, w ].map( Math.round ).join() )( document.querySelector( one ).getBoundingClientRect() ) ), parts );
+		await film( tab, parts.map( ( one ) => '.mizzey-cart--veil ' + one ), 1800 );
+		await tab.locator( '.mizzey-cart__clear' ).evaluate( ( el ) => el.click() );
+		const frames = await filmed( tab, 1800 );
+		parts.forEach( ( one, n ) => {
+			const seen = frames.filter( ( each ) => each.seen[ n ] ).map( ( { seen: { [ n ]: r } } ) => [ r.x, r.w ].map( Math.round ).join() );
+			assert.ok( seen.length > 2, `${ one } fades` );
+			assert.deepEqual( [ ...new Set( seen ) ], [ stood[ n ] ], `${ one }: its x and width` );
+		} );
+		await made.close();
+	} ) );
 	// (t160's step at 390: a line taken off and put back, then the last line moved to the wishlist, on a slow server.)
 	for ( const [ name, run ] of [ [ 'chromium', inChromium ], [ 'webkit', inWebkit ] ] ) for ( const w of [ EN, AR ] ) for ( const reducedMotion of [ 'reduce', 'no-preference' ] ) await check( `round 7, ${ name } 390 ${ w.lang }, ${ reducedMotion }: a tap on Move to wishlist right after a Remove and its Undo goes out at once, and only once`, () => run( async ( own ) => {
 		const { made, tab, state } = await openMoves( own, { ...w, takes: 1, moves: 1 }, lines( 3 ), 1, { delay: 1500, press: true, context: { viewport: HAND, hasTouch: true, reducedMotion } } );
@@ -2703,6 +2736,21 @@ async function touchNotes( browser, name, check ) {
 			assert.equal( sent.length, 2 );
 			assert.equal( sent[ 1 ].body.quantity, 1, 'The lower quantity is posted' );
 			assert.equal( sent[ 0 ].body.quantity, undefined, 'The first move asks for what is saved' );
+			await made.close();
+		} );
+
+		for ( const w of [ EN, AR ] ) for ( const width of [ 390, 768, 1440 ] ) await check( `fix 4, cart page ${ w.lang } ${ width }: a refused move's stepper stands at the start, over the links`, async () => {
+			const { made, tab } = await open( chromium, w, 3, width, { api: refusing( [] ) } );
+			// (Folded on a phone.)
+			await tab.locator( '.mizzey-saved' ).evaluate( ( el ) => ( el.open = true ) );
+			await tab.locator( '[data-saved="1"] .mizzey-saved__cart' ).click();
+			await tab.locator( '[data-saved="1"] .mizzey-saved__stepper' ).waitFor( { state: 'visible', timeout: 5000 } );
+			const [ start, end ] = await tab.locator( '[data-saved="1"] .mizzey-saved__stepper' ).evaluate( ( el ) => {
+				const [ own, around ] = [ el, el.parentElement ].map( ( one ) => one.getBoundingClientRect() );
+				const room = [ own.left - around.left, around.right - own.right ];
+				return ( document.dir === 'rtl' ? room.reverse() : room ).map( Math.round );
+			} );
+			assert.equal( start, 0, `At the start of its block (${ start } from it, ${ end } from the end)` );
 			await made.close();
 		} );
 

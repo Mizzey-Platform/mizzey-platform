@@ -316,6 +316,17 @@ function form_field(string $key, string $label, array $state): string
             'role' => '' === $error ? null : 'alert'], ('' === $error ? '' : icon('alert', ['size' => 16])) . esc_html('' === $error ? $helper : $error)));
 }
 
+/** The picker's sheet above a phone's keyboard, which address-picker.js imports when it opens: registered, not loaded. */
+function sheet_module(): string
+{
+    $file = 'assets/js/address-sheet.js';
+    wp_register_script_module('mizzey-theme/address-sheet', get_theme_file_uri($file), [], (string) filemtime(get_theme_file_path($file)));
+    return 'mizzey-theme/address-sheet';
+}
+// Named in every page's import map for a signed-in shopper, as the account's other modules are (section_modules()):
+// a section whose map names one the page before lacks would load in full (specs/071 FR-025).
+add_filter('mizzey_navigation_modules', static fn(array $ids): array => is_user_logged_in() ? [...$ids, sheet_module()] : $ids);
+
 function assets(): void
 {
     if (! is_account_page() || ! on_addresses() || ! is_user_logged_in()) { return; }
