@@ -553,12 +553,12 @@ const focusOnOption = ( page ) => page.evaluate( () => {
 			}
 			check( back.busy === null && back.loader === 'none' && back.label === 'visible', `PDP-09 [${ where }] back from checkout, Buy Now is not stuck in its loader (${ JSON.stringify( back ) })` );
 
-			// WebKit here loaded the page again on Back: its scripts are waited for as in open(), or the events below are
-			// sent before anything listens. A page really shown from the cache has its scripts already.
-			if ( ! back.persisted ) {
-				await simple.waitForLoadState( 'load', { timeout: TIMEOUT } );
-				await simple.waitForTimeout( 600 );
-			}
+			// A page shown again by Back is asked for again quietly and put in place (specs/071), here 0.7 to 0.9 s later;
+			// WebKit loads it again first. The new buttons have no script for some 15 ms, so marks put on them just then
+			// would stay, which no press can do. The refresh is waited for, then the script, as in open().
+			await simple.waitForLoadState( 'load', { timeout: TIMEOUT } );
+			await simple.waitForFunction( () => document.documentElement.dataset.navigationState === 'ready', null, { timeout: TIMEOUT } );
+			await simple.waitForTimeout( 600 );
 
 			// Add to Cart (and the bar) while the server has not answered, then the page is hidden and shown from the
 			// cache: the buttons come back as they are, and the header's count is read again.
