@@ -212,8 +212,6 @@ Every press MUST feel answered at once, whether the next page is put in place or
   window leaves a page on its way in full to come; a window that closes while a change in place loads ends that change.
   On a phone so slow that a pressed page is asked for more than 100 ms after its press, a second such press while the
   first page loads can lose its pressed look.
-  The quiet refresh of a page shown again by Back waits while a card's press is not answered, for 15 seconds at most,
-  then asks for the page again, so neither the press nor the header's count is lost (D-53, #732).
 - **FR-022 Full loads**: A link that loads in full MUST keep its press until the page leaves, with the loading line
   after 300 ms. No invented progress and no skeleton. Safari draws nothing more once the next page starts to load, so
   there the press is drawn first and the page asked for one frame later; Safari's own bar shows the loading. A link to a file (the invoice) leaves no page: neither.
