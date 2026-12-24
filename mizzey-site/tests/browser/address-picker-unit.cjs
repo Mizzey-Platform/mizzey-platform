@@ -309,6 +309,70 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 			await tab.context().close();
 		}
 	};
+	// Little is left above the keyboard on a small phone and on a turned one: the search and whole rows still show, and
+	// the title gives way to them where it must, as the dialog's name all the same.
+	const smallScreens = async ( browser ) => {
+		for ( const lang of [ 'en', 'ar' ] ) {
+			// The page, what the keyboard leaves of it, the whole rows wanted, and whether the title keeps its place.
+			for ( const [ width, all, left, want, titled ] of [ [ 375, 553, 250, 2, false ], [ 375, 647, 300, 2, true ], [ 390, 745, 330, 2, true ], [ 390, 844, 360, 2, true ], [ 844, 390, 190, 1, false ], [ 844, 390, 150, 1, false ] ] ) {
+				const tab = await open( browser, lang, { ...TOUCH, viewport: { width, height: all } }, 'store' );
+				await cities( tab, lang );
+				await tab.locator( `#${ CITY }-search` ).tap();
+				await still( tab );
+				await stands( tab );
+				const whole = await sheet( tab );
+				assert.equal( whole.panel[ 0 ], 96, 'with no keyboard the sheet leaves its 96 over it' );
+				await search( tab, CITY ).tap();
+				const head = () => tab.locator( `#${ CITY }-popup .mizzey-overlay__header` ).evaluate( ( node ) => ( { shown: getComputedStyle( node ).clipPath === 'none', box: node.getBoundingClientRect().toJSON() } ) );
+				const named = () => tab.getByRole( 'dialog', { name: lang === 'ar' ? '\u0627\u0644\u0645\u062f\u064a\u0646\u0629' : 'City or area' } ).count();
+				for ( const top of [ 0, Math.min( 120, all - left ) ] ) {
+					await keyboard( tab, left, top );
+					const places = [];
+					for ( const words of lang === 'en' ? [ '', 'n', 'new', 'new cairox', '' ] : [ '', '\u0627\u0644', '\u0627\u0644\u0642x', '' ] ) {
+						await search( tab, CITY ).fill( words );
+						const got = await sheet( tab );
+						const at = `${ lang } ${ width }x${ all }, ${ left } left from ${ top }, "${ words }": ${ JSON.stringify( { ...got, rows: got.rows.slice( 0, 4 ) } ) }`;
+						assert.ok( got.panel[ 0 ] >= top + 8 && got.panel[ 1 ] === top + left, `the sheet stands on the keyboard, under the edge; ${ at }` );
+						assert.ok( got.search[ 0 ] >= got.panel[ 0 ] && got.search[ 1 ] <= top + left, `the search shows; ${ at }` );
+						const seen = got.rows.filter( ( [ from, to ] ) => from >= got.list[ 0 ] && to <= Math.min( got.list[ 1 ], got.panel[ 1 ] ) ).length;
+						assert.ok( seen >= Math.min( want, got.rows.length ), `${ seen } whole rows of ${ want }; ${ at }` );
+						assert.equal( got.wide, 0, at );
+						const { shown, box } = await head();
+						assert.equal( shown, titled, `the title ${ titled ? 'stays' : 'gives way' }; ${ at }` );
+						if ( shown ) { assert.ok( box.top >= got.panel[ 0 ] && box.bottom <= got.search[ 0 ], `the title is whole; ${ at }` ); }
+						assert.equal( await named(), 1, `the title names the dialog; ${ at }` );
+						places.push( [ got.panel, got.search ].join() );
+					}
+					assert.equal( new Set( places ).size, 1, `${ lang } ${ width }x${ all }, ${ left } left: nothing moves while typing: ${ places }` );
+				}
+				await keyboard( tab, all );
+				assert.deepEqual( await sheet( tab ), whole, `${ lang } ${ width }x${ all }: the keyboard gone, the sheet as it opened` );
+				assert.equal( ( await head() ).shown, true );
+				await keyboard( tab, left );
+				await tab.locator( `#${ CITY }-list [data-value="c0"]` ).tap();
+				await shut( tab, CITY );
+				await cleared( tab );
+				assert.equal( await tab.locator( `#${ CITY }-popup .mizzey-visually-hidden` ).count(), 0, 'nothing left for the next opening' );
+				assert.deepEqual( tab.errors, [] );
+				await tab.context().close();
+			}
+			// A short list takes its height back when the keyboard goes: three names fill the turned phone's sheet, two do not.
+			for ( const names of [ 3, 2 ] ) {
+				const tab = await open( browser, lang, { ...TOUCH, viewport: { width: 844, height: 390 } }, 'store' );
+				await cities( tab, lang, CITIES[ lang ].slice( 0, names ) );
+				await tab.locator( `#${ CITY }-search` ).tap();
+				await still( tab );
+				await stands( tab );
+				const whole = await sheet( tab );
+				for ( let time = 0; time < 2; time++ ) {
+					await keyboard( tab, 150 );
+					await keyboard( tab, 390 );
+					assert.deepEqual( await sheet( tab ), whole, `${ lang }: ${ names } names, the keyboard gone, time ${ time + 1 }` );
+				}
+				await tab.context().close();
+			}
+		}
+	};
 	// The sheet's own script may be slow, or never come: the picker works without it, and it takes up what it finds.
 	const slowSheet = async ( browser ) => {
 		for ( const lang of [ 'en', 'ar' ] ) {
@@ -1011,6 +1075,7 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 
 		await pick( 'Chromium touch: the search and the first results stay above the keyboard at every length of the list, the sheet in one place', () => aboveKeyboard( chromium ) );
 		await pick( 'Chromium touch, reduced motion: the sheet above the keyboard as well', () => aboveKeyboard( chromium, { reducedMotion: 'reduce' } ) );
+		await pick( 'Chromium touch: with little left above the keyboard, the search and whole rows show, and a short list gets its height back', () => smallScreens( chromium ) );
 		await pick( 'Chromium touch: the sheet when its script comes 1.5 s late, after typing began, or never', () => slowSheet( chromium ) );
 		await pick( 'Chromium: one word space between the typed part and the rest', () => oneSpace( chromium ) );
 		await pick( 'Chromium touch: Back closes the sheet on a step reached by Change, the step stays, and the next sheet too', () => backCloses( chromium, { isMobile: true } ) );
@@ -1164,6 +1229,7 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 
 			await pick( 'WebKit touch: the search and the first results stay above the keyboard at every length of the list, the sheet in one place', () => aboveKeyboard( webkit ) );
 			await pick( 'WebKit touch, reduced motion: the sheet above the keyboard as well', () => aboveKeyboard( webkit, { reducedMotion: 'reduce' } ) );
+			await pick( 'WebKit touch: with little left above the keyboard, the search and whole rows show, and a short list gets its height back', () => smallScreens( webkit ) );
 			await pick( 'WebKit touch: the sheet when its script comes 1.5 s late, after typing began, or never', () => slowSheet( webkit ) );
 			await pick( 'WebKit: one word space between the typed part and the rest', () => oneSpace( webkit ) );
 			await pick( 'WebKit touch: Back closes the sheet on a step reached by Change, the step stays, and the next sheet too', () => backCloses( webkit ) );
