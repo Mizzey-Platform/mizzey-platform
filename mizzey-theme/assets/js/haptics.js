@@ -68,12 +68,21 @@ document.addEventListener( 'click', ( event ) => {
 
 // The lines close up, or are drawn again, while the finger is down: the browser then clicks another line or nothing. So a
 // tap on Remove counts for the line it was put on, as the finger lifts, and the click that may follow is dropped.
+// A finger that stops a page on the move is no tap: such a page scrolls frame after frame, one scroll alone is the cart
+// page keeping the shopper's place. (Whether a click comes of it is then the browser's to say, as anywhere else.)
 const REMOVE = 'a.mizzey-cart__link';
 let held = null;
 let spent = 0;
+let scrolled = 0;
+let moving = -999;
+
+addEventListener( 'scroll', ( { timeStamp } ) => {
+	if ( timeStamp - scrolled < 100 ) moving = timeStamp;
+	scrolled = timeStamp;
+}, { passive: true } );
 
 addEventListener( 'pointerdown', ( { target, pointerType, clientX, clientY, timeStamp } ) => {
-	const line = 'touch' === pointerType && target.closest?.( REMOVE )?.closest( '[data-key]' );
+	const line = 'touch' === pointerType && timeStamp - moving > 150 && target.closest?.( REMOVE )?.closest( '[data-key]' );
 	held = line && { key: line.dataset.key, x: clientX, y: clientY, at: timeStamp };
 	spent = 0;
 }, { capture: true, passive: true } );
@@ -85,6 +94,9 @@ addEventListener( 'pointerup', ( { clientX, clientY, timeStamp } ) => {
 	}
 	held = null;
 }, { capture: true, passive: true } );
+// The browser's own mousedown comes before that click, on whatever is under the finger by then: it would take the focus
+// from where the removal put it.
+addEventListener( 'mousedown', ( event ) => event.timeStamp < spent && event.preventDefault(), true );
 addEventListener( 'click', ( event ) => {
 	if ( event.timeStamp < spent ) {
 		event.preventDefault();

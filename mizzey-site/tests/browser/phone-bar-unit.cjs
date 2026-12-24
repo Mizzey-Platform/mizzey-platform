@@ -1,5 +1,5 @@
 /**
- * The phone's bottom bar on an iPhone (specs/088, faults A1 and A2; specs/071 FR-018): database free, in WebKit and
+ * The phone's bottom bar on an iPhone (specs/071 FR-018): database free, in WebKit and
  * Chromium with touch at 390 wide, English and Arabic, and with reduced motion. The bar is the one inc/header.php
  * prints; the header's script, the phone's feel (haptics.js) and the store's own page layer run as on the site. An
  * iPhone's bar buttons carry a switch that gives the tick (haptics.js); window.mizzeyHaptics stands in for it.

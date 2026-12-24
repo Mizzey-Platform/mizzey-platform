@@ -56,15 +56,16 @@ add_action('init', __NAMESPACE__ . '\\register');
 function register(): void
 {
     $script = get_theme_file_path('assets/js/mini-cart.js');
-    // A saved item's move in the drawer (specs/076), Move to cart and Remove with its Undo: mini-cart.js imports each on its first press.
-    foreach (['saves', 'gap'] as $name) {
+    // A saved item's move in the drawer (specs/076), Move to cart and Remove with its Undo: mini-cart.js imports each on its first press;
+    // 'leave' is what a change still with the server needs (CART-01), imported with the first change.
+    foreach (['saves', 'gap', 'leave'] as $name) {
         $file = "assets/js/mini-cart-{$name}.js";
         wp_register_script_module("mizzey-theme/mini-cart-{$name}", get_theme_file_uri($file), [], (string) filemtime(get_theme_file_path($file)));
     }
     wp_register_script_module(
         MODULE,
         get_theme_file_uri('assets/js/mini-cart.js'),
-        [['id' => '@wordpress/interactivity', 'import' => 'static'], ['id' => 'mizzey-theme/stepper', 'import' => 'static'], ['id' => 'mizzey-theme/mini-cart-saves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/mini-cart-gap', 'import' => 'dynamic']],
+        [['id' => '@wordpress/interactivity', 'import' => 'static'], ['id' => 'mizzey-theme/stepper', 'import' => 'static'], ['id' => 'mizzey-theme/mini-cart-saves', 'import' => 'dynamic'], ['id' => 'mizzey-theme/mini-cart-gap', 'import' => 'dynamic'], ['id' => 'mizzey-theme/mini-cart-leave', 'import' => 'dynamic']],
         is_file($script) ? (string) filemtime($script) : false
     );
     $style = get_theme_file_path('assets/css/mini-cart.css');

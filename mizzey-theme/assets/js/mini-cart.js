@@ -8,9 +8,11 @@
  * - A quantity change or a removal is sent to the Store API, one at a time, and the quantities wait. The number pressed
  *   shows at once (C1-Motion-Playground; stepper.js rolls it and counts while a button is held, one request at the
  *   hold's end); from 400 ms the line shows the i-dot loader. A removed line goes at the press, whatever is still with
- *   the server, so several go one after another. The totals stay, dimmed, until the server answers, and the number or
- *   the line comes back when it refuses. Then the lines, the subtotal and the free-delivery line are
+ *   the server, so several go one after another. The totals stay, dimmed, until the last answer, and the number or
+ *   the line comes back when the server refuses. Then the lines, the subtotal and the free-delivery line are
  *   the server's, and the header's count is told the server's count ("mizzey-cart-changed", as the product card does).
+ * - Checkout, View cart and the saved list wait for what is still with the server, then go on; a refusal keeps the
+ *   shopper here. Their waiting look, and what a page left another way still sends, are mini-cart-leave.js.
  * - Back from the back-forward cache, nothing stays busy and an open mini cart reads the cart again.
  * - Saved for later (specs/076): under an empty cart, the first two saves from mizzey/v1/saved (read only then, before
  *   the cart shows), each with the cart page's own actions on the same routes. A removal's Undo stands in the drawer
@@ -23,11 +25,18 @@
 import { store, getContext, getElement } from '@wordpress/interactivity';
 import 'mizzey-theme/stepper';
 
-let nonce = '';
 let waiting = 0;
-// One request at a time, in the order of the presses; the lines removed whose answer is still to come stay out of sight.
+// One request at a time, in the order of the presses: `jobs` are the changes not answered yet, `written` ends with the last
+// of them and `queue` with the last read too. The lines removed whose answer is still to come stay out of sight.
 let queue = Promise.resolve();
+let written = queue;
+const jobs = new Set();
 const leaving = new Set();
+/** The link pressed while changes are with the server (`jobs.going`), or none. */
+const hold = ( link ) => {
+	jobs.going = link;
+	jobs.look?.();
+};
 const feel = ( detail ) => document.dispatchEvent( new CustomEvent( 'mizzey-feel', { detail } ) );
 const busyAfter = () => parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-motion-delay-busy' ) ) || 400;
 
@@ -103,15 +112,19 @@ const { state } = store( 'mizzey/mini-cart', {
 			return state.held ? 'mizzey-mini-cart-held' : null;
 		},
 		addedKey: '',
+		// The last line just removed, with saved items to show under the empty cart: they come with the answer.
 		get loading() {
-			return state.status === 'loading';
+			return state.status === 'loading' || ( state.saved && state.lines.length && state.cleared );
+		},
+		get cleared() {
+			return state.status === 'ready' && ! state.hasLines && ! state.error;
 		},
 		get hasLines() {
 			return state.status === 'ready' && state.lines.some( ( line ) => ! line.gone );
 		},
 		// The box: its skeleton while the cart loads, when there is a line to expect; then only with lines and a rule.
 		get deliveryOn() {
-			return state.loading ? state.deliveryHeld : state.deliveryShown && state.hasLines;
+			return state.status === 'loading' ? state.deliveryHeld : state.deliveryShown && state.hasLines;
 		},
 		// Its way in, on a load's answer only: a later change moves the track, the van and the words alone.
 		get deliveryEnter() {
@@ -121,7 +134,7 @@ const { state } = store( 'mizzey/mini-cart', {
 			return state.hasLines && state.deliveryWay === 'reached';
 		},
 		get empty() {
-			return state.status === 'ready' && state.lines.length === 0 && ! state.error;
+			return state.cleared && ! state.loading;
 		},
 		// The saves show under an empty cart only, once their list is read.
 		get savesOn() {
@@ -292,6 +305,8 @@ function apply( cart, entering = false ) {
 	}
 	kept = { cut: {}, was: {} };
 	const text = ( m ) => m.pre + m.num.trim() + ( m.suf ? ' ' + m.suf : '' );
+	// A cart that is empty now says so, whatever was refused before.
+	if ( ! items.length ) state.error = '';
 	state.lines = items.map( ( item ) => {
 		const limits = item.quantity_limits || {};
 		const name = decode( item.name );
@@ -413,13 +428,13 @@ function tell( cart ) {
 async function ask( path, options = {} ) {
 	// The mini cart's own reads (X-Mizzey-Mini): a lowered quantity or a changed price is said here once (U3, C9).
 	const headers = { 'Content-Type': 'application/json', 'X-Mizzey-Mini': '1' };
-	if ( nonce ) headers.Nonce = nonce;
+	if ( jobs.nonce ) headers.Nonce = jobs.nonce;
 	const response = await fetch( state.rest + path, { credentials: 'same-origin', cache: 'no-store', ...options, headers } );
-	nonce = response.headers.get( 'Nonce' ) || nonce;
+	jobs.nonce = response.headers.get( 'Nonce' ) || jobs.nonce;
 	const body = await response.json().catch( () => null );
 	if ( ! response.ok || ! body ) {
 		// A refusal for a conflict carries the cart the server read (and spent its one-time words on).
-		throw Object.assign( new Error( body?.message || state.words.error ), { cart: body?.data?.cart } );
+		throw { said: body?.message, cart: body?.data?.cart };
 	}
 	return body;
 }
@@ -480,7 +495,7 @@ const looked = ( cart ) => {
 };
 
 let loadingNow = null;
-/** Reads the cart; `quiet` (after a saved action) leaves what is on screen until the answer replaces it. */
+/** Reads the cart, after the changes on their way; the next change waits for all of it. `quiet` (after a saved action) leaves what is on screen until the answer replaces it. */
 function load( quiet ) {
 	state.deliveryHeld = anything() && boxExpected();
 	state.deliveryWay = '';
@@ -488,8 +503,9 @@ function load( quiet ) {
 		state.status = 'loading';
 	}
 	state.error = '';
+	const before = queue;
 	const read = () => ask( 'cart' ).then( looked );
-	const mine = ( loadingNow = leaving.size ? queue.then( read ) : read() );
+	const mine = ( loadingNow = jobs.size ? written.then( read ) : read() );
 	return ( queue = mine
 		.then( async ( cart ) => {
 			// The saves are read before the cart shows, so the empty cart does not move when they arrive.
@@ -509,7 +525,8 @@ function load( quiet ) {
 				state.error = state.words.error;
 				state.status = 'ready';
 			}
-		} ) );
+		} )
+		.then( () => before ) );
 }
 
 /** One step on the number shown; sent at once, or when the hold that makes it ends. */
@@ -537,30 +554,54 @@ const back = () => state.lines.forEach( ( line ) => {
 	line.gone = leaving.has( line.key );
 } );
 
+/** Sends one change after those before it. */
 function send( path, body ) {
 	const { key } = body;
+	const job = { path, body };
+	jobs.add( job );
+	jobs.late ||= import( 'mizzey-theme/mini-cart-leave' ).then( ( late ) => late.start( jobs, leaving, state, load ) ).catch( () => {} );
 	state.busyKey = key;
 	state.error = '';
 	clearTimeout( waiting );
-	waiting = setTimeout( () => ( state.waiting = state.locked ), busyAfter() );
-	queue = queue.then( () => ask( path, { method: 'POST', body: JSON.stringify( body ) } ) ).then( looked ).then( ( cart ) => {
-		leaving.delete( key );
-		apply( cart );
-		tell( cart );
-	} ).catch( ( error ) => {
-		leaving.delete( key );
-		keep( error.cart );
-		state.error = decode( error.message );
-		back();
-		feel( 'no' );
-	} ).then( () => {
-		// A later press still waits for its own answer.
-		if ( state.busyKey === key ) {
+	state.waiting = false;
+	waiting = setTimeout( () => ( state.waiting = true ), busyAfter() );
+	written = queue = queue.then( async () => {
+		if ( ! jobs.has( job ) ) return;
+		job.sent = 1;
+		// Left, and back: what was on its way then is not this page's any more. And only a removal's own answer ends it.
+		const ours = () => jobs.has( job ) && ( job.body.quantity || leaving.delete( key ), true );
+		try {
+			const cart = await looked( await ask( job.path, { method: 'POST', body: JSON.stringify( job.body ), keepalive: true } ) );
+			if ( ! ours() ) return;
+			apply( cart );
+			tell( cart );
+		} catch ( error ) {
+			await jobs.left?.( error );
+			if ( ! ours() ) return;
+			keep( error.cart );
+			state.error = decode( error.said || state.words.error );
+			back();
+			hold();
+			feel( 'no' );
+		}
+		jobs.delete( job );
+		if ( ! jobs.size ) {
 			state.busyKey = '';
-			state.waiting = false;
+			const link = jobs.going;
+			hold();
+			// Once the answer is drawn: an empty cart, or one that holds the order, does not go on.
+			setTimeout( () => link?.offsetParent && ( state.hasLines || link.matches( '.mizzey-minicart__saved' ) ) && link.click(), 60 );
 		}
 	} );
 }
+
+window.addEventListener( 'click', ( event ) => {
+	const link = jobs.size && ! ( event.ctrlKey || event.metaKey || event.shiftKey ) && event.target.closest( '.mizzey-minicart__actions [href], .mizzey-minicart__saved' );
+	if ( link ) {
+		event.preventDefault();
+		hold( link );
+	}
+}, true );
 
 /** The first two saves, as the cart page's rows say them: the price now, the options, the server's word, no stock figure. */
 async function listSaves() {
@@ -628,7 +669,6 @@ function savesLook() {
 
 let savedNonce = '';
 let noteTimer;
-const receipt = () => [ ...crypto.getRandomValues( new Uint8Array( 36 ) ) ].map( ( n ) => ( n % 16 ).toString( 16 ) ).join( '' );
 
 /** How many are saved, wherever the drawer says it; "See all" only where there is more than one. */
 function total( count, none ) {
@@ -657,56 +697,18 @@ function stay() {
 
 const act = ( kind ) => write( getContext().save.id, kind );
 
-/**
- * One saved action on the cart page's route, its checks and limits; then the cart is read again, quietly: only the card
- * changed waits, and Undo answers from the moment it shows.
- */
-async function write( id, kind, token ) {
+/** One saved action, in mini-cart-gap.js, loaded on the first one: the card pressed waits from the press on. */
+function write( ...action ) {
 	if ( state.savedBusy ) {
 		return;
 	}
-	// The click cannot tell a key from a tap: a tap is answered by a script's click (early-taps.js), without a pointer count.
-	const keyed = document.querySelector( ':focus-visible' );
-	state.savedBusy = id;
-	const move = import( 'mizzey-theme/mini-cart-' + ( kind === 'cart' ? 'saves' : 'gap' ) ).catch( () => {} );
-	let answer;
-	try {
-		const response = await fetch( state.site + 'saved/' + id + '/' + kind, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': state.restNonce, 'X-Mizzey-Nonce': savedNonce },
-			body: JSON.stringify( { token, request: receipt() } ),
-		} );
-		answer = await response.json();
-		if ( ! response.ok ) {
-			throw 0;
-		}
-		const read = load( 1 );
-		// The card is on its way while the cart is read, so its line arrives as it goes; a read that fails brings it back.
-		// Its own catch: a picture that cannot be drawn is no refusal.
-		try {
-			( await move ).leave();
-		} catch {}
-		if ( /cart|undo/.test( kind ) ) {
-			await read;
-		} else {
-			state.savedItems = state.savedItems.filter( ( item ) => item.id !== id );
-			total( state.savedCount - 1, true );
-		}
-		// Plain text, as the server sends its sentences; past the 50 an Undo says what a save says.
-		say( answer.note || answer.message, answer.token && [ id, 'undo', answer.token ] );
-	} catch {
-		// The server's sentence for a refusal; ours when nothing readable came back.
-		say( answer?.message || state.words.error );
+	state.savedBusy = action[ 0 ];
+	const refused = ( words ) => {
+		state.savedBusy = 0;
+		say( words || state.words.error );
 		feel( 'no' );
-	}
-	state.savedBusy = 0;
-	// Where the focused control has gone (once drawn), focus goes on: from the keyboard to Undo after a removal, else to
-	// the next save; else to the title. Never to the page behind.
-	await new Promise( ( done ) => setTimeout( done, 60 ) );
-	const there = ( selector ) => [ ...document.querySelectorAll( '#mizzey-mini-cart :not([inert] *)' + selector ) ].find( ( el ) => el.offsetParent );
-	if ( ! there( ':focus' ) ) {
-		( keyed && ( there( '.mizzey-minicart__undo' ) || there( '.mizzey-minicart__card-cart' ) ) || document.getElementById( 'mizzey-mini-cart-title' ) ).focus( { focusVisible: keyed } );
-	}
+	};
+	import( 'mizzey-theme/mini-cart-gap' ).then( ( late ) => late.write( action, { state, load, total, say, refused, nonce: savedNonce } ) ).catch( () => refused() );
 }
 
 /*
@@ -721,7 +723,9 @@ window.addEventListener( 'pageshow', ( event ) => {
 	}
 	state.busyKey = '';
 	state.savedBusy = 0;
-	queue = Promise.resolve();
+	queue = written = Promise.resolve();
+	jobs.clear();
+	hold();
 	leaving.clear();
 	back();
 	loadingNow = null;
