@@ -469,11 +469,10 @@ async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const fresh = next;
 	fresh.id ||= old.id;
 	const at = rowOf( document )?.scrollLeft;
-	const drawn = arrive?.();
+	const drawn = arrive?.( fresh );
 	was.replaceWith( document.adoptNode( frame ) );
 	landed = performance.now();
 	settle( rowOf( document ), at );
-	drawn?.();
 	// What the next placeholder may count (a list's cards) is as new as this page.
 	const told = doc.getElementById( 'wp-script-module-data-in-place-navigation' )?.textContent;
 	told && ( skin.shapes = JSON.parse( told ).progress?.shapes || skin.shapes );
@@ -482,6 +481,7 @@ async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	document.title = doc.title;
 	const part = url.hash && document.getElementById( decodeURIComponent( url.hash.slice( 1 ) ) );
 	part && null === scroll ? part.scrollIntoView() : scrollTo( 0, scroll || 0 );
+	drawn?.();
 	emit( 'swapped', { root: fresh, url: url.href } );
 	await scripts( all, fresh );
 	api.batch( () => {
@@ -562,24 +562,45 @@ function tappable( moving ) {
 }
 
 /**
- * The placeholder goes where it stands, over the page that takes its place, so that no frame shows neither: measured
- * while it is laid out, then drawn on the body. What its old place hid in it stays hidden there: the stylesheet tells
- * that by the parts around it. It answers the function that starts it.
+ * What was on screen goes where it stands, over the page that takes its place, so that no frame shows neither: the
+ * placeholder, or a copy of the page left (the parts that change; what the two pages share stands still under it).
+ * Measured while it is laid out, then drawn on the body. What its old place hid in it stays hidden there: the stylesheet
+ * tells that by the parts around it. Under a copy the new page stays as tall as the one left. It answers the function that
+ * starts it.
  */
-function lift( bones ) {
-	const { top, left, width, height } = bones.getBoundingClientRect();
-	const { padding } = getComputedStyle( bones );
-	const at = rowOf( bones )?.scrollLeft;
-	const hidden = [ ...bones.querySelectorAll( '*' ) ].filter( ( el ) => 'none' === getComputedStyle( el ).display );
-	const place = { position: 'absolute', inset: `${ top + scrollY }px auto auto ${ left + scrollX }px`, boxSizing: 'border-box', width: `${ width }px`, height: `${ height }px`, minHeight: 0, maxWidth: 'none', margin: 0, padding, overflow: 'hidden', pointerEvents: 'none' };
+function lift( from, fresh ) {
+	const { top, left, width, height } = from.getBoundingClientRect();
+	const { padding } = getComputedStyle( from );
+	const at = rowOf( from )?.scrollLeft;
+	const copied = ! from.matches( '.' + bone );
+	const old = copied ? from.cloneNode( true ) : from;
+	const its = [ ...old.querySelectorAll( '*' ) ];
+	const looks = [ ...from.querySelectorAll( '*' ) ].map( ( el, i ) => {
+		const { display, opacity } = getComputedStyle( el );
+		return copied && el.matches( skin.panel.fades ) ? [ its[ i ], { visibility: 'visible', opacity } ] : 'none' === display && [ its[ i ], { display } ];
+	} ).filter( Boolean );
+	const place = { position: 'absolute', boxSizing: 'border-box', width: `${ width }px`, height: `${ height }px`, minHeight: 0, maxWidth: 'none', margin: 0, padding, overflow: 'hidden', pointerEvents: 'none' };
+	if ( copied ) {
+		place.visibility = 'hidden';
+		old.inert = true;
+		old.ariaHidden = 'true';
+		[ old, ...its ].forEach( ( el ) => { el.removeAttribute( 'id' ); el.style.viewTransitionName = 'none'; } );
+	}
+	old.dataset.navigationLeft = '';
+	copied && Object.assign( fresh.style, { boxSizing: 'border-box', minHeight: `${ height }px` } );
 	return () => {
-		Object.assign( bones.style, place );
-		hidden.forEach( ( el ) => ( el.style.display = 'none' ) );
-		document.body.append( bones );
-		const row = rowOf( bones );
+		// Of a page that was scrolled only what stood below the new one's top: over that is the header's place.
+		const over = fresh.getBoundingClientRect().top - top;
+		Object.assign( old.style, place, { inset: `${ top + scrollY }px auto auto ${ left + scrollX }px` }, over > 0 && { clipPath: `inset(${ over }px 0 0)` } );
+		looks.forEach( ( [ el, look ] ) => Object.assign( el.style, look ) );
+		document.body.append( old );
+		const row = rowOf( old );
 		row && ( row.scrollLeft = at );
-		const gone = () => bones.remove();
-		bones.animate( { opacity: [ 1, 0 ] }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } ).finished.then( gone, gone );
+		const gone = () => {
+			old.remove();
+			copied && Object.assign( fresh.style, { boxSizing: '', minHeight: '' } );
+		};
+		old.animate( { opacity: [ 1, 0 ] }, { duration: ms( look.leave ), delay: copied ? ms( look.enterDelay ) : 0, easing: read( look.leaveEasing ), fill: 'forwards' } ).finished.then( gone, gone );
 	};
 }
 
@@ -606,14 +627,15 @@ async function transition( update, signal, both, doc ) {
 	await styles( doc );
 	if ( signal?.aborted ) { return; }
 	covered || emit( 'fading', { url: location.href } );
-	const leaving = covered ? [] : move( { opacity: 0 }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
+	// Between two pages of the panel's row the page left stays until the new one shows: it goes over that one, below.
+	const leaving = covered || ( near && ! both ) ? [] : move( { opacity: 0 }, { duration: ms( look.leave ), easing: read( look.leaveEasing ), fill: 'forwards' } );
 	const stop = () => leaving.forEach( ( one ) => one.cancel() );
 	signal?.addEventListener( 'abort', stop, { once: true } );
 	// Drawn in from the first frame the new page has: its scripts still take their time, and a page seen at rest would hop.
 	// Where a placeholder stood nothing rises either: the page takes its place, under it while it goes.
-	const arrive = () => {
-		const bones = covered?.querySelector( ':scope > .' + bone );
-		const fade = bones && lift( bones );
+	const arrive = ( fresh ) => {
+		const bones = covered?.querySelector( ':scope > .' + bone ) || ( near && ! both ? mainOf( document ) : null );
+		const fade = bones && lift( bones, fresh );
 		return () => {
 			move(
 				{ opacity: [ 0, 1 ], ...( bones ? {} : { transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] } ) },

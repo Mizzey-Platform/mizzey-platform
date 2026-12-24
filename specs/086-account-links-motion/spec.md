@@ -99,7 +99,7 @@ that can be swiped.
   (071 FR-025); the movement starts when the page lands.
 - The card and the row are both out of view at the press (the page was scrolled down): nothing travels.
 - Section to section (Orders to Addresses) and section to one order: the card and the links do not change place, so
-  nothing travels; the filled pill slides as it does today.
+  nothing travels; the filled pill slides as it does today, and the phone's row glides to a pill that was cut (FR-016).
 - Back and forward in the browser between the Overview and a section: the same movement.
 - A failed landing (the layer falls back to a page load): no movement, no leftover copy of the card.
 - The window is resized or turned during a movement: the movement ends at once in the resting look.
@@ -150,14 +150,18 @@ that can be swiped.
 - **FR-007** (when): The movement MUST start at the landing, not at the press. On `navigation:before-leave` the
   module records the boxes of the card and of the row of links on the screen; on `navigation:swapped` (the new page in
   place, before paint) it records the new boxes and plays from the old to the new. Up to the landing the card and the
-  links stay where they are, with the skeleton under them after 300 ms, as 071 FR-025 already builds.
+  links stay where they are, with the skeleton under them after 300 ms, as 071 FR-025 already builds. From the landing
+  everything that is to move is on the page and stands still at its old place until the page's scripts have run and
+  50 ms of frames came in time, at most 320 ms: what a browser prepares the first time it draws such a layer stops
+  every frame, a transform's too, so it is done before the way starts and not on it.
 - **FR-008** (what moves): The card and the row of links MUST move together as one movement, on a straight line each,
   never on a curve.
   - The row of links is the real row, moved with `transform` only; its links stay pressable all the way.
   - The card travels as a copy that holds both faces, placed over the page (`position: absolute` in the page's own
     measures, so it scrolls with it; `aria-hidden`, `pointer-events: none`), whose width, height, radius and shadow go from the old box to the new; the real card is
     hidden in place meanwhile and shown at the end, when the copy is removed. Nothing in the page's flow changes size,
-    so nothing else moves. The large face gives way to the small one (or back) by opacity in the first 200 ms.
+    so nothing else moves. The large face gives way to the small one (or back) by opacity in the first 200 ms. Each
+    face rounds its own corners; the copy clips nothing (a rounded clip on a moving layer is such a first drawing).
   - The card is drawn above the links, so where their ways cross the links pass under it.
   - While a movement runs, what stands past the page's sides is clipped (`overflow-x: clip` on the store's page box),
     so the row on its way makes no sideways scrollbar. Nothing else changes: the header stays, no shadow is cut.
@@ -173,12 +177,14 @@ that can be swiped.
   frame would step over 30 px). The curve is the travel curve, `cubic-bezier(.3,.1,.2,1)`. Every value comes from a
   motion token; no new token is needed.
 - **FR-010** (what lies under): What the links pass over MUST come in after them, and no moment may show neither the
-  placeholder nor the page. To a section: the content fades in over 320 ms from 15% of the time (68 ms on a phone,
-  90 ms at 1440); the breadcrumbs and the title, the only words that lie under the links' words on their way, from 25%
+  placeholder nor the page. To a section: the content fades in over 320 ms from 15% of the time (68 ms on a phone, 90
+  ms at 1440); the breadcrumbs and the title, the only words that lie under the links' words on their way, from 25%
   (113 ms and 150 ms). When the answer was slow, the placeholder stays whole until the content starts and the two
-  cross: together at least 0.85 of one of them shows at every frame. At 1440 the strip's tinted ground fades in over
-  320 ms from the start. To the Overview: the tiles fade in over the first 320 ms and the greeting over the last
-  200 ms.
+  cross: together at least 0.85 of one of them shows at every frame. When it was quick, with no placeholder yet, the
+  content of the page left does the same: a copy of it stays where it stood, never faded at the press, and the new page
+  keeps the old one's height until the copy is gone, so that the footer does not jump. At 1440 the strip's tinted
+  ground fades in over 320 ms from the start. To the Overview: the tiles fade in over the first 320 ms and the greeting
+  over the last 200 ms.
 - **FR-011** (interrupted): A press during a movement MUST work at once. When its page lands, the movement in progress
   is stopped where it is and the next one starts from the boxes on the screen at that instant; its time is the full
   time multiplied by the share of the way still to go, never under 240 ms. Nothing jumps to an end state first.
@@ -204,7 +210,9 @@ that can be swiped.
   show; where no padding gives 24, 20 is enough. The closed 16 px fade lies over the cut. Only the pills' side padding
   changes, the same on every pill: of 16 (as drawn), 14, 18, 12 and 20 px, the one that gives the cut in the most
   sections, and the first in that order where several do. If none does, the row stays as drawn. Height, type, gap and
-  fade do not change. Where the row fits, nothing changes.
+  fade do not change. Where the row fits, nothing changes. From 1024 the row stands on one line: up to 1139 px the
+  pills have 12 px at each side and the strip closer spaces (in Arabic, whose words are longer, 8 px up to 1079), the
+  same in the Overview's row and the placeholder's; type and press height stay.
 - **FR-016**: The padding MUST be chosen by `account-hub.js`, once more when the store's letters arrive after it,
   whether or not the browser announces them (Safari does not), and be one for every page of the account, so that the
   pills stand still from section to section and when the account is entered from another page. It is one custom
@@ -213,8 +221,11 @@ that can be swiped.
   unless another cuts in more sections, or it was chosen for other letters. On the way in from outside the account the
   same choice is made on the placeholder's row before it is seen; for that `going.js` asks for the row's two weights of
   letters, then for the script, once a page of a signed-in shopper has loaded. It MUST NOT move the row while it is
-  being swiped or during the movement of slice 2. Built, at 360, 390, 430 and 1440: English 16, 18, 14 and 16; Arabic
-  18, 12, 12 and 16.
+  being swiped or during the movement of slice 2. From one section to another whose pill is cut or out of view (pressed
+  in the row, or in the header's menu) the next section's row MUST start where that one stood and glide until its
+  current pill shows whole, at once only with reduced motion; the press itself moves nothing, only the keyboard's focus
+  brings a pill into view before that. Built, at 360, 390, 430 and 1440: English 16, 18, 14 and 16; Arabic 18, 12, 12
+  and 16.
 - **Limits of FR-015 and FR-016**, taken so that the pills stand still:
   - Profile is the last pill, so with it filled the row rests at its end, where at several widths no pill is cut. A
     page opened from Profile can keep that scroll and show no cut either.
@@ -284,21 +295,24 @@ slice 2, since the padding sets the row's width that slice 2 measures.
 
 ### Slice 2: the movement
 
-- **Rows**: ACCT-01, ACCT-08. **FRs**: FR-006 to FR-014. Test first (browser, Chromium and WebKit, 390 and 1440,
-  both languages): with the animations paused at 0, a half and the end, the card's and the row's boxes are the old,
-  between, and the new (the table of FR-009); the copy is gone and the real card shown at the end; a second press at
-  half way starts from the measured boxes and never under 240 ms; reduced motion plays nothing; a slow answer shows
-  the skeleton with the card and links unmoved, then the movement; a link pressed during the movement takes the press;
-  the focus is on the heading and the scroll position is the layer's; a failed landing leaves no copy; no frame is wider
-  than the window, and no frame shows neither the placeholder nor the page. A unit test
-  covers the time for a shortened way. The byte budget test gains the module's entry and passes.
+- **Rows**: ACCT-01, ACCT-08. **FRs**: FR-006 to FR-014. Test first (browser, Chromium and WebKit, 390 and 1440, both
+  languages): with the animations paused at 0, a half and the end, the card's and the row's boxes are the old, between,
+  and the new (the table of FR-009); the copy is gone and the real card shown at the end; a second press at half way
+  starts from the measured boxes and never under 240 ms; reduced motion plays nothing; a slow answer shows the skeleton
+  with the card and links unmoved, then the movement; a link pressed during the movement takes the press; the focus is
+  on the heading and the scroll position is the layer's; a failed landing leaves no copy; no frame is wider than the
+  window, and no frame shows neither the placeholder nor the page, nor after a quick answer neither the old content nor
+  the new (`quick`). A unit test covers the time for a shortened way. The byte budget test gains the module's entry and
+  passes.
 
 ### Slice 3: the row of links
 
 - **Rows**: ACCT-01, ACCT-08. **FRs**: FR-015, FR-016. Test first (browser, 360, 390 and 430 wide, both languages,
   with and without a count in "Saved for later"): where the row rests the edge lies inside a pill's words by the two measures, or
   the row fits; the padding is one of the five values; height, gap and fade are unchanged; at 768 and up nothing
-  changes; no pill moves from section to section or on the way in from outside, but for the current one's bold words.
+  changes; no pill moves from section to section or on the way in from outside, but for the current one's bold words;
+  from 1024 to 1440 the six links stand on one line, counts included (`line`); a tap on a cut pill at 390 glides the row
+  (`glide`).
 
 ## Assumptions
 

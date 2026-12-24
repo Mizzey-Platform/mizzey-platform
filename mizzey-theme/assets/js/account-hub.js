@@ -2,7 +2,8 @@
  * The phone's section links (specs/069 slice 2): the rail scrolls sideways, so the current pill is brought into view
  * when the page opens, and a pill that takes the keyboard focus while partly hidden is scrolled whole into view.
  * Without script the rail still scrolls by hand. Reached in place (specs/071 FR-025) the layer puts the new page's rail
- * where the last one was scrolled to, with its current pill in view, before it is drawn (navigation/swap.js).
+ * where the last one was scrolled to, with its current pill in view, before it is drawn (navigation/swap.js). From one
+ * section to another it is the same rail to the eye, so there it glides to the pill from where it stood (specs/086 FR-016).
  *
  * Where the rail runs past the edge, the edge cuts a pill's words, so that it reads as one that can be swiped (specs/086
  * FR-015): the pills' side padding is the one of PADS that does it in the most sections. It stands on the root element, so
@@ -107,8 +108,11 @@ function choose() {
     if (was !== chosen) { wide = widths(rail); }
 }
 
-/** A rail that is new on the page: its padding, then its current pill, before it is drawn. */
-function open(at) {
+/** The rail that the last landing opened. */
+let opened;
+
+/** A rail that is new on the page: its padding, then its current pill, before it is drawn, or gliding there. */
+function open(at, glides) {
     const rail = shown();
     if (!rail) { return; }
     held = false;
@@ -118,12 +122,24 @@ function open(at) {
     wide = widths(rail);
     at === undefined || (rail.scrollLeft = at);
     const current = rail.querySelector('[aria-current]');
-    current && reveal(current, true);
+    // Its padding waits until it stands still again.
+    glides && (scrolled = performance.now());
+    current && reveal(current, !glides);
 }
 
+/** A section's own rail, and nothing moves it: the Overview's stands elsewhere, and changes place with it (account-morph.js). */
+const settled = (rail) => !!rail?.closest('.mizzey-account-nav') && !rail.getAnimations().length;
 let left;
-document.addEventListener('navigation:before-leave', () => { left = shown()?.scrollLeft; });
-document.addEventListener('navigation:swapped', () => open(left));
+let from;
+document.addEventListener('navigation:before-leave', () => {
+    const rail = shown();
+    left = rail?.scrollLeft;
+    from = settled(rail);
+});
+document.addEventListener('navigation:swapped', () => {
+    opened = shown();
+    open(left, from && settled(opened));
+});
 // The first visit from a page without the rail: the loading state's has the padding before it is drawn (navigation/swap.js).
 document.addEventListener('navigation:row', ({ detail }) => root.style.setProperty(PROPERTY, `${padding(detail)}px`));
 
@@ -153,10 +169,12 @@ function mount() {
     on(['wheel'], () => { swiped = true; });
     on(['touchend', 'touchcancel'], () => { held = false; });
     on(['scroll'], () => { scrolled = performance.now(); });
-    on(['focusin'], (event) => event.target.matches(RAIL + ' a') && reveal(event.target, false));
+    // Only for the keyboard: a rail that moves under a press takes the pill away from the finger.
+    on(['focusin'], (event) => event.target.matches(RAIL + ' a:focus-visible') && reveal(event.target, false));
     rail && size.observe(rail);
     words.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
-    open();
+    // The landing opened it, and it may still glide.
+    rail && rail === opened ? choose() : open();
     // Letters that arrive after the page was drawn change every width. A rail swiped since stays where it is.
     const letters = () => {
         if (stop.signal.aborted || !rail || widths(rail) === wide) { return; }

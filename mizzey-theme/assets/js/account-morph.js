@@ -7,31 +7,29 @@
  *
  * Imported by going.js on the account's pages, after the page has loaded.
  */
-const CARD = '.mizzey-auth__member';
 const ROW = '.mizzey-account-nav__links';
 const MOVING = 'is-morphing';
 
-const token = ( name ) => getComputedStyle( document.documentElement ).getPropertyValue( `--mizzey-motion-${ name }` ).trim();
+const page = document.documentElement;
+const token = ( name ) => getComputedStyle( page ).getPropertyValue( `--mizzey-motion-${ name }` ).trim();
 const ms = ( step ) => parseFloat( token( `duration-${ step }` ) );
 const far = ( a, b ) => Math.hypot( a.x - b.x, a.y - b.y );
-
-/** How long a movement takes that starts on the way: its share of the full time, never too short to be seen. */
-export const lasts = ( full, share, least ) => Math.max( least, full * Math.min( share, 1 ) );
 
 /** Where the card and the row are: the drawn ones, of the page's two; `x` is the row's own, without its scrolling. */
 function places() {
 	const row = [ ...document.querySelectorAll( ROW ) ].find( ( one ) => one.getClientRects().length );
-	const list = row?.firstElementChild;
-	if ( ! list ) { return null; }
-	const hub = ! row.closest( '.mizzey-account-nav' );
-	const card = document.querySelector( hub ? `.mizzey-hub__head > ${ CARD }` : `.mizzey-account-nav > ${ CARD }` );
+	const part = row?.parentElement;
+	const card = part?.querySelector( '.mizzey-auth__member' );
+	if ( ! card ) { return null; }
+	const list = row.firstElementChild;
 	const at = list.getBoundingClientRect();
 	const drawn = run?.copy || card;
-	const box = drawn?.getBoundingClientRect();
-	const { borderRadius, boxShadow } = drawn ? getComputedStyle( drawn ) : {};
-	const inView = ( one ) => one?.bottom > 0 && one.top < innerHeight;
+	const box = drawn.getBoundingClientRect();
+	const { width, height, borderRadius, boxShadow } = getComputedStyle( drawn );
+	const inView = ( one ) => one.bottom > 0 && one.top < innerHeight;
 	return {
-		hub, row, list, card, box, borderRadius, boxShadow,
+		row, part, list, card, box, root: part.closest( '.mizzey-account' ), look: { width, height, borderRadius, boxShadow },
+		hub: part.matches( '.mizzey-hub' ),
 		scroll: row.scrollLeft,
 		x: ( 'rtl' === getComputedStyle( row ).direction ? at.right : at.left ) + row.scrollLeft,
 		y: at.top,
@@ -39,44 +37,65 @@ function places() {
 	};
 }
 
-/** The movement on screen: { from, way, url, all, copy, root, time, face }. */
-let run = null;
+/** The movement on screen: where and how it goes, what plays it (`all`, and `over`: what goes over the new page), its copy. */
+let run;
 /** What the last page left behind: its places, and the movement it was in. */
-let left = null;
+let left = {};
 
-function end( all = [] ) {
-	const { copy, root, card } = run || {};
+const go = ( one ) => 'paused' === one.playState && one.play();
+
+/**
+ * The movement starts on a browser at rest: everything it draws is on the page from the landing, standing still at the old
+ * places, and a first landing's work (the page's own scripts, and the browser making ready to draw the new kinds of
+ * layers, which stops every frame, a transform's too) is done under it. 50 ms of frames in time say so, or the limit.
+ */
+function still( start ) {
+	const limit = performance.now() + ms( 6 );
+	let last, calm;
+	const frame = ( now ) => {
+		calm = 'ready' === page.dataset.navigationState && now - last < 40 ? calm : now;
+		last = now;
+		now - calm > 50 || now > limit ? start() : requestAnimationFrame( frame );
+	};
+	requestAnimationFrame( frame );
+}
+
+function end() {
+	if ( ! run ) { return; }
+	const { all, over, copy, root, card } = run;
 	run = null;
 	all.forEach( ( one ) => one.cancel() );
-	copy?.remove();
-	card && ( card.style.visibility = '' );
-	root?.classList.remove( MOVING );
+	over.forEach( go );
+	copy.remove();
+	card.style.visibility = '';
+	root.classList.remove( MOVING );
 }
 
 function leave() {
 	const from = places();
-	const cut = run && { ...run, now: run.all[ 0 ].currentTime, top: run.copy && +getComputedStyle( run.copy.lastChild.firstChild ).opacity };
-	left = from && { from, cut };
-	end( run?.all );
+	const cut = run && { ...run, now: run.all[ 0 ].currentTime, top: +getComputedStyle( run.copy.lastChild.firstChild ).opacity };
+	left = { from, cut };
+	end();
 }
 
 function land( url ) {
-	const { from, cut } = left || {};
-	left = null;
+	const { from, cut } = left;
+	left = {};
 	const to = from && places();
 	if ( ! to || document.hidden || matchMedia( '(prefers-reduced-motion: reduce)' ).matches || ( ! cut && ( from.hub === to.hub || ! from.seen ) ) ) { return; }
 	// A refresh or another section on the way: the same movement goes on, on the new page.
 	const on = cut && from.hub === to.hub;
 	const start = on ? cut.from : from;
 	const way = cut ? cut.way : far( from, to );
-	if ( ! far( start, to ) && ! ( start.box && to.box && start.box.width !== to.box.width ) ) { return; }
+	if ( ! far( start, to ) && start.look.width === to.look.width ) { return; }
 	const full = ms( innerWidth < 1024 ? 7 : 8 );
-	const duration = on ? cut.duration : cut ? lasts( full, far( from, to ) / ( way || 1 ), ms( 5 ) ) : full;
-	const travel = { duration, easing: token( 'easing-travel' ), fill: 'backwards' };
-	const root = to.row.closest( '.mizzey-account' );
+	// Its share of the full time when it starts on the way, never too short to be seen.
+	const duration = on ? cut.duration : Math.max( ms( 5 ), full * Math.min( far( from, to ) / way || 1, 1 ) );
+	const travel = { duration, easing: token( 'easing-travel' ), fill: 'both' };
+	const { root, card } = to;
 	const all = [];
 	const play = ( el, frames, how ) => { const one = el.animate( frames, how ); one.currentTime = on ? cut.now : 0; all.push( one ); return one; };
-	const fade = ( els, step, delay = 0, more = {} ) => [ ...els ].map( ( el ) => play( el, { opacity: [ 0, 1 ] }, { duration: ms( step ), delay, easing: token( 'easing-out' ), fill: 'backwards', ...more } ) );
+	const fade = ( query, step, delay = 0, pseudoElement ) => [ ...root.querySelectorAll( query ) ].map( ( el ) => play( el, { opacity: [ 0, 1 ] }, { duration: ms( step ), delay, easing: token( 'easing-out' ), fill: 'backwards', pseudoElement } ) );
 	const by = ( x, y ) => ( { transform: [ `translate(${ x }px, ${ y }px)`, 'none' ] } );
 
 	// The layer drew the new page in; what is under the way comes in after the links have passed instead.
@@ -85,45 +104,47 @@ function land( url ) {
 	const row = play( to.row, by( start.x - to.x, start.y - to.y ), travel );
 	start.scroll === to.scroll || play( to.list, by( to.scroll - start.scroll, 0 ), travel );
 
-	let copy;
-	if ( start.box && to.box ) {
-		copy = document.createElement( 'div' );
-		copy.className = 'mizzey-account mizzey-account-morph';
-		copy.ariaHidden = 'true';
-		// The new look, and over it the old one, which goes.
-		for ( const one of [ to, on ? cut.start : from ] ) {
-			const look = document.createElement( 'div' );
-			look.className = one.hub ? 'mizzey-hub' : 'mizzey-account-nav';
-			look.style.display = 'contents';
-			look.append( one.card.cloneNode( true ) );
-			look.querySelectorAll( '[id]' ).forEach( ( el ) => el.removeAttribute( 'id' ) );
-			look.firstChild.style.visibility = '';
-			copy.append( look );
-		}
-		const { left: x, top: y, width, height } = to.box;
-		Object.assign( copy.style, { left: `${ x + scrollX }px`, top: `${ y + scrollY }px`, width: `${ width }px`, height: `${ height }px`, borderRadius: to.borderRadius, boxShadow: to.boxShadow } );
-		document.body.append( copy );
-		to.card.style.visibility = 'hidden';
-		const px = ( one ) => [ `${ start.box[ one ] }px`, `${ to.box[ one ] }px` ];
-		play( copy, { ...by( start.box.left - x, start.box.top - y ), width: px( 'width' ), height: px( 'height' ), borderRadius: [ start.borderRadius, to.borderRadius ], boxShadow: [ start.boxShadow, to.boxShadow ] }, travel );
-		const top = on ? cut.first : cut?.copy ? 1 - cut.top : 1;
-		play( copy.lastChild.firstChild, { opacity: [ top, 0 ] }, { duration: ms( 4 ), fill: 'forwards' } );
-		run = { first: top };
+	// What stood here (the placeholder, or the page left; navigation/swap.js) stays over the new page until it comes in.
+	const over = [ ...document.querySelectorAll( 'body > [data-navigation-left]' ) ].at( -1 )?.getAnimations() || [];
+	const copy = document.createElement( 'div' );
+	copy.className = 'mizzey-account mizzey-account-morph';
+	copy.ariaHidden = 'true';
+	// The new look, and over it the old one, which goes. Neither clips its card: a clip with round corners round a layer that
+	// moves is one more kind the browser makes ready on the way.
+	for ( const one of [ to, on ? cut.start : from ] ) {
+		const look = one.part.cloneNode();
+		look.style.display = 'contents';
+		look.append( one.card.cloneNode( true ) );
+		copy.append( look );
 	}
+	copy.style.left = `${ to.box.left + scrollX }px`;
+	copy.style.top = `${ to.box.top + scrollY }px`;
+	document.body.append( copy );
+	card.style.visibility = 'hidden';
+	play( copy, by( start.box.left - to.box.left, start.box.top - to.box.top ), travel );
+	play( copy, [ start.look, to.look ], travel );
+	const top = on ? cut.first : 1 - ( cut?.top || 0 );
+	play( copy.lastChild.firstChild, { opacity: [ top, 0 ] }, { duration: ms( 4 ), fill: 'forwards' } );
 	if ( to.hub ) {
-		fade( root.querySelectorAll( `.mizzey-hub > :not(.mizzey-hub__head, ${ ROW })` ), 6 );
-		fade( root.querySelectorAll( '.mizzey-hub__greeting' ), 4, duration - ms( 4 ) );
+		fade( `.mizzey-hub > :not(.mizzey-hub__head, ${ ROW })`, 6 );
+		fade( '.mizzey-hub__greeting', 4, duration - ms( 4 ) );
 	} else {
-		innerWidth < 1024 || fade( [ to.row.parentElement ], 6, 0, { pseudoElement: '::before' } );
-		// The content, from early on (its title once the row is off it); until then the placeholder that stood here (navigation/swap.js) stays.
+		innerWidth < 1024 || fade( '.mizzey-account-nav', 6, 0, '::before' );
+		// The content, from early on (its title once the row is off it); until then what stood here stays.
 		const under = 0.15 * duration;
 		// Another section's content was never in.
 		const now = on ? ( url === cut.url ? cut.now : Math.min( cut.now, under ) ) : 0;
-		fade( root.querySelectorAll( ':scope > :not(.mizzey-account-nav)' ), 6, under ).forEach( ( one, i ) => { one.currentTime = now - ( i ? 0 : 0.1 * duration ); } );
-		document.querySelector( 'body > .mizzey-nav-skeleton' )?.getAnimations().forEach( ( one ) => one.effect.updateTiming( { delay: under - now } ) );
+		fade( ':scope > :not(.mizzey-account-nav)', 6, under ).forEach( ( one, i ) => { one.currentTime = now - ( i ? 0 : 0.1 * duration ); } );
+		over.forEach( ( one ) => one.effect.updateTiming( { delay: under - now } ) );
 	}
-	run = { ...run, from: start, start: on ? cut.start : from, way, url, duration, all, copy, root, card: to.card };
-	const mine = run;
+	const mine = run = { first: top, from: start, start: on ? cut.start : from, way, url, duration, all, over, copy, root, card };
+	const held = [ ...all, ...over ].map( ( one ) => {
+		one.pause();
+		const now = one.currentTime;
+		one.currentTime = Math.max( now, one.effect.getTiming().delay + 1 );
+		return () => { one.currentTime = now; go( one ); };
+	} );
+	still( () => mine === run && held.forEach( ( one ) => one() ) );
 	row.finished.then( () => mine === run && end(), () => {} );
 }
 
@@ -132,6 +153,6 @@ document.addEventListener( 'navigation:before-leave', leave );
 document.addEventListener( 'navigation:swapped', ( { detail } ) => queueMicrotask( () => land( detail.url ) ) );
 let wide = innerWidth;
 addEventListener( 'resize', () => {
-	wide === innerWidth || end( run?.all );
+	wide === innerWidth || end();
 	wide = innerWidth;
 } );

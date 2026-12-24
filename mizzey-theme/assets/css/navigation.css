@@ -1196,6 +1196,24 @@ main > .mizzey-nav-skeleton[data-type="overview"][data-type="overview"] {
 	}
 }
 
+/* The real row's closer padding there (account-hub.css). */
+@media (min-width: 1024px) and (max-width: 1139px) {
+	.mizzey-nav-skeleton__account-nav {
+		gap: var(--mizzey-space-4);
+		padding-inline-end: var(--mizzey-space-3);
+	}
+
+	.mizzey-nav-skeleton__pill {
+		padding-inline: var(--mizzey-space-3);
+	}
+}
+
+@media (min-width: 1024px) and (max-width: 1079px) {
+	.mizzey-nav-skeleton__pill:lang(ar) {
+		padding-inline: var(--mizzey-space-2);
+	}
+}
+
 @media (min-width: 1280px) {
 	.mizzey-nav-skeleton__grid {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
