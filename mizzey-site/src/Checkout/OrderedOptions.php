@@ -27,7 +27,9 @@ final class OrderedOptions
             if ('' === $value) {
                 $name = substr((string) $key, strlen('attribute_'));
                 $chosen = (string) $line->get_meta($name);
-                $options[$key] = '' === $chosen ? '' : (taxonomy_exists($name) ? self::term($name, $chosen) : self::own($name, $chosen, $line, $product));
+                // The line has the encoded name of an attribute named in Arabic; WordPress has its taxonomy decoded.
+                $taxonomy = urldecode($name);
+                $options[$key] = '' === $chosen ? '' : (taxonomy_exists($taxonomy) ? self::term($taxonomy, $chosen) : self::own($name, $chosen, $line, $product));
             }
         }
 

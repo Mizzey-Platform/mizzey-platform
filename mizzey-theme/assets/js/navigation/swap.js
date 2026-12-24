@@ -232,7 +232,9 @@ export function skeleton( href = '', link = null ) {
 	sameLinks( drawn, links );
 	// A page's own script may size the row before it is seen (the event 'navigation:row').
 	const place = () => {
-		drawn && emit( 'row', drawn );
+		// Gone before its letters came: it has no widths to size a row by.
+		if ( ! drawn?.isConnected ) { return; }
+		emit( 'row', drawn );
 		settle( drawn, at );
 	};
 	place();

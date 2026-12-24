@@ -1576,7 +1576,21 @@ async function pills( { pw, launch }, sites ) {
 			if ( ! boned ) wrong.push( `${ engine } ${ lang } ${ width }: no placeholder with links on the way in` );
 			// The heavier letters of the current link, and no more: 12 px of padding would show here.
 			if ( most > 14 ) wrong.push( `${ engine } ${ lang } ${ width }: the current link's letters move the others by ${ Math.round( most ) } px` );
-			process.argv.includes( '--print' ) && console.log( `${ engine } ${ lang } ${ width }: ${ await tab.evaluate( () => document.documentElement.style.getPropertyValue( '--mizzey-nav-pad' ) ) }, the current link's letters account for ${ Math.round( 10 * most ) / 10 } px, no words cut in ${ uncut.join( ', ' ) || 'none' }` );
+			// The letters that the placeholder waits for come only after it has gone: the padding is still that of the row that shows.
+			const pad = () => tab.evaluate( () => document.documentElement.style.getPropertyValue( '--mizzey-nav-pad' ) );
+			await tab.evaluate( () => { window.rows = 0; const ready = new Promise( ( done ) => { window.arrive = done; } ); Object.defineProperty( document.fonts, 'ready', { configurable: true, get: () => ready } ); document.addEventListener( 'navigation:row', () => window.rows++ ); } );
+			// From outside the account: only there has the placeholder a row of links.
+			for ( const to of [ 'home', 'orders' ] ) {
+				await tab.evaluate( ( href ) => { const link = Object.assign( document.createElement( 'a' ), { href, textContent: 'go' } ); document.querySelector( 'header' ).append( link ); link.click(); link.remove(); }, site.pages[ to ].path );
+				await tab.waitForFunction( ( path ) => location.pathname === path && 'ready' === document.documentElement.dataset.navigationState && ! document.querySelector( '.mizzey-nav-skeleton' ), site.pages[ to ].path );
+				await tab.waitForTimeout( 250 );
+			}
+			const before = await pad();
+			const waits = await tab.evaluate( () => { arrive(); return window.rows; } );
+			await tab.waitForTimeout( 50 );
+			if ( ! waits ) wrong.push( `${ engine } ${ lang } ${ width }: no placeholder with links waited for its letters` );
+			if ( before !== await pad() ) wrong.push( `${ engine } ${ lang } ${ width }: letters that come after the placeholder has gone turn the padding from ${ before } to ${ await pad() }` );
+			process.argv.includes( '--print' ) && console.log( `${ engine } ${ lang } ${ width }: ${ await pad() }, the current link's letters account for ${ Math.round( 10 * most ) / 10 } px, no words cut in ${ uncut.join( ', ' ) || 'none' }` );
 			await context.close();
 		}
 		await browser.close();
@@ -1854,10 +1868,12 @@ async function morph( { pw, launch } ) {
 				await landedOn( tab, 'orders' );
 				const start = await tab.evaluate( () => ( { ...to( 0 ), moves: !! way() } ) );
 				if ( ! start.moves || ! near( start.card, old.card ) || ! near( start.links, old.links ) ) say( `after the placeholder: ${ JSON.stringify( start ) }` );
-				// It goes as the page comes in: at every moment one of the two shows.
+				// It goes as the page comes in: at every moment the two together show 0.85 of one of them (FR-010). The least measured
+				// is 0.87; the 0.03 under the promise is for measuring, at every 10 ms and with the engine's own rounding.
+				const least = 0.82;
 				const both = await tab.evaluate( ( times ) => times.map( ( time ) => { const { content } = to( time ); const bones = document.querySelector( 'body > .mizzey-nav-skeleton' ); return 1 - ( 1 - ( bones ? +getComputedStyle( bones ).opacity : 0 ) ) * ( 1 - content ); } ), Array.from( { length: full / 10 }, ( one, i ) => 10 * i ) );
-				if ( process.argv.includes( '--print' ) ) console.log( `${ engine } ${ lang } ${ width } after a slow answer: at least ${ Math.min( ...both ).toFixed( 2 ) } shows, under 0.05 for ${ 10 * both.filter( ( one ) => one < 0.05 ).length } ms` );
-				if ( both.some( ( one ) => one < 0.05 ) ) say( `after the placeholder nothing shows for ${ 10 * both.filter( ( one ) => one < 0.05 ).length } ms` );
+				if ( process.argv.includes( '--print' ) ) console.log( `${ engine } ${ lang } ${ width } after a slow answer: at least ${ Math.min( ...both ).toFixed( 2 ) } shows, under ${ least } for ${ 10 * both.filter( ( one ) => one < least ).length } ms` );
+				if ( both.some( ( one ) => one < least ) ) say( `after the placeholder only ${ Math.min( ...both ).toFixed( 2 ) } shows, under ${ least } for ${ 10 * both.filter( ( one ) => one < least ).length } ms` );
 				await tab.close();
 			}
 			// Out of the window, reduced motion, and an answer that never comes.

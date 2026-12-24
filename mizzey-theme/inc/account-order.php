@@ -198,6 +198,9 @@ function product_url(\WC_Order_Item_Product $line): string
 /** Stored line subtotals before the separately listed discounts. Product objects supply only the picture and the link. */
 function order_item(\WC_Order_Item_Product $line, \WC_Order $order): string
 {
+    // The link first: reading the line's words has WooCommerce decode its keys and values where they stand, and the
+    // product page knows an Arabic option only by its encoded slug.
+    $url = product_url($line);
     [$name, $options] = OrderWords::item($line);
     $quantity = element('bdi', ['dir' => 'ltr', 'class' => 'mizzey-order__numeric'], esc_html((string) $line->get_quantity()));
     /* translators: %s: item quantity, isolated left to right. */
@@ -206,7 +209,6 @@ function order_item(\WC_Order_Item_Product $line, \WC_Order $order): string
         /* translators: 1: quantity label, 2: unit price as charged, isolated left to right. */
         $qty = sprintf(esc_html__('%1$s · %2$s each', 'mizzey-site'), $qty, money($order->get_item_subtotal($line, false, false), $order));
     }
-    $url = product_url($line);
     $picture = thumbnail($line->get_product());
     // One stop for the keyboard and a reader, named by the product: the picture's link is only for a pointer.
     $picture = '' === $url ? $picture

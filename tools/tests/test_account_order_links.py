@@ -14,7 +14,11 @@ ROOT = Path(__file__).resolve().parents[2]
 CSS = ROOT / "mizzey-theme" / "assets" / "css"
 
 SHIM = r"""
-namespace MizzeySite\Checkout { final class OrderWords { public static function item($line): array { return ['Shirt "S" & co', $line->options]; } } }
+/* As WooCommerce's get_formatted_meta_data(), which it asks: the line's own keys and values are decoded where they stand. */
+namespace MizzeySite\Checkout { final class OrderWords { public static function item($line): array {
+    $line->chosen = array_combine(array_map('rawurldecode', array_keys($line->chosen)), array_map('rawurldecode', $line->chosen));
+    return ['Shirt "S" & co', implode(', ', $line->chosen)];
+} } }
 namespace MizzeySite\Theme\AccountHub { function thumbnail($product): string { return '<span class="mizzey-hub__thumb"><img></span>'; } }
 namespace {
 const ABSPATH = '/';
@@ -36,16 +40,17 @@ function apply_filters($hook, $value, ...$rest) {
     $known = 'product' === substr($rest[0], 0, 7) ? $GLOBALS['translations'] : $GLOBALS['term_translations'];
     return $known[$value] ?? (($rest[1] ?? false) ? $value : null);
 }
-function taxonomy_exists($name) { return str_starts_with($name, 'pa_'); }
+/* As WordPress keeps them: a taxonomy by its decoded name, a term by its encoded slug. */
+function taxonomy_exists($name) { return in_array($name, ['pa_colour', 'pa_size', 'pa_مقاس'], true); }
 class WP_Term { public function __construct(public int $term_id, public string $slug) {} }
-$GLOBALS['terms'] = [101 => 's', 102 => 'm', 103 => 'l', 201 => 's-ar', 203 => 'l-ar'];
-$GLOBALS['term_translations'] = [101 => 201, 103 => 203];
+$GLOBALS['terms'] = [101 => 's', 102 => 'm', 103 => 'l', 104 => '%d9%83%d8%a8%d9%8a%d8%b1', 201 => 's-ar', 203 => 'l-ar', 204 => 'large'];
+$GLOBALS['term_translations'] = [101 => 201, 103 => 203, 104 => 204];
 function get_term($id, $taxonomy) { return isset($GLOBALS['terms'][$id]) ? new WP_Term($id, $GLOBALS['terms'][$id]) : null; }
 /* As WPML: the lookup by slug knows the terms of the page's language only. */
 function get_term_by($field, $slug, $taxonomy) { $id = array_search($slug, $GLOBALS['terms'], true); return $id > 200 ? get_term($id, $taxonomy) : false; }
 $GLOBALS['wpdb'] = new class { public $terms = 'terms'; public $term_taxonomy = 'tt';
     public function prepare($sql, ...$values) { return $values; }
-    public function get_var($values) { return array_search($values[1], $GLOBALS['terms'], true) ?: null; } };
+    public function get_var($values) { return taxonomy_exists($values[0]) ? (array_search($values[1], $GLOBALS['terms'], true) ?: null) : null; } };
 class WC_Product_Attribute { public function __construct(private array $options) {} public function get_options() { return $this->options; } }
 class WC_Order { public function get_currency() { return 'EGP'; } public function get_item_subtotal(...$a) { return 5; } }
 class WC_Product {
@@ -61,13 +66,14 @@ class WC_Product {
 class WC_Product_Variation extends WC_Product {
     public function get_variation_attributes() { return $this->d['options']; }
     public function get_permalink($item = null) {
-        $chosen = array_filter(is_object($item) ? $item->chosen : (($item['variation'] ?? []) ?: $this->d['options']), 'strlen');
+        // The names of a line are encoded again, its values are taken as they stand.
+        $line = is_object($item) ? array_combine(array_map(static fn ($key) => strtolower(rawurlencode(rawurldecode($key))), array_keys($item->chosen)), $item->chosen) : [];
+        $chosen = array_filter($line ?: (($item['variation'] ?? []) ?: $this->d['options']), 'strlen');
         return wc_get_product($this->d['parent'])->get_permalink() . ($chosen ? '?' . http_build_query($chosen) : '');
     }
 }
 class WC_Order_Item_Product {
-    public string $options; public array $chosen;
-    public function __construct(private int $product, private int $variation, array $chosen) { $this->chosen = $chosen; $this->options = implode(', ', $chosen); }
+    public function __construct(private int $product, private int $variation, public array $chosen) {}
     public function get_product_id() { return $this->product; }
     public function get_meta($key) { return $this->chosen['attribute_' . $key] ?? ''; }
     public function get_variation_id() { return $this->variation; }
@@ -87,12 +93,15 @@ function wc_get_product($id) {
         70 => ['slug' => 'ar/mug', 'own' => ['print' => ['Sun-ar', 'Moon-ar']]], 71 => ['parent' => 70, 'options' => ['attribute_print' => '']],
         80 => ['slug' => 'pen', 'own' => ['print' => ['Sun', 'Moon', 'Star']]], 81 => ['parent' => 80, 'options' => ['attribute_print' => '']],
         90 => ['slug' => 'ar/pen', 'own' => ['print' => ['Moon-ar', 'Star-ar']]], 91 => ['parent' => 90, 'options' => ['attribute_print' => '']],
+        100 => ['slug' => 'tee'], 101 => ['parent' => 100, 'options' => ['attribute_pa_colour' => '%d8%a3%d8%ad%d9%85%d8%b1']],
+        110 => ['slug' => 'sock'], 111 => ['parent' => 110, 'options' => ['attribute_pa_%d9%85%d9%82%d8%a7%d8%b3' => '']],
+        120 => ['slug' => 'ar/sock'], 121 => ['parent' => 120, 'options' => ['attribute_pa_%d9%85%d9%82%d8%a7%d8%b3' => '']],
         30 => ['slug' => 'jug'], 31 => ['slug' => 'ar/jug', 'status' => 'draft'],
     ];
     if (! isset($all[$id])) { return false; }
     return isset($all[$id]['parent']) ? new WC_Product_Variation($id, $all[$id]) : new WC_Product($id, $all[$id]);
 }
-$GLOBALS['translations'] = [10 => 20, 11 => 21, 30 => 31, 40 => 50, 41 => 51, 60 => 70, 61 => 71, 80 => 90, 81 => 91];
+$GLOBALS['translations'] = [10 => 20, 11 => 21, 30 => 31, 40 => 50, 41 => 51, 60 => 70, 61 => 71, 80 => 90, 81 => 91, 110 => 120, 111 => 121];
 [$inc, $case] = [$argv[1], json_decode($argv[2], true)];
 $GLOBALS['ar'] = $case['ar'];
 if (is_file($inc . '/../../mizzey-site/src/Checkout/OrderedOptions.php')) { require $inc . '/../../mizzey-site/src/Checkout/OrderedOptions.php'; }
@@ -163,6 +172,17 @@ class OrderLineLinks(unittest.TestCase):
         self.assertEqual(linked("https://shop.test/cap/?attribute_pa_colour=red&#038;attribute_pa_size=l", "red, l"), line(40, 41, cap))
         self.assertEqual(linked("https://shop.test/ar/cap/?attribute_pa_colour=red-ar&#038;attribute_pa_size=l-ar", "red, l", ar=True), line(40, 41, cap, ar=True))
         self.assertEqual(linked("https://shop.test/ar/mug/?attribute_print=Moon-ar", "Moon", ar=True), line(60, 61, {"attribute_print": "Moon"}, ar=True))
+
+    def test_an_option_whose_slug_is_arabic_is_the_one_the_product_page_knows(self):
+        # The store keeps the encoded slug, and the product page takes only that: the address encodes its "%" once more.
+        red, large = "%d8%a3%d8%ad%d9%85%d8%b1", "%d9%83%d8%a8%d9%8a%d8%b1"
+        self.assertEqual(linked("https://shop.test/tee/?attribute_pa_colour=" + red.replace("%", "%25"), "أحمر"), line(100, 101, {"attribute_pa_colour": red}))
+        self.assertEqual(linked("https://shop.test/ar/cap/?attribute_pa_colour=red-ar&#038;attribute_pa_size=large", "red, كبير", ar=True),
+                         line(40, 41, {"attribute_pa_colour": "red", "attribute_pa_size": large}, ar=True))
+
+    def test_an_open_option_of_an_attribute_named_in_arabic_is_kept(self):
+        size = "attribute_pa_%d9%85%d9%82%d8%a7%d8%b3"
+        self.assertEqual(linked(f"https://shop.test/ar/sock/?{size.replace('%', '%25')}=l-ar", "l", ar=True), line(110, 111, {size: "l"}, ar=True))
 
     def test_the_store_loads_the_service_the_link_asks(self) -> None:
         # The plugin names each of its files: a class that is not named would end the order's page.
