@@ -194,6 +194,50 @@ run(
 				}
 			}
 		}
+		// ---- specs/038 FR-009: the lines of a text stay apart where it leaves the page without markup -------
+		$listed = '<ul><li>Double strength, 60 capsules</li><li>Relaxation support!</li></ul><p>Made in&nbsp;USA</p>Sold<br />here';
+		$told   = 'Double strength, 60 capsules. Relaxation support! Made in USA. Sold here';
+		$lined  = $s->simple_product( 't23 listed description', '250', null );
+		$lined->set_short_description( $listed );
+		$lined->save();
+		$page_of = t23_get( (string) get_permalink( $lined->get_id() ) )['body'];
+		preg_match( '/<meta name="description" content="([^"]*)"/i', $page_of, $m );
+		preg_match( '/<meta property="og:description" content="([^"]*)"/i', $page_of, $og );
+		preg_match_all( '#<script type="application/ld\+json">(.*?)</script>#s', $page_of, $found );
+		$data = '';
+		foreach ( $found[1] as $json ) {
+			$block = json_decode( trim( $json ), true );
+			foreach ( $block['@graph'] ?? array( $block ) as $node ) {
+				$data = 'Product' === ( $node['@type'] ?? '' ) ? (string) ( $node['description'] ?? '' ) : $data;
+			}
+		}
+		$writer = new \XMLWriter();
+		$writer->openMemory();
+		( new \ReflectionMethod( \MizzeySite\Marketing\ProductFeed::class, 'item' ) )->invoke( null, $writer, wc_get_product( $lined->get_id() ), null );
+		preg_match( '#<g:description>(.*?)</g:description>#s', $writer->outputMemory(), $fed );
+		$said = array( 'search' => $m[1] ?? '', 'sharing' => $og[1] ?? '', 'data' => $data, 'feed' => $fed[1] ?? '' );
+		foreach ( $said as $place => $text ) {
+			if ( $told !== $text ) {
+				$s->note( "FAIL FR-009 (038): the {$place} description reads '{$text}'" );
+				$ok = false;
+			}
+		}
+		$lines = array(
+			'the Arabic marks'            => array( '<ul><li>تركيز مضاعف</li><li>هل يناسبك؟</li><li>صنع في أمريكا</li></ul>', 'تركيز مضاعف. هل يناسبك؟ صنع في أمريكا' ),
+			'a text straight into a list' => array( 'Key benefits<ul><li>Strong</li><li>Sizes<ul><li>Small</li></ul></li></ul>', 'Key benefits. Strong. Sizes. Small' ),
+			'a table'                     => array( '<table><tr><td>Weight</td><td>500 g</td></tr><tr><td>Colour</td><td>Red</td></tr></table>', 'Weight 500 g. Colour Red' ),
+			'the editor\'s blank line'    => array( "First point\n\nSecond\npoint", 'First point. Second point' ),
+			'a comment with markup'       => array( '<p>Kept</p><!-- <p>Old price 100</p> hidden --><p>Next</p>', 'Kept. Next' ),
+			'quotes and signs'            => array( '<p>&quot;Really good.&quot;</p><p>Brand&reg;</p><p>End</p>', '&quot;Really good.&quot; Brand&reg;. End' ),
+		);
+		foreach ( $lines as $case => list( $html, $want ) ) {
+			$got = \MizzeySite\Seo\PlainText::of( $html );
+			if ( $want !== $got ) {
+				$s->note( "FAIL FR-009 (038): {$case} reads '{$got}'" );
+				$ok = false;
+			}
+		}
+
 		$s->note( 'AC-242-13 structured-data types on the product page: '
 			. ( $types ? implode( ', ', array_unique( $types ) ) : 'none' ) );
 

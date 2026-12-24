@@ -333,7 +333,7 @@ final class ProductPage
             'og:site_name'           => wp_strip_all_tags(html_entity_decode((string) get_bloginfo('name'), ENT_QUOTES, 'UTF-8')),
             'og:type'                => 'product',
             'og:title'               => wp_strip_all_tags($product->get_name()),
-            'og:description'         => wp_trim_words(wp_strip_all_tags((string) ($product->get_short_description() ?: $product->get_description())), 30, '...'),
+            'og:description'         => wp_trim_words(\MizzeySite\Seo\PlainText::ofProduct($product), 30, '...'),
             'og:url'                 => (string) get_permalink($product->get_id()),
             'og:image'               => $image > 0 ? (string) wp_get_attachment_image_url($image, 'large') : '',
             'og:locale'              => self::language() === 'ar' ? 'ar_EG' : 'en_US',

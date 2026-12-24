@@ -97,6 +97,7 @@ require_once __DIR__ . '/src/Catalogue/Brands.php';
 require_once __DIR__ . '/src/Catalogue/CostTranslationSync.php';
 require_once __DIR__ . '/src/Catalogue/TranslationSync.php';
 require_once __DIR__ . '/src/Seo/ArchiveCanonical.php';
+require_once __DIR__ . '/src/Seo/PlainText.php';
 require_once __DIR__ . '/src/Seo/MetaDescription.php';
 require_once __DIR__ . '/src/Seo/SitemapLanguages.php';
 require_once __DIR__ . '/src/Seo/SeoFields.php';
@@ -488,6 +489,7 @@ MizzeySite\Catalogue\Brands::register();
 // so MKT-12, MKT-15, ADM-41 and SSC-27 can override it later without this code changing.
 // See specs/003-information-architecture-urls.
 MizzeySite\Seo\ArchiveCanonical::register();
+MizzeySite\Seo\PlainText::register();
 MizzeySite\Seo\MetaDescription::register();
 MizzeySite\Seo\SitemapLanguages::register();
 
