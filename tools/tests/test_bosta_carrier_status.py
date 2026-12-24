@@ -125,7 +125,7 @@ class WC_Order {
     public function update_status($s, $note = '', $manual = false) { $this->set_status($s, $note, $manual); $this->save(); return true; }
     public function add_order_note($n, $c = 0, $u = false) { $GLOBALS['db'][$this->id]['notes'][] = $n; }
 }
-foreach (['Orders/StatusModel', 'Orders/CustomerStatus', 'Orders/CancellationField', 'Orders/TransitionGuard', 'Roles/RefundCapability', 'Shipping/Carrier', 'Shipping/BostaCarrier', 'Shipping/CodReconciliation', 'Shipping/CarrierStatus'] as $class) {
+foreach (['Orders/StatusModel', 'Orders/CustomerStatus', 'Orders/CancellationField', 'Orders/TransitionGuard', 'Roles/RefundCapability', 'Payments/PaymentEvent', 'Payments/PaymentRecord', 'Shipping/Carrier', 'Shipping/BostaCarrier', 'Shipping/CodReconciliation', 'Shipping/CarrierStatus'] as $class) {
     require $argv[1] . '/src/' . $class . '.php';
 }
 use MizzeySite\Orders\CancellationField;
