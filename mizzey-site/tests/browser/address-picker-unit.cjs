@@ -55,7 +55,7 @@ const LISTED = `<main class="mizzey-addresses"><div data-field="city"></div>${ s
 // header's (which marks the form a key brought the focus to) and the terms popup, with the real files.
 const STORE = `<dialog class="mizzey-overlay mizzey-policies" id="mizzey-policies" aria-label="Terms"><div class="mizzey-overlay__panel" tabindex="-1"><div class="mizzey-overlay__header"><button type="button" aria-label="Close">x</button></div>
 <button type="button" role="tab" data-mizzey-policy-tab="terms">Terms</button><div><div data-mizzey-policy-text="terms" tabindex="0">Words</div></div></div></dialog>
-<script type="importmap">{"imports":{"mizzey-theme/phone":"/js/phone.js","@wordpress/interactivity":"/js/stub.js","mizzey-theme/overlay-motion":"/js/overlay-motion.js","mizzey-theme/policies":"/js/policies.js"}}</script>
+<script type="importmap">{"imports":{"mizzey-theme/phone":"/js/phone.js","@wordpress/interactivity":"/js/stub.js","mizzey-theme/overlay-motion":"/js/overlay-motion.js","mizzey-theme/policies":"/js/policies.js","mizzey-theme/address-sheet":"/js/address-sheet.js"}}</script>
 <script src="/js/checkout-history.js"></script><script type="module" src="/js/ui.js"></script><script type="module" src="/js/header.js"></script><script type="module" src="/js/checkout-page.js"></script>`;
 const STUB = 'export const store=()=>({state:{},actions:{}});export const getContext=()=>({});export const getElement=()=>({});export const getConfig=()=>({});export const withSyncEvent=(f)=>f;';
 
@@ -100,7 +100,7 @@ document.getElementById('address').addEventListener('change', (event) => {
 });
 document.addEventListener('mizzey-picker-choose', (event) => window.changes.push('choose:' + event.detail.value + (event.detail.unlisted ? ':unlisted' : '')));
 </script>
-${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ script === 'checkout' ? '<script type="importmap">{"imports":{"mizzey-theme/phone":"/js/phone.js"}}</script><script type="module" src="/js/checkout-page.js"></script>' : '' }${ script === 'store' ? STORE : '' }</body></html>`;
+${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ script === 'checkout' ? '<script type="importmap">{"imports":{"mizzey-theme/phone":"/js/phone.js","mizzey-theme/address-sheet":"/js/address-sheet.js"}}</script><script type="module" src="/js/checkout-page.js"></script>' : '' }${ script === 'store' ? STORE : '' }</body></html>`;
 
 ( async () => {
 	const loaded = loadPlaywright();
@@ -202,6 +202,296 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 		assert.equal( await tab.locator( '#mizzey-checkout-state-popup .mizzey-picker__search' ).evaluate( ( node ) => getComputedStyle( node ).boxShadow ), 'none' );
 		assert.deepEqual( tab.errors, [] );
 		await tab.context().close();
+	};
+
+	// Two dozen cities, some with a name in two parts, in either language.
+	const CITIES = { en: [ 'New Cairo', 'Nasr City', 'New Capital', ...Array.from( { length: 21 }, ( _, at ) => `Area ${ at + 1 }` ) ],
+		ar: [ '\u0627\u0644\u0642\u0627\u0647\u0631\u0629 \u0627\u0644\u062c\u062f\u064a\u062f\u0629', '\u0645\u062f\u064a\u0646\u0629 \u0646\u0635\u0631', '\u0627\u0644\u0639\u0627\u0635\u0645\u0629', ...Array.from( { length: 21 }, ( _, at ) => `\u062d\u064a ${ at + 1 }` ) ] };
+	const CITY = 'mizzey-checkout-city';
+	const cities = ( tab, lang, names = CITIES[ lang ] ) => tab.evaluate( ( all ) => {
+		const select = document.getElementById( 'mizzey-checkout-city' );
+		select.length = 1;
+		all.forEach( ( name, at ) => select.add( new Option( name, 'c' + at ) ) );
+		select.disabled = false;
+	}, names );
+	// A phone's keyboard, which no engine here has: iOS leaves the layout alone and says what is left in visualViewport.
+	const keyboard = ( tab, height, offsetTop = 0 ) => tab.evaluate( ( [ left, top ] ) => {
+		const say = ( name, value ) => Object.defineProperty( visualViewport, name, { configurable: true, get: () => value } );
+		say( 'height', left );
+		say( 'offsetTop', top );
+		visualViewport.dispatchEvent( new Event( 'resize' ) );
+		return new Promise( ( done ) => requestAnimationFrame( () => requestAnimationFrame( () => done() ) ) );
+	}, [ height, offsetTop ] );
+	const still = ( tab ) => tab.evaluate( () => Promise.all( document.getAnimations().map( ( motion ) => motion.finished.catch( () => 0 ) ) ) );
+	const sheet = ( tab ) => tab.evaluate( ( id ) => {
+		const popup = document.getElementById( `${ id }-popup` );
+		const edges = ( node ) => { const rect = node.getBoundingClientRect(); return [ Math.round( rect.top ), Math.round( rect.bottom ) ]; };
+		const rows = [ ...popup.querySelectorAll( '[role="option"]:not([hidden])' ) ].map( edges );
+		return { panel: edges( popup.querySelector( '.mizzey-overlay__panel' ) ), search: edges( popup.querySelector( '.mizzey-picker__search' ) ), list: edges( popup.querySelector( 'ul' ) ), rows, wide: document.documentElement.scrollWidth - innerWidth };
+	}, CITY );
+	// The sheet's own script (address-sheet.js) comes after the sheet has opened: it holds the height once it is there.
+	const stands = ( tab ) => tab.waitForFunction( ( id ) => document.querySelector( `#${ id }-popup .mizzey-overlay__panel` ).style.blockSize !== '', CITY );
+	// The browser says "close" a moment after the sheet has gone.
+	const cleared = ( tab ) => tab.waitForFunction( ( id ) => [ `#${ id }-popup .mizzey-overlay__panel`, `#${ id }-popup` ].every( ( part ) => document.querySelector( part ).style.cssText === '' ), CITY, { timeout: 2000 } );
+	const inline = ( tab ) => tab.evaluate( ( id ) => [ `#${ id }-popup .mizzey-overlay__panel`, `#${ id }-popup` ].map( ( part ) => document.querySelector( part ).style.cssText ).join( '' ), CITY );
+	const TOUCH = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+	// The owner's fault: a list made short by typing drew the whole sheet down behind the keyboard, its search with it.
+	const aboveKeyboard = async ( browser, extra = {} ) => {
+		for ( const lang of [ 'en', 'ar' ] ) {
+			const tab = await open( browser, lang, { ...TOUCH, ...extra }, 'store' );
+			await cities( tab, lang );
+			await tab.locator( `#${ CITY }-search` ).tap();
+			await still( tab );
+			await stands( tab );
+			const whole = await sheet( tab );
+			assert.deepEqual( whole.panel, [ 96, 844 ], `${ lang }: the sheet as it opens` );
+			// The last names are in view when the shopper goes to the search: what is found starts from the first again.
+			await tab.locator( `#${ CITY }-list` ).evaluate( ( list ) => { list.scrollTop = list.scrollHeight; } );
+			await search( tab, CITY ).tap();
+			const typed = lang === 'en' ? [ 'n', 'ne', 'new', 'new c', 'new cairo', 'new cairox', '' ] : [ '\u0627', '\u0627\u0644', '\u0627\u0644\u0642', '\u0627\u0644\u0642\u0627\u0647\u0631\u0629 \u0627\u0644\u062c\u062f\u064a\u062f\u0629x', '' ];
+			// Safari may also push what is seen down the page to reach the field (offsetTop).
+			for ( const [ height, top ] of [ [ 390, 0 ], [ 390, 120 ], [ 390, 454 ] ] ) {
+				await keyboard( tab, height, top );
+				const places = [];
+				for ( const words of typed ) {
+					await search( tab, CITY ).fill( words );
+					const got = await sheet( tab );
+					const at = `${ lang }, "${ words }", ${ height } left from ${ top }: ${ JSON.stringify( got ) }`;
+					assert.ok( got.panel[ 0 ] >= top && got.search[ 0 ] >= top && got.search[ 1 ] <= top + height, `the search is above the keyboard; ${ at }` );
+					if ( got.rows.length ) { assert.ok( got.rows[ 0 ][ 0 ] >= got.list[ 0 ] && got.rows[ Math.min( 1, got.rows.length - 1 ) ][ 1 ] <= Math.min( got.list[ 1 ], top + height ), `the first results are above the keyboard; ${ at }` ); }
+					assert.equal( got.wide, 0, at );
+					places.push( got.panel.join() );
+				}
+				assert.equal( new Set( places ).size, 1, `${ lang }: the sheet keeps its place at every length of the list: ${ places }` );
+			}
+			// The keyboard gone, with words still typed, the sheet stands as it opened; opened again too.
+			await search( tab, CITY ).fill( lang === 'en' ? 'new c' : '\u0627\u0644\u0642' );
+			await keyboard( tab, 844 );
+			assert.deepEqual( ( await sheet( tab ) ).panel, whole.panel, `${ lang }: the keyboard gone` );
+			await keyboard( tab, 390 );
+			await tab.locator( `#${ CITY }-list [data-value="c0"]` ).tap();
+			await shut( tab, CITY );
+			assert.equal( await tab.locator( `#${ CITY }` ).inputValue(), 'c0' );
+			await cleared( tab );
+			await keyboard( tab, 844 );
+			await keyboard( tab, 390 );
+			assert.equal( await inline( tab ), '', `${ lang }: a closed sheet no longer hears the keyboard` );
+			await keyboard( tab, 844 );
+			await cities( tab, lang, CITIES[ lang ].slice( 0, 3 ) );
+			await tab.locator( `#${ CITY }-search` ).tap();
+			await still( tab );
+			await stands( tab );
+			const few = await sheet( tab );
+			assert.deepEqual( [ few.panel[ 1 ], few.panel[ 1 ] - few.rows.at( -1 )[ 1 ], few.rows.length ], [ 844, 24, 3 ], `${ lang }: a short list opens as tall as it is` );
+			await search( tab, CITY ).fill( 'zzz' );
+			assert.deepEqual( ( await sheet( tab ) ).panel, few.panel, `${ lang }: a short list too keeps its height` );
+			// A longer list that arrives meanwhile has its room.
+			await cities( tab, lang );
+			await tab.waitForFunction( () => document.querySelectorAll( '#mizzey-checkout-city-list li' ).length === 24 );
+			await search( tab, CITY ).fill( '' );
+			assert.deepEqual( ( await sheet( tab ) ).panel, [ 96, 844 ], `${ lang }: a list that arrives late` );
+			// The phone turned while the sheet is open: it stands within the new height, and a desk's list has none of it.
+			await tab.setViewportSize( { width: 844, height: 390 } );
+			await keyboard( tab, 390 );
+			const turned = await sheet( tab );
+			assert.ok( turned.panel[ 0 ] >= 0 && turned.panel[ 1 ] === 390 && turned.search[ 1 ] <= 390 && turned.wide === 0, `${ lang }: a turned phone: ${ JSON.stringify( turned ) }` );
+			await tab.locator( `#${ CITY }-popup [aria-label="Close"]` ).tap();
+			await shut( tab, CITY );
+			await cleared( tab );
+			await tab.setViewportSize( { width: 1440, height: 900 } );
+			await keyboard( tab, 900 );
+			await tab.locator( `#${ CITY }-search` ).click();
+			await search( tab, CITY ).fill( 'zzz' );
+			await tab.waitForTimeout( 100 );
+			assert.equal( await inline( tab ), '', `${ lang }: a desk's list` );
+			assert.equal( await tab.locator( `#${ CITY }-popup` ).evaluate( ( popup ) => popup.matches( ':modal' ) ), false );
+			assert.deepEqual( tab.errors, [] );
+			await tab.context().close();
+		}
+	};
+	// Little is left above the keyboard on a small phone and on a turned one: the search and whole rows still show, and
+	// the title gives way to them where it must, as the dialog's name all the same.
+	const smallScreens = async ( browser ) => {
+		for ( const lang of [ 'en', 'ar' ] ) {
+			// The page, what the keyboard leaves of it, the whole rows wanted, and whether the title keeps its place.
+			for ( const [ width, all, left, want, titled ] of [ [ 375, 553, 250, 2, false ], [ 375, 647, 300, 2, true ], [ 390, 745, 330, 2, true ], [ 390, 844, 360, 2, true ], [ 844, 390, 190, 1, false ], [ 844, 390, 150, 1, false ] ] ) {
+				const tab = await open( browser, lang, { ...TOUCH, viewport: { width, height: all } }, 'store' );
+				await cities( tab, lang );
+				await tab.locator( `#${ CITY }-search` ).tap();
+				await still( tab );
+				await stands( tab );
+				const whole = await sheet( tab );
+				assert.equal( whole.panel[ 0 ], 96, 'with no keyboard the sheet leaves its 96 over it' );
+				await search( tab, CITY ).tap();
+				const head = () => tab.locator( `#${ CITY }-popup .mizzey-overlay__header` ).evaluate( ( node ) => ( { shown: getComputedStyle( node ).clipPath === 'none', box: node.getBoundingClientRect().toJSON() } ) );
+				const named = () => tab.getByRole( 'dialog', { name: lang === 'ar' ? '\u0627\u0644\u0645\u062f\u064a\u0646\u0629' : 'City or area' } ).count();
+				for ( const top of [ 0, Math.min( 120, all - left ) ] ) {
+					await keyboard( tab, left, top );
+					const places = [];
+					for ( const words of lang === 'en' ? [ '', 'n', 'new', 'new cairox', '' ] : [ '', '\u0627\u0644', '\u0627\u0644\u0642x', '' ] ) {
+						await search( tab, CITY ).fill( words );
+						const got = await sheet( tab );
+						const at = `${ lang } ${ width }x${ all }, ${ left } left from ${ top }, "${ words }": ${ JSON.stringify( { ...got, rows: got.rows.slice( 0, 4 ) } ) }`;
+						assert.ok( got.panel[ 0 ] >= top + 8 && got.panel[ 1 ] === top + left, `the sheet stands on the keyboard, under the edge; ${ at }` );
+						assert.ok( got.search[ 0 ] >= got.panel[ 0 ] && got.search[ 1 ] <= top + left, `the search shows; ${ at }` );
+						const seen = got.rows.filter( ( [ from, to ] ) => from >= got.list[ 0 ] && to <= Math.min( got.list[ 1 ], got.panel[ 1 ] ) ).length;
+						assert.ok( seen >= Math.min( want, got.rows.length ), `${ seen } whole rows of ${ want }; ${ at }` );
+						assert.equal( got.wide, 0, at );
+						const { shown, box } = await head();
+						assert.equal( shown, titled, `the title ${ titled ? 'stays' : 'gives way' }; ${ at }` );
+						if ( shown ) { assert.ok( box.top >= got.panel[ 0 ] && box.bottom <= got.search[ 0 ], `the title is whole; ${ at }` ); }
+						assert.equal( await named(), 1, `the title names the dialog; ${ at }` );
+						places.push( [ got.panel, got.search ].join() );
+					}
+					assert.equal( new Set( places ).size, 1, `${ lang } ${ width }x${ all }, ${ left } left: nothing moves while typing: ${ places }` );
+				}
+				await keyboard( tab, all );
+				assert.deepEqual( await sheet( tab ), whole, `${ lang } ${ width }x${ all }: the keyboard gone, the sheet as it opened` );
+				assert.equal( ( await head() ).shown, true );
+				await keyboard( tab, left );
+				await tab.locator( `#${ CITY }-list [data-value="c0"]` ).tap();
+				await shut( tab, CITY );
+				await cleared( tab );
+				assert.equal( await tab.locator( `#${ CITY }-popup .mizzey-visually-hidden` ).count(), 0, 'nothing left for the next opening' );
+				assert.deepEqual( tab.errors, [] );
+				await tab.context().close();
+			}
+			// A short list takes its height back when the keyboard goes: three names fill the turned phone's sheet, two do not.
+			for ( const names of [ 3, 2 ] ) {
+				const tab = await open( browser, lang, { ...TOUCH, viewport: { width: 844, height: 390 } }, 'store' );
+				await cities( tab, lang, CITIES[ lang ].slice( 0, names ) );
+				await tab.locator( `#${ CITY }-search` ).tap();
+				await still( tab );
+				await stands( tab );
+				const whole = await sheet( tab );
+				for ( let time = 0; time < 2; time++ ) {
+					await keyboard( tab, 150 );
+					await keyboard( tab, 390 );
+					assert.deepEqual( await sheet( tab ), whole, `${ lang }: ${ names } names, the keyboard gone, time ${ time + 1 }` );
+				}
+				await tab.context().close();
+			}
+		}
+	};
+	// The sheet's own script may be slow, or never come: the picker works without it, and it takes up what it finds.
+	const slowSheet = async ( browser ) => {
+		for ( const lang of [ 'en', 'ar' ] ) {
+			const words = lang === 'en' ? [ 'n', 'new c', 'new cairox', '' ] : [ '\u0627\u0644', '\u0627\u0644\u0642', '\u0627\u0644\u0642x', '' ];
+			const places = [];
+			for ( const late of [ 0, 1500, -1 ] ) {
+				const tab = await open( browser, lang, TOUCH, 'store' );
+				let asked = 0;
+				await tab.route( '**/js/address-sheet.js', async ( route ) => {
+					asked = Date.now();
+					if ( late < 0 ) { return route.abort(); }
+					await new Promise( ( next ) => { setTimeout( next, late ); } );
+					return route.fallback();
+				} );
+				await cities( tab, lang );
+				await tab.locator( `#${ CITY }-search` ).tap();
+				await still( tab );
+				if ( ! late ) { await stands( tab ); }
+				await search( tab, CITY ).tap();
+				await keyboard( tab, 390, 120 );
+				await search( tab, CITY ).fill( words[ 0 ] );
+				await search( tab, CITY ).fill( words[ 1 ] );
+				if ( late > 0 ) {
+					assert.equal( await inline( tab ), '', 'typing began before the script came' );
+					await stands( tab );
+					assert.ok( Date.now() - asked >= late );
+				}
+				if ( late < 0 ) {
+					await tab.waitForTimeout( 300 );
+					assert.equal( await inline( tab ), '' );
+				} else {
+					for ( const typed of [ words[ 1 ], ...words ] ) {
+						await search( tab, CITY ).fill( typed );
+						const got = await sheet( tab );
+						assert.ok( got.search[ 0 ] >= 120 && got.search[ 1 ] <= 510 && got.rows.every( ( row, at ) => at || ( row[ 0 ] >= got.list[ 0 ] && row[ 1 ] <= 510 ) ), `${ lang }, ${ late } late, "${ typed }": ${ JSON.stringify( got ) }` );
+						places.push( got.panel.join() );
+					}
+				}
+				await search( tab, CITY ).fill( words[ 1 ] );
+				assert.deepEqual( await tab.locator( `#${ CITY }-list [role="option"]:not([hidden])` ).count(), lang === 'en' ? 2 : 1, 'what is typed still narrows the list' );
+				assert.equal( await tab.locator( `#${ CITY }-list` ).evaluate( ( list ) => list.classList.contains( 'is-typed' ) ), true );
+				await tab.locator( `#${ CITY }-list [data-value="c0"]` ).tap();
+				await shut( tab, CITY );
+				assert.equal( await tab.locator( `#${ CITY }` ).inputValue(), 'c0' );
+				await cleared( tab );
+				assert.deepEqual( tab.errors, [] );
+				await tab.context().close();
+			}
+			assert.equal( new Set( places ).size, 1, `${ lang }: in time or late, the sheet stands in one place: ${ places }` );
+		}
+		// Closed before the script came: it does nothing to a closed sheet.
+		const tab = await open( browser, 'en', TOUCH, 'store' );
+		await tab.route( '**/js/address-sheet.js', async ( route ) => { await new Promise( ( next ) => { setTimeout( next, 1200 ); } ); return route.fallback(); } );
+		await cities( tab, 'en' );
+		await tab.locator( `#${ CITY }-search` ).tap();
+		await still( tab );
+		const came = tab.waitForResponse( '**/js/address-sheet.js' );
+		await tab.locator( `#${ CITY }-popup [aria-label="Close"]` ).tap();
+		await shut( tab, CITY );
+		await came;
+		await tab.waitForTimeout( 200 );
+		await keyboard( tab, 390 );
+		assert.equal( await inline( tab ), '', 'closed before the script came' );
+		assert.deepEqual( tab.errors, [] );
+		await tab.context().close();
+	};
+	// Every space between words is the one the name has, before the typed part, after it and with none typed.
+	const oneSpace = async ( browser ) => {
+		for ( const options of [ TOUCH, { viewport: { width: 1440, height: 900 } } ] ) {
+			const tab = await open( browser, 'en', options );
+			await cities( tab, 'en' );
+			await tab.locator( `#${ CITY }-search` ).click();
+			const row = tab.locator( `#${ CITY }-list [data-value="c0"]` );
+			const tall = await row.evaluate( ( item ) => item.offsetHeight );
+			for ( const words of [ 'new', 'cairo', 'w c', 'New Cairo' ] ) {
+				await search( tab, CITY ).fill( words );
+				// The same words in one plain line say how wide the space is (it differs with the weight and the engine).
+				const got = await row.evaluate( ( item ) => {
+					const gap = () => {
+						const letters = [];
+						const walk = document.createTreeWalker( item, NodeFilter.SHOW_TEXT );
+						while ( walk.nextNode() ) { for ( let at = 0; at < walk.currentNode.length; at++ ) { const range = document.createRange(); range.setStart( walk.currentNode, at ); range.setEnd( walk.currentNode, at + 1 ); letters.push( range.getBoundingClientRect() ); } }
+						return letters[ 4 ].left - letters[ 2 ].right;
+					};
+					const drawn = gap();
+					item.style.display = 'block';
+					const width = gap();
+					item.style.display = '';
+					const weight = ( node ) => getComputedStyle( node ).fontWeight;
+					return { gap: drawn, width, text: item.textContent, tall: item.offsetHeight, rest: weight( item.querySelector( 'mark' ).parentElement ), mark: weight( item.querySelector( 'mark' ) ) };
+				} );
+				// The board's look of a typed list: the rest of the name bold, the typed part regular, the row as tall.
+				assert.deepEqual( [ got.rest, got.mark, got.tall ], [ '700', '400', tall ] );
+				assert.equal( got.text, 'New Cairo' );
+				assert.ok( Math.abs( got.gap - got.width ) < 0.5 && got.width > 1, `one word space with "${ words }" typed: ${ JSON.stringify( got ) }` );
+			}
+			await tab.context().close();
+			// An Arabic name stays one piece of text, so its letters join, and is as wide and tall as before typing.
+			const arabic = await open( browser, 'ar', options );
+			await cities( arabic, 'ar' );
+			await arabic.locator( `#${ CITY }-search` ).click();
+			const name = arabic.locator( `#${ CITY }-list [data-value="c0"]` );
+			const drawn = () => name.evaluate( ( item ) => {
+				const range = document.createRange();
+				range.selectNodeContents( item );
+				item.style.fontWeight = '700';
+				const width = Math.round( range.getBoundingClientRect().width );
+				item.style.fontWeight = '';
+				return { text: item.textContent, parts: item.childNodes.length, inside: item.childElementCount, tall: item.offsetHeight, width };
+			} );
+			const before = await drawn();
+			for ( const words of [ '\u0627\u0644\u0642', '\u0627\u0644\u062c\u062f\u064a\u062f\u0629' ] ) {
+				await search( arabic, CITY ).fill( words );
+				assert.deepEqual( await drawn(), before );
+				assert.deepEqual( [ before.text, before.parts, before.inside ], [ CITIES.ar[ 0 ], 1, 0 ] );
+				assert.equal( await name.evaluate( ( item ) => getComputedStyle( item ).fontWeight ), '700' );
+			}
+			await arabic.context().close();
+		}
 	};
 
 	// A list opened as soon as another has closed stays open: the first sheet's own step back lands after it.
@@ -783,6 +1073,11 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 			}
 		} );
 
+		await pick( 'Chromium touch: the search and the first results stay above the keyboard at every length of the list, the sheet in one place', () => aboveKeyboard( chromium ) );
+		await pick( 'Chromium touch, reduced motion: the sheet above the keyboard as well', () => aboveKeyboard( chromium, { reducedMotion: 'reduce' } ) );
+		await pick( 'Chromium touch: with little left above the keyboard, the search and whole rows show, and a short list gets its height back', () => smallScreens( chromium ) );
+		await pick( 'Chromium touch: the sheet when its script comes 1.5 s late, after typing began, or never', () => slowSheet( chromium ) );
+		await pick( 'Chromium: one word space between the typed part and the rest', () => oneSpace( chromium ) );
 		await pick( 'Chromium touch: Back closes the sheet on a step reached by Change, the step stays, and the next sheet too', () => backCloses( chromium, { isMobile: true } ) );
 
 		// The lists of a governorate or a city that do not come, or come late (074 FR-021).
@@ -932,6 +1227,11 @@ ${ script ? '<script src="/js/address-picker.js" defer></script>' : '' }${ scrip
 				await tab.context().close();
 			} );
 
+			await pick( 'WebKit touch: the search and the first results stay above the keyboard at every length of the list, the sheet in one place', () => aboveKeyboard( webkit ) );
+			await pick( 'WebKit touch, reduced motion: the sheet above the keyboard as well', () => aboveKeyboard( webkit, { reducedMotion: 'reduce' } ) );
+			await pick( 'WebKit touch: with little left above the keyboard, the search and whole rows show, and a short list gets its height back', () => smallScreens( webkit ) );
+			await pick( 'WebKit touch: the sheet when its script comes 1.5 s late, after typing began, or never', () => slowSheet( webkit ) );
+			await pick( 'WebKit: one word space between the typed part and the rest', () => oneSpace( webkit ) );
 			await pick( 'WebKit touch: Back closes the sheet on a step reached by Change, the step stays, and the next sheet too', () => backCloses( webkit ) );
 
 			await pick( 'WebKit: a list opened as another closes stays open, on a phone and at 1440', async () => {

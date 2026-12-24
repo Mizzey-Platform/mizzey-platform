@@ -59,9 +59,12 @@
             // owner's rule that Arabic is drawn for sense. The match itself is unchanged.
             const at = typed === '' || /[\u0600-\u06ff]/.test(name) ? -1 : name.toLocaleLowerCase().indexOf(typed.toLocaleLowerCase());
             if (at < 0) { item.replaceChildren(name); return; }
+            // One box for the row, whose parts would else stand its gap apart, not a word space.
+            const words = document.createElement('span');
             const mark = document.createElement('mark');
-            mark.textContent = name.slice(at, at + typed.length);
-            item.replaceChildren(name.slice(0, at), mark, name.slice(at + typed.length));
+            mark.append(name.slice(at, at + typed.length));
+            words.append(name.slice(0, at), mark, name.slice(at + typed.length));
+            item.replaceChildren(words);
         };
         const filter = () => {
             const typed = search.value.trim();
@@ -94,6 +97,8 @@
                 // Not the search: no keyboard rises over the sheet until the shopper wants it.
                 popup.firstElementChild.focus();
                 chosen()?.scrollIntoView({ block: 'nearest' });
+                // The sheet above the phone's keyboard, in one place while it is typed in. It works without, too.
+                import('mizzey-theme/address-sheet').then(({ stand }) => stand(popup), () => {});
             }
         };
         // ui.js answers a cancel of the sheet with its way out; the list on a desk just closes.
