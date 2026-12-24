@@ -209,6 +209,7 @@ run(
 			array( t121_rule( '/product-category/x/feed/' ), false, false, 'a category feed' ),
 			array( t121_rule( '/wp-cron.php' ), false, false, 'cron' ),
 			array( t121_rule( '/', array(), 'GET', array( 'HTTP_AUTHORIZATION' => 'Basic x' ) ), false, false, 'a request with credentials' ),
+			array( t121_rule( '/', array(), 'GET', array( 'HTTP_AUTHORIZATION' => '' ) ), true, true, 'no credentials, on Apache: WordPress\'s .htaccess passes the empty header on' ),
 		);
 		foreach ( $rules as [ $rule, $lookup, $store, $what ] ) {
 			$check( $rule->lookup === $lookup && $rule->store === $store, sprintf( 'rule: %s (lookup %s, store %s; reason %s)', $what, $rule->lookup ? 'yes' : 'no', $rule->store ? 'yes' : 'no', $rule->reason ) );

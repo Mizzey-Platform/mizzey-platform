@@ -112,7 +112,8 @@ final class PageCacheRequest
         if ($host === '' || str_contains($path, "\0")) {
             return $make(false, 'address');
         }
-        if (isset($server['HTTP_AUTHORIZATION']) || isset($server['PHP_AUTH_USER'])) {
+        // Empty on every request on Apache, where WordPress's .htaccess passes the header on: no credentials were sent.
+        if ((string) ($server['HTTP_AUTHORIZATION'] ?? '') !== '' || isset($server['PHP_AUTH_USER'])) {
             return $make(false, 'authorization');
         }
         if (self::neverCached($path, $languages)) {
