@@ -305,9 +305,10 @@
 .mizzey-account-morph { position: absolute; z-index: 1; box-sizing: border-box; margin: 0; pointer-events: none; }
 .mizzey-account-morph > * { border-radius: inherit; }
 .mizzey-account-morph .mizzey-auth__member.mizzey-auth__member { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border-radius: inherit; box-shadow: none; }
-.is-morphing .mizzey-account-nav__links { position: relative; z-index: 1; }
+.is-morphing :is(.mizzey-account-nav, .mizzey-account-nav__links) { position: relative; z-index: 1; }
+.is-morphing .mizzey-auth__member { visibility: hidden; }
 @media (min-width: 1024px) {
-	.is-morphing > .mizzey-account-nav { position: relative; background: none; }
+	.is-morphing > .mizzey-account-nav { background: none; }
 	.is-morphing > .mizzey-account-nav::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--mizzey-gradient-panel); }
 }
 /* A row that starts wider than the place it goes to runs past the window: cut there, and nowhere else. */

@@ -26,14 +26,13 @@ function places() {
 	const drawn = run?.copy || card;
 	const box = drawn.getBoundingClientRect();
 	const { width, height, borderRadius, boxShadow } = getComputedStyle( drawn );
-	const inView = ( one ) => one.bottom > 0 && one.top < innerHeight;
 	return {
 		row, part, list, card, box, root: part.closest( '.mizzey-account' ), look: { width, height, borderRadius, boxShadow },
 		hub: part.matches( '.mizzey-hub' ),
 		scroll: row.scrollLeft,
 		x: ( 'rtl' === getComputedStyle( row ).direction ? at.right : at.left ) + row.scrollLeft,
 		y: at.top,
-		seen: inView( at ) || inView( box ),
+		seen: [ at, box ].some( ( one ) => one.bottom > 0 && one.top < innerHeight ),
 	};
 }
 
@@ -62,12 +61,11 @@ function still( start ) {
 
 function end() {
 	if ( ! run ) { return; }
-	const { all, over, copy, root, card } = run;
+	const { all, over, copy, root } = run;
 	run = null;
 	all.forEach( ( one ) => one.cancel() );
 	over.forEach( go );
 	copy.remove();
-	card.style.visibility = '';
 	root.classList.remove( MOVING );
 }
 
@@ -92,10 +90,11 @@ function land( url ) {
 	// Its share of the full time when it starts on the way, never too short to be seen.
 	const duration = on ? cut.duration : Math.max( ms( 5 ), full * Math.min( far( from, to ) / way || 1, 1 ) );
 	const travel = { duration, easing: token( 'easing-travel' ), fill: 'both' };
-	const { root, card } = to;
+	const { root } = to;
 	const all = [];
 	const play = ( el, frames, how ) => { const one = el.animate( frames, how ); one.currentTime = on ? cut.now : 0; all.push( one ); return one; };
-	const fade = ( query, step, delay = 0, pseudoElement ) => [ ...root.querySelectorAll( query ) ].map( ( el ) => play( el, { opacity: [ 0, 1 ] }, { duration: ms( step ), delay, easing: token( 'easing-out' ), fill: 'backwards', pseudoElement } ) );
+	// What comes in later is not pressed before it is seen.
+	const fade = ( query, step, delay = 0, pseudoElement ) => [ ...root.querySelectorAll( query ) ].map( ( el ) => [ { opacity: [ 0, 1 ] }, { pointerEvents: [ 'none', 'none' ] } ].map( ( frames, i ) => play( el, frames, { duration: i ? 20 : ms( step ), delay, easing: token( 'easing-out' ), fill: 'backwards', pseudoElement } ) ) );
 	const by = ( x, y ) => ( { transform: [ `translate(${ x }px, ${ y }px)`, 'none' ] } );
 
 	// The layer drew the new page in; what is under the way comes in after the links have passed instead.
@@ -120,7 +119,6 @@ function land( url ) {
 	copy.style.left = `${ to.box.left + scrollX }px`;
 	copy.style.top = `${ to.box.top + scrollY }px`;
 	document.body.append( copy );
-	card.style.visibility = 'hidden';
 	play( copy, by( start.box.left - to.box.left, start.box.top - to.box.top ), travel );
 	play( copy, [ start.look, to.look ], travel );
 	const top = on ? cut.first : 1 - ( cut?.top || 0 );
@@ -134,10 +132,10 @@ function land( url ) {
 		const under = 0.15 * duration;
 		// Another section's content was never in.
 		const now = on ? ( url === cut.url ? cut.now : Math.min( cut.now, under ) ) : 0;
-		fade( ':scope > :not(.mizzey-account-nav)', 6, under ).forEach( ( one, i ) => { one.currentTime = now - ( i ? 0 : 0.1 * duration ); } );
+		fade( ':scope > :not(.mizzey-account-nav)', 6, under ).forEach( ( both, i ) => both.forEach( ( one ) => { one.currentTime = now - ( i ? 0 : 0.1 * duration ); } ) );
 		over.forEach( ( one ) => one.effect.updateTiming( { delay: under - now } ) );
 	}
-	const mine = run = { first: top, from: start, start: on ? cut.start : from, way, url, duration, all, over, copy, root, card };
+	const mine = run = { first: top, from: start, start: on ? cut.start : from, way, url, duration, all, over, copy, root };
 	const held = [ ...all, ...over ].map( ( one ) => {
 		one.pause();
 		const now = one.currentTime;

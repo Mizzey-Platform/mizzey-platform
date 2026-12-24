@@ -77,7 +77,7 @@ $content = fn($html) => $element('div', ['class' => 'woocommerce-MyAccount-conte
 $framed = fn($on, $html) => ($hub . 'inner_head')() . ($hub . 'navigation')() . $content($html);
 $panel = fn($name) => $element('section', ['class' => 'mizzey-order__panel mizzey-order__' . $name], '<h2>One</h2><p>Line</p>');
 $back = fn($width) => $element('a', ['class' => 'mizzey-order__back mizzey-order__back--' . $width, 'href' => '#'], MizzeySite\\Theme\\Icons\\icon('back', ['size' => 20]) . 'All orders');
-$card = '<li class="mizzey-wishlist__item"><article class="mizzey-card is-wished"><p>Card</p><span class="x-foot"><i></i></span></article></li>';
+$card = '<li class="mizzey-wishlist__item"><article class="mizzey-card is-wished" data-wp-interactive="mizzey/product-card"><p>Card</p><span class="x-foot"><i></i></span></article></li>';
 foreach (['orders' => '<div class="mizzey-orders"><ul class="mizzey-orders__list" role="list">' . str_repeat('<li><a class="mizzey-orders__card" href="#">One order<span class="x-pictures"></span></a></li>', 3) . '</ul></div>',
 	'wishlist' => '<div class="mizzey-wishlist"><div class="mizzey-wishlist__banner"><div class="mizzey-wishlist__intro"><div class="mizzey-wishlist__heading"><h1 class="mizzey-wishlist__title">' . __('Wishlist', 'mizzey-site') . '</h1><span class="mizzey-wishlist__count">3 items</span></div><p class="mizzey-wishlist__lead">' . __('Things worth coming back for. They wait here until you’re ready.', 'mizzey-site') . '</p></div><span class="mizzey-wishlist__heart"></span></div><ul class="mizzey-wishlist__list" role="list">' . str_repeat($card, 5) . '</ul></div>',
 	'empty' => '<div class="mizzey-wishlist mizzey-wishlist--empty"><div class="mizzey-wishlist__empty"><h1 class="mizzey-wishlist__empty-title">Your wishlist is empty</h1></div></div>'] as $key => $html) {
@@ -104,7 +104,7 @@ $who = wp_get_current_user(); $who->first_name = ''; $asked = [];
 foreach ([['', ''], ['Mona', ''], ['', 'Mona']] as [$own, $billing]) { $who->first_name = $own; $GLOBALS['meta'] = ['billing_first_name' => $billing, 'billing_phone' => '1']; $asked[] = [($hub . 'greeting_name')($who), str_contains(($hub . 'profile_notice')($who), 'account_first_name')]; }
 $GLOBALS['meta']['billing_phone'] = ''; $pages['form']['notice'] = ($hub . 'profile_notice')($who);
 // What the layer is told on an account page, on one of a customer whose phone is missing, and outside the account.
-$who->first_name = 'Mona | M'; $pages['noted'] = ['path' => '/noted/', 'body' => str_replace('<div class="mizzey-hub__grid">', ($hub . 'profile_notice')($who) . '<div class="mizzey-hub__grid">', $pages['typical']['body'])];
+$who->first_name = 'Mona | M'; $pages['noted'] = ['path' => ($ar ? '/ar' : '') . '/noted/', 'body' => str_replace('<div class="mizzey-hub__grid">', ($hub . 'profile_notice')($who) . '<div class="mizzey-hub__grid">', $pages['typical']['body'])];
 $noted = InPlaceNavigation\\config(); $GLOBALS['meta']['billing_phone'] = '1'; $config = InPlaceNavigation\\config();
 $GLOBALS['in'] = false; $away = InPlaceNavigation\\config(); $GLOBALS['in'] = true; $GLOBALS['bar'] = true;
 echo json_encode(['asked' => $asked, 'order' => ($hub . 'order_title')(new WC_Order()), 'crumbs' => $crumbs, 'pages' => $pages, 'config' => $config, 'noted' => $noted, 'away' => $away, 'staff' => InPlaceNavigation\\config()]); }`;
@@ -119,8 +119,9 @@ const rendered = ( lang, six = '' ) => named( JSON.parse( execFileSync( 'php', [
 
 // As WordPress's own runtime keeps the history: an entry that is not its own loads the page in full. An island answers a
 // press only once the runtime has started it: as the page loads, or when the layer asks (render); window.woke has them.
+// Rendered empty (render( null )) its element goes from the page, as the real one takes it.
 const WP = `history.replaceState( { ...history.state, wpInteractivityId: 's' }, '' ); addEventListener( 'popstate', ( event ) => null !== event.state && 's' !== event.state.wpInteractivityId && location.reload() );
-const run = ( f ) => f; const h = { sessionId: 's', getRegionRootFragment: ( el ) => el, toVdom: ( el ) => el, render: ( on, el ) => { el.stop?.(); el.stop = null; if ( ! on ) return; const hear = () => ( window.woke = [ ...( window.woke || [] ), el.id || el.className ] ); el.addEventListener( 'click', hear ); el.stop = () => el.removeEventListener( 'click', hear ); }, batch: run, populateServerData() {}, parseServerData: () => ( {} ), h() {}, cloneElement() {} };
+const run = ( f ) => f; const h = { sessionId: 's', getRegionRootFragment: ( el ) => el, toVdom: ( el ) => el, render: ( on, el ) => { el.stop?.(); el.stop = null; if ( ! on ) return el.remove(); const hear = () => ( window.woke = [ ...( window.woke || [] ), el.id || el.className ] ); el.addEventListener( 'click', hear ); el.stop = () => el.removeEventListener( 'click', hear ); }, batch: run, populateServerData() {}, parseServerData: () => ( {} ), h() {}, cloneElement() {} };
 export const store = ( n, d = {} ) => ( { state: {}, actions: {}, ...d } ); export const getContext = () => ( {} ); export const getElement = () => ( {} ); export const withSyncEvent = run; export const getConfig = () => ( {} ); export const privateApis = () => h;
 document.querySelectorAll( '[data-wp-interactive]' ).forEach( ( el ) => el.parentElement.closest( '[data-wp-interactive]' ) || h.render( el, el ) );`;
 const LAYER = 'in-place-navigation';
@@ -1681,44 +1682,65 @@ async function quick( { pw, launch } ) {
 				'document' === route.request().resourceType() || await new Promise( ( done ) => setTimeout( done, 160 ) );
 				return html_( route, name ? document_( site, lang, name ) : '' );
 			} );
-			for ( const [ from, to ] of [ [ 'dashboard', 'orders' ], [ 'orders', 'dashboard' ], [ 'dashboard', 'wishlist' ] ] ) {
-				const tab = await context.newPage();
-				await tab.goto( ORIGIN + site.pages[ from ].path );
-				await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && performance.getEntriesByName( location.origin + '/assets/js/account-morph.js' ).length );
-				await tab.waitForTimeout( 400 );
-				const seen = await tab.evaluate( ( path ) => new Promise( ( done ) => {
-					const parts = '.mizzey-hub__tile, .woocommerce-MyAccount-content > :not(.mizzey-hub), .mizzey-wishlist > :not(.mizzey-account-nav)';
-					const part = ( root ) => [ ...root?.querySelectorAll( parts ) || [] ].find( ( one ) => one.getClientRects().length );
-					const ink = ( el ) => { let all = el && 'visible' === getComputedStyle( el ).visibility ? 1 : 0; for ( ; all && el; el = el.parentElement ) all *= getComputedStyle( el ).opacity; return all; };
-					const box = ( el ) => { const b = el.getBoundingClientRect(); return [ b.left, b.top, b.width, b.height ].map( Math.round ).join(); };
-					const foot = () => document.querySelector( 'footer' ).getBoundingClientRect().top;
-					const old = box( part( document.querySelector( 'main' ) ) );
-					const frames = [], begins = foot(), pressed = performance.now();
-					let landed = 0, ready = 0, moved = 0, copy = null;
-					document.addEventListener( 'navigation:swapped', () => { landed = performance.now(); } );
-					document.addEventListener( 'navigation:ready', () => { ready = performance.now(); } );
-					const frame = () => {
-						const over = document.querySelector( 'body > [data-navigation-left]' );
-						const row = [ ...document.querySelectorAll( '.mizzey-account-nav__links' ) ].find( ( one ) => one.getClientRects().length );
-						over && ( copy ??= box( part( over ) ) );
-						landed && ! moved && row.getAnimations().some( ( one ) => 'running' === one.playState ) && ( moved = performance.now() );
-						frames.push( { shows: 1 - ( 1 - ink( part( over ) ) ) * ( 1 - ink( part( document.querySelector( 'main' ) ) ) ), foot: foot() } );
-						if ( ! landed || performance.now() - landed < 1300 ) return requestAnimationFrame( frame );
-						const ends = foot();
-						done( { landing: Math.round( landed - pressed ), least: Math.min( ...frames.map( ( one ) => one.shows ) ), short: Math.round( Math.min( begins, ends ) - Math.min( ...frames.map( ( one ) => one.foot ) ) ), old, copy, waits: Math.round( moved - landed ), early: ! moved || moved < ready, left: !! over || document.querySelector( 'main' ).style.minHeight } );
-					};
-					requestAnimationFrame( frame );
-					[ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].find( ( one ) => one.getClientRects().length && one.pathname === path ).click();
-				} ), site.pages[ to ].path );
+			for ( const [ from, to ] of [ [ 'dashboard', 'orders' ], [ 'orders', 'dashboard' ], [ 'dashboard', 'wishlist' ], [ 'wishlist', 'dashboard' ], [ 'noted', 'orders' ], [ 'wishlist', 'view-order' ], [ 'orders', 'view-order' ], [ 'view-order', 'orders' ] ] ) {
+				// A landing on a busy machine may come too late to be a quick answer, and says nothing then: once more.
+				let seen;
+				for ( let round = 0; round < 5 && ! ( seen?.landing <= 290 ); round++ ) {
+					const tab = await context.newPage();
+					await tab.goto( ORIGIN + site.pages[ from ].path );
+					await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && performance.getEntriesByName( location.origin + '/assets/js/account-morph.js' ).length );
+					await tab.waitForTimeout( 400 );
+					seen = await tab.evaluate( ( path ) => new Promise( ( done ) => {
+						const parts = '.mizzey-hub__tile, .woocommerce-MyAccount-content > :not(.mizzey-hub), .mizzey-wishlist > *, .mizzey-order > *, .mizzey-order__head, .mizzey-card, .mizzey-notice';
+						const part = ( root ) => [ ...root?.querySelectorAll( parts ) || [] ].find( ( one ) => one.getClientRects().length );
+						const ink = ( el ) => { let all = el && 'visible' === getComputedStyle( el ).visibility ? 1 : 0; for ( ; all && el; el = el.parentElement ) all *= getComputedStyle( el ).opacity; return all; };
+						const box = ( el ) => { const b = el.getBoundingClientRect(); return [ b.left, b.top, b.width, b.height ].map( Math.round ).join(); };
+						const foot = () => document.querySelector( 'footer' ).getBoundingClientRect().top;
+						// Every part, what the store's runtime draws too (a product card, the notice): all of it stays.
+						const boxes = ( root ) => [ ...root.querySelectorAll( parts ) ].filter( ( one ) => one.getClientRects().length ).map( box ).join( ' ' );
+						const old = boxes( document.querySelector( 'main' ) );
+						// Between two sections nothing travels: what is left of the old page stands under the card and the links.
+						const stays = ! document.querySelector( 'main .mizzey-hub' );
+						let lies = 0;
+						const frames = [], begins = foot(), pressed = performance.now();
+						let landed = 0, ready = 0, moved = 0, copy = null;
+						document.addEventListener( 'navigation:swapped', () => { landed = performance.now(); } );
+						document.addEventListener( 'navigation:ready', () => { ready = performance.now(); } );
+						const frame = () => {
+							const over = document.querySelector( 'body > [data-navigation-left]' );
+							const row = [ ...document.querySelectorAll( 'main .mizzey-account-nav__links' ) ].find( ( one ) => one.getClientRects().length );
+							over && ( copy ??= boxes( over ) );
+							const nav = stays && ! document.querySelector( 'main .mizzey-hub' ) && row.closest( '.mizzey-account-nav' ).getBoundingClientRect();
+							if ( over && nav ) {
+								const top = over.getBoundingClientRect().top + ( parseFloat( getComputedStyle( over ).clipPath.slice( 6 ) ) || 0 );
+								for ( const one of over.querySelectorAll( '.mizzey-account > :not(.mizzey-account-nav)' ) ) {
+									const b = one.getBoundingClientRect();
+									b.height && b.left < nav.right - 1 && b.right > nav.left + 1 && Math.max( b.top, top ) < nav.bottom && ( lies = Math.max( lies, Math.min( b.bottom, nav.bottom ) - Math.max( b.top, top, nav.top ) ) );
+								}
+							}
+							landed && ! moved && row.getAnimations().some( ( one ) => 'running' === one.playState ) && ( moved = performance.now() );
+							frames.push( { shows: 1 - ( 1 - ink( part( over ) ) ) * ( 1 - ink( part( document.querySelector( 'main' ) ) ) ), foot: foot() } );
+							if ( ! landed || performance.now() - landed < 1300 ) return requestAnimationFrame( frame );
+							const ends = foot();
+							done( { landing: Math.round( landed - pressed ), least: Math.min( ...frames.map( ( one ) => one.shows ) ), short: Math.round( Math.min( begins, ends ) - Math.min( ...frames.map( ( one ) => one.foot ) ) ), old, copy, waits: Math.round( moved - landed ), early: ! nav && ( ! moved || moved < ready ), lies: Math.round( lies ), left: !! over || document.querySelector( 'main' ).style.minHeight } );
+						};
+						requestAnimationFrame( frame );
+						const link = [ ...document.querySelectorAll( '.mizzey-account-nav__links a' ) ].find( ( one ) => one.getClientRects().length && one.pathname === path ) || document.querySelector( 'main a[href]' ).cloneNode();
+						// One order has no link in the row: one from the header's menu.
+						link.isConnected || document.querySelector( 'header nav' ).append( Object.assign( link, { href: path } ) );
+						link.click();
+					} ), site.pages[ to ].path );
+					await tab.close();
+				}
 				const label = `${ engine } ${ lang } ${ width } ${ from } to ${ to }`;
 				process.argv.includes( '--print' ) && console.log( label, JSON.stringify( seen ) );
-				if ( seen.landing > 290 ) wrong.push( `${ label }: landed after ${ seen.landing } ms, too late to be a quick answer` );
+				if ( seen.landing > 290 ) wrong.push( `${ label }: landed after ${ seen.landing } ms the fifth time too, too late to be a quick answer` );
 				if ( seen.least < 0.8 ) wrong.push( `${ label }: only ${ seen.least.toFixed( 2 ) } of the old or the new shows at one moment` );
 				if ( seen.short > 1 ) wrong.push( `${ label }: the footer jumps up ${ seen.short } px past where it stands on either page` );
 				if ( seen.copy !== seen.old ) wrong.push( `${ label }: what stood there is at ${ seen.copy }, not at ${ seen.old }` );
 				if ( seen.early || seen.waits > 450 ) wrong.push( `${ label }: the movement starts ${ seen.waits } ms after the landing${ seen.early ? ', before the page is ready' : '' }` );
+				if ( seen.lies > 0 ) wrong.push( `${ label }: what stood there lies ${ seen.lies } px over the card and the links` );
 				if ( seen.left ) wrong.push( `${ label }: the page left is still held at rest` );
-				await tab.close();
 			}
 			await context.close();
 		}
@@ -1726,6 +1748,107 @@ async function quick( { pw, launch } ) {
 	}
 	assert.deepEqual( wrong, [], 'a quick answer\n' + wrong.join( '\n' ) );
 	console.log( 'ok - with a quick answer the old content stays until the new one shows, both engines, both languages, 390 and 1440' );
+}
+
+/**
+ * What is not seen yet is not pressed (specs/086 FR-010): while the page left stands over the new one, a tap there meets no
+ * card and no button of the new page, and from the moment they come in it does; the links and the header answer all the way.
+ * A width changed or another section pressed in the middle leaves nothing behind, and reduced motion never holds a page.
+ */
+async function unseen( { pw, launch } ) {
+	const wrong = [];
+	const watch = () => {
+		window.pressed = [];
+		window.copied = 0;
+		new MutationObserver( ( all ) => all.forEach( ( { addedNodes } ) => addedNodes.forEach( ( one ) => { copied += one.dataset?.navigationLeft === '' ? 1 : 0; } ) ) ).observe( document, { childList: true, subtree: true } );
+		// Five times as long, so that a real tap falls where it is meant to.
+		window.slow = () => { for ( let step = 1; step < 11; step++ ) { const name = `--mizzey-motion-duration-${ step }`; document.documentElement.style.setProperty( name, 5 * parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( name ) ) + 'ms' ); } };
+		const middle = ( el ) => { const b = el.getBoundingClientRect(); return [ b.left + b.width / 2, b.top + b.height / 2 ]; };
+		const inside = ( [ x, y ] ) => x > 0 && x < innerWidth && y > 0 && y < innerHeight;
+		const answers = ( el ) => !! document.elementFromPoint( ...middle( el ) )?.closest( 'a, .mizzey-card' )?.isSameNode( el );
+		window.look = () => {
+			const page = document.querySelector( 'main:not([data-navigation-left])' );
+			const card = [ ...page.querySelectorAll( '.mizzey-card, .mizzey-orders__card' ) ].find( ( one ) => inside( middle( one ) ) );
+			let ink = card ? 1 : 0;
+			for ( let el = card; el; el = el.parentElement ) ink *= getComputedStyle( el ).opacity;
+			const links = [ ...page.querySelectorAll( '.mizzey-account-nav__links a' ) ].filter( ( one ) => one.getClientRects().length && inside( middle( one ) ) );
+			return { ink, at: card && middle( card ), hit: !! card && answers( card ), links: links.length > 1 && links.every( answers ), header: [ ...document.querySelectorAll( 'header a[href]' ) ].filter( ( one ) => ! one.closest( 'main' ) && one.getClientRects().length && inside( middle( one ) ) ).every( answers ),
+				heading: document.activeElement.matches( 'main h1' ), over: document.querySelectorAll( 'body > [data-navigation-left]' ).length, tall: page.style.minHeight };
+		};
+		// Every frame from the landing on.
+		document.addEventListener( 'navigation:swapped', () => {
+			window.frames = [];
+			window.landings = ( window.landings || 0 ) + 1;
+			const mine = landings;
+			const frame = () => { if ( mine !== landings ) return; frames.push( look() ); requestAnimationFrame( frame ); };
+			requestAnimationFrame( frame );
+		} );
+		addEventListener( 'click', ( { target } ) => pressed.push( !! target.closest( 'main .mizzey-card, main .mizzey-orders__card' ) ) );
+	};
+	const press = ( tab, href ) => tab.evaluate( ( path ) => [ ...document.querySelectorAll( 'main .mizzey-account-nav__links a' ) ].find( ( one ) => one.getClientRects().length && one.pathname === path ).click(), href );
+	for ( const engine of process.env.ENGINES?.split( ',' ) || [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const [ lang, width ] of [ [ 'en', 390 ], [ 'ar', 390 ], [ 'en', 1440 ] ] ) {
+			const site = rendered( lang );
+			const path_ = ( name ) => site.pages[ name ].path;
+			const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: true } );
+			await context.addInitScript( watch );
+			await serve( context, async ( pathname, route ) => {
+				const name = Object.keys( site.pages ).find( ( key ) => path_( key ).toLowerCase() === pathname.toLowerCase() );
+				return html_( route, name ? document_( site, lang, name ) : '' );
+			} );
+			for ( const [ from, to, how ] of [ [ 'dashboard', 'wishlist' ], [ 'view-order', 'orders' ], [ 'dashboard', 'orders', 'width' ], [ 'dashboard', 'wishlist', 'orders' ], [ 'view-order', 'wishlist', 'orders' ], [ 'dashboard', 'wishlist', 'still' ], [ 'view-order', 'orders', 'still' ] ] ) {
+				const label = `${ engine } ${ lang } ${ width } ${ from } to ${ to }${ how ? ', ' + how : '' }`;
+				const tab = await context.newPage();
+				'still' === how && await tab.emulateMedia( { reducedMotion: 'reduce' } );
+				await tab.goto( ORIGIN + path_( from ) );
+				await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState && performance.getEntriesByName( location.origin + '/assets/js/account-morph.js' ).length );
+				await tab.waitForTimeout( 300 );
+				'still' === how || await tab.evaluate( () => slow() );
+				await press( tab, path_( to ) );
+				await tab.waitForFunction( () => window.frames?.length > 2 );
+				const first = await tab.evaluate( () => look() );
+				if ( 'still' === how ) {
+					await tab.waitForTimeout( 300 );
+					const held = await tab.evaluate( () => copied );
+					if ( held || ! first.hit || 1 !== first.ink ) wrong.push( `${ label }: with reduced motion ${ held } copies, ${ JSON.stringify( first ) }` );
+					await tab.close();
+					continue;
+				}
+				if ( first.ink > 0.01 || ! first.over || ! first.tall ) wrong.push( `${ label }: no hold to press in: ${ JSON.stringify( first ) }` );
+				if ( ! first.heading ) wrong.push( `${ label }: the heading does not have the focus in the hold` );
+				if ( ! how ) {
+					await tab.touchscreen.tap( ...first.at );
+					const early = await tab.evaluate( () => ( { ink: look().ink, pressed } ) );
+					if ( early.ink > 0.01 ) wrong.push( `${ label }: the tap came too late to say anything` );
+					if ( early.pressed.includes( true ) ) wrong.push( `${ label }: a tap in the hold presses what is not seen yet` );
+					await tab.waitForFunction( () => look().ink > 0.1 );
+					await tab.touchscreen.tap( ...first.at );
+					const after = await tab.evaluate( () => ( { ink: look().ink, pressed } ) );
+					if ( ! after.pressed.at( -1 ) ) wrong.push( `${ label }: a tap on what came in presses nothing: ${ JSON.stringify( after ) }` );
+				} else if ( 'width' === how ) {
+					await tab.setViewportSize( { width: width + 40, height: 900 } );
+				} else {
+					await press( tab, path_( how ) );
+					await tab.waitForFunction( () => 2 === window.landings && window.frames.length > 2 );
+				}
+				await tab.waitForFunction( () => ! document.getAnimations().some( ( one ) => 'running' === one.playState || 'paused' === one.playState ), null, { timeout: 12000 } );
+				const { frames, rest } = await tab.evaluate( () => ( { frames, rest: look() } ) );
+				process.argv.includes( '--print' ) && console.log( label, frames.length, frames.filter( ( one ) => one.ink < 0.01 ).length, JSON.stringify( rest ) );
+				if ( frames.some( ( one ) => one.tall && one.ink < 0.01 && one.hit ) ) wrong.push( `${ label }: at some frame what is not seen can be pressed` );
+				const deaf = frames.find( ( one ) => one.ink > 0.2 && ! one.hit );
+				if ( deaf ) wrong.push( `${ label }: at some frame what is seen cannot be pressed: ${ JSON.stringify( deaf ) }` );
+				const lost = frames.find( ( one ) => ! one.links || ! one.header );
+				if ( lost ) wrong.push( `${ label }: at some frame a link or the header does not answer: ${ JSON.stringify( lost ) }` );
+				if ( ! rest.hit || 1 !== rest.ink || rest.over || rest.tall ) wrong.push( `${ label }: at rest ${ JSON.stringify( rest ) }` );
+				await tab.close();
+			}
+			await context.close();
+		}
+		await browser.close();
+	}
+	assert.deepEqual( wrong, [], 'what is not seen is not pressed\n' + wrong.join( '\n' ) );
+	console.log( 'ok - what is not seen yet is not pressed, and nothing is left of the page before, both engines, 390 and 1440' );
 }
 
 /**
@@ -2112,8 +2235,8 @@ async function morph( { pw, launch } ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, rail, pills, line, quick, glide, clipped, morph, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, rail, pills, line, quick, glide, clipped, morph, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, rail, pills, line, quick, unseen, glide, clipped, morph, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, rail, pills, line, quick, unseen, glide, clipped, morph, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );

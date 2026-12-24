@@ -442,7 +442,8 @@ addEventListener( 'pageshow', () => ( chosen = false ) );
 /**
  * Put the fetched page on screen. The new region is moved into this page (adopted), and the title and the
  * stylesheets change with it, inside the transition, so nothing changes before the old page is captured. arrive runs
- * just before the region changes, and what it returns as the new one stands in the page, before the browser draws it.
+ * while the old region is still whole (its islands go from the page as they are stopped), and what it returns as the new one
+ * stands in the page, before the browser draws it.
  */
 async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const old = mainOf( document );
@@ -455,8 +456,9 @@ async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	if ( quiet ) { scroll = scrollY; }
 	emit( 'before-leave', { root: old, url: location.href } );
 	commit();
-	unmountAll();
 	quiet || document.querySelectorAll( 'dialog[open]' ).forEach( ( dialog ) => dialog.close() );
+	const drawn = arrive?.( next );
+	unmountAll();
 	islands( old ).forEach( ( el ) => {
 		try {
 			api.render( null, api.getRegionRootFragment( el ) );
@@ -469,7 +471,6 @@ async function swap( doc, url, scroll, current, commit, quiet, arrive ) {
 	const fresh = next;
 	fresh.id ||= old.id;
 	const at = rowOf( document )?.scrollLeft;
-	const drawn = arrive?.( fresh );
 	was.replaceWith( document.adoptNode( frame ) );
 	landed = performance.now();
 	settle( rowOf( document ), at );
@@ -561,6 +562,9 @@ function tappable( moving ) {
 	moving.finished.then( end, end );
 }
 
+/** A row that a script of the skin moves to or from its place: the Overview's, with changing parts beside it. */
+const travels = ( row ) => row?.parentElement.querySelector( skin.panel.fades );
+
 /**
  * What was on screen goes where it stands, over the page that takes its place, so that no frame shows neither: the
  * placeholder, or a copy of the page left (the parts that change; what the two pages share stands still under it).
@@ -571,7 +575,9 @@ function tappable( moving ) {
 function lift( from, fresh ) {
 	const { top, left, width, height } = from.getBoundingClientRect();
 	const { padding } = getComputedStyle( from );
-	const at = rowOf( from )?.scrollLeft;
+	const links = rowOf( from );
+	const at = links?.scrollLeft;
+	const away = links?.getBoundingClientRect().bottom <= 0;
 	const copied = ! from.matches( '.' + bone );
 	const old = copied ? from.cloneNode( true ) : from;
 	const its = [ ...old.querySelectorAll( '*' ) ];
@@ -590,7 +596,11 @@ function lift( from, fresh ) {
 	copied && Object.assign( fresh.style, { boxSizing: 'border-box', minHeight: `${ height }px` } );
 	return () => {
 		// Of a page that was scrolled only what stood below the new one's top: over that is the header's place.
-		const over = fresh.getBoundingClientRect().top - top;
+		// Where the row does not travel (between two sections, or it was scrolled away) nothing lies over it: only what stood
+		// below the new row stays.
+		const to = copied && rowOf( fresh );
+		const rests = to && ( away || ! [ links, to ].some( travels ) );
+		const over = ( rests ? to.getBoundingClientRect().bottom : fresh.getBoundingClientRect().top ) - top;
 		Object.assign( old.style, place, { inset: `${ top + scrollY }px auto auto ${ left + scrollX }px` }, over > 0 && { clipPath: `inset(${ over }px 0 0)` } );
 		looks.forEach( ( [ el, look ] ) => Object.assign( el.style, look ) );
 		document.body.append( old );
@@ -641,6 +651,8 @@ async function transition( update, signal, both, doc ) {
 				{ opacity: [ 0, 1 ], ...( bones ? {} : { transform: [ `translateY(${ read( look.rise ) || 0 })`, 'none' ] } ) },
 				{ duration: ms( look.enter ), delay: bones ? ms( look.enterDelay ) : 0, easing: read( look.enterEasing ), fill: 'backwards' }
 			);
+			// Not seen yet, not pressed yet: a press through what stands over it would meet a button nobody saw.
+			near && bones && move( { pointerEvents: [ 'none', 'none' ] }, { duration: 20, delay: ms( look.enterDelay ), fill: 'backwards' } );
 			fade?.();
 		};
 	};

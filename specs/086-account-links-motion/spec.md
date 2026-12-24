@@ -182,7 +182,11 @@ that can be swiped.
   (113 ms and 150 ms). When the answer was slow, the placeholder stays whole until the content starts and the two
   cross: together at least 0.85 of one of them shows at every frame. When it was quick, with no placeholder yet, the
   content of the page left does the same: a copy of it stays where it stood, never faded at the press, and the new page
-  keeps the old one's height until the copy is gone, so that the footer does not jump. At 1440 the strip's tinted
+  keeps the old one's height until the copy is gone, so that the footer does not jump. The copy is taken while the page
+  is whole, with what the store's runtime draws in it (product cards, notices). Where the row does not travel (between
+  two sections, one order included) the copy starts below the new row and never lies over the card or the links. What
+  has not started to come in MUST NOT take a press: a tap on the old content meets nothing of the new page. The links
+  and the header take one all the way, also where a link passes over the title. At 1440 the strip's tinted
   ground fades in over 320 ms from the start. To the Overview: the tiles fade in over the first 320 ms and the greeting
   over the last 200 ms.
 - **FR-011** (interrupted): A press during a movement MUST work at once. When its page lands, the movement in progress
@@ -196,12 +200,12 @@ that can be swiped.
   focus ring and no stuck highlight on a link (WebKit with touch); a keyboard press keeps its ring on the heading as
   today. The copy of the card is never reachable by keyboard or announced.
 - **FR-014** (bytes): No recorded byte budget is raised. The movement lives in one new module
-  (`assets/js/account-morph.js`, about 2.4 KB compressed), loaded after the page is idle on
+  (`assets/js/account-morph.js`, 2,357 bytes compressed as the budget test counts it), loaded after the page is idle on
   account pages only, by the import that already brings `going.js`; it gets its own new budget entry in
   `tools/tests/test_byte_budgets.py` in the form of the other lazy modules (the runtime plus the module, 18 KB). The
-  switch in `swap.js` and the import in `going.js` are each about 0.1 KB, both in files outside the page budgets. Styles are
-  about 0.3 KB in `account-hub.css`, which no page budget counts. If the module cannot fit, the slice stops and
-  reports; it does not raise a number.
+  import in `going.js` is about 0.1 KB and the part in `swap.js` (the copy of the page left included) about 0.45 KB, both
+  in files outside the page budgets. Styles are about 0.2 KB in `account-hub.css`, which no page budget counts. If the
+  module cannot fit, the slice stops and reports; it does not raise a number.
 
 **Slice 3: the row of links on a phone**
 
@@ -302,8 +306,10 @@ slice 2, since the padding sets the row's width that slice 2 measures.
   with the card and links unmoved, then the movement; a link pressed during the movement takes the press; the focus is
   on the heading and the scroll position is the layer's; a failed landing leaves no copy; no frame is wider than the
   window, and no frame shows neither the placeholder nor the page, nor after a quick answer neither the old content nor
-  the new (`quick`). A unit test covers the time for a shortened way. The byte budget test gains the module's entry and
-  passes.
+  the new (`quick`); a tap while the old content stands presses nothing of the new page and works right after, and a second
+  landing or a new width then leaves no copy and no held height (`unseen`). The time for a shortened way is covered in the
+  browser too, by the second press in `morph`: its share of the full time, never under 240 ms. The byte budget test gains
+  the module's entry and passes.
 
 ### Slice 3: the row of links
 
