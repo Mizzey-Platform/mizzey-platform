@@ -17,7 +17,20 @@ Live status. First action each session: read this, then continue from **Next**.
   of `save-for-later-unit` that reads a smooth 172 px glide as a step when the test browser's frame clock wobbles. It
   found one fault of the store: on Apache the page cache took every guest for a signed-in caller (#734). Staging and its
   server were not affected.
-- **Staging runs v0.1.55** (24 December, second release of the three in D-53): all of Stage 3, and the owner's three
+- **Staging runs v0.1.56** (24 December, evening): faults the owner saw on a phone. The cart's free delivery, items and
+  totals stand on white cards on a phone and an upright tablet (#746); the staff code page marks one box at a time (#745);
+  the address list stays above the phone's keyboard and each checkout step opens at its title (#744); the bottom bar marks
+  where the shopper is, and several cart items can be removed one after another, with Checkout waiting for the last answer
+  (#747). Backup `20261224-194157-before-v0.1.56`; build without problems; the security baseline all pass; the staging
+  check 5 of 6, as before. Walked there at 390 in Chromium and WebKit, both languages: cart, small cart, checkout.
+- **A page view no longer writes the cart** (#747, scenario t195). WooCommerce emptied its removed lines on each page view
+  and so saved an older cart over a removal made meanwhile: the line came back. The list now keeps the newest 50.
+- **After each staging release PHP is reloaded** (USR2 to the PHP container). The opcode cache had filled up over the
+  releases, and every page was slow; the cart now answers in about 0.3 s. The live server needs the same step.
+- **Known limits:** a page left while removals wait can show the older cart once; the header's count can be one behind
+  after a product is opened during a removal; at 375 wide the plus moves 20 px from 1 to 2.
+- **Not proven:** the address list above a real iPhone's keyboard, and a card payment on this release.
+- **v0.1.55** (24 December, second release of the three in D-53): all of Stage 3, and the owner's three
   requests: the products of an order lead to their pages and the Overview is seen to move into a section (086, #738), and
   the saved items' own page in My Account (076, #736, change request). With it: what the order screens tell staff (087,
   #739), descriptions for search engines that keep a list's lines apart (038, #741), and a scenario repair (#742). Backup
