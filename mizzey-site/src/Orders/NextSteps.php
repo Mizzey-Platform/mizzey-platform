@@ -20,7 +20,8 @@ defined('ABSPATH') || exit;
  * The server does not check that the value was a shown button (D-5): the guard decides, and a button gives no power the
  * dropdown did not. Refund submits nothing: it opens WooCommerce's own refund panel. The admin is English only (ADM-159).
  *
- * Register ids: ADM-87, ADM-90, ADM-91. See specs/084-orders-admin-tidy, FR-001 to FR-008, FR-015.
+ * Register ids: ADM-87, ADM-90, ADM-91. See specs/084-orders-admin-tidy, FR-001 to FR-008, FR-015, and
+ * specs/087-orders-admin-fixes, FR-011 to FR-013.
  */
 final class NextSteps
 {
@@ -90,8 +91,8 @@ final class NextSteps
     }
 
     /**
-     * Lines under the buttons where the next step is not a button: the remittance of a COD Collected order, and the
-     * carrier review hold that keeps Delivered back.
+     * Lines under the buttons where the next step is not a button: the remittance of a COD Collected order, the
+     * carrier review hold that keeps Delivered back, and how a Delivery Failed order ends.
      *
      * @return list<string>
      */
@@ -105,6 +106,12 @@ final class NextSteps
         $held = [StatusModel::SHIPPED, StatusModel::OUT_FOR_DELIVERY, StatusModel::COD_COLLECTED];
         if (in_array($status, $held, true) && (string) $order->get_meta('_mizzey_carrier_needs_review') !== '') {
             $notes[] = __('The carrier reported a status that needs review. Tick "Reviewed" on this order and update it before marking it delivered.', 'mizzey-site');
+        }
+        if ($status === StatusModel::DELIVERY_FAILED) {
+            $returns = __('When the parcel is back, its items return to stock in the ERP, or on the product\'s own stock figure for an item the store counts.', 'mizzey-site');
+            $notes[] = TransitionGuard::neverPaid($order, $status)
+                ? __('This order is closed: the parcel was not delivered and no payment was taken, so there is nothing to refund.', 'mizzey-site') . ' ' . $returns
+                : $returns;
         }
 
         return $notes;
@@ -129,7 +136,7 @@ final class NextSteps
         if ($buttons !== []) {
             echo '<p class="mizzey-next-steps-buttons">';
             foreach ($buttons as $button) {
-                echo self::button($button, (string) $number), ' ';
+                echo self::button($order, $button, (string) $number), ' ';
             }
             echo '</p>';
         }
@@ -218,7 +225,7 @@ final class NextSteps
     }
 
     /** @param array{status:string,label:string,primary:bool} $button */
-    private static function button(array $button, string $number): string
+    private static function button(\WC_Order $order, array $button, string $number): string
     {
         if ($button['status'] === 'refunded') {
             return sprintf('<button type="button" class="button mizzey-next-refund">%s</button>', esc_html($button['label']));
@@ -229,8 +236,12 @@ final class NextSteps
             $extra = self::attribute('data-mizzey-confirm', sprintf(__('Cancel order %s with the reason you gave?', 'mizzey-site'), $number))
                 . self::attribute('data-mizzey-needs-reason', __('Give the reason for the cancellation first.', 'mizzey-site'));
         } elseif ($button['status'] === StatusModel::DELIVERY_FAILED) {
-            /* translators: %s: the order number. */
-            $extra = self::attribute('data-mizzey-confirm', sprintf(__('Mark order %s as Delivery Failed? After this the order can only be refunded.', 'mizzey-site'), $number));
+            $question = TransitionGuard::neverPaid($order, (string) $order->get_status())
+                /* translators: %s: the order number. */
+                ? __('Mark order %s as Delivery Failed? This closes the order: no payment was taken, so there is nothing to refund.', 'mizzey-site')
+                /* translators: %s: the order number. */
+                : __('Mark order %s as Delivery Failed? After this the order can only be refunded.', 'mizzey-site');
+            $extra = self::attribute('data-mizzey-confirm', sprintf($question, $number));
         }
 
         return sprintf(
@@ -252,7 +263,7 @@ final class NextSteps
             StatusModel::SHIPPED          => __('Mark as shipped', 'mizzey-site'),
             StatusModel::OUT_FOR_DELIVERY => __('Mark as out for delivery', 'mizzey-site'),
             'completed'                   => __('Mark as delivered', 'mizzey-site'),
-            StatusModel::COD_COLLECTED    => __('COD collected', 'mizzey-site'),
+            StatusModel::COD_COLLECTED    => __('Mark as COD collected, awaiting remittance', 'mizzey-site'),
             StatusModel::DELIVERY_FAILED  => __('Delivery failed', 'mizzey-site'),
             'cancelled'                   => __('Cancel order', 'mizzey-site'),
             'refunded'                    => __('Refund', 'mizzey-site'),

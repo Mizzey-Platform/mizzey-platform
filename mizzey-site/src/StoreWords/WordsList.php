@@ -75,6 +75,7 @@ final class WordsList
         'src/Orders/RefundReference.php::field',
         'src/Orders/RefundReference.php::line',
         'src/Orders/ShipmentBox.php::fields',
+        'src/Orders/ShipmentBox.php::save',
         'src/Orders/ShipmentBox.php::set',
         'src/Orders/StatusModel.php::routeProblem',
         'src/Orders/TransitionGuard.php',

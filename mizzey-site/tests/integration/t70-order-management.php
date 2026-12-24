@@ -139,8 +139,9 @@ run(
 			$bad_urls[] = Shipped::shipment( $fresh( $d->get_id() ) )['url'];
 		}
 		$_POST = array();
-		$check( array( '', '', '', '' ) === $bad_urls, 'AC-3 a tracking address that is not a full web address is not kept (' . implode( ',', $bad_urls ) . ')' );
-		$check( "{$tag}TRK2" === $sd['tracking'] && '' === $sd['url'] && str_contains( $notes, "tracking number {$tag}TRK1 to {$tag}TRK2" ), 'AC-3 a wrong code is corrected and the correction noted; a non-web address is not kept' );
+		$web = 'https://bosta.co/tracking-shipment/?track_num=' . $tag;
+		$check( array( $web, $web, $web, $web ) === $bad_urls, 'AC-3 a tracking address that is not a full web address is refused and the one on the order stays (specs/087 FR-004) (' . implode( ',', $bad_urls ) . ')' );
+		$check( "{$tag}TRK2" === $sd['tracking'] && 'https://bosta.co/tracking-shipment/?track_num=' . $tag === $sd['url'] && str_contains( $notes, "tracking number {$tag}TRK1 to {$tag}TRK2" ), 'AC-3 a wrong code is corrected and the correction noted; a non-web address does not replace the stored one' );
 		$_POST = array( ShipmentBox::NONCE . '_nonce' => 'bad', 'mizzey_shipment' => array( 'carrier' => 'X', 'tracking' => 'FORGED', 'url' => '' ) );
 		ShipmentBox::save( $d->get_id(), $fresh( $d->get_id() ) );
 		$customer = (int) wp_insert_user( array( 'user_login' => "{$tag}cust", 'user_pass' => wp_generate_password( 24 ), 'user_email' => "{$tag}cust@example.invalid", 'role' => 'customer' ) );

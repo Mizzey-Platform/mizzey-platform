@@ -178,8 +178,9 @@ Provisional until checked on staging through real browser requests and accepted 
   Shipping, Carrier statuses." (AC-3).
 - **FR-004 Tracking address.** In `ShipmentBox`, a typed address that is not empty and not accepted keeps the stored
   address; the carrier and tracking number of the same save are still saved; `save` adds one notice: "The tracking
-  address was not saved: it must be a full web address that starts with http:// or https://. The address already on
-  the order was kept." An empty field clears the address. The timeline note names the address when it changed (AC-4).
+  address was not saved: it must be a full web address that starts with http:// or https://.", and, when the order
+  had one, "The address already on the order was kept." An empty field clears the address. The timeline note names
+  the address when it changed (AC-4).
 - **FR-005 What is missing.** `PayTabsProvider` gains a read-only answer listing what stops it, from the constants
   alone: profile id missing, profile id not a number, server key missing, address not https. It returns names of
   problems, never a value (AC-5).
@@ -206,7 +207,9 @@ Provisional until checked on staging through real browser requests and accepted 
   (`StatusModel::isCash`) whose `_mizzey_cod_collected` is empty, from every status but Delivered (`completed`) and
   COD Collected, where the cash was taken: "Order status not changed: no payment was taken for this cash on delivery
   order, so there is nothing to refund." From Delivery Failed it adds: "The order is closed as Delivery Failed."
-  `NextSteps::buttons` asks the guard, so the Refund button goes with it; before the parcel leaves, Cancel is the way
+  `NextSteps::buttons` asks the guard, so the Refund button goes with it. When a delivery the carrier
+  reported waits behind a review (`_mizzey_carrier_held`), the cash may well be taken, so the refusal says instead to
+  tick "Reviewed", update the order, then refund it. Before the parcel leaves, Cancel is the way
   to end the order. `StatusModel::TRANSITIONS` is not changed, and `beforeSave` is not given the rule, so
   WooCommerce's own move after a recorded refund still passes (AC-8).
 - **FR-012 The closing line, and no stock.** `NextSteps::notes` adds one line on a Delivery Failed order. Cash with

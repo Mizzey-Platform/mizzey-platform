@@ -368,7 +368,7 @@ final class CarrierStatus
             self::mark($order, $carrier, $code, self::reviewMark($key, $status));
             $why = isset(self::DEFAULT_MAP[$code]) || in_array($code, self::DEFAULT_REVIEW, true)
                 ? __('%1$s sent status code %2$s (%3$s), which staff look at. The order was not moved: check the parcel with %1$s, mark this reviewed, then set the order status by hand.', 'mizzey-site')
-                : __('%1$s sent status code %2$s (%3$s), which has no mapping yet. The order was not moved: map the code in Settings, Shipping, Carrier statuses.', 'mizzey-site');
+                : __('%1$s sent status code %2$s (%3$s), which has no mapping yet. The order was not moved: map the code in WooCommerce, Settings, Shipping, Carrier statuses.', 'mizzey-site');
             self::review($order, $codes, $status, sprintf($why, $carrier->name(), $code, $label));
             return;
         }

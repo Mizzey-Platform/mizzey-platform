@@ -10,6 +10,8 @@ namespace MizzeySite\Orders;
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
 use MizzeySite\Roles\RefundCapability;
+use MizzeySite\Shipping\CarrierStatus;
+use MizzeySite\Shipping\CodReconciliation;
 
 defined('ABSPATH') || exit;
 
@@ -27,7 +29,8 @@ defined('ABSPATH') || exit;
  * WooCommerce 11.1.0 offers no public way to drop a pending transition, so `WC_Order::$status_transition` is cleared by
  * reflection; t51 fails if that stops working.
  *
- * Register ids: ADM-86, ADM-87, ORD-08. See specs/010-order-status-model, FR-002, FR-003, FR-007, FR-008.
+ * Register ids: ADM-86, ADM-87, ORD-08, ORD-14. See specs/010-order-status-model, FR-002, FR-003, FR-007, FR-008, and
+ * specs/087-orders-admin-fixes, FR-011.
  */
 final class TransitionGuard
 {
@@ -284,7 +287,9 @@ final class TransitionGuard
     /** Why the move is refused for this order, or null when it is allowed. */
     public static function check(\WC_Order $order, string $from, string $to, string $reason, bool $staff): ?string
     {
-        $problem = self::problem($from, $to, $reason, $staff) ?? self::refundProblem($to, $staff);
+        $problem = self::problem($from, $to, $reason, $staff)
+            ?? self::refundProblem($to, $staff)
+            ?? self::neverPaidProblem($order, $from, $to, $staff);
 
         return $problem ?? StatusModel::routeProblem($order, $from, $to);
     }
@@ -301,6 +306,35 @@ final class TransitionGuard
         }
 
         return null;
+    }
+
+    /**
+     * No payment was taken for a cash order nothing was collected for, so staff cannot mark it Refunded. Delivered and
+     * COD Collected are past the collection and keep the move. Asked of staff only, and not by the guard before a save:
+     * WooCommerce's own move after a refund recorded in its panel still passes.
+     */
+    private static function neverPaidProblem(\WC_Order $order, string $from, string $to, bool $staff): ?string
+    {
+        if ($to !== 'refunded' || ! $staff || ! self::neverPaid($order, $from)) {
+            return null;
+        }
+        if ((string) $order->get_meta(CarrierStatus::HELD) !== '') {
+            // The carrier says it delivered the parcel, so the cash may well be taken: the review settles that first.
+            return __('Order status not changed: the carrier reported this order as delivered, and that report waits for a review. Tick "Reviewed" on this order and update it, then refund it.', 'mizzey-site');
+        }
+        $problem = __('Order status not changed: no payment was taken for this cash on delivery order, so there is nothing to refund.', 'mizzey-site');
+
+        return StatusModel::bare($from) === StatusModel::DELIVERY_FAILED
+            ? $problem . ' ' . __('The order is closed as Delivery Failed.', 'mizzey-site')
+            : $problem;
+    }
+
+    /** Whether this is a cash order in a status before its cash is taken, with nothing collected for it. */
+    public static function neverPaid(\WC_Order $order, string $from): bool
+    {
+        return StatusModel::isCash($order)
+            && ! in_array(StatusModel::bare($from), ['completed', StatusModel::COD_COLLECTED], true)
+            && (string) $order->get_meta(CodReconciliation::COLLECTED) === '';
     }
 
     /** Why the move is refused by the table or for a missing reason, or null when it is allowed. */
