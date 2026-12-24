@@ -107,7 +107,7 @@ function setCategories( open ) {
 		releasePress();
 		panel.querySelector( '.mizzey-categories__title' ).focus();
 	} else if ( panel.contains( document.activeElement ) ) {
-		tab.focus();
+		moveFocus( tab );
 	}
 }
 

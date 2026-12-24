@@ -380,7 +380,8 @@ export function reconcile( mine, theirs ) {
 function marks( doc ) {
 	const added = [];
 	const within = ( root, selector ) => [ ...root.querySelectorAll( `:is(${ config.persist }) :is(${ selector })` ) ];
-	const id = ( el ) => el.className.replace( /\s*is-[\w-]+/g, '' ) + el.getAttribute( 'href' );
+	// Without what a script put on it here (an iPhone's tick, haptics.js), which the new page's markup has not.
+	const id = ( el ) => el.className.replace( /\s*(is|has)-[\w-]+/g, '' ) + el.getAttribute( 'href' );
 	const current = new Map( within( doc, '[aria-current]' ).map( ( el ) => [ id( el ), el.getAttribute( 'aria-current' ) ] ) );
 	within( document, 'a,button' ).forEach( ( el ) => {
 		el.removeAttribute( 'aria-current' );

@@ -5,10 +5,11 @@
  * - The header's cart control opens it, through header.js, which imports this module on its first press (a modal dialog: showModal() moves focus in, keeps the page behind inert,
  *   closes on Escape and returns focus; the scrim closes it through the base store mizzey/ui) and asks the server for
  *   the cart; the loading rows show until the answer.
- * - A quantity change or a removal is sent to the Store API and every control waits. The number pressed shows at once
- *   (C1-Motion-Playground; stepper.js rolls it and counts while a button is held, one request at the hold's end); from
- *   400 ms the line shows the i-dot loader, a removal's at once. The totals stay, dimmed, until the server answers, and
- *   the number goes back when it refuses. Then the lines, the subtotal and the free-delivery line are
+ * - A quantity change or a removal is sent to the Store API, one at a time, and the quantities wait. The number pressed
+ *   shows at once (C1-Motion-Playground; stepper.js rolls it and counts while a button is held, one request at the
+ *   hold's end); from 400 ms the line shows the i-dot loader. A removed line goes at the press, whatever is still with
+ *   the server, so several go one after another. The totals stay, dimmed, until the server answers, and the number or
+ *   the line comes back when it refuses. Then the lines, the subtotal and the free-delivery line are
  *   the server's, and the header's count is told the server's count ("mizzey-cart-changed", as the product card does).
  * - Back from the back-forward cache, nothing stays busy and an open mini cart reads the cart again.
  * - Saved for later (specs/076): under an empty cart, the first two saves from mizzey/v1/saved (read only then, before
@@ -24,6 +25,9 @@ import 'mizzey-theme/stepper';
 
 let nonce = '';
 let waiting = 0;
+// One request at a time, in the order of the presses; the lines removed whose answer is still to come stay out of sight.
+let queue = Promise.resolve();
+const leaving = new Set();
 const feel = ( detail ) => document.dispatchEvent( new CustomEvent( 'mizzey-feel', { detail } ) );
 const busyAfter = () => parseFloat( getComputedStyle( document.documentElement ).getPropertyValue( '--mizzey-motion-delay-busy' ) ) || 400;
 
@@ -103,7 +107,7 @@ const { state } = store( 'mizzey/mini-cart', {
 			return state.status === 'loading';
 		},
 		get hasLines() {
-			return state.status === 'ready' && state.lines.length > 0;
+			return state.status === 'ready' && state.lines.some( ( line ) => ! line.gone );
 		},
 		// The box: its skeleton while the cart loads, when there is a line to expect; then only with lines and a rule.
 		get deliveryOn() {
@@ -190,12 +194,10 @@ const { state } = store( 'mizzey/mini-cart', {
 		},
 		remove() {
 			const { line } = getContext();
-			send( 'cart/remove-item', { key: line.key }, line.key, true ).then( () => {
-				const title = document.getElementById( 'mizzey-mini-cart-title' );
-				if ( title && ! document.activeElement.closest( '#mizzey-mini-cart .mizzey-minicart__line' ) ) {
-					title.focus();
-				}
-			} );
+			leaving.add( line.key );
+			line.gone = true;
+			document.getElementById( 'mizzey-mini-cart-title' ).focus();
+			send( 'cart/remove-item', { key: line.key } );
 		},
 		savedCart: () => act( 'cart' ),
 		savedRemove: () => act( 'remove' ),
@@ -230,8 +232,8 @@ export function openMiniCart() {
 export function showAdded( cart, key ) {
 	state.addedKey = key || '';
 	loadingNow = null;
+	state.error = '';
 	apply( cart, true );
-	state.status = 'ready';
 }
 
 /** The Added view is left: the mini cart is the header's again. */
@@ -274,9 +276,9 @@ const own = ( text ) => ( document.documentElement.dir === 'rtl' && text && ! /\
 
 function apply( cart, entering = false ) {
 	const words = state.words;
-	state.error = '';
-	const items = Array.isArray( cart.items ) ? cart.items : [];
-	const mizzey = ( cart.extensions && cart.extensions.mizzey ) || {};
+	state.status = 'ready';
+	const items = cart.items || [];
+	const mizzey = cart.extensions?.mizzey || {};
 	// The lines that need the shopper, as the cart page knows them (072 D1 to D8): a state by line key, never a figure.
 	// With what an answer not drawn had to say once (kept), said now.
 	const given = mizzey.attention || {};
@@ -295,13 +297,13 @@ function apply( cart, entering = false ) {
 		const name = decode( item.name );
 		const lineState = states[ item.key ] || '';
 		const price = money( item.prices.price, item.prices );
-		const was = att.was && att.was[ item.key ];
-		let says = ( words.says || {} )[ lineState ] || '';
+		const was = att.was[ item.key ];
+		let says = words.says?.[ lineState ] || '';
 		if ( lineState === 'price' ) {
 			says = was ? says.replace( '%1$s', text( money( was, item.prices ) ) ).replace( '%2$s', text( price ) ) : '';
 		}
 		// U3: a quantity the store lowered on its own is said once, in F3's words, never with a figure.
-		const cut = ! says && att.cut && att.cut[ item.key ];
+		const cut = ! says && att.cut[ item.key ];
 		return {
 			state: lineState,
 			cut: Boolean( cut ),
@@ -310,12 +312,13 @@ function apply( cart, entering = false ) {
 			out: lineState === 'out',
 			alert: lineState === 'over' || lineState === 'out' ? 'alert' : null,
 			key: item.key,
+			gone: leaving.has( item.key ),
 			name,
 			url: item.permalink || '',
 			// The photo whole (any shape, as the board shows it contained): the full image and its sizes, not the
 			// square-cropped thumbnail.
-			image: item.images && item.images[ 0 ] ? item.images[ 0 ].src || item.images[ 0 ].thumbnail : '',
-			srcset: item.images && item.images[ 0 ] ? item.images[ 0 ].srcset || '' : '',
+			image: item.images?.[ 0 ]?.src || item.images?.[ 0 ]?.thumbnail || '',
+			srcset: item.images?.[ 0 ]?.srcset || '',
 			option: ( item.variation || [] ).map( ( v ) => own( decode( v.value ) ) ).join( words.listSep ),
 			price,
 			quantity: Number( item.quantity ),
@@ -327,7 +330,7 @@ function apply( cart, entering = false ) {
 			removeLabel: words.remove.replace( '%s', name ),
 		};
 	} );
-	state.attention = state.lines.filter( ( line ) => ( words.reasons || {} )[ line.state ] ).map( ( line ) => ( { key: line.key, name: line.name, url: line.url, reason: words.reasons[ line.state ] } ) );
+	state.attention = state.lines.filter( ( line ) => words.reasons?.[ line.state ] ).map( ( line ) => ( { key: line.key, name: line.name, url: line.url, reason: words.reasons[ line.state ] } ) );
 	state.held = Boolean( att.held );
 	// Quick Look's Added view lists the added line first.
 	const added = state.lines.findIndex( ( line ) => line.key === state.addedKey );
@@ -371,7 +374,7 @@ function apply( cart, entering = false ) {
 		state.deliveryReached = true;
 		state.deliveryBefore = words.reached;
 		state.deliveryLabel = words.reachedAlt;
-	} else if ( items.length && rule.amount_needed !== null && rule.amount_needed !== undefined ) {
+	} else if ( items.length && rule.amount_needed != null ) {
 		const needed = Math.round( Number( rule.amount_needed ) * Math.pow( 10, unit ) );
 		// The share of the rule's minimum the cart has, as the cart page draws it (specs/072 B1).
 		const least = Math.round( Number( rule.amount_minimum || 0 ) * Math.pow( 10, unit ) );
@@ -393,9 +396,7 @@ function apply( cart, entering = false ) {
 	}
 	// A change answered while the box is still coming in lets it finish: cut short, its words and its track would jump.
 	const coming = ! entering && state.deliveryShown && delivery && delivery.getAnimations( { subtree: true } ).some( ( a ) => /^mizzey-minicart-(fade|fill|van|pop)/.test( a.animationName ) && a.playState === 'running' );
-	if ( ! coming ) {
-		state.deliveryWay = ! entering || ! state.deliveryShown ? '' : state.deliveryReached ? 'reached' : 'part';
-	}
+	if ( ! coming ) state.deliveryWay = ! entering || ! state.deliveryShown ? '' : state.deliveryReached ? 'reached' : 'part';
 	if ( items.length ) {
 		boxExpected( state.deliveryShown );
 	}
@@ -412,9 +413,7 @@ function tell( cart ) {
 async function ask( path, options = {} ) {
 	// The mini cart's own reads (X-Mizzey-Mini): a lowered quantity or a changed price is said here once (U3, C9).
 	const headers = { 'Content-Type': 'application/json', 'X-Mizzey-Mini': '1' };
-	if ( nonce ) {
-		headers.Nonce = nonce;
-	}
+	if ( nonce ) headers.Nonce = nonce;
 	const response = await fetch( state.rest + path, { credentials: 'same-origin', cache: 'no-store', ...options, headers } );
 	nonce = response.headers.get( 'Nonce' ) || nonce;
 	const body = await response.json().catch( () => null );
@@ -489,12 +488,12 @@ function load( quiet ) {
 		state.status = 'loading';
 	}
 	state.error = '';
-	const mine = ( loadingNow = ask( 'cart' ).then( looked ) );
-	return mine
+	const read = () => ask( 'cart' ).then( looked );
+	const mine = ( loadingNow = leaving.size ? queue.then( read ) : read() );
+	return ( queue = mine
 		.then( async ( cart ) => {
 			// The saves are read before the cart shows, so the empty cart does not move when they arrive.
-			const saves = ! Number( cart.items_count ) && cart.extensions?.[ 'mizzey-saved' ]?.count ? listSaves() : null;
-			await saves;
+			await ( ! Number( cart.items_count ) && cart.extensions?.[ 'mizzey-saved' ]?.count && listSaves() );
 			if ( mine === loadingNow ) {
 				apply( cart, true );
 				// The header's count is told the server's count too: an add made elsewhere may not have reached it.
@@ -508,13 +507,9 @@ function load( quiet ) {
 			if ( mine === loadingNow ) {
 				state.lines = [];
 				state.error = state.words.error;
-			}
-		} )
-		.finally( () => {
-			if ( mine === loadingNow ) {
 				state.status = 'ready';
 			}
-		} );
+		} ) );
 }
 
 /** One step on the number shown; sent at once, or when the hold that makes it ends. */
@@ -532,34 +527,39 @@ function change( by ) {
 
 function settle( line ) {
 	if ( line.shown !== line.quantity ) {
-		send( 'cart/update-item', { key: line.key, quantity: line.shown }, line.key );
+		send( 'cart/update-item', { key: line.key, quantity: line.shown } );
 	}
 }
 
-async function send( path, body, key, atOnce = false ) {
-	if ( state.busyKey ) {
-		return;
-	}
+/** The lines as the server has them: the number, and a line whose removal is not (or no longer) on its way. */
+const back = () => state.lines.forEach( ( line ) => {
+	line.shown = line.quantity;
+	line.gone = leaving.has( line.key );
+} );
+
+function send( path, body ) {
+	const { key } = body;
 	state.busyKey = key;
 	state.error = '';
 	clearTimeout( waiting );
-	state.waiting = atOnce;
-	waiting = setTimeout( () => ( state.waiting = true ), busyAfter() );
-	try {
-		const cart = await looked( await ask( path, { method: 'POST', body: JSON.stringify( body ) } ) );
+	waiting = setTimeout( () => ( state.waiting = state.locked ), busyAfter() );
+	queue = queue.then( () => ask( path, { method: 'POST', body: JSON.stringify( body ) } ) ).then( looked ).then( ( cart ) => {
+		leaving.delete( key );
 		apply( cart );
 		tell( cart );
-	} catch ( error ) {
+	} ).catch( ( error ) => {
+		leaving.delete( key );
 		keep( error.cart );
-		state.error = decode( error.message ) || state.words.error;
-		// Refused: the number is the server's again.
-		state.lines.forEach( ( line ) => ( line.shown = line.quantity ) );
+		state.error = decode( error.message );
+		back();
 		feel( 'no' );
-	} finally {
-		clearTimeout( waiting );
-		state.waiting = false;
-		state.busyKey = '';
-	}
+	} ).then( () => {
+		// A later press still waits for its own answer.
+		if ( state.busyKey === key ) {
+			state.busyKey = '';
+			state.waiting = false;
+		}
+	} );
 }
 
 /** The first two saves, as the cart page's rows say them: the price now, the options, the server's word, no stock figure. */
@@ -721,10 +721,12 @@ window.addEventListener( 'pageshow', ( event ) => {
 	}
 	state.busyKey = '';
 	state.savedBusy = 0;
-	state.lines.forEach( ( line ) => ( line.shown = line.quantity ) );
+	queue = Promise.resolve();
+	leaving.clear();
+	back();
 	loadingNow = null;
 	const dialog = document.getElementById( 'mizzey-mini-cart' );
-	if ( dialog && dialog.open ) {
+	if ( dialog?.open ) {
 		load();
 	} else if ( state.status === 'loading' ) {
 		state.status = 'idle';

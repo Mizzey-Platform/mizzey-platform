@@ -275,9 +275,6 @@ function line_template(): string
             'aria-label'              => __('Remove', 'mizzey-site'),
             // Named for its product ("Remove" and the name), so a screen reader tells the lines apart.
             'data-wp-bind--aria-label' => 'context.line.removeLabel',
-            // While a change is with the server every control waits (send() takes one change at a time); it keeps its
-            // look, as the board's "Updating" stepper does.
-            'data-wp-bind--aria-disabled' => 'state.lockedAttr',
             'data-wp-on--click'       => 'actions.remove',
         ],
         icon('close', ['size' => 18])
@@ -306,7 +303,7 @@ function line_template(): string
 
     $line = element(
         'li',
-        ['class' => 'mizzey-minicart__line', 'data-wp-class--is-busy' => 'state.lineBusy', 'data-wp-class--is-out' => 'context.line.out'],
+        ['class' => 'mizzey-minicart__line', 'data-wp-bind--hidden' => 'context.line.gone', 'data-wp-class--is-busy' => 'state.lineBusy', 'data-wp-class--is-out' => 'context.line.out'],
         $image
         . element(
             'span',

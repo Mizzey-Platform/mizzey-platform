@@ -64,6 +64,35 @@ document.addEventListener( 'click', ( event ) => {
 	}
 }, true );
 
+/* ---- Remove in the cart, under a finger ------------------------------------------------------------------------ */
+
+// The lines close up, or are drawn again, while the finger is down: the browser then clicks another line or nothing. So a
+// tap on Remove counts for the line it was put on, as the finger lifts, and the click that may follow is dropped.
+const REMOVE = 'a.mizzey-cart__link';
+let held = null;
+let spent = 0;
+
+addEventListener( 'pointerdown', ( { target, pointerType, clientX, clientY, timeStamp } ) => {
+	const line = 'touch' === pointerType && target.closest?.( REMOVE )?.closest( '[data-key]' );
+	held = line && { key: line.dataset.key, x: clientX, y: clientY, at: timeStamp };
+	spent = 0;
+}, { capture: true, passive: true } );
+addEventListener( 'pointercancel', () => ( held = null ), { capture: true, passive: true } );
+addEventListener( 'pointerup', ( { clientX, clientY, timeStamp } ) => {
+	if ( held && Math.abs( clientX - held.x ) + Math.abs( clientY - held.y ) < MOVED && timeStamp - held.at < 420 ) {
+		document.querySelector( `[data-key="${ held.key }"]:not([hidden]) ${ REMOVE }` )?.click();
+		spent = timeStamp + 1000;
+	}
+	held = null;
+}, { capture: true, passive: true } );
+addEventListener( 'click', ( event ) => {
+	if ( event.timeStamp < spent ) {
+		event.preventDefault();
+		event.stopImmediatePropagation();
+	}
+	spent = 0;
+}, true );
+
 /* ---- The iPhone's switches ------------------------------------------------------------------------------------- */
 
 const SWITCH = 'mizzey-touch-switch';

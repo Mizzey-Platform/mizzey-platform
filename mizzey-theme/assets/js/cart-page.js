@@ -96,6 +96,8 @@ function paint( page ) {
 	const fragment = document.createElement( 'template' );
 	fragment.innerHTML = page.html;
 	const empty = ! page.count;
+	// What a refused line says stays over the next answer, until the next press.
+	const errors = root.querySelectorAll( '[data-key] .mizzey-cart__error' );
 	const region = document.querySelector( '.mizzey-cart-toasts' );
 	const kept = root.querySelector( '.mizzey-saved' );
 	// The free delivery box: the fill and the van go on from where they were (C1-Motion-Moments); the tick pops only
@@ -135,9 +137,10 @@ function paint( page ) {
 		const wanted = rail.dataset.cartRail === 'popular' ? empty : ! empty && ! emptied;
 		if ( wanted || ( rail !== adding && ! rail.contains( document.activeElement ) ) ) rail.hidden = ! wanted;
 	}
+	for ( const el of errors ) lineFor( el.closest( '[data-key]' ).dataset.key )?.querySelector( '.mizzey-cart__links' ).before( el );
 	for ( const id of leaving ) lineFor( id )?.setAttribute( 'hidden', '' );
 	scrollBy( 0, lines() - place || 0 );
-	if ( key && lineFor( key ) ) focus( step( lineFor( key ), control ) );
+	if ( lineFor( key ) ) focus( step( lineFor( key ), control ) );
 }
 
 /** One write. `keepalive`: a link followed while it is on its way does not take it back. */
@@ -238,6 +241,7 @@ function undo( keys, whole ) {
 function remove( line, how = '' ) {
 	const save = how === 'save';
 	const keys = line ? [ line.dataset.key ] : [ ...root.querySelectorAll( '[data-key]' ) ].map( ( el ) => el.dataset.key );
+	root.querySelectorAll( '[data-key] .mizzey-cart__error' ).forEach( gone );
 	let after = line;
 	do {
 		after = after?.nextElementSibling;
