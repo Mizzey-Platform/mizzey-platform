@@ -82,6 +82,8 @@ final class OrderStock
     public const LEFT_BUSY       = 'busy';
     public const LEFT_REFUSED    = 'refused';
     public const LEFT_WAITING    = 'waiting';
+    /** The order's returned parcel was handled, so whatever staff left out of it stays out. */
+    public const LEFT_HANDLED    = 'handled';
     /** Lets test fixtures delete their own orders whatever their reservation; the site's own code never sets it. */
     public const FORGET = 'mizzey_order_stock_forget_permitted';
 
@@ -658,6 +660,9 @@ final class OrderStock
      */
     private static function notReturnable(\WC_Order $order, int $itemId, ?array $line): string
     {
+        if ($order->get_meta(StockPutBack::PARCEL) !== '') {
+            return self::LEFT_HANDLED;
+        }
         $now = self::lines($order)[$itemId] ?? null;
         if ($line === null || $now === null || $now[0] !== $line['record']) {
             return self::LEFT_NONE;

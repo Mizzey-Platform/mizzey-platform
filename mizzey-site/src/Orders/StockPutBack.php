@@ -74,6 +74,11 @@ final class StockPutBack
             $order->get_order_number(),
             (int) $refundId
         );
+        if ($wanted === []) {
+            self::note($order, __('Nothing was put back in stock: no item quantity was refunded.', 'mizzey-site'));
+
+            return;
+        }
         self::put($order, $wanted, 'back-' . (int) $refundId, $reason);
     }
 
@@ -110,14 +115,20 @@ final class StockPutBack
         }
         $text = self::describe($order, $result['back'], $result['left']);
         if ($text !== '') {
-            try {
-                $order->add_order_note($reason . '. ' . $text, 0, true);
-            } catch (\Throwable $e) {
-                wc_get_logger()->error('put-back note not saved: ' . $e->getMessage(), ['source' => 'mizzey-order-stock', 'order_id' => $order->get_id()]);
-            }
+            self::note($order, $reason . '. ' . $text);
         }
 
         return $result + ['text' => $text];
+    }
+
+    /** A note in the staff member's name; one that cannot be saved never stops a refund. */
+    private static function note(\WC_Order $order, string $text): void
+    {
+        try {
+            $order->add_order_note($text, 0, true);
+        } catch (\Throwable $e) {
+            wc_get_logger()->error('put-back note not saved: ' . $e->getMessage(), ['source' => 'mizzey-order-stock', 'order_id' => $order->get_id()]);
+        }
     }
 
     /**
@@ -157,6 +168,7 @@ final class StockPutBack
             OrderStock::LEFT_BUSY       => __('its stock was being changed at that moment', 'mizzey-site'),
             OrderStock::LEFT_REFUSED    => __('the store\'s stock refused the change', 'mizzey-site'),
             OrderStock::LEFT_WAITING    => __('the change is not confirmed yet, and is tried again by itself', 'mizzey-site'),
+            OrderStock::LEFT_HANDLED    => __('the returned parcel was already handled', 'mizzey-site'),
             self::LEFT_ERROR            => __('an error stopped it, check the item\'s stock history', 'mizzey-site'),
             default                     => __('this order holds no more of it', 'mizzey-site'),
         };
@@ -180,7 +192,7 @@ final class StockPutBack
         if (! $order instanceof \WC_Order) {
             return;
         }
-        $total = current_user_can(RefundCapability::CAP) ? array_sum(OrderStock::returnable($order)) : 0;
+        $total = current_user_can(RefundCapability::CAP) ? self::refundable($order) : 0;
         printf(
             '<span hidden class="mizzey-put-back-refund" data-total="%d" data-label="%s" data-hint="%s"></span>',
             (int) $total,
@@ -188,6 +200,19 @@ final class StockPutBack
             /* translators: %d: how many pieces of the order can go back in stock. */
             esc_attr(sprintf(__('Only pieces that are back with you and fit to sell. Up to %d can go back.', 'mizzey-site'), $total))
         );
+    }
+
+    /** How many pieces a refund could still put back: on each line, no more than it holds or has left to refund. */
+    private static function refundable(\WC_Order $order): int
+    {
+        $total = 0;
+        foreach (OrderStock::returnable($order) as $itemId => $held) {
+            $item = $order->get_item($itemId);
+            $left = $item instanceof \WC_Order_Item ? $item->get_quantity() - abs($order->get_qty_refunded_for_item($itemId)) : 0;
+            $total += (int) max(0, min($held, $left));
+        }
+
+        return $total;
     }
 
     /**
@@ -212,7 +237,7 @@ final class StockPutBack
             return;
         }
         echo '<div class="form-field form-field-wide mizzey-put-back" role="group" aria-labelledby="mizzey-put-back-title">';
-        printf('<p id="mizzey-put-back-title"><strong>%s</strong></p>', esc_html__('Returned parcel', 'mizzey-site'));
+        printf('<p id="mizzey-put-back-title" class="mizzey-put-back-title">%s</p>', esc_html__('Returned parcel', 'mizzey-site'));
         if ($used !== '') {
             printf('<p class="description">%s</p></div>', esc_html($used));
 
@@ -228,16 +253,18 @@ final class StockPutBack
             );
         }
         printf(
-            '<p><button type="button" class="button" data-url="%s" data-action="%s" data-order="%d" data-nonce="%s" data-confirm="%s" data-failed="%s">%s</button></p>',
+            '<p><button type="button" class="button" data-url="%s" data-action="%s" data-order="%d" data-nonce="%s" data-confirm="%s" data-busy="%s" data-none="%s" data-failed="%s">%s</button></p>',
             esc_url(admin_url('admin-ajax.php')),
             esc_attr(self::ACTION),
             (int) $order->get_id(),
             esc_attr(wp_create_nonce(self::ACTION . '_' . $order->get_id())),
             esc_attr__('Put these items back in stock? This can be done once for this order.', 'mizzey-site'),
+            esc_attr__('Putting back...', 'mizzey-site'),
+            esc_attr__('Enter at least 1 for an item.', 'mizzey-site'),
             esc_attr__('No answer came back. Reload the order to see whether the items were put back.', 'mizzey-site'),
             esc_html__('Put returned items back in stock', 'mizzey-site')
         );
-        echo '<p class="mizzey-put-back-answer" role="status" tabindex="-1"></p></div>';
+        echo '<div class="mizzey-put-back-answer" role="status" tabindex="-1"></div></div>';
     }
 
     /** The parcel button's request: answered in place, used once for an order. */
@@ -320,9 +347,10 @@ final class StockPutBack
         }
 
         return sprintf(
-            /* translators: 1: date and time, 2: the member of staff. */
-            __('Returned parcel handled on %1$s by %2$s. The order notes say what was put back in stock.', 'mizzey-site'),
-            wp_date(get_option('date_format') . ' ' . get_option('time_format'), (int) ($mark['at'] ?? 0)),
+            /* translators: 1: date, 2: time, 3: the member of staff. */
+            __('Returned parcel handled on %1$s at %2$s by %3$s. The order notes say what was put back in stock.', 'mizzey-site'),
+            wp_date(get_option('date_format'), (int) ($mark['at'] ?? 0)),
+            wp_date(get_option('time_format'), (int) ($mark['at'] ?? 0)),
             self::staff((int) ($mark['by'] ?? 0))
         );
     }

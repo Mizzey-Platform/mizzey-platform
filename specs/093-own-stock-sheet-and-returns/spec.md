@@ -141,8 +141,8 @@ criteria wait for PRE-09 as well.
 
 1. **Given** a Delivered order of 3 pieces on the store's own stock, **When** I refund 1 and tick "Put the refunded
    items back in stock", **Then** the figure rises by 1 and the order note names the item, the quantity and me (AC-8).
-2. **Given** that order, **When** I refund 1 more without the tick, **Then** nothing is put back, and the panel still
-   offers 2 (AC-7).
+2. **Given** that order, **When** I refund 1 more without the tick, **Then** nothing is put back, and the panel
+   offers 1: the order holds 2, and one piece is left to refund (AC-7).
 3. **Given** a Delivery Failed order, **When** I press "Put returned items back in stock" and confirm, **Then** its
    pieces are back, the button is gone, and a later refund of the same order offers nothing to put back (AC-9, AC-10).
 4. **Given** an order of ERP items only, **Then** the refund panel has no such box and the order has no such button
@@ -166,7 +166,8 @@ criteria wait for PRE-09 as well.
 - **A staff change, another sheet or the ERP's feed changed the item after the count started.** That figure is
   newer than the count: the row is skipped and reported.
 - **More sold since the count than counted.** The figure becomes 0 and the row is marked for a recount.
-- **Refund with no quantity** (an amount only), or of shipping or a fee: nothing to put back.
+- **Refund with no quantity** (an amount only), or of shipping or a fee: nothing to put back. With the box ticked, an
+  order note says so (FR-020).
 - **An order cancelled before dispatch.** Its stock came back at the cancellation, so nothing is offered.
 - **A refund deleted afterwards.** What it put back stays; see Known limits.
 
@@ -251,18 +252,25 @@ criteria wait for PRE-09 as well.
   whether the item is still on the store's own stock: one moved to the ERP meanwhile is not written.
 - **FR-017 Never twice.** A release, an undo and a smaller line give back what the line holds (FR-015), not its
   whole quantity. So: put back 1 of 3 on a refund, then cancel, gives back 2; a line released by a cancellation holds
-  0 and offers nothing; a parcel put back leaves nothing for a later refund (AC-10).
+  0 and offers nothing; a parcel put back leaves nothing for a later refund (AC-10). Once the
+  parcel button was used, no line of the order can be put back by a refund, whatever staff left out of the parcel: a
+  piece left out as damaged stays out. The panel's row is absent, and a ticked refund sent all the same puts nothing
+  back and notes "the returned parcel was already handled". No later release gives that piece back either: Delivery
+  Failed may only move to Refunded and Refunded to nothing (`StatusModel`), and neither move releases stock.
 - **FR-018 The ERP.** A put-back is a staff change in the ledger, so with the exchange on (specs/079) it is queued as
   an adjustment with its reason and user, and `OutgoingPlan` is not changed. The line's later release is a
   restoration of the smaller quantity, so the ERP's sum stays right.
 - **FR-019 The refund panel.** `woocommerce_restock_refunded_items` answers false, so the box starts unticked. A
   script on the order screen renames the row "Put the refunded items back in stock", adds "Only pieces that are back
-  with you and fit to sell. Up to %d can go back.", and removes the row when no line can be put back.
+  with you and fit to sell. Up to %d can go back." in a row of its own under the box, and removes both rows
+  when no line can be put back. The number is, line by line, the smaller of what can go back and what is left to
+  refund; it does not follow the quantities being typed.
   `woocommerce_can_restock_refunded_items` stays false: WooCommerce's own restock stays off (AC-7).
 - **FR-020 The refund.** On `woocommerce_refund_created`, when the refund came from the order screen's own refund
   request with the box ticked, by a signed-in user holding `mizzey_refund_orders`, each product line's refunded
   quantity is put back, up to what the line holds. A failure to put back never undoes the refund: the note says the
-  item was not put back and why (AC-8).
+  item was not put back and why. A ticked refund with no item quantity leaves the note "Nothing was put back in
+  stock: no item quantity was refunded." (AC-8).
 - **FR-021 Not by itself.** Nothing is put back for a refund made with no signed-in user (the provider's notice),
   through the REST API whatever `api_restock` says, by WooCommerce's own full refund on a status change, or by any
   status change (AC-11).
@@ -270,10 +278,15 @@ criteria wait for PRE-09 as well.
   it, the Next step area lists each line that can be put back with a number field filled with what it holds, and one
   button, "Put returned items back in stock". Staff may lower a number for pieces that are not fit to sell; no reason
   or condition is asked. It asks to confirm, answers in place, and is used once: the order keeps who and when, and
-  the button does not show again. It needs `edit_shop_orders` on that order (AC-9).
+  the button does not show again; the screen then reads "Returned parcel handled on (date) at (time) by (name)". While
+  it sends, the button says "Putting back..." and cannot be pressed. An error looks like one and is announced as an
+  alert; the next send clears it. With every number at 0 it says "Enter at least 1 for an item." at once and sends
+  nothing. The answer takes the focus, with the admin's focus look for a keyboard only. It needs `edit_shop_orders`
+  on that order (AC-9).
 - **FR-023 The line on the order.** The Delivery Failed note of specs/087 FR-012 ends: "For an item on the store's
   own stock, use Put returned items back in stock below when the parcel is with you." in place of "correct its stock
-  figure by hand". The rest of that note stands.
+  figure by hand". The rest of that note stands. The sentence is a paragraph of its own, and is
+  gone once the returned parcel was handled.
 
 **Alerts**
 
@@ -415,7 +428,8 @@ Criteria: AC-6 to AC-12. FR-015 to FR-023, FR-027.
 
 Files: `mizzey-site/src/Checkout/OrderStock.php` (what a line holds, `putBack`, the release and resize amounts),
 `mizzey-site/src/Orders/StockPutBack.php` (the refund hook, the panel's filter, the parcel form and its request),
-`mizzey-site/src/Orders/NextSteps.php` (one sentence), `mizzey-site/assets/order-put-back.js`, `mizzey-site.php`,
+`mizzey-site/src/Orders/NextSteps.php` (one sentence), `mizzey-site/assets/order-put-back.js`,
+`mizzey-site/assets/admin-plugin-styles.css`, `mizzey-site.php`, `mizzey-site/tests/browser/order-put-back-unit.cjs`,
 `tools/tests/test_stock_put_back.py`, `tools/tests/test_order_admin_fixes.py` (the sentence),
 `mizzey-site/tests/integration/t198-stock-put-back.php`, t194 part A (the sentence).
 

@@ -223,7 +223,8 @@ Provisional until checked on staging through real browser requests and accepted 
 - **FR-012 The closing line, and no stock.** `NextSteps::notes` adds one line on a Delivery Failed order. Cash with
   nothing collected: "This order is closed: the parcel was not delivered and no payment was taken, so there is
   nothing to refund. When the parcel is back, its items return to stock through the ERP. For an item on the store's
-  own stock, use Put returned items back in stock below when the parcel is with you." (specs/093 FR-023). Any other: the second sentence only. The Delivery failed confirmation on such
+  own stock, use Put returned items back in stock below when the parcel is with you." (specs/093 FR-023; this last
+  sentence is gone once the parcel was handled). Any other: without the first sentence. The Delivery failed confirmation on such
   a cash order reads "Mark order %s as Delivery Failed? This closes the order: no payment was taken, so there is
   nothing to refund." No hook in this spec reserves, releases or adjusts stock, in WooCommerce or through
   `StockGateway`; a staff correction of an item on the store's own stock is the existing field of specs/049 (AC-8).

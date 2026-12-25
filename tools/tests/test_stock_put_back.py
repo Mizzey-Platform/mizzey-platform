@@ -97,6 +97,7 @@ class WC_Order {
     public function get_status() { return $this->d['status']; }
     public function get_items() { return array_map(fn ($i) => new WC_Order_Item_Product($i), $this->d['items']); }
     public function get_item($id) { return isset($this->d['items'][$id]) ? new WC_Order_Item_Product($this->d['items'][$id]) : false; }
+    public function get_qty_refunded_for_item($id) { return -($GLOBALS['stored']['refunded'][$id] ?? 0); }
     public function get_meta($k) { return $this->d['meta'][$k] ?? ''; }
     public function update_meta_data($k, $v) { $this->d['meta'][$k] = $v; }
     public function delete_meta_data($k) { unset($this->d['meta'][$k]); }
@@ -162,6 +163,7 @@ function step(array $s) {
     if ($do === 'refund') {
         $_POST = ($s['post'] ?? []) + ['action' => 'woocommerce_refund_line_items', 'order_id' => '1234', 'restock_refunded_items' => ($s['tick'] ?? true) ? 'true' : 'false', 'security' => 'n:order-item'];
         $args = ['order_id' => 1234, 'restock_items' => $s['tick'] ?? true, 'line_items' => array_map(fn ($q) => ['qty' => $q], $s['items'])];
+        foreach ($s['items'] as $i => $q) { $GLOBALS['stored']['refunded'][$i] = ($GLOBALS['stored']['refunded'][$i] ?? 0) + $q; }
         StockPutBack::refunded($s['id'], $args); return null;
     }
     if ($do === 'parcel') {
@@ -170,6 +172,7 @@ function step(array $s) {
     }
     if ($do === 'panel') { return shown([StockPutBack::class, 'panel']); }
     if ($do === 'form') { return shown([StockPutBack::class, 'parcel']); }
+    if ($do === 'next') { return MizzeySite\Orders\StatusModel::next($s['from']); }
     if ($do === 'filter') { StockPutBack::register(); $v = true; foreach ($GLOBALS['hooks']['woocommerce_restock_refunded_items'] ?? [] as $c) { $v = $c($v); } return $v; }
     throw new Exception($do);
 }
@@ -252,6 +255,25 @@ class NeverTwice(Harness):
         self.assertIn('max="2"', got["out"][3])
         self.assertEqual(got["stock"]["101"], 10)
 
+    def test_ac10_a_handled_parcel_leaves_nothing_for_a_later_refund(self) -> None:
+        got = self.play(RESERVE, FAILED, parcel(1), {"do": "panel"}, {"do": "returnable"}, refund(567, 2), qty=2)
+        self.assertIn('data-total="0"', got["out"][2]["html"], "the row leaves the page at once")
+        self.assertIn('data-total="0"', got["out"][3])
+        self.assertEqual((got["out"][4], got["stock"]["101"]), ([], 9), "the piece left out as damaged stays out")
+        self.assertEqual(got["notes"][-1], "Returned from order 1234, refund 567. "
+                                           "Not put back in stock: 2 x Mug (the returned parcel was already handled).")
+
+    def test_ac10_a_parcel_that_put_nothing_back_leaves_the_refund_its_pieces(self) -> None:
+        got = self.play(RESERVE, FAILED, fault("refused"), parcel(1), fault(""), {"do": "panel"}, refund(567, 2), qty=2)
+        self.assertIn('data-total="2"', got["out"][5])
+        self.assertEqual(got["stock"]["101"], 10)
+
+    def test_ac10_no_allowed_move_after_a_handled_parcel_releases_what_was_left_out(self) -> None:
+        got = self.play({"do": "next", "from": "delivery-failed"}, {"do": "next", "from": "refunded"},
+                        RESERVE, FAILED, parcel(1), {"do": "status", "to": "refunded"}, RETRY, qty=2)
+        self.assertEqual(got["out"][:2], [["refunded"], []])
+        self.assertEqual((got["stock"]["101"], len(got["ledger"])), (9, 2))
+
     def test_ac10_a_line_made_smaller_after_a_put_back(self) -> None:
         for back, to, stock, held in ((1, 2, 9, 1), (2, 1, 10, 0), (3, 2, 10, 0), (1, 5, 6, 4)):
             with self.subTest(back=back, to=to):
@@ -288,8 +310,8 @@ class OnceOnly(Harness):
         got = self.play(RESERVE, FAILED, parcel(1), parcel(1), {"do": "form"})
         self.assertEqual(got["stock"]["101"], 8)
         self.assertTrue(got["out"][2]["ok"])
-        self.assertIn("Returned parcel handled on DATE by Staff 5. The order notes say what was put back in stock.", got["out"][3]["message"])
-        self.assertIn("Returned parcel handled on DATE by Staff 5. The order notes say what was put back in stock.", got["out"][4])
+        self.assertIn("Returned parcel handled on DATE at DATE by Staff 5. The order notes say what was put back in stock.", got["out"][3]["message"])
+        self.assertIn("Returned parcel handled on DATE at DATE by Staff 5. The order notes say what was put back in stock.", got["out"][4])
         self.assertNotIn("<button", got["out"][4])
 
     def test_ac9_the_parcel_again_for_another_item(self) -> None:
@@ -420,6 +442,20 @@ class TheRefund(Harness):
         got = self.play({"do": "set", "world": {"caps": ["edit_shop_orders"]}}, RESERVE, {"do": "panel"})
         self.assertIn('data-total="0"', got["out"][2])
 
+    def test_ac7_the_figure_is_never_above_what_is_left_to_refund(self) -> None:
+        got = self.play(RESERVE, refund(1, 1), refund(2, 1, tick=False), {"do": "panel"}, {"do": "returnable"}, refund(3, 1), {"do": "panel"})
+        self.assertIn("Up to 1 can go back.", got["out"][3])
+        self.assertEqual(got["out"][4], {MUG: 2}, "the order still holds two; one was refunded without the tick")
+        self.assertIn('data-total="0"', got["out"][6])
+        got = self.play(RESERVE, refund(1, 3, tick=False), {"do": "panel"}, tray=True)
+        self.assertIn('data-total="2"', got["out"][2], "each line on its own")
+
+    def test_ac8_a_ticked_refund_of_an_amount_with_no_quantity_says_so_on_the_order(self) -> None:
+        nothing = "Nothing was put back in stock: no item quantity was refunded."
+        self.assertEqual(self.play(RESERVE, refund(567, 0))["notes"], [nothing])
+        self.assertEqual(self.play(RESERVE, refund(567, 0) | {"items": {}})["notes"], [nothing])
+        self.assertEqual(self.play(RESERVE, refund(567, 0, tick=False))["notes"], [])
+
     def test_ac8_the_ledger_and_the_note_say_who_and_what(self) -> None:
         got = self.play(RESERVE, refund(567, 1))
         row = next(v for k, v in got["ledger"].items() if k.endswith("-back-567"))
@@ -458,6 +494,9 @@ class TheParcel(Harness):
             self.assertIn("Put returned items back in stock</button>", form)
             self.assertNotIn("mizzey-next-steps", form, "the next-step script would take the press")
             self.assertNotRegex(form, r"<input[^>]* name=")
+            self.assertIn('<p id="mizzey-put-back-title" class="mizzey-put-back-title">Returned parcel</p>', form, "as the Next step title")
+            self.assertIn('data-busy="Putting back..."', form)
+            self.assertIn('data-none="Enter at least 1 for an item."', form)
         self.assertEqual(self.play(RESERVE, {"do": "status", "to": "refunded"}, {"do": "form"})["out"][2], "")
 
     def test_ac9_an_item_the_erp_keeps_is_left_out_and_named(self) -> None:
@@ -503,6 +542,13 @@ class TheScript(unittest.TestCase):
         code = SCRIPT.read_text(encoding="utf-8")
         self.assertRegex(code, r"new MutationObserver\( dressRefundRow \)\.observe\( items, \{ childList: true, subtree: true \} \)")
         self.assertIsNone(re.search(r"\bjQuery\b|innerHTML", code))
+
+    def test_ac9_the_title_and_the_answer_look_like_the_admins_own(self) -> None:
+        css = (SITE / "assets" / "admin-plugin-styles.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"#order_data \.mizzey-put-back \.mizzey-put-back-title,\n#order_data \.mizzey-next-steps \.mizzey-next-steps-title \{")
+        self.assertRegex(css, r"\.mizzey-put-back-answer\.is-error \{ color: #d63638; \}")
+        self.assertRegex(css, r"\.mizzey-put-back-answer:focus \{ outline: none; \}")
+        self.assertRegex(css, r"\.mizzey-put-back-answer\.is-keyboard:focus \{[^}]*box-shadow: 0 0 0 var\(--wp-admin-border-width-focus")
 
 
 if __name__ == "__main__":

@@ -102,7 +102,7 @@ function t198_notes( int $id ): string {
  *
  * @param array<int,int> $qtys
  */
-function t198_refund( int $id, array $qtys, bool $tick, \WP_User $user, array $cookies, ?string $refunded = null ): array {
+function t198_refund( int $id, array $qtys, bool $tick, \WP_User $user, array $cookies, ?string $refunded = null, int $amount = 0 ): array {
 	$order  = t198_fresh( $id );
 	$totals = array_map( static fn ( int $q ): string => (string) ( 100 * $q ), $qtys );
 	$r      = two_factor_http(
@@ -111,7 +111,7 @@ function t198_refund( int $id, array $qtys, bool $tick, \WP_User $user, array $c
 		array(
 			'action'                 => 'woocommerce_refund_line_items',
 			'order_id'               => $id,
-			'refund_amount'          => (string) array_sum( $totals ),
+			'refund_amount'          => (string) ( array_sum( $totals ) + $amount ),
 			'refunded_amount'        => $refunded ?? (string) $order->get_total_refunded(),
 			'refund_reason'          => 't198',
 			'line_item_qtys'         => wp_json_encode( $qtys, JSON_FORCE_OBJECT ),
@@ -254,7 +254,7 @@ run(
 		$again = t198_refund( $id, array( $line[ $mug ] => 1 ), true, $user, $cookies, '0' );
 		$check( ! $again['ok'] && $start - 2 === $figure() && 1 === count( t198_fresh( $id )->get_refunds() ), 'AC-10 the same refund request sent twice puts back once (' . $figure() . ')' );
 		$sent = t198_refund( $id, array( $line[ $mug ] => 1 ), false, $user, $cookies );
-		$check( $sent['ok'] && $start - 2 === $figure() && 2 === t198_offered( t198_screen( $id, $cookies ) ), 'AC-7 one more refunded without the tick puts nothing back, and the panel still offers 2 (' . $figure() . ')' );
+		$check( $sent['ok'] && $start - 2 === $figure() && 1 === t198_offered( t198_screen( $id, $cookies ) ), 'AC-7 one more refunded without the tick puts nothing back, and the panel offers the 1 left to refund, not the 2 the order holds (' . $figure() . ')' );
 		$sent = t198_refund( $id, array( $line[ $mug ] => 1 ), true, $user, $cookies );
 		$check( $sent['ok'] && $start - 1 === $figure() && 'refunded' === t198_fresh( $id )->get_status(), 'AC-10 the last refund, ticked, puts back only its own piece; the order turning Refunded adds nothing (' . $figure() . ')' );
 
@@ -267,11 +267,26 @@ run(
 		$row = StoreStockSource::history( $mug, 1 )[0] ?? null;
 		$check( null !== $row && 3 === (int) $row->delta && $user->ID === (int) $row->user_id && "Returned from order {$id}, returned parcel" === $row->reason && str_contains( t198_notes( $id ), "{$name}: Returned from order {$id}, returned parcel. Put back in stock: 3 x " ), 'AC-9 the stock history and the order\'s note carry the user and the parcel (' . wp_json_encode( $row ) . ')' );
 		$page = t198_screen( $id, $cookies );
-		$check( ! t198_button( $page ) && 0 === t198_offered( $page ) && str_contains( $page, 'Returned parcel handled on' ), 'AC-9 the button is gone, the screen says who did it, and the refund panel offers nothing' );
+		$check( ! t198_button( $page ) && 0 === t198_offered( $page ) && 1 === preg_match( '/Returned parcel handled on [^<]+ at [^<]+ by /', $page ) && ! str_contains( $page, 'use Put returned items back in stock below' ), 'AC-9 the button is gone and the note no longer points to it, the screen says who did it, and the refund panel offers nothing' );
 		$twice = t198_parcel( $id, array( $line[ $mug ] => 3 ), $user, $cookies );
 		$check( $start === $figure(), 'AC-9 the parcel sent twice puts back once (' . $figure() . ', ' . $twice['message'] . ')' );
 		$sent = t198_refund( $id, array( $line[ $mug ] => 3 ), true, $user, $cookies );
 		$check( $sent['ok'] && $start === $figure(), 'AC-10 the parcel, then a refund with the box ticked: nothing more goes back (' . $figure() . ')' );
+
+		// ---- A damaged piece left out of the parcel ------------------------------------------------------------------
+		list( $id, $line ) = $order( array( $mug => 2 ), $to_failed );
+		$sent   = t198_parcel( $id, array( $line[ $mug ] => 1 ), $user, $cookies );
+		$middle = $figure();
+		$check( $sent['ok'] && $start - 1 === $middle && 0 === t198_offered( t198_screen( $id, $cookies ) ), 'AC-10 one of two put back from the parcel, the other damaged: the refund panel offers nothing (' . $middle . ')' );
+		$sent = t198_refund( $id, array( $line[ $mug ] => 2 ), true, $user, $cookies );
+		$check( $sent['ok'] && $middle === $figure() && 'refunded' === t198_fresh( $id )->get_status() && str_contains( t198_notes( $id ), 'the returned parcel was already handled' ), 'AC-10 a ticked refund sent all the same, and the order turning Refunded, leave the damaged piece out, and the note says why (' . $figure() . ', ' . $sent['status'] . ' ' . $sent['body'] . ')' );
+		$start = $figure();
+
+		// ---- A ticked refund of an amount alone ------------------------------------------------------------------------
+		list( $id, $line ) = $order( array( $mug => 1 ), $to_delivered );
+		$sent = t198_refund( $id, array(), true, $user, $cookies, null, 40 );
+		$check( $sent['ok'] && $start - 1 === $figure() && str_contains( t198_notes( $id ), 'Nothing was put back in stock: no item quantity was refunded.' ), 'AC-8 a ticked refund of an amount with no quantity puts nothing back and says so on the order (' . $figure() . ', ' . $sent['status'] . ' ' . $sent['body'] . ')' );
+		$start = $figure();
 
 		// ---- A refund, then the parcel ------------------------------------------------------------------------------
 		list( $id, $line ) = $order( array( $mug => 3 ), $to_failed );
