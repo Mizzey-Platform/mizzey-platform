@@ -16,7 +16,7 @@ from tools.tests import test_order_next_steps as screen
 NEVER_PAID = "Order status not changed: no payment was taken for this cash on delivery order, so there is nothing to refund."
 CLOSED = " The order is closed as Delivery Failed."
 CLOSING = "This order is closed: the parcel was not delivered and no payment was taken, so there is nothing to refund. "
-RETURNS = "When the parcel is back, its items return to stock through the ERP. For an item the store counts itself, correct its stock figure by hand."
+RETURNS = "When the parcel is back, its items return to stock through the ERP. For an item on the store's own stock, use Put returned items back in stock below when the parcel is with you."
 BEFORE_CASH = ["on-hold", "processing", "preparing", "shipped", "out-for-delivery", "cancelled", "delivery-failed"]
 CAPS = screen.caps(True)
 

@@ -13,6 +13,7 @@ use MizzeySite\Stock\StockAnswer;
 use MizzeySite\Stock\StockGateway;
 use MizzeySite\Stock\StockIdentity;
 use MizzeySite\Stock\StockMode;
+use MizzeySite\Stock\StockSourceRefused;
 use MizzeySite\Stock\StockSourceUnavailable;
 use MizzeySite\Stock\StoreStockSource;
 
@@ -32,6 +33,10 @@ defined('ABSPATH') || exit;
  * crash cut short, or one left unanswered, is sent again as it was, under its own key, which the source applies once,
  * before anything else is asked for the order; an order cancelled with a reserve unanswered asks it again, then gives
  * back what it took. A line whose resize is still unanswered does not count as reserved.
+ * Staff may put pieces of a line back in stock (a refund, a returned parcel; specs/093). The line then keeps how many
+ * (`back`) and under which steps (`backs`), and while one is being sent, that change (`backing`). What the line holds
+ * is its quantity less those pieces, and an undo, a release or a smaller quantity gives back no more than that, so an
+ * order never gives back more than it took.
  * Each order's reservation work runs under a lock of its own (MySQL GET_LOCK), on the order loaded again inside it
  * (its lines, status and record as stored), so two payments of one order at once, or a payment's success and failure
  * arriving together, cannot work from a stale copy: a release happens only while the order is still cancelled, failed
@@ -58,7 +63,7 @@ defined('ABSPATH') || exit;
  * - An order is not deleted for good while its record is open (an unanswered reserve, undo, release or quantity
  *   change, or a line still held by an order that gives its stock back), decided on the order as stored.
  *
- * Register ids: CHK-12. See specs/019-checkout.
+ * Register ids: CHK-12, RET-08. See specs/019-checkout and specs/093-own-stock-sheet-and-returns.
  */
 final class OrderStock
 {
@@ -69,6 +74,13 @@ final class OrderStock
     public const UNRELEASED = '_mizzey_stock_unreleased';
     /** The background retry of a release that could not run (its order's lock was busy). */
     public const RETRY_RELEASE = 'mizzey_order_stock_release';
+    /** Why a line, or some of its pieces, was not put back in stock (putBack). */
+    public const LEFT_NONE       = 'none';
+    public const LEFT_ERP        = 'erp';
+    public const LEFT_UNANSWERED = 'unanswered';
+    public const LEFT_BUSY       = 'busy';
+    public const LEFT_REFUSED    = 'refused';
+    public const LEFT_WAITING    = 'waiting';
     /** Lets test fixtures delete their own orders whatever their reservation; the site's own code never sets it. */
     public const FORGET = 'mizzey_order_stock_forget_permitted';
 
@@ -186,7 +198,10 @@ final class OrderStock
         }
         // The release and the mark happen under the order's lock, on the order as stored, so two retries at once
         // cannot leave a released order marked.
-        $ran = self::locked($order, static function (\WC_Order $fresh): bool {
+        $waiting = false;
+        $ran     = self::locked($order, static function (\WC_Order $fresh) use (&$waiting): bool {
+            // Pieces staff put back that a crash cut short, or that went unanswered, whatever the order's status.
+            $waiting  = ! self::finishBacks($fresh);
             $released = ! in_array($fresh->get_status(), ['cancelled', 'failed'], true) || self::releaseLocked($fresh, StockGateway::make());
             $marked   = $fresh->get_meta(self::UNRELEASED) !== '';
             if ($released && $marked) {
@@ -201,8 +216,8 @@ final class OrderStock
 
             return true;
         });
-        if (! $ran) {
-            // Only the lock was busy (another request is working on the order): the next retry tries again.
+        if (! $ran || $waiting) {
+            // The lock was busy (another request is working on the order), or a put-back still waits: tried again.
             self::queueRetry((int) $order->get_id());
         }
     }
@@ -219,6 +234,8 @@ final class OrderStock
     {
         $held = self::locked($order, static function (\WC_Order $fresh): bool {
             if (! in_array($fresh->get_status(), self::HOLDING, true) || self::active($fresh)) {
+                self::finishBacks($fresh);
+
                 return true;
             }
             if (! self::reserveLocked($fresh, StockGateway::make())) {
@@ -314,6 +331,7 @@ final class OrderStock
             if ($givesBack) {
                 self::releaseLocked($fresh, StockGateway::make());
             }
+            self::finishBacks($fresh);
             foreach (self::record($fresh) as $line) {
                 // An unanswered change, a quantity change still unanswered included, keeps its key and its record.
                 if (self::open($line) || ($givesBack && $line['state'] === 'reserved')) {
@@ -557,7 +575,8 @@ final class OrderStock
             // An undo or a release a crash cut short is finished first; left unanswered, something may still be held.
             self::settle($order, $gateway, $itemId, $record[$itemId]);
             $line = $record[$itemId];
-            if ($line['state'] !== 'reserved') {
+            if ($line['state'] !== 'reserved' || isset($line['backing'])) {
+                // A put-back still unanswered: the line stays open and is released once that is finished.
                 continue;
             }
             if (isset($line['resize'])) {
@@ -583,14 +602,230 @@ final class OrderStock
     }
 
     /**
-     * Whether a line of the record is still open with the source: a reserve, an undo, a release or a quantity change
-     * sent and not answered.
+     * Whether a line of the record is still open with the source: a reserve, an undo, a release, a quantity change
+     * or a put-back sent and not answered.
      *
-     * @param array{state:string,resize?:array{op:int,to:int}} $line
+     * @param array<string,mixed> $line
      */
     private static function open(array $line): bool
     {
-        return in_array($line['state'], ['reserving', 'undoing', 'releasing', 'unsure', 'unsettled'], true) || isset($line['resize']);
+        return in_array($line['state'], ['reserving', 'undoing', 'releasing', 'unsure', 'unsettled'], true) || isset($line['resize']) || isset($line['backing']);
+    }
+
+    /**
+     * The pieces a reserved line still holds: what it reserved, less what staff put back in stock. A record written
+     * before specs/093 has no pieces put back.
+     *
+     * @param array<string,mixed> $line
+     */
+    private static function held(array $line): int
+    {
+        return max(0, (int) $line['qty'] - (int) ($line['back'] ?? 0));
+    }
+
+    /**
+     * The pieces the order's reserved lines hold, wherever they were reserved.
+     *
+     * @return array<int,int> Order item id => pieces.
+     */
+    public static function holding(\WC_Order $order): array
+    {
+        return array_filter(array_map(static fn (array $line): int => $line['state'] === 'reserved' ? self::held($line) : 0, self::record($order)));
+    }
+
+    /**
+     * The lines whose pieces staff can put back in stock now, with how many each holds (specs/093 FR-015).
+     *
+     * @return array<int,int> Order item id => pieces.
+     */
+    public static function returnable(\WC_Order $order): array
+    {
+        $offered = [];
+        foreach (self::record($order) as $itemId => $line) {
+            if (self::notReturnable($order, (int) $itemId, $line) === '') {
+                $offered[(int) $itemId] = self::held($line);
+            }
+        }
+
+        return $offered;
+    }
+
+    /**
+     * Why nothing of a line can be put back in stock (a LEFT_ constant), or '' when it can.
+     *
+     * @param array<string,mixed>|null $line
+     */
+    private static function notReturnable(\WC_Order $order, int $itemId, ?array $line): string
+    {
+        $now = self::lines($order)[$itemId] ?? null;
+        if ($line === null || $now === null || $now[0] !== $line['record']) {
+            return self::LEFT_NONE;
+        }
+        if (self::open($line)) {
+            return self::LEFT_UNANSWERED;
+        }
+        if ($line['state'] !== 'reserved' || self::held($line) < 1) {
+            return self::LEFT_NONE;
+        }
+
+        return self::sourceOf($line) === StockMode::STORE && StockMode::onStore((int) $line['record']) ? '' : self::LEFT_ERP;
+    }
+
+    /**
+     * Puts pieces of the order's lines back in the store's own stock, as a staff change, each line up to what it holds
+     * (specs/093 FR-016). Under the order's lock, on the order as stored. The quantities are written to the record
+     * under `$step` before any is sent, so one a crash cut short is finished under its key and never repeated, and the
+     * same step asked again puts nothing back again. With `$once`, an order meta key, the order keeps who and when
+     * there, and a second call does nothing; when nothing at all could be put back, it is not counted as used.
+     *
+     * @param array<int,int> $wanted Order item id => pieces.
+     * @return array{used:bool,back:array<int,int>,left:array<int,array{qty:int,why:string}>}|null What was put back and
+     *         what was not, with why; null when the order was busy and nothing was tried.
+     */
+    public static function putBack(\WC_Order $order, array $wanted, string $step, string $reason, int $userId, string $once = ''): ?array
+    {
+        $result = ['used' => false, 'back' => [], 'left' => []];
+        $ran    = self::locked($order, static function (\WC_Order $fresh) use ($wanted, $step, $reason, $userId, $once, &$result): bool {
+            if ($once !== '' && $fresh->get_meta($once) !== '') {
+                $result['used'] = true;
+
+                return true;
+            }
+            self::finishBacks($fresh);
+            $record  = self::record($fresh);
+            $sending = [];
+            foreach ($wanted as $itemId => $qty) {
+                if ($qty < 1 || in_array($step, $record[$itemId]['backs'] ?? [], true)) {
+                    continue;
+                }
+                $why  = self::notReturnable($fresh, $itemId, $record[$itemId] ?? null);
+                $give = $why === '' ? min($qty, self::held($record[$itemId])) : 0;
+                if ($give < $qty) {
+                    $result['left'][$itemId] = ['qty' => $qty - $give, 'why' => $why !== '' ? $why : self::LEFT_NONE];
+                }
+                if ($give > 0) {
+                    $record[$itemId]['backing'] = ['step' => $step, 'qty' => $give, 'reason' => $reason, 'user' => $userId];
+                    $sending[]                  = $itemId;
+                }
+            }
+            if ($sending === []) {
+                return true;
+            }
+            if ($once !== '') {
+                $fresh->update_meta_data($once, ['at' => time(), 'by' => $userId]);
+            }
+            self::save($fresh, $record);
+            // Finished by the background retry if this request dies here; it finds nothing to do otherwise.
+            self::queueRetry((int) $fresh->get_id());
+            $waiting = false;
+            foreach ($sending as $itemId) {
+                $give = (int) $record[$itemId]['backing']['qty'];
+                $why  = self::sendBack($fresh, $itemId, $record[$itemId], true);
+                self::save($fresh, $record);
+                $waiting = $waiting || $why === self::LEFT_WAITING;
+                if ($why === '') {
+                    $result['back'][$itemId] = $give;
+                } else {
+                    $result['left'][$itemId] = ['qty' => $wanted[$itemId], 'why' => $why];
+                }
+            }
+            if ($once !== '' && $result['back'] === [] && ! $waiting) {
+                $fresh->delete_meta_data($once);
+                $fresh->save_meta_data();
+            }
+
+            return true;
+        });
+
+        return $ran ? $result : null;
+    }
+
+    /**
+     * Sends the put-back a line's record names, under its key, which the store's own stock applies once. The first
+     * time, the item must still read the store's own stock, asked under the item's stock lock. Answers '' when it is
+     * done, or why not (a LEFT_ constant); only LEFT_WAITING keeps it on the record to send again.
+     *
+     * @param array<string,mixed> $line
+     */
+    private static function sendBack(\WC_Order $order, int $itemId, array &$line, bool $first): string
+    {
+        $back = $line['backing'];
+        $item = StockIdentity::resolve((int) $line['record']);
+        $sent = ! $first;
+        $why  = self::LEFT_REFUSED;
+        if ($item !== null) {
+            try {
+                $why = StoreStockSource::exclusive($item, static function () use ($order, $itemId, $line, $back, $item, $first, &$sent): string {
+                    if ($first) {
+                        wp_cache_delete(StockMode::holder($item)->id, 'post_meta');
+                        if (! StockMode::onStore($item->id)) {
+                            return self::LEFT_ERP;
+                        }
+                    }
+                    $sent = true;
+                    (new StoreStockSource())->move($item, (int) $back['qty'], self::key($order, $itemId, $line['gen'], (string) $back['step']), StoreStockSource::STAFF, (string) $back['reason'], (int) $back['user']);
+
+                    return '';
+                });
+            } catch (StockSourceRefused) {
+                $why = self::LEFT_REFUSED;
+            } catch (\Throwable $e) {
+                wc_get_logger()->error('put-back not answered: ' . $e->getMessage(), ['source' => 'mizzey-order-stock', 'order_id' => $order->get_id()]);
+                $why = $sent ? self::LEFT_WAITING : self::LEFT_BUSY;
+            }
+        }
+        if ($why === '') {
+            $line['back']  = (int) ($line['back'] ?? 0) + (int) $back['qty'];
+            $line['backs'] = array_merge($line['backs'] ?? [], [(string) $back['step']]);
+        }
+        if ($why !== self::LEFT_WAITING) {
+            unset($line['backing']);
+        }
+
+        return $why;
+    }
+
+    /** Finishes the put-backs the record says were being sent; answers whether none is left waiting. */
+    private static function finishBacks(\WC_Order $order): bool
+    {
+        $record = self::record($order);
+        $done   = true;
+        foreach (array_keys($record) as $itemId) {
+            if (isset($record[$itemId]['backing'])) {
+                $done = self::finishBack($order, $itemId, $record[$itemId]) && $done;
+                self::save($order, $record);
+            }
+        }
+
+        return $done;
+    }
+
+    /**
+     * Finishes one line's put-back and notes how it ended, as the request that began it could not.
+     *
+     * @param array<string,mixed> $line
+     */
+    private static function finishBack(\WC_Order $order, int $itemId, array &$line): bool
+    {
+        $back = $line['backing'];
+        $why  = self::sendBack($order, $itemId, $line, false);
+        if ($why === self::LEFT_WAITING) {
+            return false;
+        }
+        $item = $order->get_item($itemId);
+        $name = $item instanceof \WC_Order_Item ? wp_strip_all_tags($item->get_name()) : '#' . $itemId;
+        $order->add_order_note(sprintf(
+            $why === ''
+                /* translators: 1: number of pieces, 2: product name, 3: why, for example "Returned from order 1234, refund 567". */
+                ? __('Put back in stock after a delay: %1$d x %2$s. %3$s.', 'mizzey-site')
+                /* translators: 1: number of pieces, 2: product name, 3: why, for example "Returned from order 1234, refund 567". */
+                : __('Not put back in stock, the store\'s stock refused the change: %1$d x %2$s. %3$s.', 'mizzey-site'),
+            (int) $back['qty'],
+            $name,
+            (string) $back['reason']
+        ));
+
+        return true;
     }
 
     /**
@@ -612,7 +847,7 @@ final class OrderStock
             }
             foreach (self::record($order) as $line) {
                 if ($line['state'] === 'reserved') {
-                    $held[$line['record']] = ($held[$line['record']] ?? 0) + $line['qty'];
+                    $held[$line['record']] = ($held[$line['record']] ?? 0) + self::held($line);
                 }
             }
         }
@@ -646,6 +881,10 @@ final class OrderStock
                 // The same keys go to the same source.
                 $plan[$itemId]['source'] = $old['source'];
             }
+            if ($state === 'reserved') {
+                // Still the same reservation: what staff put back of it stays counted.
+                $plan[$itemId] += array_intersect_key($old, ['back' => 0, 'backs' => 0, 'backing' => 0]);
+            }
         }
         // A line no longer on the order keeps its record, so an unsettled one stays for reconciliation.
         foreach ($before as $itemId => $old) {
@@ -663,10 +902,16 @@ final class OrderStock
      * unsettled when unanswered) or a resize (the line then holds the new quantity; a refused
      * resize is dropped, an unanswered one kept to send again). Answers whether nothing is left unanswered or refused.
      *
-     * @param array{record:int,qty:int,gen:int,state:string,op?:int,resize?:array{op:int,to:int}} $line
+     * A put-back is finished before anything else. An undo, a release and a smaller quantity give back what the line
+     * holds, never what staff already put back; when that is nothing, nothing is sent.
+     *
+     * @param array<string,mixed> $line
      */
     private static function settle(\WC_Order $order, StockGateway $gateway, int $itemId, array &$line): bool
     {
+        if (isset($line['backing']) && ! self::finishBack($order, $itemId, $line)) {
+            return false;
+        }
         if ($line['state'] === 'reserving' || $line['state'] === 'unsure') {
             $answer        = $gateway->adjust($line['record'], -$line['qty'], self::key($order, $itemId, $line['gen'], 'reserve'), self::sourceOf($line));
             $line['state'] = $answer->isKnown() ? 'reserved' : (self::refused($answer) ? 'refused' : 'unsure');
@@ -675,7 +920,8 @@ final class OrderStock
         }
         if ($line['state'] === 'undoing' || $line['state'] === 'releasing') {
             $step          = $line['state'] === 'undoing' ? 'undo' : 'release';
-            $done          = $gateway->adjust($line['record'], $line['qty'], self::key($order, $itemId, $line['gen'], $step), self::sourceOf($line))->isKnown();
+            $held          = self::held($line);
+            $done          = $held === 0 || $gateway->adjust($line['record'], $held, self::key($order, $itemId, $line['gen'], $step), self::sourceOf($line))->isKnown();
             $line['state'] = $done ? ($step === 'undo' ? 'undone' : 'released') : 'unsettled';
             // Which change went unanswered, so a later release sends it again under the same key.
             if ($done) {
@@ -689,10 +935,22 @@ final class OrderStock
         if ($line['state'] !== 'reserved' || ! isset($line['resize'])) {
             return true;
         }
-        $to     = (int) $line['resize']['to'];
-        $answer = $gateway->adjust($line['record'], $line['qty'] - $to, self::key($order, $itemId, $line['gen'], 'resize' . (int) $line['resize']['op']), self::sourceOf($line));
+        $to    = (int) $line['resize']['to'];
+        $delta = min($line['qty'] - $to, self::held($line));
+        if ($delta === 0) {
+            // Every piece the line gives up was put back in stock already.
+            $line['back'] = min((int) ($line['back'] ?? 0), $to);
+            $line['qty']  = $to;
+            unset($line['resize']);
+
+            return true;
+        }
+        $answer = $gateway->adjust($line['record'], $delta, self::key($order, $itemId, $line['gen'], 'resize' . (int) $line['resize']['op']), self::sourceOf($line));
         if ($answer->isKnown()) {
             $line['qty'] = $to;
+            if (isset($line['back'])) {
+                $line['back'] = min($line['back'], $to);
+            }
         }
         if ($answer->isKnown() || self::refused($answer)) {
             unset($line['resize']);
