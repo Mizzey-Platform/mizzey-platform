@@ -246,7 +246,9 @@ criteria wait for PRE-09 as well.
   and never repeated. The change is `StoreStockSource::move`, origin staff, with the user and a reason naming the
   order ("Returned from order 1234, refund 567" or "... returned parcel"). Keys:
   `order-{id}-item-{item}-g{generation}-back-{refund id}` and `...-back-parcel`. An order note names each item and
-  quantity, and each line left out with why (AC-8, AC-9).
+  quantity, and each line left out with why (AC-8, AC-9). An item whose stock is busy, or that gives no answer, stays
+  on the record and the background retry finishes it, with a note naming the member of staff. Each send reads again
+  whether the item is still on the store's own stock: one moved to the ERP meanwhile is not written.
 - **FR-017 Never twice.** A release, an undo and a smaller line give back what the line holds (FR-015), not its
   whole quantity. So: put back 1 of 3 on a refund, then cancel, gives back 2; a line released by a cancellation holds
   0 and offers nothing; a parcel put back leaves nothing for a later refund (AC-10).
@@ -452,6 +454,10 @@ Files: `mizzey-site/src/Stock/StoreStockSource.php` (the figure before and after
 - A put-back for a line whose reserve went to the ERP is never offered, even if the item is on the store's own stock
   today.
 - The parcel button is used once. A piece found fit to sell later is added on the product or by the next sheet.
+- A line that was busy is finished in the background. If it is then refused, or its item has moved to the ERP, the order's
+  note says so and the parcel button does not come back; staff correct the figure on the product.
+- The ledger and the figure are written together, which needs tables with transactions (InnoDB, as WooCommerce creates
+  them). On a table without them a change cut off midway could be finished after the item moved to the ERP.
 - An item with no SKU cannot be in a sheet.
 - A `.csv` saved by Excel in the computer's own encoding is read only as far as its SKU and number columns are plain
   Latin letters and digits; a SKU with other letters needs `.xlsx`.

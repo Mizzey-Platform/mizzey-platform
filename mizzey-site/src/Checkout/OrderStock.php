@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace MizzeySite\Checkout;
 
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
+use MizzeySite\Orders\StockPutBack;
 use MizzeySite\Stock\StockAnswer;
 use MizzeySite\Stock\StockGateway;
 use MizzeySite\Stock\StockIdentity;
@@ -714,13 +715,14 @@ final class OrderStock
             if ($once !== '') {
                 $fresh->update_meta_data($once, ['at' => time(), 'by' => $userId]);
             }
-            self::save($fresh, $record);
-            // Finished by the background retry if this request dies here; it finds nothing to do otherwise.
+            // Queued before the record is saved, so whatever this request leaves unfinished is finished by the
+            // background retry wherever it dies; the retry finds nothing to do otherwise.
             self::queueRetry((int) $fresh->get_id());
+            self::save($fresh, $record);
             $waiting = false;
             foreach ($sending as $itemId) {
                 $give = (int) $record[$itemId]['backing']['qty'];
-                $why  = self::sendBack($fresh, $itemId, $record[$itemId], true);
+                $why  = self::sendBack($fresh, $itemId, $record[$itemId]);
                 self::save($fresh, $record);
                 $waiting = $waiting || $why === self::LEFT_WAITING;
                 if ($why === '') {
@@ -741,29 +743,28 @@ final class OrderStock
     }
 
     /**
-     * Sends the put-back a line's record names, under its key, which the store's own stock applies once. The first
-     * time, the item must still read the store's own stock, asked under the item's stock lock. Answers '' when it is
-     * done, or why not (a LEFT_ constant); only LEFT_WAITING keeps it on the record to send again.
+     * Sends the put-back a line's record names, under its key, which the store's own stock applies once. Every
+     * time, under the item's stock lock, the item must still read the store's own stock; when it moved to the ERP
+     * nothing is written, and the put-back is done only if its key was applied before. Answers '' when it is done, or
+     * why not (a LEFT_ constant); only LEFT_WAITING (the lock was busy, or no answer came) keeps it on the record to
+     * send again.
      *
      * @param array<string,mixed> $line
      */
-    private static function sendBack(\WC_Order $order, int $itemId, array &$line, bool $first): string
+    private static function sendBack(\WC_Order $order, int $itemId, array &$line): string
     {
         $back = $line['backing'];
         $item = StockIdentity::resolve((int) $line['record']);
-        $sent = ! $first;
         $why  = self::LEFT_REFUSED;
         if ($item !== null) {
             try {
-                $why = StoreStockSource::exclusive($item, static function () use ($order, $itemId, $line, $back, $item, $first, &$sent): string {
-                    if ($first) {
-                        wp_cache_delete(StockMode::holder($item)->id, 'post_meta');
-                        if (! StockMode::onStore($item->id)) {
-                            return self::LEFT_ERP;
-                        }
+                $why = StoreStockSource::exclusive($item, static function () use ($order, $itemId, $line, $back, $item): string {
+                    $key = self::key($order, $itemId, $line['gen'], (string) $back['step']);
+                    wp_cache_delete(StockMode::holder($item)->id, 'post_meta');
+                    if (! StockMode::onStore($item->id)) {
+                        return StoreStockSource::applied($key) ? '' : self::LEFT_ERP;
                     }
-                    $sent = true;
-                    (new StoreStockSource())->move($item, (int) $back['qty'], self::key($order, $itemId, $line['gen'], (string) $back['step']), StoreStockSource::STAFF, (string) $back['reason'], (int) $back['user']);
+                    (new StoreStockSource())->move($item, (int) $back['qty'], $key, StoreStockSource::STAFF, (string) $back['reason'], (int) $back['user']);
 
                     return '';
                 });
@@ -771,7 +772,7 @@ final class OrderStock
                 $why = self::LEFT_REFUSED;
             } catch (\Throwable $e) {
                 wc_get_logger()->error('put-back not answered: ' . $e->getMessage(), ['source' => 'mizzey-order-stock', 'order_id' => $order->get_id()]);
-                $why = $sent ? self::LEFT_WAITING : self::LEFT_BUSY;
+                $why = self::LEFT_WAITING;
             }
         }
         if ($why === '') {
@@ -808,7 +809,7 @@ final class OrderStock
     private static function finishBack(\WC_Order $order, int $itemId, array &$line): bool
     {
         $back = $line['backing'];
-        $why  = self::sendBack($order, $itemId, $line, false);
+        $why  = self::sendBack($order, $itemId, $line);
         if ($why === self::LEFT_WAITING) {
             return false;
         }
@@ -816,13 +817,15 @@ final class OrderStock
         $name = $item instanceof \WC_Order_Item ? wp_strip_all_tags($item->get_name()) : '#' . $itemId;
         $order->add_order_note(sprintf(
             $why === ''
-                /* translators: 1: number of pieces, 2: product name, 3: why, for example "Returned from order 1234, refund 567". */
-                ? __('Put back in stock after a delay: %1$d x %2$s. %3$s.', 'mizzey-site')
-                /* translators: 1: number of pieces, 2: product name, 3: why, for example "Returned from order 1234, refund 567". */
-                : __('Not put back in stock, the store\'s stock refused the change: %1$d x %2$s. %3$s.', 'mizzey-site'),
+                /* translators: 1: number of pieces, 2: product name, 3: what it is for, for example "Returned from order 1234, refund 567", 4: the member of staff. */
+                ? __('Put back in stock after a delay: %1$d x %2$s. %3$s, by %4$s.', 'mizzey-site')
+                /* translators: 1: number of pieces, 2: product name, 3: what it is for, for example "Returned from order 1234, refund 567", 4: the member of staff, 5: why it was not put back. */
+                : __('Not put back in stock: %1$d x %2$s (%5$s). %3$s, by %4$s.', 'mizzey-site'),
             (int) $back['qty'],
             $name,
-            (string) $back['reason']
+            (string) $back['reason'],
+            StockPutBack::staff((int) $back['user']),
+            StockPutBack::why($why)
         ));
 
         return true;

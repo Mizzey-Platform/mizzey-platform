@@ -17,12 +17,12 @@ defined('ABSPATH') || exit;
  * Staff put items of an order back in the store's own stock: with a tick on WooCommerce's refund panel, or with one
  * button when a parcel that was not delivered is back. Nothing goes back by itself: not for a refund recorded from the
  * payment provider, through the REST API or by a status change. `OrderStock::putBack` decides how much each line may
- * give back, whatever the page showed; WooCommerce's own restock stays off (`RefundIntegrity`).
+ * give back, whatever the page showed; WooCommerce's own restock stays off (`LocalStockWriters`).
  *
  * A put-back that fails never undoes or blocks a refund: the order's note names the item and why. The admin is English
  * only (ADM-159), and the figures here are printed on the order screen alone.
  *
- * Register ids: RET-08, ORD-13, ADM-87. See specs/093-own-stock-sheet-and-returns, FR-015 to FR-023.
+ * Register ids: RET-08, ADM-73, ADM-124, ERP-06. See specs/093-own-stock-sheet-and-returns, FR-015 to FR-023.
  */
 final class StockPutBack
 {
@@ -148,7 +148,8 @@ final class StockPutBack
         return implode(' ', $parts);
     }
 
-    private static function why(string $why): string
+    /** The words for why pieces were not put back (an OrderStock LEFT_ constant), for every note that says so. */
+    public static function why(string $why): string
     {
         return match ($why) {
             OrderStock::LEFT_ERP        => __('its stock is not kept by the store', 'mizzey-site'),
@@ -253,17 +254,26 @@ final class StockPutBack
         if (! self::parcelFailed($order)) {
             wp_send_json_error(['message' => __('This order is not closed as Delivery Failed, so there is no returned parcel to put back.', 'mizzey-site')], 409);
         }
-        $wanted = [];
+        // Only the order's own items, and never more than each holds, whatever was sent.
+        $holding = OrderStock::holding($order);
+        $wanted  = [];
+        $asked   = false;
         foreach (is_array($_POST['items'] ?? null) ? wp_unslash($_POST['items']) : [] as $itemId => $qty) {
             if (is_string($qty) && ctype_digit($qty) && (int) $qty > 0) {
-                $wanted[(int) $itemId] = (int) $qty;
+                $asked = true;
+                if (isset($holding[(int) $itemId])) {
+                    $wanted[(int) $itemId] = min((int) $qty, $holding[(int) $itemId]);
+                }
             }
         }
         if ($wanted === [] && self::usedLine($order) === '') {
+            if ($asked) {
+                wp_send_json_error(['message' => __('Nothing was put back: this order holds no more of these items.', 'mizzey-site')], 409);
+            }
             wp_send_json_error(['message' => __('Nothing was put back: enter at least 1 for an item.', 'mizzey-site')], 400);
         }
         // The lines the form could not offer are asked for too, so the note names them with why.
-        $wanted += array_diff_key(OrderStock::holding($order), OrderStock::returnable($order));
+        $wanted += array_diff_key($holding, OrderStock::returnable($order));
         $reason  = sprintf(
             /* translators: %s: order number. */
             __('Returned from order %s, returned parcel', 'mizzey-site'),
@@ -308,14 +318,21 @@ final class StockPutBack
         if (! is_array($mark)) {
             return '';
         }
-        $user = get_userdata((int) ($mark['by'] ?? 0));
 
         return sprintf(
             /* translators: 1: date and time, 2: the member of staff. */
-            __('Returned items put back in stock on %1$s by %2$s.', 'mizzey-site'),
+            __('Returned parcel handled on %1$s by %2$s. The order notes say what was put back in stock.', 'mizzey-site'),
             wp_date(get_option('date_format') . ' ' . get_option('time_format'), (int) ($mark['at'] ?? 0)),
-            $user ? $user->display_name : __('a user since removed', 'mizzey-site')
+            self::staff((int) ($mark['by'] ?? 0))
         );
+    }
+
+    /** The member of staff's name for a note. */
+    public static function staff(int $userId): string
+    {
+        $user = get_userdata($userId);
+
+        return $user ? $user->display_name : __('a user since removed', 'mizzey-site');
     }
 
     /** WooCommerce's own test for opening this order, for staff who may edit orders. */

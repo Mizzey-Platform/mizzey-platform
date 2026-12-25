@@ -35,6 +35,7 @@ class StoreStockSource {
         if (isset($GLOBALS['w']['switch'])) { $GLOBALS['w']['mode'][$item->id] = $GLOBALS['w']['switch']; unset($GLOBALS['w']['switch']); }
         return $work();
     }
+    public static function applied(string $key): bool { return isset($GLOBALS['w']['ledger'][$key]); }
     public function move(StockItem $item, int $delta, string $key, string $origin, string $reason, int $user): int {
         return apply($item->id, $delta, $key, 'store', ['origin' => $origin, 'reason' => $reason, 'user' => $user]);
     }
@@ -99,11 +100,17 @@ class WC_Order {
     public function get_meta($k) { return $this->d['meta'][$k] ?? ''; }
     public function update_meta_data($k, $v) { $this->d['meta'][$k] = $v; }
     public function delete_meta_data($k) { unset($this->d['meta'][$k]); }
-    public function save_meta_data() { $GLOBALS['stored']['meta'] = $this->d['meta']; }
+    public function save_meta_data() {
+        $GLOBALS['stored']['meta'] = $this->d['meta'];
+        foreach ($this->d['meta']['_mizzey_stock_reservation'] ?? [] as $line) { if (isset($line['backing'])) { $GLOBALS['queued_at_save'] ??= $GLOBALS['retries']; } }
+    }
     public function read_meta_data($f = false) { $this->d['meta'] = $GLOBALS['stored']['meta']; }
     public function add_order_note($n, $c = 0, $by = false) { $GLOBALS['stored']['notes'][] = $n; }
 }
 class WC_Data_Store { public static function load($t) { return new self(); } public function get_current_class_name() { return self::class; } }
+class Session { public function get($k) { return $k === 'order_awaiting_payment' ? 1234 : 0; } }
+class Shop { public $session; public function __construct() { $this->session = new Session(); } }
+function WC() { return new Shop(); }
 class Logger { public function __call($m, $a) {} }
 class Sent extends Exception { public function __construct(public array $answer) { parent::__construct(); } }
 function wc_get_logger() { return new Logger(); }
@@ -126,7 +133,7 @@ function wp_create_nonce($a) { return 'n:' . $a; }
 function absint($v) { return abs((int) $v); } function wp_unslash($v) { return $v; }
 function wp_send_json_error($d, $s = 0) { throw new Sent(['ok' => false, 'status' => $s] + $d); }
 function wp_send_json_success($d) { throw new Sent(['ok' => true] + $d); }
-function get_userdata($i) { return (object) ['display_name' => 'Staff ' . $i]; }
+function get_userdata($i) { return in_array($i, $GLOBALS['w']['gone'] ?? [], true) ? false : (object) ['display_name' => 'Staff ' . $i]; }
 function get_option($o) { return 'Y'; } function wp_date($f, $t) { return 'DATE'; }
 function admin_url($p) { return '/' . $p; } function plugins_url($p) { return '/' . $p; }
 function wp_enqueue_script($h, ...$a) { $GLOBALS['scripts'][] = $h; }
@@ -150,6 +157,7 @@ function step(array $s) {
     if ($do === 'back') { return OrderStock::putBack(new WC_Order(), $s['items'], $s['step'], 'why', 5, $s['once'] ?? ''); }
     if ($do === 'crash') { $GLOBALS['stored'] = $GLOBALS['at_move']; return null; }
     if ($do === 'record') { $GLOBALS['stored']['meta'][OrderStock::RECORD] = $s['record']; return null; }
+    if ($do === 'visitor') { return OrderStock::heldByVisitor([]); }
     if ($do === 'returnable') { return OrderStock::returnable(new WC_Order()); }
     if ($do === 'refund') {
         $_POST = ($s['post'] ?? []) + ['action' => 'woocommerce_refund_line_items', 'order_id' => '1234', 'restock_refunded_items' => ($s['tick'] ?? true) ? 'true' : 'false', 'security' => 'n:order-item'];
@@ -171,7 +179,7 @@ $GLOBALS['stored'] = $in['order'] + ['meta' => [], 'notes' => []];
 $out = [];
 foreach ($in['steps'] as $s) { $out[] = step($s); }
 echo json_encode(['out' => $out, 'during' => $GLOBALS['during'] ?? null, 'stock' => $GLOBALS['w']['stock'], 'ledger' => $GLOBALS['w']['ledger'] ?? [],
-    'notes' => $GLOBALS['stored']['notes'], 'meta' => $GLOBALS['stored']['meta'], 'record' => $GLOBALS['stored']['meta'][OrderStock::RECORD] ?? null, 'retries' => $GLOBALS['retries']]);
+    'notes' => $GLOBALS['stored']['notes'], 'meta' => $GLOBALS['stored']['meta'], 'record' => $GLOBALS['stored']['meta'][OrderStock::RECORD] ?? null, 'retries' => $GLOBALS['retries'], 'queued_at_save' => $GLOBALS['queued_at_save'] ?? null]);
 }
 """
 
@@ -280,8 +288,8 @@ class OnceOnly(Harness):
         got = self.play(RESERVE, FAILED, parcel(1), parcel(1), {"do": "form"})
         self.assertEqual(got["stock"]["101"], 8)
         self.assertTrue(got["out"][2]["ok"])
-        self.assertIn("Returned items put back in stock on DATE by Staff 5.", got["out"][3]["message"])
-        self.assertIn("Returned items put back in stock on DATE by Staff 5.", got["out"][4])
+        self.assertIn("Returned parcel handled on DATE by Staff 5. The order notes say what was put back in stock.", got["out"][3]["message"])
+        self.assertIn("Returned parcel handled on DATE by Staff 5. The order notes say what was put back in stock.", got["out"][4])
         self.assertNotIn("<button", got["out"][4])
 
     def test_ac9_the_parcel_again_for_another_item(self) -> None:
@@ -300,12 +308,12 @@ class OnceOnly(Harness):
                 got = self.play(RESERVE, fault("down"), refund(567, 1), {"do": "crash"}, fault(""), later, CANCEL, RETRY)
                 self.assertEqual(got["stock"]["101"], 10)
                 self.assertEqual(got["ledger"][next(k for k in got["ledger"] if k.endswith("-back-567"))]["delta"], 1)
-                self.assertIn("Put back in stock after a delay: 1 x Mug. Returned from order 1234, refund 567.", got["notes"])
+                self.assertIn("Put back in stock after a delay: 1 x Mug. Returned from order 1234, refund 567, by Staff 5.", got["notes"])
 
     def test_ac10_a_crash_after_the_stock_change(self) -> None:
         got = self.play(RESERVE, refund(567, 1), {"do": "crash"}, RETRY, {"do": "returnable"}, CANCEL)
         self.assertEqual((got["out"][4], got["stock"]["101"]), ({MUG: 2}, 10))
-        self.assertGreaterEqual(got["retries"], 1, "the background retry was queued before the change was sent")
+        self.assertEqual(got["queued_at_save"], 1, "the background retry is queued before the record is saved")
 
     def test_ac10_an_answer_lost_holds_the_release_until_it_is_known(self) -> None:
         got = self.play(RESERVE, fault("lost"), refund(567, 1), CANCEL, {"do": "returnable"}, fault(""), RETRY)
@@ -316,6 +324,51 @@ class OnceOnly(Harness):
         got = self.play(RESERVE, fault("down"), refund(567, 1), {"do": "returnable"}, RETRY)
         self.assertEqual(got["out"][3], [])
         self.assertGreaterEqual(got["retries"], 2, "the retry is queued again while it waits")
+
+    def test_ac10_a_put_back_unanswered_then_the_line_cut(self) -> None:
+        for kind in ("down", "lost"):
+            with self.subTest(kind=kind):
+                got = self.play(RESERVE, fault(kind), refund(567, 3), fault(""), {"do": "qty", "item": 11, "to": 2}, RETRY, CANCEL)
+                self.assertEqual(sum(v["delta"] for v in got["ledger"].values() if v["delta"] > 0), 3)
+                self.assertEqual(got["stock"]["101"], 10)
+
+    def test_ac10_pieces_put_back_never_count_above_the_new_quantity(self) -> None:
+        for back, to in ((3, 2), (3, 1), (2, 1)):
+            with self.subTest(back=back, to=to):
+                got = self.play(RESERVE, refund(567, back), {"do": "qty", "item": 11, "to": to})
+                self.assertEqual((got["record"][MUG]["qty"], got["record"][MUG]["back"]), (to, to))
+                got = self.play(RESERVE, refund(567, back), {"do": "qty", "item": 11, "to": to}, {"do": "qty", "item": 11, "to": 5}, CANCEL)
+                self.assertEqual(got["stock"]["101"], 10, "a line grown again gives back all it took")
+
+    def test_ac10_a_retried_checkout_is_offered_only_what_the_order_still_holds(self) -> None:
+        got = self.play(RESERVE, refund(567, 1), {"do": "visitor"}, status="pending")
+        self.assertEqual(got["out"][2], {"101": 2})
+
+    def test_ac10_a_resend_after_the_item_moved_to_the_erp(self) -> None:
+        to_erp = {"do": "set", "world": {"mode": {"101": "erp"}, "fault": ""}}
+        got = self.play(RESERVE, fault("down"), refund(567, 1), to_erp, RETRY)
+        self.assertEqual((got["stock"]["101"], len(got["ledger"]), "backing" in got["record"][MUG]), (7, 1, False))
+        self.assertEqual(got["notes"][-1], "Not put back in stock: 1 x Mug (its stock is not kept by the store). "
+                                           "Returned from order 1234, refund 567, by Staff 5.")
+        got = self.play(RESERVE, fault("lost"), refund(567, 1), to_erp, RETRY)
+        self.assertEqual((got["stock"]["101"], got["record"][MUG]["back"]), (8, 1), "applied before the move: it counts as done")
+        self.assertIn("Put back in stock after a delay: 1 x Mug.", got["notes"][-1])
+
+    def test_ac8_a_delayed_put_back_refused_says_why_and_who(self) -> None:
+        got = self.play(RESERVE, fault("down"), refund(567, 1), fault("refused"), {"do": "set", "world": {"gone": [5]}}, RETRY)
+        self.assertEqual(got["notes"][-1], "Not put back in stock: 1 x Mug (the store's stock refused the change). "
+                                           "Returned from order 1234, refund 567, by a user since removed.")
+
+    def test_ac10_a_busy_item_is_finished_by_the_retry(self) -> None:
+        busy, free = ({"do": "set", "world": {"item_lock": v}} for v in (True, False))
+        got = self.play(RESERVE, busy, refund(567, 1), free, RETRY, CANCEL)
+        self.assertEqual(([v["delta"] for v in got["ledger"].values()], got["stock"]["101"]), ([-3, 1, 2], 10))
+        got = self.play(RESERVE, FAILED, busy, parcel(3), {"do": "form"}, free, RETRY, {"do": "form"}, parcel(3))
+        self.assertTrue(got["out"][3]["ok"])
+        self.assertIn("is tried again by itself", got["out"][3]["message"])
+        for form in (got["out"][4], got["out"][7]):
+            self.assertNotIn("<button", form, "the button is not needed again")
+        self.assertEqual(([v["delta"] for v in got["ledger"].values()], got["stock"]["101"]), ([-3, 3], 10))
 
 
 class WhatALineHolds(Harness):
@@ -387,7 +440,7 @@ class TheRefund(Harness):
             self.assertEqual(self.play(RESERVE, {"do": "status", "to": status})["stock"]["101"], 7)
 
     def test_ac8_a_failure_never_throws_and_is_noted(self) -> None:
-        for w, words in (({"order_lock": True}, "being changed"), ({"item_lock": True}, "being changed"), ({"fault": "refused"}, "refused the change"),
+        for w, words in (({"order_lock": True}, "being changed"), ({"item_lock": True}, "tried again by itself"), ({"fault": "refused"}, "refused the change"),
                          ({"fault": "down"}, "tried again by itself")):
             with self.subTest(w=w):
                 got = self.play(RESERVE, {"do": "set", "world": w}, refund(567, 1))
@@ -423,6 +476,15 @@ class TheParcel(Harness):
                 self.assertEqual((got["out"][3]["ok"], got["out"][3]["status"], got["stock"]["101"]), (False, status, 7))
         got = self.play(RESERVE, parcel(3))
         self.assertEqual((got["out"][1]["status"], got["stock"]["101"]), (409, 7))
+
+    def test_ac12_the_request_is_kept_to_the_orders_items_and_what_each_holds(self) -> None:
+        got = self.play(RESERVE, FAILED, {"do": "parcel", "items": {MUG: "9" * 30, "999": "4", "0": "1"}})
+        self.assertEqual((got["out"][2]["message"], got["stock"]["101"]), ("Put back in stock: 3 x Mug.", 10))
+        got = self.play(RESERVE, FAILED, {"do": "parcel", "items": {"999": "4"}})
+        self.assertEqual((got["out"][2]["ok"], got["out"][2]["status"], got["stock"]["101"]), (False, 409, 7))
+        self.assertNotIn("999", " ".join(got["notes"]) + got["out"][2]["message"])
+        got = self.play(RESERVE, FAILED, refund(567, 3), parcel(3))
+        self.assertIn("this order holds no more", got["out"][3]["message"])
 
     def test_ac9_a_parcel_that_put_nothing_back_may_be_tried_again(self) -> None:
         got = self.play(RESERVE, FAILED, fault("refused"), parcel(3), fault(""), {"do": "form"}, parcel(3))

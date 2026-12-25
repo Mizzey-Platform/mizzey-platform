@@ -241,7 +241,8 @@ run(
 		$start             = $figure();
 		list( $id, $line ) = $order( array( $mug => 3 ), $to_delivered );
 		$check( $start - 3 === $figure() && 3 === t198_offered( t198_screen( $id, $cookies ) ), 'setup: a Delivered order of 3 took 3 from the store\'s own stock and its refund panel offers 3 (' . $figure() . ')' );
-		$check( false === apply_filters( 'woocommerce_can_restock_refunded_items', true, t198_fresh( $id ), array() ), 'FR-018 WooCommerce\'s own restock stays off' );
+		$check( 1 === preg_match( '/<input[^>]*id="restock_refunded_items"[^>]*>/', t198_screen( $id, $cookies ), $box ) && ! str_contains( $box[0], 'checked' ), 'AC-7 the refund panel\'s restock box is served unticked (' . ( $box[0] ?? 'no box' ) . ')' );
+		$check( false === apply_filters( 'woocommerce_can_restock_refunded_items', true, t198_fresh( $id ), array() ), 'FR-019 WooCommerce\'s own restock stays off' );
 		$sent = t198_refund( $id, array( $line[ $mug ] => 1 ), true, $user, $cookies );
 		$check( $sent['ok'] && $start - 2 === $figure(), 'AC-8 one piece refunded with the box ticked puts one piece back (' . $figure() . ', ' . $sent['status'] . ' ' . $sent['body'] . ')' );
 		$notes  = t198_notes( $id );
@@ -266,7 +267,7 @@ run(
 		$row = StoreStockSource::history( $mug, 1 )[0] ?? null;
 		$check( null !== $row && 3 === (int) $row->delta && $user->ID === (int) $row->user_id && "Returned from order {$id}, returned parcel" === $row->reason && str_contains( t198_notes( $id ), "{$name}: Returned from order {$id}, returned parcel. Put back in stock: 3 x " ), 'AC-9 the stock history and the order\'s note carry the user and the parcel (' . wp_json_encode( $row ) . ')' );
 		$page = t198_screen( $id, $cookies );
-		$check( ! t198_button( $page ) && 0 === t198_offered( $page ) && str_contains( $page, 'Returned items put back in stock on' ), 'AC-9 the button is gone, the screen says who did it, and the refund panel offers nothing' );
+		$check( ! t198_button( $page ) && 0 === t198_offered( $page ) && str_contains( $page, 'Returned parcel handled on' ), 'AC-9 the button is gone, the screen says who did it, and the refund panel offers nothing' );
 		$twice = t198_parcel( $id, array( $line[ $mug ] => 3 ), $user, $cookies );
 		$check( $start === $figure(), 'AC-9 the parcel sent twice puts back once (' . $figure() . ', ' . $twice['message'] . ')' );
 		$sent = t198_refund( $id, array( $line[ $mug ] => 3 ), true, $user, $cookies );
