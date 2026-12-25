@@ -23,6 +23,8 @@ final class WordsList
 {
     /** The files that hold no customer's string, and the functions of the others that hold none ("file::function"). */
     public const STAFF = [
+        'src/Admin/StoreSection.php',
+        'src/Admin/StoreSectionScreen.php',
         // The editors' scripts and the administration's.
         'assets/product-order.js',
         'src/Account/CustomerRecords.php::panel',

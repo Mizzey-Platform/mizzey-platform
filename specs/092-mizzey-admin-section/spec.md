@@ -161,7 +161,8 @@ dashboard widget; our notices. They belong to the record they sit on, and staff 
   target (a page slug with its present parent, or a WooCommerce tab, section and heading), capability, and moved or
   linked. The page, the menu changes and the tests all read this one list (AC-1).
 - **FR-002 The entry and the page.** `add_submenu_page( 'corex-settings', ... )` adds "Mizzey store" with the slug
-  `mizzey-store` at position 1, after CoreX has made its menu. The page prints a heading, one sentence ("The
+  `mizzey-store`, after CoreX has made its menu: second for a user who has CoreX's own Overview, first for everyone
+  else, so that the CoreX menu opens it and not the CoreX guides. The page prints a heading, one sentence ("The
   settings built for this store. WooCommerce's own settings stay under WooCommerce."), then each group as a heading
   and a list of cards. A card is one link whose text is the name, followed by its line (AC-1).
 - **FR-003 The look.** The page uses the WordPress admin's own page frame, headings and cards, like the screens it
@@ -210,7 +211,7 @@ overruled by the owner.
 | D-3 | Order screens and fields on products, pages, categories and customers are untouched and not listed | They are part of daily work on a record, not settings. The owner asked for orders to stay |
 | D-4 | The page uses the WordPress look, with the slug `mizzey-store`, not the CoreX shell | The twelve screens it opens have the WordPress look; the shell's side list would show a Shop manager CoreX screens they cannot open (F-8); and the page then needs nothing from CoreX but the menu slug |
 | D-5 | One menu entry, five groups, ordered by how often staff need them, Owner only last | Fewer entries. A Shop manager never sees the last group |
-| D-6 | The entry is second in the CoreX menu | For staff who cannot open CoreX's Overview, a press on the CoreX menu then opens Mizzey store |
+| D-6 | The entry is second in the CoreX menu for a user with CoreX's Overview, and first for everyone else | A press on the CoreX menu opens its first line, which would otherwise be the CoreX guides |
 | D-7 | The entry opens with whichever of the three capabilities the user holds, and each card keeps its screen's own | The CoreX menu itself needs `manage_options`, most of our screens `manage_woocommerce`. Nobody loses a screen and nobody gains one |
 | D-8 | Screens keep their registration and old address; only the menu line goes | Alert emails, documents, bookmarks and tests point at those addresses (F-9). No redirect is needed and none can break |
 | D-9 | With no CoreX menu, the page becomes its own top entry | The settings must stay reachable whatever happens to CoreX |

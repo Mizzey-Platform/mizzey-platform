@@ -1,0 +1,42 @@
+/* Admin only: the cards of the Mizzey store page (specs/092). WordPress's own colours, type and focus ring. */
+.mizzey-store__cards {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+	margin-block: 12px 28px;
+	max-inline-size: 1200px;
+}
+
+.mizzey-store__card {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	min-block-size: 44px;
+	padding: 14px 16px;
+	position: relative;
+}
+
+.mizzey-store__card a {
+	font-size: 14px;
+	font-weight: 600;
+}
+
+/* The whole card is the press area of its one link. */
+.mizzey-store__card a::after {
+	content: "";
+	inset: 0;
+	position: absolute;
+}
+
+.mizzey-store__card:hover {
+	border-color: #2271b1;
+}
+
+.mizzey-store__card small {
+	color: #646970;
+	font-size: 12px;
+}

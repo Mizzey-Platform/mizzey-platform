@@ -203,6 +203,8 @@ require_once __DIR__ . '/src/Shipping/CodReconciliation.php';
 require_once __DIR__ . '/src/Shipping/BostaQueue.php';
 require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
 require_once __DIR__ . '/src/Admin/OrderListTidy.php';
+require_once __DIR__ . '/src/Admin/StoreSection.php';
+require_once __DIR__ . '/src/Admin/StoreSectionScreen.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
 require_once __DIR__ . '/src/Roles/MarketingRole.php';
@@ -614,6 +616,8 @@ MizzeySite\Shipping\CodReconciliation::register();
 MizzeySite\Shipping\BostaQueue::register();
 MizzeySite\Admin\PluginAdminStyles::register();
 MizzeySite\Admin\OrderListTidy::register();
+// One page that leads to every settings screen built for this store. See specs/092-mizzey-admin-section.
+MizzeySite\Admin\StoreSectionScreen::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();
 
