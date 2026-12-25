@@ -240,6 +240,7 @@ KEYS_NEVER_PRINTED = {
         'Content-Disposition: attachment; filename="stock-sheet-',
         'Content-Length: ',
         'X-Content-Type-Options: nosniff',
+        'X-Mizzey-Downloaded: ',
     }),
     "mizzey-site/src/Stock/StoreStockSource.php": frozenset({
         # SQL, and the date as the database keeps it.

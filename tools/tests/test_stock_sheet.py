@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -387,10 +388,11 @@ function esc_html($s): string { return htmlspecialchars((string) $s); }
 function esc_attr($s): string { return htmlspecialchars((string) $s); }
 function esc_url($s): string { return htmlspecialchars((string) $s); }
 function esc_html__($s, $d = ''): string { return htmlspecialchars($s); }
+function esc_attr__($s, $d = ''): string { return htmlspecialchars($s); }
 function _n($one, $many, $n, $d = '') { return $n === 1 ? $one : $many; }
 function number_format_i18n($n): string { return number_format((float) $n); }
 function get_userdata(int $id) { return $id === 0 ? false : new WP_User('User ' . $id); }
-function get_user_meta(...$a): string { return ''; }
+function get_user_meta(...$a): string { return (string) ($GLOBALS['downloaded'] ?? ''); }
 function get_current_user_id(): int { return 9; }
 function get_the_title(int $id): string { return 'Item ' . $id; }
 function get_edit_post_link(int $id): string { return '/edit/' . $id; }
@@ -398,7 +400,8 @@ function admin_url(string $path): string { return '/admin/' . $path; }
 function add_query_arg(array $args, string $url): string { return $url . '?' . http_build_query($args); }
 function wp_nonce_url(string $url, string $action): string { return $url . '&_wpnonce=' . $action; }
 function wp_timezone(): \DateTimeZone { return new \DateTimeZone('UTC'); }
-function wp_date(string $format, ?int $at = null): string { return gmdate('Y-m-d H:i', $at ?? time()); }
+// Without date_format and time_format a time reads as the date and the minute.
+function wp_date(string $format, ?int $at = null): string { return gmdate(trim($format) === '' ? 'Y-m-d H:i' : $format, $at ?? time()); }
 function wp_unslash($v) { return $v; }
 function wp_strip_all_tags($s): string { return strip_tags((string) $s); }
 function sanitize_key(string $s): string { return $s; }
@@ -407,6 +410,8 @@ function check_admin_referer(string $action): void {}
 function nocache_headers(): void {}
 function wp_send_json(array $told): never { throw new Answer($told); }
 function wp_safe_redirect(string $to): never { throw new Answer(['to' => $to]); }
+function wp_dropdown_categories(array $a): void { printf('<select name="%s" id="%s"><option value="0">All of them</option></select>', $a['name'], $a['id']); }
+function page(array $get = []): string { $_GET = $get; ob_start(); \MizzeySite\Stock\Sheet\StockSheetScreen::render(); return (string) ob_get_clean(); }
 function part(int $kept = 0): string { return (new \ReflectionMethod(\MizzeySite\Stock\Sheet\StockSheetScreen::class, 'sheetPart'))->invoke(null, 1, $kept); }
 function press(string $what, array $fields): array {
     $_POST = $fields;
@@ -425,8 +430,8 @@ const bar = { value: 0, max: 1 }, text = {}, said = {};
 // A form is its name, or `name@to` when it sends to another form's address.
 function form(token) {
   const [how, to] = token.split('@');
-  const stopped = { hidden: true, firstElementChild: {} }, button = { disabled: false };
-  return { how, stopped, button, action: '/' + (to || how), dataset: { sheetRun: how }, querySelector: () => stopped, matches: () => true };
+  const stopped = { hidden: true, dataset: {}, firstElementChild: { textContent: '' } }, button = { disabled: false, setAttribute() { this.disabled = true; }, removeAttribute() { this.disabled = false; } };
+  return { how, stopped, button, action: '/' + (to || how), dataset: { sheetRun: how }, querySelector: () => stopped, matches: (css) => css === 'form[data-sheet-run]' };
 }
 let forms = [];
 const show = (value) => { html = value; forms = value.split(' ').filter(Boolean).map(form); };
@@ -624,7 +629,7 @@ class ApplyAndUndo(unittest.TestCase):
         self.assertEqual(got, [0, 1, "", 60])
 
     def test_a_part_applied_sheet_that_is_discarded_stops_and_can_still_be_undone(self) -> None:
-        got = self.php("""shop(array_fill(1, 60, 5)); $s = sheet(array_fill(1, 60, 4)); apply($s); SheetRows::discard($s); $state = state($s); $said = apply($s); $n = count(moves()); $can = SheetApply::undoable()['id'] ?? 0;
+        got = self.php("""shop(array_fill(1, 60, 5)); $s = sheet(array_fill(1, 60, 4)); apply($s); SheetRows::discard($s, true); $state = state($s); $said = apply($s); $n = count(moves()); $can = SheetApply::undoable()['id'] ?? 0;
             SheetApply::undo($s, 9); return [$state, $said, $n, $can, array_count_values(figures()), state($s)];""")
         self.assertEqual(got, ["stopped", "", 50, 1, {"5": 60}, "undone"])
 
@@ -668,7 +673,7 @@ class ApplyAndUndo(unittest.TestCase):
 
     def test_a_row_written_and_not_marked_is_told_when_the_rest_is_discarded(self) -> None:
         got = self.php("""shop([1 => 12, 2 => 4]); $s = sheet([1 => 10, 2 => 3]); later('SET outcome', static function () { throw new Crash(); }); try { apply($s); } catch (Crash) {}
-            SheetRows::discard($s); return [state($s), col('outcome'), col('becomes'), figures()];""")
+            SheetRows::discard($s, true); return [state($s), col('outcome'), col('becomes'), figures()];""")
         self.assertEqual(got, ["stopped", ["applied", ""], [10, 999], [10, 4]])
 
     def test_a_switch_of_the_whole_store_during_a_count_skips_it(self) -> None:
@@ -722,6 +727,43 @@ class ApplyAndUndo(unittest.TestCase):
         (folder / "screen.php").write_text(SCREEN, encoding="utf-8", newline="\n")
         return self.php(f"$GLOBALS['site'] = $GLOBALS['argv'][1]; require '{(folder / 'screen.php').as_posix()}'; {case}")
 
+    def test_fr011_a_part_applied_sheet_stops_only_when_that_is_asked(self) -> None:
+        got = self.screen("""shop(array_fill(1, 60, 9)); $s = sheet(array_fill(1, 60, 7)); apply($s); $f = ['sheet' => (string) $s];
+            $all = [press('discard', $f + ['json' => '1']), press('discard', $f), state($s)];
+            $GLOBALS['wpdb']->busy['mz_wp_stock_sheet'] = true; $all[] = press('discard', $f + ['stop' => '1', 'json' => '1']); $GLOBALS['wpdb']->busy = [];
+            $all[] = press('discard', $f + ['stop' => '1', 'json' => '1']); $all[] = state($s); $all[] = press('discard', $f + ['json' => '1']); return $all;""")
+        self.assertIn("so it was not discarded", got[0]["error"])
+        self.assertIn("sheet_error=part_applied", got[1]["to"])
+        self.assertEqual("applying", got[2])
+        self.assertIn("Another request is working", got[3]["error"])
+        self.assertIn("The rows applied before that stay applied.", got[4]["html"])
+        self.assertIn('id="mizzey-stock-sheet-message" tabindex="-1"', got[4]["html"])
+        self.assertEqual("stopped", got[5])
+        self.assertIn("not open any more", got[6]["error"])
+
+    def test_fr011_a_discard_says_so_with_and_without_the_script(self) -> None:
+        got = self.screen("""shop([1 => 9]); $s = sheet([1 => 7]); $to = press('discard', ['sheet' => (string) $s])['to']; $page = page(['sheet_done' => 'discarded']);
+            $s = sheet([1 => 7]); return [$to, $page, press('discard', ['sheet' => (string) $s, 'json' => '1'])['html'], figures()];""")
+        self.assertIn("sheet_done=discarded", got[0])
+        for html in got[1:3]:
+            self.assertIn("The sheet was discarded. No stock figure was changed by it.", html)
+        self.assertEqual([9], got[3])
+
+    def test_fr005_the_download_and_the_field_give_the_same_time_by_the_stores_clock(self) -> None:
+        got = self.screen("""shop([1 => 9]); $at = gmmktime(9, 0, 5, 12, 24, 2026); $GLOBALS['downloaded'] = (string) $at;
+            return [(new \\ReflectionMethod(\\MizzeySite\\Stock\\Sheet\\StockSheetScreen::class, 'started'))->invoke(null, $at), part()];""")
+        self.assertEqual("2026-12-24T09:00:05", got[0])
+        self.assertIn('name="started" value="2026-12-24T09:00:05"', got[1])
+
+    def test_fr014_an_undone_sheet_names_the_rows_with_nothing_to_undo(self) -> None:
+        got = self.screen("shop([1 => 9, 2 => 5]); $s = sheet([1 => 7, 2 => 5]); while (state($s) !== 'applied') { apply($s); } while (state($s) !== 'undone') { SheetApply::undo($s, 9); } return part();")
+        self.assertRegex(got, r'data-count="applied"><th scope="row">Applied</th><td>2<')
+        self.assertRegex(got, r'data-count="undone"><th scope="row">Undone</th><td>1<')
+        self.assertRegex(got, r'data-count="nothing"><th scope="row">Applied with no change, so there was nothing to undo</th><td>1<')
+
+    def test_fr004_a_file_too_large_says_what_to_do(self) -> None:
+        self.assertIn("Split it into smaller sheets, or remove the columns you do not need", self.screen("shop([1 => 9]); return page(['sheet_error' => 'too_big']);"))
+
     def test_a_checked_sheet_says_nothing_changed_and_asks_for_a_reason_and_a_tick(self) -> None:
         got = self.screen("shop([1 => 9]); sheet([1 => 7]); return part();")
         self.assertIn("is not applied. No stock figure has been changed yet.", got)
@@ -738,7 +780,7 @@ class ApplyAndUndo(unittest.TestCase):
             $back = press('undo', ['sheet' => (string) $s]); return [$no, $unread, $other, $one, $two, $back, press('undo', ['sheet' => (string) $s, 'json' => '1'])];""")
         self.assertEqual([one["busy"] for one in got[:3]], [False] * 3)
         self.assertEqual((got[3]["done"], got[3]["total"], got[3]["text"]), (50, 60, "50 of 60 rows applied"))
-        for words in ("Applying was started by User 9", "Reason: Count", "Continue applying", "Undo what was applied", "Discard the rest", "50 of 60 rows applied"):
+        for words in ("Applying was started by User 9", "Reason: Count", "Continue applying", "Undo what was applied", "Stop here and keep what was applied", "50 of 60 rows applied"):
             self.assertIn(words, got[3]["html"])
         self.assertIn('data-count="applied"><th scope="row">Applied</th><td>60</td>', got[4]["html"])
         self.assertEqual(got[5], {"to": "/admin/edit.php?post_type=product&page=mizzey-stock-sheet"})
@@ -779,7 +821,7 @@ class ApplyAndUndo(unittest.TestCase):
         self.assertNotIn("already applied", got[1])
 
     def test_a_kept_sheet_is_named_by_what_became_of_it(self) -> None:
-        got = self.screen("""shop(array_fill(1, 60, 9)); $s = sheet(array_fill(1, 60, 7)); apply($s); SheetRows::discard($s); $all = [part()]; $GLOBALS['wpdb']->busy['mz_wp_stock_1'] = true; SheetApply::undo($s, 9); SheetApply::undo($s, 9); $all[] = part();
+        got = self.screen("""shop(array_fill(1, 60, 9)); $s = sheet(array_fill(1, 60, 7)); apply($s); SheetRows::discard($s, true); $all = [part()]; $GLOBALS['wpdb']->busy['mz_wp_stock_1'] = true; SheetApply::undo($s, 9); SheetApply::undo($s, 9); $all[] = part();
             $GLOBALS['wpdb']->busy = []; SheetApply::undo($s, 9); $all[] = part(); $b = sheet([1 => 7], -5); apply($b); $all[] = part(); return $all;""")
         words = ("This one was stopped before its last row:", "Some rows of this one could not be undone yet:", "This one was undone:", "This one was applied:")
         self.assertEqual([[one for one in words if one in part] for part in got], [[one] for one in words])
@@ -791,6 +833,30 @@ class ApplyAndUndo(unittest.TestCase):
         got = self.screen("""shop([1 => 9, 2 => 9]); $s = SheetRows::create(3, 'a.csv', time() - 60, lines([1 => 7, 2 => 7, 9 => 1])); $f = ['sheet' => (string) $s, 'json' => '1'];
             return [press('check', $f)['said'], press('check', $f)['said']];""")
         self.assertEqual(got, ["", "The sheet was checked. 2 of 3 rows can be applied. Nothing is applied yet."])
+
+    # What staff press, in a browser (FR-005, FR-007, FR-008, FR-011): the screen as PHP prints it, with its own script.
+
+    @unittest.skipUnless(os.environ.get("MIZZEY_BROWSER_TESTS") == "1", "set MIZZEY_BROWSER_TESTS=1 to run the browser check")
+    def test_the_screen_in_a_browser(self) -> None:
+        rows = "shop(array_fill(1, 60, 9)); $s = sheet(array_fill(1, 60, 7)); "
+        pages = {
+            "fresh": self.screen("shop([1 => 9]); return page();"),
+            "downloaded": self.screen("shop([1 => 9]); $GLOBALS['downloaded'] = gmmktime(9, 0, 5, 12, 24, 2026); return page();"),
+            "checked": self.screen(rows + "return page();"),
+            "applying": self.screen(rows + "apply($s); return page();"),
+            "applied": self.screen(rows + "staff(1, 8, 'staff-1'); apply($s); apply($s); return page();"),
+            "applyingPart": self.screen(rows + "apply($s); return part();"),
+            "appliedPart": self.screen(rows + "apply($s); apply($s); return part();"),
+            "noPart": self.screen("shop([1 => 9]); return part();"),
+        }
+        folder = Path(tempfile.mkdtemp(prefix="stock-pages-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        (folder / "pages.json").write_text(json.dumps(pages), encoding="utf-8", newline="\n")
+        done = subprocess.run(["node", str(SITE / "tests/browser/stock-sheet-unit.cjs"), str(folder / "pages.json")], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=230)
+        self.assertNotIn("SKIP:", done.stdout, "Playwright was not found")
+        self.assertEqual(0, done.returncode, done.stdout[-4000:] + done.stderr[-2000:])
+        self.assertNotIn("not ok", done.stdout)
+        self.assertIn("all passed", done.stdout)
 
     # The page's script (FR-009).
 

@@ -283,8 +283,20 @@ class TheItemsOwnAmount(Shop):
     def test_fr025_the_field_shows_only_for_an_item_on_the_stores_own_stock(self) -> None:
         got = self.php("""shop([1 => 9, 2 => 9]); put(1, '_low_stock_amount', '4'); source(2, 'erp'); return [shown(1), shown(2)];""")
         self.assertIn("Low stock alert at", got[0])
-        self.assertRegex(got[0], r'<input type="number" min="0" step="1" name="mizzey_low_stock_alert" value="4"')
+        self.assertRegex(got[0], r'name="mizzey_low_stock_alert" value="4"')
         self.assertNotIn("mizzey_low_stock_alert", got[1])
+
+    def test_fr025_its_label_names_the_field_and_each_variation_has_its_own(self) -> None:
+        got = self.php("shop([1 => 9, 2 => 9]); sql(\"UPDATE wp_posts SET post_type = 'product_variation' WHERE ID = 2\"); $GLOBALS['child_of'] = [2 => 1]; return [shown(1), shownVariation(2)];")
+        for item, html in enumerate(got, 1):
+            self.assertRegex(html, rf'<label for="mizzey_low_stock_alert_{item}">Low stock alert at</label><input [^>]*id="mizzey_low_stock_alert_{item}"')
+
+    def test_fr025_a_wrong_number_reaches_the_server_which_says_why(self) -> None:
+        # With another tab of the product open, the browser's own refusal is not shown and Update seems to do nothing.
+        got = self.php("shop([1 => 9]); return shown(1);")
+        self.assertRegex(got, r'<input type="text" inputmode="numeric" id="mizzey_low_stock_alert_1" name=')
+        self.assertRegex(got, r'<label for="mizzey_own_stock_1">Set own stock to</label><input type="text" inputmode="numeric" id="mizzey_own_stock_1" name=')
+        self.assertRegex(got, r'<label for="mizzey_own_stock_reason_1">[^<]+</label><input [^>]*id="mizzey_own_stock_reason_1"')
 
     def test_fr025_it_says_what_blank_does(self) -> None:
         got = self.php("""shop([1 => 9, 2 => 9]); $GLOBALS['options']['woocommerce_notify_low_stock_amount'] = '3'; $own = shown(1);

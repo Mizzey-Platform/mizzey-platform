@@ -365,23 +365,37 @@ final class SheetRows
 
     /**
      * Closes an open sheet. One that changed nothing yet is dropped with its rows; one part applied stops where it is
-     * and is kept, so it can still be undone. One that is no longer the open one, or is being undone, is left alone.
+     * and is kept, so it can still be undone, but only when that is what was asked for. One that is no longer the open
+     * one, or is being undone, is left alone.
+     *
+     * @param bool $stop Whether a part applied sheet is to stop where it is.
+     * @return string Why it was refused, or an empty string.
+     *
+     * @throws \RuntimeException
      */
-    public static function discard(int $sheet): void
+    public static function discard(int $sheet, bool $stop = false): string
     {
-        self::locked(SheetRows::SECONDS + 10, static function () use ($sheet): void {
+        return self::locked(SheetRows::SECONDS + 10, static function () use ($sheet, $stop): string {
             $open = self::current();
-            if ($open === null || $open['id'] !== $sheet || $open['state'] === self::UNDOING) {
-                return;
+            if ($open === null || $open['id'] !== $sheet) {
+                return 'not_open';
+            }
+            if ($open['state'] === self::UNDOING) {
+                return 'undoing';
             }
             if ($open['state'] === self::APPLYING) {
+                if (! $stop) {
+                    return 'part_applied';
+                }
                 self::settle($open);
                 self::become($sheet, self::STOPPED);
 
-                return;
+                return '';
             }
             self::clear();
-        });
+
+            return '';
+        }) ?? 'busy';
     }
 
     /**

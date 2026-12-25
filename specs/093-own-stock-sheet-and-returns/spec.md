@@ -204,17 +204,20 @@ criteria wait for PRE-09 as well.
   hand works. At most 2 MB and 5,000 rows; a workbook whose parts unpack to more than 25 MB is refused. The file is
   read from PHP's upload and is never kept, in the media library or anywhere else; the rows are kept in a table.
 - **FR-005 Counting started.** The upload asks "When did counting start?", a date and time, filled in with the time
-  of this user's last download. Not in the future and not more than 7 days ago.
+  of this user's last download. Not in the future and not more than 7 days ago. After each download the field takes
+  that download's time, by the store's clock and with no page load. A time the person typed is kept: the page says so
+  beside the field, with the time of the download and a button that uses it.
 - **FR-006 The check.** Each row is one of: will change, first figure, will be set to 0, no change, or not applied
   (blank, unknown SKU, bad number, repeated SKU, on the ERP source, stock kept on its product, has variations, not a
   stocked product, changed by staff since the count). Nothing is written to stock (AC-2).
 - **FR-007 The preview.** The counts of each kind, then the rows, 50 to a page, each with its line in the file, SKU,
   product, the figure now, what was counted, what was sold or given back since the count started, and the figure it
-  becomes. The rows not applied come first.
+  becomes. The rows not applied come first. On a narrow screen this table and the result's scroll inside a box of their
+  own, which the keyboard reaches; the page itself never scrolls sideways.
 - **FR-008 Apply.** Needs a reason of at least three characters and a tick that the preview was read. Each row is
   applied by `StoreStockSource::count` (FR-010) under the key `sheet-{sheet id}-{stock record}`, origin staff, reason
   "Stock sheet: " and the reason typed, and the user. The figure is worked out again at that moment, not taken from
-  the preview (AC-3).
+  the preview (AC-3). A refusal is announced and shown below the button, which keeps the focus and does not move.
 - **FR-009 Batches.** The check runs 200 rows a request and the apply 50, each request stopping after 10 seconds of
   work and answering how far it is. The page asks for the next batch by itself and shows a bar and a count; nothing
   loads again. With scripts off, a button applies the next batch.
@@ -225,8 +228,10 @@ criteria wait for PRE-09 as well.
   change although staff made it, the changes of an undone sheet and of its undo are not looked at, and every row is
   skipped when the whole store's stock source was switched after the count started.
 - **FR-011 One sheet at a time.** While a sheet is checked, waiting or part applied, no other can be uploaded; the
-  screen names who started it and offers Continue, Undo what was applied, or Discard. An unapplied sheet is discarded
-  after 24 hours. Two requests for the same batch change nothing twice: the key decides (AC-5).
+  screen names who started it and offers Continue, Undo what was applied, or Stop here and keep what was applied. A
+  sheet not applied yet offers Discard instead. Both ask first, in place, and say what stays applied; neither can be
+  pressed while rows are being applied, and the server refuses a plain discard of a part applied sheet: stopping half
+  way is asked for by that name. An unapplied sheet is discarded after 24 hours. Two requests for the same batch change nothing twice: the key decides (AC-5).
   A request that finds another one working on the sheet changes nothing, and is told so and to try again in a moment.
 - **FR-012 The same sheet twice.** A file with the same contents and the same counting time as an applied sheet is
   refused, naming who applied it and when. Retyped into a new file it changes nothing either, since every item then
@@ -238,7 +243,8 @@ criteria wait for PRE-09 as well.
   at 0. Both are listed (AC-5). When some rows could not be undone, the sheet stays stopped and Undo is offered again,
   for those rows only.
 - **FR-014 The result.** Applied, skipped and failed counts, who, when, the file's name and the reason, with the
-  rows that were skipped or failed. The last five sheets are kept; no log screen is built (ADM-76).
+  rows that were skipped or failed. After an undo it also counts the applied rows that had changed nothing, so had
+  nothing to undo. The last five sheets are kept; no log screen is built (ADM-76).
 
 **Items put back from an order**
 
@@ -292,7 +298,8 @@ criteria wait for PRE-09 as well.
   queued or sent is logged and never touches the sale. A sheet or a staff change raises none: staff made it and the
   result lists it (AC-13).
 - **FR-025 The item's own amount.** For an item on the store's own stock, the stock panel of specs/049 gains "Low
-  stock alert at", blank for the store-wide amount, saved to WooCommerce's `_low_stock_amount` (AC-13). The same
+  stock alert at", blank for the store-wide amount, saved to WooCommerce's `_low_stock_amount` (AC-13). A wrong
+  number is refused by the server, with a message that says why. The same
   amount decides when shoppers read "Only a few left", and the field's help text says so.
 
 **For all of it**

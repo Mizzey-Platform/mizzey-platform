@@ -164,18 +164,20 @@ final class StockSourceAdmin
         if (StockMode::sourceFor($item) === StockMode::STORE) {
             $level = (new StoreStockSource())->level($item);
             printf(
-                '<p class="%1$s"><label>%2$s</label><input type="number" min="0" step="1" name="%3$s" value="" placeholder="%4$s"></p>',
+                '<p class="%1$s"><label for="%5$s">%2$s</label><input type="text" inputmode="numeric" id="%5$s" name="%3$s" value="" placeholder="%4$s"></p>',
                 esc_attr($class),
                 esc_html__('Set own stock to', 'mizzey-site'),
                 esc_attr($figureName),
-                esc_attr((string) $level)
+                esc_attr((string) $level),
+                esc_attr('mizzey_own_stock_' . $item->id)
             );
             printf(
-                '<p class="%1$s"><label>%2$s</label><input type="text" maxlength="%3$d" name="%4$s" value=""></p>',
+                '<p class="%1$s"><label for="%5$s">%2$s</label><input type="text" maxlength="%3$d" id="%5$s" name="%4$s" value=""></p>',
                 esc_attr($class),
                 esc_html__('Reason for the change', 'mizzey-site'),
                 StoreStockSource::REASON_MAX,
-                esc_attr($reasonName)
+                esc_attr($reasonName),
+                esc_attr('mizzey_own_stock_reason_' . $item->id)
             );
             self::lowField($item->id, $lowName, $class);
             self::history($item->id, $class);
@@ -192,10 +194,15 @@ final class StockSourceAdmin
         // What blank would give is asked of a copy: the product itself may be shared by the rest of the request.
         $blank = clone $product;
         $blank->set_low_stock_amount('');
+        $field = 'mizzey_low_stock_alert_' . $itemId;
+        // Text and not a number field: the browser would refuse a wrong one without a word when its tab is closed, and
+        // the save would do nothing. saveLowAmount() refuses it with a message.
         printf(
-            '<p class="%s"><label>%s</label><input type="number" min="0" step="1" name="%s" value="%s"><span class="description">%s</span></p>',
+            '<p class="%s"><label for="%s">%s</label><input type="text" inputmode="numeric" id="%s" name="%s" value="%s"><span class="description">%s</span></p>',
             esc_attr($class),
+            esc_attr($field),
             esc_html__('Low stock alert at', 'mizzey-site'),
+            esc_attr($field),
             esc_attr($name),
             esc_attr((string) $product->get_low_stock_amount()),
             esc_html(sprintf(

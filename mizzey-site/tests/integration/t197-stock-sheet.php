@@ -143,7 +143,7 @@ $t197_part_a = static function ( Scenario $s ): bool {
 	$s->on_finish( static function () {
 		$open = SheetRows::current();
 		if ( null !== $open ) {
-			SheetRows::discard( $open['id'] );
+			SheetRows::discard( $open['id'], true );
 		}
 	} );
 	$ids = array();
@@ -256,10 +256,13 @@ $t197_part_a = static function ( Scenario $s ): bool {
 	}
 	$left = SheetItems::survey( $ledger );
 	$check( 1 === $left['erp'] && 1 === $left['not_stocked'] && array( $ids['NOSKU'] ) === $left['no_sku'], 'FR-002 what is left out is counted: one on the ERP, one not kept in stock, and the item without a SKU by name (' . wp_json_encode( array( $left['erp'], $left['not_stocked'], $left['no_sku'] ) ) . ')' );
+	$r    = wp_remote_post( admin_url( 'admin-post.php?action=' . StockSheetScreen::DOWNLOAD ) . '&_wpnonce=' . two_factor_nonce( $manager[0], $manager[1], StockSheetScreen::DOWNLOAD ), array( 'timeout' => 60, 'redirection' => 0, 'cookies' => $manager[1], 'body' => array( 'category' => '0', 'json' => '1' ) ) ); // storefront-guard: exempt, an administration request and not a storefront page.
+	$told = (string) wp_remote_retrieve_header( $r, 'x-mizzey-downloaded' );
 	// Read from the served form: this process still holds the account's details as they were before the download.
 	$offered = preg_match( '/name="started" value="([^"]+)"/', two_factor_http( 'GET', $screen, array(), $manager[1] )['body'], $found ) ? $found[1] : '';
 	$from    = date_create_immutable( '' === $offered ? 'invalid' : $offered, wp_timezone() );
 	$check( false !== $from && abs( time() - $from->getTimestamp() ) <= 120, "FR-005 the upload offers the time of the download as the start of the count ({$offered})" );
+	$check( '' !== $told && $told === $offered, "FR-005 the download itself says that time, for the page that is still open ({$told})" );
 	$got = $mine( t197_sheet( t197_post( $manager, StockSheetScreen::DOWNLOAD, array( 'category' => (string) $term['term_id'] ) ) ) );
 	sort( $got );
 	$check( array( "{$tag}-OWN-L", "{$tag}-OWN-S", "{$tag}-SAME" ) === $got, 'AC-1 one category: its items, and the variations of its products (' . wp_json_encode( $got ) . ')' );
@@ -316,7 +319,8 @@ $t197_part_a = static function ( Scenario $s ): bool {
 
 	t197_post( $manager, StockSheetScreen::DISCARD, array( 'sheet' => (string) ( $open['id'] + 1 ) ) );
 	$check( null !== SheetRows::current(), 'a discard meant for another sheet leaves this one' );
-	t197_post( $manager, StockSheetScreen::DISCARD, array( 'sheet' => (string) $open['id'] ) );
+	$gone = t197_post( $manager, StockSheetScreen::DISCARD, array( 'sheet' => (string) $open['id'] ) );
+	$check( str_contains( $gone['location'], 'sheet_done=discarded' ), 'FR-011 after a discard the screen says so (' . $gone['location'] . ')' );
 	$check( null === SheetRows::current() && 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . SheetRows::rows() . ' WHERE sheet_id = %d', $open['id'] ) ), 'FR-011 a discarded sheet leaves no rows' );
 	return $ok;
 };
@@ -455,7 +459,9 @@ $t197_part_b = static function ( Scenario $s ): bool {
 	$check( $took < 15, sprintf( 'SC-001 it answered in %.1f seconds', $took ) );
 	$check( str_contains( t197_upload( $manager, "SKU,Counted\n{$tag}-SOLD,1\n", $started )['location'], 'sheet_error=busy' ), 'FR-011 another sheet is refused while one is part applied' );
 	$body = two_factor_http( 'GET', $screen, array(), $manager[1] )['body'];
-	$check( str_contains( $body, 'Applying was started by ' . esc_html( $manager[0]->display_name ) ) && str_contains( $body, 'Continue applying' ) && str_contains( $body, 'Undo what was applied' ) && str_contains( $body, 'Discard the rest of this sheet' ), 'FR-011 the screen names who began it, and offers to continue, to undo and to discard' );
+	$check( str_contains( $body, 'Applying was started by ' . esc_html( $manager[0]->display_name ) ) && str_contains( $body, 'Continue applying' ) && str_contains( $body, 'Undo what was applied' ) && str_contains( $body, 'Stop here and keep what was applied' ), 'FR-011 the screen names who began it, and offers to continue, to undo and to stop' );
+	$held_on = $told( t197_post( $manager, StockSheetScreen::DISCARD, array( 'sheet' => (string) $sheet, 'json' => '1' ) ) );
+	$check( isset( $held_on['error'] ) && SheetRows::APPLYING === ( SheetRows::current()['state'] ?? '' ), 'FR-011 a discard that does not ask to stop is refused while rows are applied (' . wp_json_encode( $held_on ) . ')' );
 	$codes = array();
 	for ( $i = 0; $i < 6 && null !== SheetRows::current(); $i++ ) {
 		$codes = $at_once( StockSheetScreen::APPLY, $sheet );
