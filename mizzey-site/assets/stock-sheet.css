@@ -1,0 +1,46 @@
+/* The stock sheet screen (specs/093-own-stock-sheet-and-returns, FR-007, FR-014). */
+
+/* A table wider than the screen scrolls in its own box, and the page does not. */
+#mizzey-stock-sheet-screen .mizzey-stock-sheet-table {
+	margin-block-start: 1.5em;
+	max-inline-size: 100%;
+	overflow-x: auto;
+}
+
+#mizzey-stock-sheet-screen .mizzey-stock-sheet-table:focus-visible {
+	outline: 2px solid var(--wp-admin-theme-color, #3858e9);
+	outline-offset: 2px;
+}
+
+#mizzey-stock-sheet-screen [hidden] {
+	display: none;
+}
+
+#mizzey-stock-sheet-screen details > form {
+	margin-block-start: 0.5em;
+}
+
+/* It is being worked on, so it waits, and keeps the focus. */
+#mizzey-stock-sheet-screen [aria-disabled="true"] {
+	cursor: default;
+	opacity: 0.5;
+}
+
+/* Rings are for the keyboard: none stays after a press, nor on what only the script moves the focus to. */
+#mizzey-stock-sheet-screen :is(.button, summary, .mizzey-stock-sheet-table):focus:not(:focus-visible),
+#mizzey-stock-sheet-message:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+@media (pointer: coarse) {
+	#mizzey-stock-sheet-screen :is(.button, summary, select, input:not([type="checkbox"], [type="hidden"])),
+	#mizzey-stock-sheet-screen label:has(input) {
+		min-block-size: 44px;
+	}
+
+	#mizzey-stock-sheet-screen :is(.button, label:has(input), summary) {
+		align-items: center;
+		display: inline-flex;
+	}
+}

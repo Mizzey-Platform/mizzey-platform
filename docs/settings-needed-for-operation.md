@@ -120,6 +120,7 @@ Open WooCommerce, Settings.
 | General, Google sign-in: Client ID, Client secret | Sign-in with Google is offered once both are set | Manager | Both | Empty | The Google button is hidden |
 | Products, Inventory, Stock source: Store default | Where each product reads its stock from: the ERP, or the store's own stock. A product can also choose for itself, on its Inventory tab | Manager | Both | The ERP | The ERP |
 | Products, Inventory, Stock source: ERP off | Every product reads the store's own stock, whatever it is set to. Turn it off to return each product to its own setting | Manager | Both | Off | Not applicable |
+| Products, Stock sheet | Download the items on the store's own stock, type the counted pieces beside each SKU, and upload the file to see what each row would do. The upload is only checked; stock changes when you give a reason and press Apply, less what sold since counting started. The last sheet can be undone for 7 days | Manager | English | No sheet open | An .xlsx or .csv file with the columns SKU and Counted, up to 5,000 rows |
 | Emails | Turns each email on or off, with its subject and heading, and the sender's name and address | Manager | Each | As shipped | The shipped words are used |
 
 ## Promotional banners
