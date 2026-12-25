@@ -1,0 +1,756 @@
+/* The store's look in the administration, for the people whose colour scheme is "Mizzey" (ADM-159).
+   WordPress loads this sheet as the scheme's own, in place of the default scheme's. Every rule starts from the scheme's
+   body class, so nobody else's screens change. WordPress's colour variables do most of the work; the rest answers its
+   own class names. Colours stand once, below, and are the store's tokens; a colour between two tokens is mixed here.
+   See specs/094-admin-look-and-orders. */
+
+.admin-color-mizzey {
+	--mz-indigo: #263B73;
+	--mz-indigo-700: #1A2850;
+	--mz-indigo-500: #3A55A0;
+	--mz-indigo-300: #7B84A0;
+	--mz-indigo-200: #BAC0D2;
+	--mz-indigo-100: #DCE0E9;
+	--mz-indigo-50: #EEF1FA;
+	--mz-persimmon: #FF6A4A;
+	--mz-cream: #F3F1E9;
+	--mz-paper: #FFFFFF;
+	--mz-ink: #1E1E1E;
+	--mz-muted: #5B6480;
+	--mz-success: #247B47;
+	--mz-success-bg: #E6F3EB;
+	--mz-warning: #916300;
+	--mz-warning-bg: #FDEFD4;
+	--mz-danger: #CD2949;
+	--mz-danger-bg: #FBE9ED;
+	--mz-shade-04: rgba(38, 59, 115, .04);
+	--mz-shade-06: rgba(38, 59, 115, .06);
+	--mz-shade-08: rgba(38, 59, 115, .08);
+	--mz-hair: rgba(38, 59, 115, .12);
+	--mz-shade-22: rgba(38, 59, 115, .22);
+	--mz-veil: rgba(16, 24, 48, .48);
+
+	--mz-page: color-mix(in srgb, var(--mz-cream) 50%, var(--mz-paper));
+	--mz-cream-deep: color-mix(in srgb, var(--mz-cream) 95%, var(--mz-ink));
+	--mz-quiet: color-mix(in srgb, var(--mz-cream) 96%, var(--mz-ink));
+	--mz-quiet-text: color-mix(in srgb, var(--mz-muted) 72%, var(--mz-ink));
+	--mz-success-text: color-mix(in srgb, var(--mz-success) 82%, var(--mz-ink));
+	--mz-warning-text: color-mix(in srgb, var(--mz-warning) 82%, var(--mz-ink));
+	--mz-danger-text: color-mix(in srgb, var(--mz-danger) 82%, var(--mz-ink));
+
+	--mz-e1: 0 1px 2px var(--mz-shade-06), 0 1px 3px 1px var(--mz-shade-04), 0 0 0 1px var(--mz-shade-08);
+	--mz-e2: 0 2px 6px 2px var(--mz-shade-06), 0 1px 2px var(--mz-shade-08), 0 0 0 1px var(--mz-shade-08);
+	--mz-glow: 0 6px 16px var(--mz-shade-22);
+	--mz-lift: 0 12px 32px var(--mz-shade-22), 0 0 0 1px var(--mz-shade-08);
+	--mz-face: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+	--mz-dir: 1;
+
+	/* The keyboard's mark. WordPress draws its own on every focus, a tap included, so its width is nothing here and one
+	   rule near the end of this sheet draws ours for the keyboard only. */
+	--mz-ring: var(--mz-indigo);
+	--mz-ring-offset: 2px;
+	--wp-admin-border-width-focus: 0px;
+
+	--wp-admin-theme-color: var(--mz-indigo);
+	--wp-admin-theme-color--rgb: 38, 59, 115;
+	--wp-admin-theme-color-darker-10: var(--mz-indigo-700);
+	--wp-admin-theme-color-darker-20: var(--mz-indigo-700);
+	--wc-blue: var(--mz-indigo);
+	--wc-primary: var(--mz-indigo);
+	--woocommerce: var(--mz-indigo);
+
+	background: var(--mz-page);
+	color: var(--mz-ink);
+	font-family: var(--mz-face);
+}
+.admin-color-mizzey.rtl { --mz-dir: -1; }
+/* The block editor marks its own components by this width; every other control there takes the ring below. */
+.admin-color-mizzey.block-editor-page { --wp-admin-border-width-focus: 2px; }
+
+.admin-color-mizzey #wpwrap,
+.admin-color-mizzey #wpcontent,
+.admin-color-mizzey #wpbody-content { background: var(--mz-page); }
+.admin-color-mizzey.woocommerce_page_wc-settings :is(#wpcontent, #wpbody-content, #mainform, .woocommerce-embedded-layout__primary) { background: var(--mz-page); }
+.admin-color-mizzey #wpfooter { color: var(--mz-muted); }
+
+/* ---- The menu ---- */
+.admin-color-mizzey #adminmenuback,
+.admin-color-mizzey #adminmenuwrap,
+.admin-color-mizzey #adminmenu { background: var(--mz-cream); }
+.admin-color-mizzey #adminmenuback { border-inline-end: 1px solid var(--mz-hair); box-sizing: border-box; }
+.admin-color-mizzey #adminmenu li > a.menu-top,
+.admin-color-mizzey #adminmenu li.menu-top,
+.admin-color-mizzey #adminmenu li.opensub > a.menu-top,
+.admin-color-mizzey #collapse-menu #collapse-button { background: transparent; color: var(--mz-indigo); }
+.admin-color-mizzey #adminmenu li.menu-top div.wp-menu-image::before,
+.admin-color-mizzey #collapse-button .collapse-button-icon::after { color: var(--mz-indigo); }
+.admin-color-mizzey #adminmenu .wp-menu-name { font-weight: 500; }
+.admin-color-mizzey #adminmenu li.menu-top.current > a.menu-top,
+.admin-color-mizzey #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu {
+	background: var(--mz-indigo);
+	color: var(--mz-paper);
+	box-shadow: inset calc(4px * var(--mz-dir)) 0 0 var(--mz-persimmon);
+}
+.admin-color-mizzey #adminmenu li.menu-top.current div.wp-menu-image::before,
+.admin-color-mizzey #adminmenu li.menu-top.wp-has-current-submenu div.wp-menu-image::before { color: var(--mz-paper); }
+.admin-color-mizzey #adminmenu li.current > a .wp-menu-name,
+.admin-color-mizzey #adminmenu li.wp-has-current-submenu > a .wp-menu-name { font-weight: 700; }
+.admin-color-mizzey #adminmenu .wp-submenu,
+.admin-color-mizzey #adminmenu .wp-has-current-submenu .wp-submenu,
+.admin-color-mizzey #adminmenu .wp-has-current-submenu.opensub .wp-submenu { background: var(--mz-cream-deep); }
+.admin-color-mizzey #adminmenu li.wp-not-current-submenu .wp-submenu,
+.admin-color-mizzey.folded #adminmenu .wp-has-current-submenu .wp-submenu { box-shadow: var(--mz-lift); }
+.admin-color-mizzey #adminmenu li .wp-submenu a,
+.admin-color-mizzey #adminmenu .wp-submenu .wp-submenu-head { color: var(--mz-indigo); }
+.admin-color-mizzey #adminmenu .wp-has-current-submenu .wp-submenu .wp-submenu-head { background: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey #adminmenu li.menu-top .wp-submenu li.current,
+.admin-color-mizzey #adminmenu li.menu-top .wp-submenu li.current a { color: var(--mz-ink); font-weight: 700; }
+/* The start mark says which item is open, so WordPress's arrows are not drawn. */
+.admin-color-mizzey ul#adminmenu li.menu-top > a.menu-top::after,
+.admin-color-mizzey #adminmenu li.wp-has-submenu.wp-not-current-submenu.menu-top::after,
+.admin-color-mizzey #adminmenu .wp-menu-arrow { display: none; }
+.admin-color-mizzey #adminmenu li.wp-menu-separator { height: auto; margin: 6px 12px; }
+.admin-color-mizzey #adminmenu li.wp-menu-separator .separator { height: 0; padding: 0; border-block-start: 1px solid var(--mz-hair); }
+.admin-color-mizzey #adminmenu li a .menu-counter,
+.admin-color-mizzey #adminmenu li a .awaiting-mod,
+.admin-color-mizzey #adminmenu li a .update-plugins,
+.admin-color-mizzey #adminmenu li.current a .awaiting-mod,
+.admin-color-mizzey #adminmenu li a.wp-has-current-submenu .update-plugins { background: var(--mz-persimmon); color: var(--mz-ink); font-weight: 700; }
+
+/* ---- The toolbar ---- */
+.admin-color-mizzey #wpadminbar { background: var(--mz-indigo-700); color: var(--mz-cream); --mz-ring: var(--mz-cream); --mz-ring-offset: -2px; }
+.admin-color-mizzey #wpadminbar * { font-family: var(--mz-face); }
+.admin-color-mizzey #wpadminbar .ab-icon,
+.admin-color-mizzey #wpadminbar .ab-icon::before,
+.admin-color-mizzey #wpadminbar .ab-item::before { font-family: dashicons; }
+.admin-color-mizzey #wpadminbar:not(#mz) .ab-item,
+.admin-color-mizzey #wpadminbar:not(#mz) .ab-item strong,
+.admin-color-mizzey #wpadminbar:not(#mz) .ab-item::before,
+.admin-color-mizzey #wpadminbar:not(#mz) .ab-icon::before,
+.admin-color-mizzey #wpadminbar:not(#mz) .ab-label,
+.admin-color-mizzey #wpadminbar:not(#mz) .blavatar,
+.admin-color-mizzey #wpadminbar:not(#mz) .display-name,
+.admin-color-mizzey #wpadminbar:not(#mz) .username,
+.admin-color-mizzey #wpadminbar:not(#mz) #adminbarsearch::before { color: var(--mz-cream); }
+.admin-color-mizzey #wpadminbar:not(#mz) .menupop .ab-sub-wrapper,
+.admin-color-mizzey #wpadminbar:not(#mz) .shortlink-input,
+.admin-color-mizzey #wpadminbar:not(#mz) .ab-top-menu > li.hover > .ab-item { background: var(--mz-indigo); }
+.admin-color-mizzey #wpadminbar:not(#mz) .menupop ul.ab-sub-secondary,
+.admin-color-mizzey #wpadminbar:not(#mz) .menupop ul.ab-sub-secondary .ab-submenu { background: var(--mz-indigo-700); }
+.admin-color-mizzey #wpadminbar:not(#mz) #wp-admin-bar-recovery-mode > .ab-item { background: var(--mz-danger); color: var(--mz-paper); }
+.admin-color-mizzey #wpadminbar .screen-reader-shortcut { background: var(--mz-cream); color: var(--mz-indigo); --mz-ring: var(--mz-persimmon); }
+.admin-color-mizzey.wp-responsive-open #wpadminbar #wp-admin-bar-menu-toggle a { background: var(--mz-indigo); }
+
+/* ---- Titles, links, small text ---- */
+.admin-color-mizzey .wrap h1,
+.admin-color-mizzey .wrap h1.wp-heading-inline,
+.admin-color-mizzey .wrap > h2:first-child { color: var(--mz-ink); font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.admin-color-mizzey .wrap :where(h2, h3),
+.admin-color-mizzey .form-wrap h2 { color: var(--mz-ink); font-weight: 700; }
+.admin-color-mizzey :where(a:not([class*="button"])),
+.admin-color-mizzey .button-link:not(.button-link-delete):not([class*="components-"]) { color: var(--mz-indigo); }
+.admin-color-mizzey .button-link.button-link-delete,
+.admin-color-mizzey a.delete,
+.admin-color-mizzey .submitbox .submitdelete,
+.admin-color-mizzey .row-actions .trash a,
+.admin-color-mizzey .row-actions .delete a,
+.admin-color-mizzey .row-actions .spam a { color: var(--mz-danger-text); }
+.admin-color-mizzey .description,
+.admin-color-mizzey p.description,
+.admin-color-mizzey .howto,
+.admin-color-mizzey .subsubsub a .count,
+.admin-color-mizzey .subsubsub a.current .count,
+.admin-color-mizzey .tablenav .displaying-num,
+.admin-color-mizzey .tablenav-paging-text { color: var(--mz-muted); }
+.admin-color-mizzey .subsubsub { color: var(--mz-indigo-200); }
+.admin-color-mizzey .subsubsub a.current { color: var(--mz-ink); font-weight: 700; }
+.admin-color-mizzey .wp-ui-highlight { background: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey .wp-ui-notification { background: var(--mz-persimmon); color: var(--mz-ink); }
+.admin-color-mizzey .wp-ui-text-highlight { color: var(--mz-indigo); }
+.admin-color-mizzey hr { border-block: 0 solid; border-block-start: 1px solid var(--mz-hair); }
+
+/* ---- Buttons: the store's pills ---- */
+.admin-color-mizzey.wp-core-ui .button:not(.wp-color-result),
+.admin-color-mizzey.wp-core-ui .button-secondary,
+.admin-color-mizzey .wrap .page-title-action,
+.admin-color-mizzey .wrap .add-new-h2,
+.admin-color-mizzey.wp-core-ui .wrap .bulkactions .button,
+.admin-color-mizzey .wrap .tablenav .bosta_custom_button.orders-button,
+.admin-color-mizzey .wrap .tablenav .bosta_custom_button.danger-button,
+.admin-color-mizzey .wrap .tablenav .bosta-filter-button,
+.admin-color-mizzey .wrap .tablenav .bosta-clear-button {
+	min-height: 32px;
+	padding: 0 14px;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: var(--mz-paper);
+	color: var(--mz-indigo);
+	box-shadow: var(--mz-e1);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 30px;
+	text-shadow: none;
+}
+.admin-color-mizzey .wrap .page-title-action { margin-inline-start: 8px; }
+.admin-color-mizzey.wp-core-ui .button.button-large,
+.admin-color-mizzey.wp-core-ui .button#publish { min-height: 40px; padding: 0 20px; line-height: 38px; }
+.admin-color-mizzey.wp-core-ui .button.button-small { min-height: 28px; padding: 0 12px; font-size: 12px; line-height: 26px; }
+.admin-color-mizzey.wp-core-ui .button.button-hero { min-height: 48px; padding: 0 28px; font-size: 14px; line-height: 46px; }
+.admin-color-mizzey.wp-core-ui .button.button-primary,
+.admin-color-mizzey.wp-core-ui button.button-primary,
+.admin-color-mizzey.wp-core-ui input.button-primary {
+	min-height: 40px;
+	padding: 0 20px;
+	border-radius: 999px;
+	background: var(--mz-indigo);
+	border-color: transparent;
+	color: var(--mz-paper);
+	box-shadow: var(--mz-glow);
+	font-weight: 600;
+	line-height: 38px;
+}
+.admin-color-mizzey.wp-core-ui .tablenav .button.button-primary,
+.admin-color-mizzey.wp-core-ui .inline-edit-save .button.button-primary { min-height: 32px; padding: 0 14px; line-height: 30px; }
+.admin-color-mizzey.wp-core-ui .button-primary.updated-message::before,
+.admin-color-mizzey.wp-core-ui .button-primary.activated-message::before { color: var(--mz-paper); }
+.admin-color-mizzey .updated-message p::before,
+.admin-color-mizzey .button.updated-message::before { color: var(--mz-success); }
+.admin-color-mizzey .updating-message p::before,
+.admin-color-mizzey .update-message p::before,
+.admin-color-mizzey .button.updating-message::before { color: var(--mz-warning); }
+.admin-color-mizzey.wp-core-ui .button-link-delete.button { color: var(--mz-danger-text); }
+.admin-color-mizzey.wp-core-ui .button.disabled:not(#mz),
+.admin-color-mizzey.wp-core-ui .button:disabled:not(#mz),
+.admin-color-mizzey.wp-core-ui .button[disabled]:not(#mz) {
+	background: transparent;
+	color: var(--mz-indigo-300);
+	border-color: transparent;
+	box-shadow: inset 0 0 0 1px var(--mz-hair);
+}
+.admin-color-mizzey.wp-core-ui .tablenav .tablenav-pages .button { min-width: 32px; padding: 0 8px; }
+.admin-color-mizzey.wp-core-ui .button-group > .button:not(.wp-color-result) { border-radius: 0; margin-inline-end: 0; }
+.admin-color-mizzey.wp-core-ui .button-group > .button:first-child { border-start-start-radius: 999px; border-end-start-radius: 999px; }
+.admin-color-mizzey.wp-core-ui .button-group > .button:last-child { border-start-end-radius: 999px; border-end-end-radius: 999px; }
+.admin-color-mizzey.wp-core-ui .button-group > .button.active { background: var(--mz-indigo-50); box-shadow: inset 0 0 0 1px var(--mz-indigo); }
+.admin-color-mizzey .view-switch a.current::before { color: var(--mz-indigo); }
+.admin-color-mizzey .view-switch a::before { color: var(--mz-indigo-300); }
+
+/* ---- Fields ---- */
+.admin-color-mizzey input:is([type="text"], [type="search"], [type="number"], [type="email"], [type="url"], [type="password"], [type="tel"], [type="date"], [type="datetime-local"], [type="month"], [type="time"], [type="week"]):not([class*="components-"]):not([class*="select2-"]),
+.admin-color-mizzey select:not([class*="components-"]),
+.admin-color-mizzey textarea:not([class*="components-"]):not([class*="select2-"]):not(.wp-editor-area),
+.admin-color-mizzey .wrap .tablenav .bosta-filter-select {
+	border: 1px solid var(--mz-indigo-300);
+	border-radius: 10px;
+	background-color: var(--mz-paper);
+	color: var(--mz-ink);
+	box-shadow: none;
+}
+.admin-color-mizzey input:is([type="text"], [type="search"], [type="number"], [type="email"], [type="url"], [type="password"], [type="tel"], [type="date"]):not([class*="components-"]):is(:disabled, [readonly]),
+.admin-color-mizzey select:not([class*="components-"]):disabled,
+.admin-color-mizzey textarea:not([class*="components-"]):not(.wp-editor-area):is(:disabled, [readonly]) {
+	border-color: var(--mz-indigo-200);
+	background-color: var(--mz-cream);
+	color: var(--mz-muted);
+}
+.admin-color-mizzey input:is([type="text"], [type="search"], [type="number"], [type="email"], [type="url"], [type="password"], [type="tel"], [type="date"]):not([class*="components-"]):not([class*="select2-"]):focus-visible,
+.admin-color-mizzey select:not([class*="components-"]):focus-visible,
+.admin-color-mizzey textarea:not([class*="components-"]):focus-visible { border-color: var(--mz-indigo); --mz-ring-offset: -1px; }
+.admin-color-mizzey .wp-editor-container { border: 1px solid var(--mz-indigo-300); border-radius: 10px; overflow: hidden; box-shadow: none; }
+.admin-color-mizzey ::placeholder { color: var(--mz-muted); opacity: 1; }
+.admin-color-mizzey input[type="checkbox"]:not([class*="components-"]),
+.admin-color-mizzey input[type="radio"]:not([class*="components-"]) { border: 1px solid var(--mz-indigo-300); background: var(--mz-paper); box-shadow: none; }
+.admin-color-mizzey input[type="checkbox"]:not([class*="components-"]) { border-radius: 5px; }
+.admin-color-mizzey input[type="checkbox"]:not([class*="components-"]):checked,
+.admin-color-mizzey input[type="radio"]:not([class*="components-"]):checked { background: var(--mz-indigo); border-color: var(--mz-indigo); }
+.admin-color-mizzey input[type="checkbox"]:not([class*="components-"]):checked::before { filter: brightness(0) invert(1); }
+.admin-color-mizzey input:is([type="checkbox"], [type="radio"]):disabled { opacity: .6; }
+.admin-color-mizzey :is(.form-invalid.form-required, .mizzey-cancellation-reason.form-invalid) :is(input, select, textarea):not(#mz) { border-color: var(--mz-danger); box-shadow: 0 0 0 1px var(--mz-danger); }
+.admin-color-mizzey input[type="range"],
+.admin-color-mizzey progress { accent-color: var(--mz-indigo); }
+
+/* Select2, WordPress's own copy of it and WooCommerce's. */
+.admin-color-mizzey .select2-container .select2-selection--single,
+.admin-color-mizzey .select2-container .select2-selection--multiple {
+	border: 1px solid var(--mz-indigo-300);
+	border-radius: 10px;
+	background: var(--mz-paper);
+}
+.admin-color-mizzey .select2-container .select2-selection--single .select2-selection__rendered { color: var(--mz-ink); }
+.admin-color-mizzey .select2-container .select2-selection--single .select2-selection__arrow { border: 0; background: transparent; }
+.admin-color-mizzey .select2-container .select2-selection--multiple .select2-selection__choice { border: 1px solid var(--mz-hair); border-radius: 999px; background: var(--mz-indigo-50); color: var(--mz-indigo); }
+.admin-color-mizzey .select2-dropdown { overflow: hidden; border: 1px solid var(--mz-indigo-300); border-radius: 10px; }
+.admin-color-mizzey .select2-container .select2-results__option--highlighted[aria-selected],
+.admin-color-mizzey .select2-container .select2-results__option--highlighted[data-selected] { background: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey .select2-container .select2-results__option[aria-selected="true"]:not(.select2-results__option--highlighted) { background: var(--mz-indigo-50); color: var(--mz-ink); }
+.admin-color-mizzey .ui-autocomplete,
+.admin-color-mizzey .ac_results { border: 0; border-radius: 12px; background: var(--mz-paper); box-shadow: var(--mz-lift); }
+.admin-color-mizzey .ui-autocomplete .ui-state-focus,
+.admin-color-mizzey .ui-autocomplete .ui-state-active,
+.admin-color-mizzey .wp-tags-autocomplete .ui-state-focus,
+.admin-color-mizzey .wp-tags-autocomplete [aria-selected="true"],
+.admin-color-mizzey .ac_over { background: var(--mz-indigo); color: var(--mz-paper); }
+
+/* ---- Notices ---- */
+.admin-color-mizzey .notice,
+.admin-color-mizzey div.updated,
+.admin-color-mizzey div.error,
+.admin-color-mizzey .update-nag {
+	--mz-edge: var(--mz-indigo);
+	border: 0 solid var(--mz-edge);
+	border-inline-start-width: 4px;
+	border-radius: 12px;
+	background: var(--mz-indigo-50);
+	color: var(--mz-ink);
+	box-shadow: none;
+	padding: 4px 16px;
+}
+.admin-color-mizzey .notice.is-dismissible { padding-inline-end: 44px; }
+.admin-color-mizzey .notice.notice-info { --mz-edge: var(--mz-indigo); background: var(--mz-indigo-50); }
+.admin-color-mizzey .notice.notice-success,
+.admin-color-mizzey div.updated { --mz-edge: var(--mz-success); background: var(--mz-success-bg); }
+.admin-color-mizzey .notice.notice-warning,
+.admin-color-mizzey .update-nag { --mz-edge: var(--mz-warning); background: var(--mz-warning-bg); }
+.admin-color-mizzey .notice.notice-error,
+.admin-color-mizzey div.error { --mz-edge: var(--mz-danger); background: var(--mz-danger-bg); }
+.admin-color-mizzey .notice p,
+.admin-color-mizzey div.updated p,
+.admin-color-mizzey div.error p { color: var(--mz-ink); font-size: 13px; line-height: 1.55; }
+.admin-color-mizzey .notice a:not([class*="button"]),
+.admin-color-mizzey div.updated a:not([class*="button"]),
+.admin-color-mizzey div.error a:not([class*="button"]) { color: var(--mz-indigo-700); font-weight: 600; }
+.admin-color-mizzey .notice-dismiss::before { color: var(--mz-muted); }
+.admin-color-mizzey .notice-dismiss { --mz-ring-offset: -4px; }
+.admin-color-mizzey .wpml-site-key-notice-container > div,
+.admin-color-mizzey .wpml-site-key-notice {
+	border: 0 solid var(--mz-danger);
+	border-inline-start-width: 4px;
+	border-radius: 12px;
+	background: var(--mz-danger-bg);
+	color: var(--mz-ink);
+}
+
+/* ---- Boxes and cards ---- */
+.admin-color-mizzey .postbox,
+.admin-color-mizzey .stuffbox,
+.admin-color-mizzey .card,
+.admin-color-mizzey .welcome-panel,
+.admin-color-mizzey .plugin-card,
+.admin-color-mizzey .widgets-holder-wrap,
+.admin-color-mizzey .popular-tags,
+.admin-color-mizzey .menu-item-handle,
+.admin-color-mizzey .manage-menus,
+.admin-color-mizzey .comment-ays {
+	border: 0;
+	border-radius: 20px;
+	background: var(--mz-paper);
+	box-shadow: var(--mz-e1);
+}
+.admin-color-mizzey .menu-item-handle,
+.admin-color-mizzey .manage-menus { border-radius: 12px; }
+.admin-color-mizzey .card { padding: 8px 24px 16px; }
+.admin-color-mizzey .postbox .postbox-header,
+.admin-color-mizzey .stuffbox > h2 { border-block-end: 1px solid var(--mz-hair); }
+.admin-color-mizzey .postbox .postbox-header .hndle,
+.admin-color-mizzey .postbox .hndle,
+.admin-color-mizzey .stuffbox > h2 { padding: 12px 20px; color: var(--mz-ink); font-size: 15px; font-weight: 700; }
+.admin-color-mizzey .postbox.closed .postbox-header { border-block-end-color: transparent; }
+.admin-color-mizzey .postbox .handle-order-higher,
+.admin-color-mizzey .postbox .handle-order-lower,
+.admin-color-mizzey .postbox .handlediv { color: var(--mz-muted); }
+.admin-color-mizzey #dashboard-widgets .postbox-container .empty-container { border-color: var(--mz-indigo-200); border-radius: 20px; }
+.admin-color-mizzey .activity-block,
+.admin-color-mizzey #dashboard_activity .subsubsub { border-color: var(--mz-hair); }
+.admin-color-mizzey #activity-widget #the-comment-list .comment-item { background: var(--mz-page); }
+.admin-color-mizzey .welcome-panel { overflow: hidden; }
+.admin-color-mizzey .welcome-panel-header-wrap { background: var(--mz-indigo-700); }
+.admin-color-mizzey .welcome-panel-header-image { display: none; }
+.admin-color-mizzey .welcome-panel .welcome-panel-column-container { border: 0; }
+.admin-color-mizzey .welcome-panel-header { --mz-ring: var(--mz-cream); }
+.admin-color-mizzey .welcome-panel-header :is(h2, p, a) { color: var(--mz-paper); }
+.admin-color-mizzey .welcome-panel .welcome-panel-close { --mz-ring: var(--mz-cream); --mz-ring-offset: -2px; background: var(--mz-indigo-700); }
+.admin-color-mizzey #major-publishing-actions { border-block-start: 1px solid var(--mz-hair); border-end-start-radius: 20px; border-end-end-radius: 20px; background: var(--mz-page); }
+.admin-color-mizzey .plugin-card .plugin-card-bottom { border-block-start: 1px solid var(--mz-hair); border-end-start-radius: 20px; border-end-end-radius: 20px; background: var(--mz-page); }
+.admin-color-mizzey .plugin-card { overflow: hidden; }
+.admin-color-mizzey #screen-meta { border: 0; border-end-start-radius: 16px; border-end-end-radius: 16px; background: var(--mz-paper); box-shadow: var(--mz-e1); }
+.admin-color-mizzey #screen-meta-links .show-settings {
+	border: 0;
+	border-radius: 0;
+	border-end-start-radius: 12px;
+	border-end-end-radius: 12px;
+	background: var(--mz-paper);
+	color: var(--mz-muted);
+	box-shadow: var(--mz-e1);
+}
+.admin-color-mizzey #contextual-help-back,
+.admin-color-mizzey .contextual-help-tabs .active { background: var(--mz-indigo-50); border-color: var(--mz-hair); }
+
+/* ---- Settings forms ---- */
+.admin-color-mizzey .form-table th,
+.admin-color-mizzey .form-wrap label { color: var(--mz-ink); font-weight: 600; }
+.admin-color-mizzey .woocommerce table.form-table,
+.admin-color-mizzey .wrap > form > table.form-table,
+.admin-color-mizzey #your-profile > table.form-table { border-radius: 16px; background: var(--mz-paper); box-shadow: var(--mz-e1); }
+.admin-color-mizzey .woocommerce table.form-table th,
+.admin-color-mizzey .wrap > form > table.form-table th,
+.admin-color-mizzey #your-profile > table.form-table th { padding-inline: 24px 10px; }
+.admin-color-mizzey .woocommerce table.form-table td,
+.admin-color-mizzey .wrap > form > table.form-table td,
+.admin-color-mizzey #your-profile > table.form-table td { padding-inline-end: 24px; }
+
+/* ---- Tabs ---- */
+.admin-color-mizzey .nav-tab-wrapper { border-block-end-color: var(--mz-hair); }
+.admin-color-mizzey .nav-tab-wrapper:not(.woo-nav-tab-wrapper) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 0; }
+.admin-color-mizzey .nav-tab-wrapper:not(.woo-nav-tab-wrapper) .nav-tab { margin: 0; padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--mz-indigo); font-size: 13px; font-weight: 600; }
+.admin-color-mizzey .nav-tab-wrapper:not(.woo-nav-tab-wrapper) .nav-tab.nav-tab-active { background: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey.wp-admin .woo-nav-tab-wrapper .nav-tab { border: 0; border-block-end: 3px solid transparent; background: transparent; color: var(--mz-indigo); font-family: var(--mz-face); font-size: 13px; font-weight: 600; }
+.admin-color-mizzey.wp-admin .woo-nav-tab-wrapper .nav-tab.nav-tab-active { border-block-end-color: var(--mz-indigo); color: var(--mz-ink); font-weight: 700; }
+.admin-color-mizzey .wp-tab-bar .wp-tab-active,
+.admin-color-mizzey .category-tabs li.tabs { border-color: var(--mz-hair); background: var(--mz-page); }
+.admin-color-mizzey .categorydiv div.tabs-panel,
+.admin-color-mizzey .wp-tab-panel { border-color: var(--mz-hair); border-radius: 10px; background: var(--mz-page); }
+.admin-color-mizzey .health-check-tab.active { box-shadow: inset 0 -3px 0 var(--mz-indigo); }
+
+/* ---- Tables: one white card, and the table standard ---- */
+.admin-color-mizzey table.widefat { overflow: hidden; border: 0; border-radius: 16px; background: var(--mz-paper); box-shadow: var(--mz-e1); }
+.admin-color-mizzey .postbox table.widefat { border-radius: 12px; }
+.admin-color-mizzey .widefat td,
+.admin-color-mizzey .widefat th,
+.admin-color-mizzey .widefat p,
+.admin-color-mizzey .widefat ol,
+.admin-color-mizzey .widefat ul { color: var(--mz-ink); }
+.admin-color-mizzey .widefat :is(thead, tfoot) tr :is(th, td),
+.admin-color-mizzey .wrap .widefat thead tr th { border-color: var(--mz-hair); color: var(--mz-muted); font-size: 13px; font-weight: 600; }
+.admin-color-mizzey .widefat :is(thead, tfoot) :is(th, td) a,
+.admin-color-mizzey .widefat :is(thead, tfoot) .sorting-indicator::before { color: var(--mz-muted); }
+.admin-color-mizzey .widefat :is(thead, tfoot) .sorted a { color: var(--mz-ink); }
+.admin-color-mizzey .striped > tbody > :nth-child(odd),
+.admin-color-mizzey ul.striped > :nth-child(odd),
+.admin-color-mizzey .alternate { background: var(--mz-page); }
+.admin-color-mizzey .widefat tbody tr + tr > * { box-shadow: inset 0 1px 0 var(--mz-shade-06); }
+
+.admin-color-mizzey .wp-list-table.fixed { table-layout: auto; }
+.admin-color-mizzey .wp-list-table * { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.admin-color-mizzey .wp-list-table :is(.column-comment, .column-description, .column-url, .column-response) * { overflow-wrap: anywhere; }
+.admin-color-mizzey .wp-list-table .row-title,
+.admin-color-mizzey .wp-list-table a.order-view strong {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	color: var(--mz-indigo);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+.admin-color-mizzey .wp-list-table tr:focus-within :is(.row-title, a.order-view strong) { -webkit-line-clamp: unset; }
+.admin-color-mizzey .wp-list-table .row-actions { color: var(--mz-indigo-200); }
+.admin-color-mizzey .wp-list-table tr:focus-within .row-actions { position: static; }
+.admin-color-mizzey .wp-list-table .na,
+.admin-color-mizzey .wp-list-table td > span[aria-hidden="true"] { color: var(--mz-indigo-300); }
+.admin-color-mizzey .wp-list-table td:is(.column-date, .column-order_date) { color: var(--mz-muted); }
+.admin-color-mizzey .wp-list-table mark.instock { color: var(--mz-success-text); }
+.admin-color-mizzey .wp-list-table mark.outofstock { color: var(--mz-danger-text); }
+.admin-color-mizzey .wp-list-table mark.onbackorder { color: var(--mz-warning-text); }
+.admin-color-mizzey .wp-list-table .column-thumb img { width: 44px; height: 44px; max-width: none; border-radius: 10px; object-fit: contain; }
+.admin-color-mizzey .plugins .active :is(th.check-column, td.check-column) { border-inline-start-color: var(--mz-indigo); }
+.admin-color-mizzey .plugins .active :is(th, td) { background: var(--mz-indigo-50); }
+.admin-color-mizzey .plugins .inactive :is(th, td) { background: transparent; }
+.admin-color-mizzey #the-comment-list .unapproved :is(th, td) { background: var(--mz-warning-bg); }
+.admin-color-mizzey #the-comment-list .unapproved .check-column { border-inline-start-color: var(--mz-warning); }
+.admin-color-mizzey .post-com-count .comment-count-approved,
+.admin-color-mizzey .post-com-count .comment-count-no-comments { background: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey .post-com-count .comment-count-approved::after { border-block-start-color: var(--mz-indigo); }
+.admin-color-mizzey .post-com-count .comment-count-pending { color: var(--mz-ink); }
+.admin-color-mizzey tr.status-request-confirmed .check-column { border-inline-start-color: var(--mz-indigo); }
+
+@media (min-width: 783px) {
+	.admin-color-mizzey .wp-list-table .post-com-count-pending { border-color: var(--mz-paper); background: var(--mz-persimmon); }
+	.admin-color-mizzey .wp-list-table :is(th, td) { padding: 12px 10px; vertical-align: middle; }
+	.admin-color-mizzey .wp-list-table tbody tr { height: 64px; }
+	.admin-color-mizzey .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) { padding: 0; }
+	.admin-color-mizzey .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) a { padding: 12px 10px; }
+	.admin-color-mizzey .wp-list-table :is(thead, tbody, tfoot) .check-column { width: 2.2em; padding: 12px 0; padding-inline-start: 14px; vertical-align: middle; }
+	.admin-color-mizzey .wp-list-table :is(thead, tbody, tfoot) .check-column input { margin: 0; }
+	.admin-color-mizzey .wp-list-table .column-primary { width: auto; min-width: 16rem; }
+	.admin-color-mizzey .wp-list-table :is(.column-comment, .column-description) { min-width: 16rem; }
+	.admin-color-mizzey .wp-list-table :is(.column-author, .column-categories, .column-tags, .column-product_cat, .column-product_tag, [class*="column-taxonomy-"]) { min-width: 7rem; }
+	.admin-color-mizzey .wp-list-table :is(.column-price, .column-is_in_stock, .column-order_total, .column-posts, .column-role, .column-sku, .column-comments, .column-slug, .column-rating, .num) { width: auto; white-space: nowrap; }
+	.admin-color-mizzey .wp-list-table :is(.column-date, .column-order_date) { width: auto; min-width: 7rem; }
+	.admin-color-mizzey .wp-list-table .column-thumb { width: 44px; white-space: nowrap; }
+	.admin-color-mizzey .wp-list-table :is(.column-price, .column-order_total) { text-align: end; font-variant-numeric: tabular-nums; }
+	.admin-color-mizzey .wp-list-table th:is(.column-price, .column-order_total) a { display: flex; justify-content: flex-end; }
+}
+
+/* A narrow computer: closer columns, and what still does not fit moves inside the card and not the page. */
+@media (min-width: 783px) and (max-width: 1400px) {
+	.admin-color-mizzey .wp-list-table { display: block; overflow-x: auto; }
+	.admin-color-mizzey .wp-list-table :is(th, td):not(.check-column) { padding-inline: 8px; }
+	.admin-color-mizzey .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) { padding-inline: 0; }
+	.admin-color-mizzey .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) a { padding-inline: 8px; }
+	.admin-color-mizzey .wp-list-table .column-primary { width: 100%; min-width: 11rem; }
+	.admin-color-mizzey .wp-list-table :is(.column-author, .column-categories, .column-tags, .column-product_cat, .column-product_tag, .column-date, .column-order_date, [class*="column-taxonomy-"]) { min-width: 5.5rem; }
+}
+
+/* Statuses: pills that read, and that take a second line sooner than being cut. */
+.admin-color-mizzey mark.order-status,
+.admin-color-mizzey .bosta-status-badge {
+	max-width: none;
+	border: 0;
+	border-radius: 14px;
+	background: var(--mz-indigo-100);
+	color: var(--mz-ink);
+	box-shadow: none;
+	font-weight: 600;
+	letter-spacing: 0;
+	text-align: start;
+	text-transform: none;
+	white-space: normal;
+}
+.admin-color-mizzey mark.order-status > span { margin: 0 12px; padding: 5px 0; overflow: visible; line-height: 1.35; white-space: normal; }
+.admin-color-mizzey .bosta-status-badge { padding: 4px 12px; font-size: 12px; }
+.admin-color-mizzey mark.order-status:is(.status-processing, .status-preparing, .status-shipped, .status-out-for-delivery),
+.admin-color-mizzey .bosta-status-badge.bosta-status-processing { background: var(--mz-indigo-50); color: var(--mz-indigo); box-shadow: inset 0 0 0 1px var(--mz-hair); }
+.admin-color-mizzey mark.order-status.status-completed,
+.admin-color-mizzey .bosta-status-badge.bosta-status-success { background: var(--mz-success-bg); color: var(--mz-success-text); }
+.admin-color-mizzey mark.order-status:is(.status-on-hold, .status-pending) { background: var(--mz-warning-bg); color: var(--mz-warning-text); }
+.admin-color-mizzey mark.order-status:is(.status-failed, .status-delivery-failed),
+.admin-color-mizzey .bosta-status-badge.bosta-status-failed { background: var(--mz-danger-bg); color: var(--mz-danger-text); }
+.admin-color-mizzey mark.order-status:is(.status-cancelled, .status-refunded) { background: var(--mz-quiet); color: var(--mz-quiet-text); }
+.admin-color-mizzey .bosta-status-badge.bosta-status-none { background: var(--mz-paper); color: var(--mz-muted); box-shadow: inset 0 0 0 1px var(--mz-indigo-300); }
+
+/* Above and below a list: the views, the search under them, then one row of actions with the pages at its end. */
+.admin-color-mizzey .tablenav br.clear { display: none; }
+@media (min-width: 783px) {
+	.admin-color-mizzey .subsubsub { float: none; margin: 10px 0 0; }
+	.admin-color-mizzey .activity-block .subsubsub { margin: 0; }
+	.admin-color-mizzey p.search-box { float: none; gap: 8px; margin: 12px 0 4px; }
+	.admin-color-mizzey .tablenav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; height: auto; margin: 10px 0 12px; }
+	.admin-color-mizzey .tablenav .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; float: none; overflow: visible; padding: 0; }
+	.admin-color-mizzey .tablenav .actions:empty { display: none; }
+	.admin-color-mizzey .tablenav .actions > :is(select, input, .button) { float: none; margin: 0; }
+	.admin-color-mizzey .tablenav .actions select { min-height: 32px; line-height: 30px; }
+	.admin-color-mizzey .tablenav .tablenav-pages { float: none; margin: 0; margin-inline-start: auto; }
+}
+
+/* Quick edit and bulk edit. */
+.admin-color-mizzey .wp-list-table tr.inline-edit-row { height: auto; }
+.admin-color-mizzey .wp-list-table tr.inline-edit-row td { padding: 16px 20px; background: var(--mz-indigo-50); vertical-align: top; }
+.admin-color-mizzey .inline-edit-row :is(ul.cat-checklist, #bulk-titles) { border-color: var(--mz-indigo-300); border-radius: 10px; background: var(--mz-paper); }
+
+/* ---- Media ---- */
+.admin-color-mizzey .media-modal-content,
+.admin-color-mizzey .media-frame-content,
+.admin-color-mizzey .media-frame-toolbar .media-toolbar { background: var(--mz-paper); border-color: var(--mz-hair); }
+.admin-color-mizzey .media-modal .media-modal-content { border-radius: 20px; overflow: hidden; }
+.admin-color-mizzey .media-modal-backdrop,
+.admin-color-mizzey #TB_overlay,
+.admin-color-mizzey .ui-widget-overlay { background: var(--mz-veil); opacity: 1; }
+.admin-color-mizzey .media-modal-close { color: var(--mz-muted); --mz-ring-offset: -4px; }
+.admin-color-mizzey .media-menu,
+.admin-color-mizzey .media-sidebar,
+.admin-color-mizzey .attachment-info { background: var(--mz-page); border-color: var(--mz-hair); }
+.admin-color-mizzey .media-router .active,
+.admin-color-mizzey .media-router .media-menu-item.active:last-child { border-color: var(--mz-hair); color: var(--mz-ink); font-weight: 700; }
+.admin-color-mizzey.wp-core-ui .attachment.details,
+.admin-color-mizzey.wp-core-ui .selected.attachment { box-shadow: inset 0 0 0 3px var(--mz-paper), inset 0 0 0 6px var(--mz-indigo); }
+.admin-color-mizzey .attachment { --mz-ring-offset: -3px; }
+.admin-color-mizzey .media-progress-bar div,
+.admin-color-mizzey .media-item .bar { background: var(--mz-indigo); }
+.admin-color-mizzey #drag-drop-area { border-color: var(--mz-indigo-300); border-radius: 16px; }
+.admin-color-mizzey .drag-over #drag-drop-area { border-color: var(--mz-indigo); }
+
+/* ---- Themes, updates, tools ---- */
+.admin-color-mizzey .theme-browser .theme { overflow: hidden; border: 0; border-radius: 16px; background: var(--mz-paper); box-shadow: var(--mz-e1); }
+.admin-color-mizzey .theme-browser .theme .theme-name { background: var(--mz-paper); color: var(--mz-ink); box-shadow: inset 0 1px 0 var(--mz-hair); }
+.admin-color-mizzey .theme-browser .theme.active .theme-name { background: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey .theme-browser .theme.active .theme-actions { background: transparent; border: 0; box-shadow: none; }
+.admin-color-mizzey .theme-browser .theme.add-new-theme { background: transparent; box-shadow: none; }
+.admin-color-mizzey .theme-browser .theme.add-new-theme a::after { border-color: var(--mz-indigo-300); border-radius: 16px; background: transparent; }
+.admin-color-mizzey .theme-browser .theme.add-new-theme span::after { background: var(--mz-indigo-50); color: var(--mz-indigo); }
+.admin-color-mizzey .theme-browser .theme.add-new-theme .theme-name { background: transparent; color: var(--mz-indigo); box-shadow: none; }
+.admin-color-mizzey .theme-overlay .screenshot.selected,
+.admin-color-mizzey .theme-overlay .parent-theme { border-color: var(--mz-indigo); }
+.admin-color-mizzey .theme-overlay .current-label { background: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey .theme-installed { background: var(--mz-success-bg); color: var(--mz-success-text); }
+.admin-color-mizzey .wp-filter { border: 0; border-radius: 16px; background: var(--mz-paper); box-shadow: var(--mz-e1); color: var(--mz-ink); }
+.admin-color-mizzey .filter-links .current { border-block-end-color: var(--mz-indigo); color: var(--mz-ink); }
+.admin-color-mizzey .show-filters .drawer-toggle,
+.admin-color-mizzey .more-filters { color: var(--mz-indigo); }
+.admin-color-mizzey .health-check-accordion,
+.admin-color-mizzey .health-check-header,
+.admin-color-mizzey .privacy-settings-header { border-color: var(--mz-hair); background: var(--mz-paper); }
+.admin-color-mizzey .health-check-accordion-trigger .badge { border-color: currentcolor; color: var(--mz-indigo); }
+.admin-color-mizzey .bulk-select-button,
+.admin-color-mizzey .item-edit,
+.admin-color-mizzey #removing-widget { color: var(--mz-indigo); }
+.admin-color-mizzey .widgets-chooser .widgets-chooser-selected { background: var(--mz-indigo); color: var(--mz-paper); }
+
+/* ---- Windows, pointers, calendars ---- */
+.admin-color-mizzey #TB_window,
+.admin-color-mizzey .ui-dialog { overflow: hidden; border: 0; border-radius: 20px; background: var(--mz-paper); box-shadow: var(--mz-lift); }
+.admin-color-mizzey #TB_title,
+.admin-color-mizzey .ui-dialog .ui-dialog-titlebar { border-block-end: 1px solid var(--mz-hair); background: var(--mz-page); color: var(--mz-ink); }
+.admin-color-mizzey .ui-dialog .ui-dialog-title { font-weight: 700; }
+.admin-color-mizzey .ui-dialog .ui-dialog-buttonpane { border-block-start: 1px solid var(--mz-hair); background: var(--mz-page); }
+.admin-color-mizzey .ui-button.ui-dialog-titlebar-close,
+.admin-color-mizzey #TB_closeWindowButton .tb-close-icon { color: var(--mz-muted); }
+.admin-color-mizzey .wp-pointer-content { overflow: hidden; border: 0; border-radius: 16px; background: var(--mz-paper); box-shadow: var(--mz-lift); }
+.admin-color-mizzey .wp-pointer-content h3 { border-color: var(--mz-indigo); background: var(--mz-indigo); color: var(--mz-paper); font-weight: 700; }
+.admin-color-mizzey .wp-pointer-content h3::before { color: var(--mz-indigo); }
+.admin-color-mizzey .wp-pointer-top .wp-pointer-arrow-inner,
+.admin-color-mizzey .wp-pointer-undefined .wp-pointer-arrow-inner,
+.admin-color-mizzey .wp-pointer-top .wp-pointer-arrow { border-block-end-color: var(--mz-indigo); }
+.admin-color-mizzey .ui-datepicker { border: 0; border-radius: 16px; background: var(--mz-paper); box-shadow: var(--mz-lift); }
+.admin-color-mizzey .ui-datepicker .ui-datepicker-header { border: 0; background: transparent; color: var(--mz-ink); }
+.admin-color-mizzey .ui-datepicker td :is(.ui-state-default, .ui-state-highlight) { border: 0; border-radius: 8px; background: transparent; color: var(--mz-indigo); text-align: center; }
+.admin-color-mizzey .ui-datepicker td .ui-state-active { background: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey .mce-toolbar .mce-btn-group .mce-btn.mce-active { border-color: var(--mz-indigo); background: var(--mz-indigo-50); }
+.admin-color-mizzey .mce-container .mce-btn.mce-primary button { background: var(--mz-indigo); border-color: var(--mz-indigo); color: var(--mz-paper); }
+.admin-color-mizzey .mce-menu .mce-menu-item.mce-selected,
+.admin-color-mizzey .mce-menu .mce-menu-item.mce-active.mce-menu-item-normal { background: var(--mz-indigo); }
+
+/* ---- The customizer ---- */
+.admin-color-mizzey .wp-full-overlay-sidebar,
+.admin-color-mizzey #customize-controls .customize-info,
+.admin-color-mizzey #customize-header-actions { border-color: var(--mz-hair); background: var(--mz-page); }
+.admin-color-mizzey .devices-wrapper button.active { border-block-end-color: var(--mz-indigo); }
+
+/* ---- WooCommerce's own fixed blues ---- */
+.admin-color-mizzey .woocommerce-layout__header { border-block-end-color: var(--mz-hair); background: var(--mz-page); }
+.admin-color-mizzey .woocommerce-help-tip,
+.admin-color-mizzey .help_tip,
+.admin-color-mizzey .wc-shipping-zone-methods .wc-shipping-zone-method-title a,
+.admin-color-mizzey .wc-shipping-classes td a { color: var(--mz-muted); }
+.admin-color-mizzey :is(.order-status, .fulfillment-status).status-completed { color: var(--mz-success-text); }
+.admin-color-mizzey .log-level.log-level--info { background: var(--mz-indigo); color: var(--mz-paper); }
+
+/* ---- CoreX, by its own variables ---- */
+.admin-color-mizzey .corex-admin[data-corex-theme="light"],
+.admin-color-mizzey.corex-admin-screen.corex-appearance-light {
+	--corex-admin-action: var(--mz-indigo);
+	--corex-admin-action-hover: var(--mz-indigo-700);
+	--corex-admin-action-ink: var(--mz-paper);
+	--corex-admin-action-subtle: var(--mz-indigo-50);
+	--corex-admin-link: var(--mz-indigo);
+	--corex-admin-link-hover: var(--mz-indigo-700);
+	--corex-admin-focus: var(--mz-indigo);
+	--corex-admin-canvas: var(--mz-page);
+	--corex-admin-shell: var(--mz-cream);
+	--corex-admin-surface: var(--mz-paper);
+	--corex-admin-surface-alt: var(--mz-page);
+	--corex-admin-text: var(--mz-ink);
+	--corex-admin-text-muted: var(--mz-muted);
+	--corex-admin-text-subtle: var(--mz-muted);
+	--corex-admin-border: var(--mz-indigo-100);
+	--corex-admin-border-soft: var(--mz-hair);
+	--corex-admin-border-strong: var(--mz-indigo-300);
+	--corex-admin-success: var(--mz-success);
+	--corex-admin-warning: var(--mz-warning);
+	--corex-admin-error: var(--mz-danger-text);
+	--corex-admin-info: var(--mz-indigo);
+	--corex-admin-radius-sm: 8px;
+	--corex-admin-radius-md: 12px;
+	--corex-admin-radius-lg: 20px;
+	--corex-admin-font-display: var(--mz-face);
+	--corex-admin-font-body: var(--mz-face);
+}
+
+/* ---- The phone ---- */
+@media (max-width: 782px) {
+	.admin-color-mizzey #adminmenuback { border-inline-end: 0; }
+	.admin-color-mizzey.wp-core-ui .button:not(.wp-color-result):not(.button-link),
+	.admin-color-mizzey.wp-core-ui .woocommerce-save-button.button-primary,
+	.admin-color-mizzey .wrap .page-title-action,
+	.admin-color-mizzey .wrap .tablenav .bosta-filter-button { min-height: 44px; line-height: 42px; }
+	.admin-color-mizzey.wp-core-ui .tablenav .tablenav-pages .button { min-width: 44px; }
+	.admin-color-mizzey p.search-box input[type="search"],
+	.admin-color-mizzey .tablenav select,
+	.admin-color-mizzey .form-table select { min-height: 44px; }
+	.admin-color-mizzey.wp-admin .nav-tab-wrapper .nav-tab { display: inline-flex; box-sizing: border-box; align-items: center; min-height: 44px; }
+	.admin-color-mizzey .notice.is-dismissible > .notice-dismiss { display: grid; place-items: center; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; margin: 0; padding: 0; }
+	.admin-color-mizzey .notice.is-dismissible { box-sizing: border-box; min-height: 44px; padding-inline-end: 48px; }
+	.admin-color-mizzey .wp-list-table .toggle-row { width: 44px; height: 44px; }
+	.admin-color-mizzey .subsubsub { display: flex; float: none; gap: 4px; overflow-x: auto; margin: 8px 0 12px; font-size: 14px; text-align: start; }
+	.admin-color-mizzey .subsubsub li { display: flex; flex: none; align-items: center; }
+	.admin-color-mizzey .woo-nav-tab-wrapper { display: flex; overflow-x: auto; margin-inline: 0; }
+	.admin-color-mizzey.wp-admin .woo-nav-tab-wrapper .nav-tab { flex: none; font-size: 14px; }
+	.admin-color-mizzey .subsubsub a { display: inline-flex; gap: 4px; align-items: center; min-height: 44px; padding-block: 0; }
+	.admin-color-mizzey .woocommerce table.form-table :is(th, td),
+	.admin-color-mizzey .wrap > form > table.form-table :is(th, td),
+	.admin-color-mizzey #your-profile > table.form-table :is(th, td) { padding-inline: 16px; }
+	.admin-color-mizzey .woocommerce table.form-table td,
+	.admin-color-mizzey .wrap > form > table.form-table td,
+	.admin-color-mizzey #your-profile > table.form-table td { padding-block-end: 12px; }
+	.admin-color-mizzey .form-table td :is(input, select, textarea, .select2-container) { max-width: 100%; }
+	.admin-color-mizzey .wp-list-table .row-actions { align-items: center; gap: 0 4px; margin: 0; }
+	.admin-color-mizzey .wp-list-table .row-actions > .id { display: none; }
+	.admin-color-mizzey .wp-list-table .row-actions > span { line-height: 0; }
+	/* Whether a product is in stock and what it costs read without opening its row. */
+	.admin-color-mizzey.post-type-product .wp-list-table tr:not(.inline-edit-row):not(.no-items) .column-primary ~ td:is(.column-is_in_stock, .column-price):not(.check-column) {
+		display: block;
+		flex: 1 0 100%;
+		width: auto;
+		padding: 0 16px 10px;
+		padding-inline-start: 48px;
+		box-shadow: none;
+	}
+	.admin-color-mizzey.post-type-product .wp-list-table tr:not(.inline-edit-row) td:is(.column-is_in_stock, .column-price):not(.check-column)::before { content: none; }
+	.admin-color-mizzey .wp-list-table td.column-price { font-weight: 600; }
+}
+
+/* A finger: what a pointer finds by resting on a row stands there, and is big enough to press. */
+@media (hover: none) {
+	.admin-color-mizzey .wp-list-table .row-actions { position: static; }
+	.admin-color-mizzey .wp-list-table .row-actions :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; }
+	/* Safari marks a tapped list as if the keyboard had reached it; there the darker edge says it alone. */
+	.admin-color-mizzey select { --mz-ring: transparent; }
+}
+
+/* ---- The keyboard's mark: one ring, and none after a tap or a press ---- */
+.admin-color-mizzey #adminmenu { --mz-ring-offset: -2px; }
+.admin-color-mizzey .attachment .check { --mz-ring: var(--mz-cream); }
+.admin-color-mizzey #adminmenu li:is(.current, .wp-has-current-submenu) > a.menu-top { --mz-ring: var(--mz-cream); }
+.admin-color-mizzey :focus-visible:not(div[tabindex="-1"]):not(.block-editor-page [class*="components-"]):not(.editor-visual-editor *):not(#mz):not(#mz) { outline: 2px solid var(--mz-ring); outline-offset: var(--mz-ring-offset); }
+.admin-color-mizzey :is(a:not([class*="button"]):not(.page-title-action), input[type="checkbox"], input[type="radio"], #collapse-button, .ui-button, #TB_closeWindowButton, .notice-dismiss):focus:not(:focus-visible) { box-shadow: none; outline: none; }
+.admin-color-mizzey #adminmenu li.menu-top:not(.current):not(.wp-has-current-submenu) a:focus-visible,
+.admin-color-mizzey #collapse-button:focus-visible { box-shadow: none; }
+
+/* ---- Under a pointer ---- */
+@media (hover: hover) {
+	.admin-color-mizzey #adminmenu li.menu-top:not(.current):not(.wp-has-current-submenu):hover > a.menu-top,
+	.admin-color-mizzey #collapse-menu #collapse-button:hover { background: color-mix(in srgb, var(--mz-indigo) 10%, transparent); color: var(--mz-indigo-700); }
+	.admin-color-mizzey #adminmenu li.menu-top .wp-submenu a:hover { color: var(--mz-ink); text-decoration: underline; }
+	.admin-color-mizzey #wpadminbar:not(#mz) .ab-top-menu > li:hover > .ab-item { background: var(--mz-indigo); }
+	.admin-color-mizzey #wpadminbar:not(#mz) .ab-submenu .ab-item:hover { color: var(--mz-paper); text-decoration: underline; }
+	.admin-color-mizzey :where(a:not([class*="button"])):hover { color: var(--mz-indigo-700); }
+	.admin-color-mizzey.wp-core-ui .button:not(.wp-color-result):hover,
+	.admin-color-mizzey.wp-core-ui .button-secondary:hover,
+	.admin-color-mizzey .wrap .page-title-action:hover,
+	.admin-color-mizzey .wrap .add-new-h2:hover,
+	.admin-color-mizzey.wp-core-ui .wrap .bulkactions .button:hover,
+	.admin-color-mizzey .wrap .tablenav .bosta_custom_button.orders-button:hover,
+	.admin-color-mizzey .wrap .tablenav .bosta_custom_button.danger-button:hover,
+	.admin-color-mizzey .wrap .tablenav .bosta-filter-button:hover,
+	.admin-color-mizzey .wrap .tablenav .bosta-clear-button:hover { background: var(--mz-indigo-50); color: var(--mz-indigo-700); box-shadow: var(--mz-e2); }
+	.admin-color-mizzey.wp-core-ui .button.button-primary:hover,
+	.admin-color-mizzey.wp-core-ui button.button-primary:hover,
+	.admin-color-mizzey.wp-core-ui input.button-primary:hover { background: var(--mz-indigo-700); color: var(--mz-paper); box-shadow: var(--mz-glow); }
+	.admin-color-mizzey .nav-tab-wrapper:not(.woo-nav-tab-wrapper) .nav-tab:not(.nav-tab-active):hover { background: var(--mz-indigo-50); color: var(--mz-indigo-700); }
+	.admin-color-mizzey.wp-admin .woo-nav-tab-wrapper .nav-tab:not(.nav-tab-active):hover { border-block-end-color: var(--mz-indigo-200); }
+	.admin-color-mizzey .widefat tbody tr:not(.inline-edit-row):hover > * { background-color: var(--mz-shade-04); }
+	.admin-color-mizzey .plugins .active:hover :is(th, td) { background: var(--mz-indigo-50); }
+	.admin-color-mizzey .wp-list-table tr:hover :is(.row-title, a.order-view strong) { -webkit-line-clamp: unset; }
+	.admin-color-mizzey .check-column .label-covers-full-cell:hover + input:not(:disabled) { box-shadow: 0 0 0 1px var(--mz-indigo); }
+	.admin-color-mizzey .row-actions :is(.trash, .delete, .spam) a:hover,
+	.admin-color-mizzey .submitbox .submitdelete:hover { color: var(--mz-danger); }
+	.admin-color-mizzey .post-com-count:hover .comment-count-approved { background: var(--mz-indigo-700); }
+	.admin-color-mizzey .post-com-count:hover .comment-count-approved::after { border-block-start-color: var(--mz-indigo-700); }
+	.admin-color-mizzey .ui-datepicker td .ui-state-hover:not(.ui-state-active) { background: var(--mz-indigo-50); }
+	.admin-color-mizzey .media-modal-close:hover,
+	.admin-color-mizzey .notice-dismiss:hover::before,
+	.admin-color-mizzey .ui-button.ui-dialog-titlebar-close:hover { color: var(--mz-indigo-700); }
+	.admin-color-mizzey .theme-browser .theme.add-new-theme:hover span::after { background: var(--mz-indigo); color: var(--mz-paper); }
+	.admin-color-mizzey .theme-browser .theme.add-new-theme:hover a::after { background: var(--mz-indigo-50); }
+	.admin-color-mizzey .theme-browser .theme.add-new-theme:hover .theme-name { background: transparent; color: var(--mz-indigo-700); }
+}

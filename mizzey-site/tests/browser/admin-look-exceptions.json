@@ -1,0 +1,91 @@
+[
+  {
+    "screen": "post.php",
+    "part": "iframe[name=\"editor-canvas\"], .editor-styles-wrapper",
+    "reason": "The page being edited must look as the storefront will, so the look stops at its frame."
+  },
+  {
+    "screen": "post-new.php",
+    "part": "iframe[name=\"editor-canvas\"], .editor-styles-wrapper",
+    "reason": "The page being edited must look as the storefront will, so the look stops at its frame."
+  },
+  {
+    "screen": "page=wc-admin",
+    "part": ".woocommerce-chart, .woocommerce-legend, .woocommerce-summary, .woocommerce-pill, .woocommerce-badge, .woocommerce-marketing-overview-card",
+    "of": ["colour", "text", "edge"],
+    "reason": "Chart lines, drawings and badges have their colour written into WooCommerce's compiled sheets."
+  },
+  {
+    "screen": "sitepress-multilingual-cms",
+    "part": "[class*=\"otgs-ico\"], [class*=\"otgs-notice\"], [class*=\"otgs-installer-\"], [class*=\"otgs-switcher\"], .otgs-ui-dialog, .wpml-button, input.wpml-radio-native, input.wpml-checkbox-native, [class*=\"wpml-antd\"], [class*=\"wpml-ls-\"], [class*=\"wpml-notice\"], [class*=\"wpml-notification\"], .wpml-tabs, .wpml-dialog, .wpml-picker-container",
+    "of": ["colour", "text", "edge"],
+    "reason": "The icons, flags, buttons, switches and boxes that WPML paints in its own sheets."
+  },
+  {
+    "screen": "sitepress-multilingual-cms",
+    "part": ".wpml-section, .wpml-section-header",
+    "of": ["colour", "text", "edge"],
+    "own": true,
+    "reason": "A WPML panel paints its own ground and edge; what stands inside it is still checked."
+  },
+  {
+    "screen": "*",
+    "part": ".wpml-site-key-notice, [class^=\"otgs-ico\"], .wpml-ls-flag",
+    "of": ["colour", "text"],
+    "reason": "The parts WPML draws itself inside other screens: its site key box, its icons and its flags."
+  },
+  {
+    "screen": "page=wp-2fa",
+    "part": "[class*=\"wp2fa\"], [class*=\"wp-2fa\"], [id*=\"wp-2fa\"], [style*=\"color\"]",
+    "of": ["colour", "text", "edge"],
+    "reason": "WP 2FA writes these colours into its own sheet and into its markup."
+  },
+  {
+    "screen": "page=bosta-woocommerce",
+    "part": ".tablink, .primary-button, .danger-button, .orders-button, .pickup-location-link, [class*=\"pickup_state_\"], [class*=\"status_done\"], [class*=\"status_not_done\"], [class*=\"bosta-status-\"], .bosta-toast, [class*=\"bosta-product-sync\"], #sync-products-to-bosta-btn, [class*=\"bosta-flex-popup\"], .fulfillment-modal, .bosta-auto-sync-warning, .bosta-fulfillment-warning, [style*=\"#fff3cd\"], [style*=\"color: red\"]",
+    "of": ["colour", "text", "edge"],
+    "reason": "The courier's own labels, marks, buttons and windows keep the colours of its sheets, as specs/063 says."
+  },
+  {
+    "screen": "page=bosta-woocommerce",
+    "part": ".pickups-table, .pickups-table th, .pickups-table td, .pickup-info-table, .pickup-info-table th, .pickup-info-table td, .tabcontent, .container-div, .cell, .cell-header, .subtext, .timeline_title, .tracking_title, .fulfillment-cache-info, .fulfillment-cache-info p, .fulfillment-sync-section, .fulfillment-sync-section p, [style*=\"color: #666\"]",
+    "of": ["colour", "text", "edge"],
+    "own": true,
+    "reason": "The courier's own tables and panels paint their ground, lines and words; what stands inside them is still checked."
+  },
+  {
+    "screen": "page=corex",
+    "part": ".corex-admin [class*=\"brand\"], .corex-admin [class*=\"mark\"], .corex-admin [class*=\"logo\"]",
+    "of": ["colour", "text"],
+    "reason": "CoreX's own mark in its side list, and its name in the menu, are its own."
+  },
+  {
+    "screen": "*",
+    "part": "option, optgroup",
+    "reason": "The open list of a select box, like the calendar of a date field, is drawn by the browser."
+  },
+  {
+    "screen": "*",
+    "part": "img, picture, svg image",
+    "of": ["colour"],
+    "reason": "A picture or an icon that is a file carries its own colours."
+  },
+  {
+    "screen": "wp-login.php",
+    "part": "body",
+    "reason": "The staff sign-in page is the store's own page (specs/078) and takes no colour scheme."
+  },
+  {
+    "screen": "page=redirection.php",
+    "part": "#wpbody-content",
+    "of": ["colour", "text", "edge"],
+    "reason": "The redirects plugin was not in the set that was read. Remove this entry when it is installed and swept."
+  },
+  {
+    "screen": "*",
+    "part": ".na, .row-actions > span, .subsubsub, .subsubsub > li, .tablenav-pages-navspan",
+    "of": ["text"],
+    "own": true,
+    "reason": "A dash for an empty value, the bars between links and an arrow with no page behind it carry nothing to read."
+  }
+]

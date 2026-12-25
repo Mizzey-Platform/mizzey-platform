@@ -40,6 +40,8 @@ final class StatusModel
     public const PAID = [self::PREPARING, self::SHIPPED, self::OUT_FOR_DELIVERY, self::COD_COLLECTED];
 
     public const ENTERED_PREFIX   = '_mizzey_status_entered_';
+    /** When the order entered the status it is in now, as a UTC timestamp; written again at every change. */
+    public const SINCE            = '_mizzey_status_since';
     public const REASON_META      = '_mizzey_cancellation_reason';
     public const CANCELLED_BY_META = '_mizzey_cancelled_by';
 
@@ -173,6 +175,14 @@ final class StatusModel
         return is_numeric($value) ? (int) $value : null;
     }
 
+    /** When the order entered the status it is in now; for an order from before this was recorded, its first entry. */
+    public static function inStatusSince(\WC_Order $order): ?int
+    {
+        $value = $order->get_meta(self::SINCE, true);
+
+        return is_numeric($value) ? (int) $value : self::enteredAt($order, $order->get_status());
+    }
+
     /** When delivery was first established: the earlier of entering COD Collected and entering Delivered. */
     public static function deliveredAt(\WC_Order $order): ?int
     {
@@ -185,6 +195,16 @@ final class StatusModel
     public static function name(string $status): string
     {
         return function_exists('wc_get_order_status_name') ? wc_get_order_status_name(self::bare($status)) : self::bare($status);
+    }
+
+    /** The name on the orders list, where the two longest do not fit; the register's name stays beside it. */
+    public static function shortName(string $status): string
+    {
+        return match (self::bare($status)) {
+            self::DELIVERY_FAILED => __('Delivery failed', 'mizzey-site'),
+            self::COD_COLLECTED   => __('Cash to receive', 'mizzey-site'),
+            default               => self::name($status),
+        };
     }
 
     public static function bare(string $status): string

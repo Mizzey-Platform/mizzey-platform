@@ -1,0 +1,147 @@
+/*
+ * How the orders list is laid out, for everyone whatever their colour scheme (specs/094-admin-look-and-orders, FR-003,
+ * FR-012, FR-014, FR-015). Printed by MizzeySite\Admin\OrderListColumns on the orders and the products list. A colour
+ * is the store's when its scheme is on (--mz-...), and WordPress's own beside it for the other schemes.
+ */
+
+.woocommerce_page_wc-orders {
+	--ml-link: var(--mz-indigo, var(--wp-admin-theme-color, #2271b1));
+	--ml-text: var(--mz-ink, #1d2327);
+	--ml-soft: var(--mz-muted, #50575e);
+	--ml-tint: var(--mz-indigo-50, #f0f0f1);
+	--ml-paper: var(--mz-paper, #fff);
+	--ml-line: var(--mz-indigo-300, #8c8f94);
+	--ml-late: var(--mz-warning-text, #7a4f00);
+	--ml-wrong: var(--mz-danger-text, #a12622);
+}
+
+/* The queues: each a button of its own size, the open one filled. */
+.woocommerce_page_wc-orders .wrap .subsubsub { display: flex; flex-wrap: wrap; gap: 4px; }
+.woocommerce_page_wc-orders .wrap .subsubsub li { display: flex; flex: none; font-size: 0; }
+.woocommerce_page_wc-orders .wrap .subsubsub a {
+	display: inline-flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 36px;
+	padding: 0 12px;
+	border-radius: 18px;
+	color: var(--ml-link);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.3;
+	white-space: nowrap;
+}
+.woocommerce_page_wc-orders .wrap .subsubsub a:hover { background: var(--ml-tint); }
+.woocommerce_page_wc-orders .wrap .subsubsub a.current { background: var(--ml-link); color: var(--ml-paper); }
+.woocommerce_page_wc-orders .wrap .subsubsub a .count {
+	padding: 1px 8px;
+	border-radius: 10px;
+	background: var(--ml-tint);
+	color: var(--ml-link);
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.woocommerce_page_wc-orders .wrap .subsubsub a.current .count { background: var(--ml-paper); color: var(--ml-link); }
+.woocommerce_page_wc-orders .wrap .subsubsub .wc-delivery-failed a:not(.current) .count { background: var(--mz-danger-bg, #fcf0f1); color: var(--ml-wrong); }
+.woocommerce_page_wc-orders .mizzey-bracket { display: none; }
+
+/* The cells. */
+.woocommerce_page_wc-orders .wp-list-table .mizzey-sub { display: block; overflow: hidden; color: var(--ml-soft); font-size: 13px; line-height: 1.45; text-overflow: ellipsis; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-none { color: var(--ml-soft); }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-number { color: var(--ml-link); }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-name { color: var(--ml-text); }
+.woocommerce_page_wc-orders .wp-list-table a.order-view:hover .mizzey-name { text-decoration: underline; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-count { display: block; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-amount { color: var(--ml-text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-amount del { display: block; color: var(--ml-soft); font-weight: 400; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-amount ins { text-decoration: none; }
+.woocommerce_page_wc-orders .wp-list-table .column-mizzey_status mark { max-width: none; white-space: nowrap; }
+.woocommerce_page_wc-orders .wp-list-table .column-mizzey_status mark > span { overflow: visible; white-space: nowrap; }
+
+/* The items: the first name cut, the whole list in a small card for a pointer and the keyboard. */
+.woocommerce_page_wc-orders .wp-list-table .mizzey-items { display: inline-block; position: relative; max-width: 100%; border-radius: 4px; cursor: default; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-items .mizzey-sub { max-width: 10rem; white-space: nowrap; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-all { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-items:is(:hover, :focus) .mizzey-all {
+	z-index: 5;
+	box-sizing: border-box;
+	inset-block-start: 100%;
+	inset-inline-start: 0;
+	overflow: auto;
+	width: 18rem;
+	max-width: 70vw;
+	height: auto;
+	max-height: 14rem;
+	padding: 8px 14px;
+	border: 1px solid var(--ml-line);
+	border-radius: 10px;
+	background: var(--ml-paper);
+	color: var(--ml-text);
+	clip-path: none;
+	white-space: normal;
+}
+.woocommerce_page_wc-orders .wp-list-table tr:nth-child(n + 4):nth-last-child(-n + 3) .mizzey-items:is(:hover, :focus) .mizzey-all { inset-block: auto 100%; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-all > span { display: block; padding-block: 4px; font-size: 13px; line-height: 1.4; }
+
+/* The marks: a sign, words, and an edge on the row, never colour alone. */
+.woocommerce_page_wc-orders .wp-list-table .mizzey-sign { width: 16px; height: 16px; font-size: 16px; line-height: 1; vertical-align: -3px; margin-inline-end: 4px; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-mark { display: block; font-size: 13px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-mark-waiting { color: var(--ml-late); }
+.woocommerce_page_wc-orders .wp-list-table .mizzey-mark-returned { color: var(--ml-wrong); }
+.woocommerce_page_wc-orders .wp-list-table tr:is(.mizzey-waiting, .mizzey-returned) > .check-column { position: relative; }
+.woocommerce_page_wc-orders .wp-list-table tr:is(.mizzey-waiting, .mizzey-returned) > .check-column::before {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	border-inline-start: 4px solid var(--ml-late);
+	content: "";
+}
+.woocommerce_page_wc-orders .wp-list-table tr.mizzey-returned > .check-column::before { border-color: var(--ml-wrong); }
+
+/* The courier's badge for a failed sync: its own word with a sign, and no fill. */
+.woocommerce_page_wc-orders .wp-list-table .bosta-status-badge { white-space: nowrap; }
+.woocommerce_page_wc-orders .wp-list-table .bosta-status-badge.bosta-status-failed { gap: 4px; padding-inline: 0; border-color: transparent; background: none; color: var(--ml-wrong); }
+.woocommerce_page_wc-orders .wp-list-table .bosta-status-badge.bosta-status-failed::before { font: 16px/1 dashicons; content: "\f534"; content: "\f534" / ""; }
+
+/* A ring for the keyboard and none after a tap. */
+.woocommerce_page_wc-orders .wrap :is(.subsubsub a, .mizzey-items, a.order-view, .mizzey-next a):focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.woocommerce_page_wc-orders .wrap :is(.subsubsub a, .mizzey-items, a.order-view):focus-visible { outline: 2px solid var(--ml-link); outline-offset: 2px; box-shadow: none; }
+
+/* A computer: every column as wide as what it holds, the row one height. Below this WordPress folds the row itself. */
+@media (min-width: 783px) {
+	.woocommerce_page_wc-orders .wrap .subsubsub { float: none; margin: 10px 0 0; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table { table-layout: auto; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table :is(th, td) { width: auto; vertical-align: middle; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table tbody :is(th, td) { padding: 12px 10px; line-height: 1.45; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tbody, tfoot) .check-column { width: 2.2em; padding: 12px 0 !important; padding-inline-start: 14px !important; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tfoot) tr th { padding: 12px 10px; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tfoot) tr th:is(.sortable, .sorted) { padding: 0; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tfoot) tr th:is(.sortable, .sorted) a { padding: 12px 10px; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table .column-mizzey_total .mizzey-sub { white-space: nowrap; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table .column-mizzey_order { width: auto; min-width: 9.5rem; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table .column-mizzey_total { text-align: end; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table th.column-mizzey_total a { display: flex; justify-content: flex-end; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table .column-mizzey_next { text-align: end; white-space: nowrap; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table :is(.column-bosta_tracking_number, .column-mizzey_placed time) { white-space: nowrap; }
+}
+@media (min-width: 783px) and (max-width: 1400px) {
+	.woocommerce_page_wc-orders .wrap .wp-list-table { display: block; position: relative; overflow-x: auto; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table tbody :is(th, td):not(.check-column) { padding-inline: 7px; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tfoot) tr th:not(.sortable, .sorted) { padding-inline: 7px; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tfoot) tr th:is(.sortable, .sorted) a { padding-inline: 7px; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table .mizzey-items .mizzey-sub { max-width: 6.5rem; }
+}
+
+/* Touch: every target at least 44 px high. */
+@media (max-width: 782px), (pointer: coarse) {
+	.woocommerce_page_wc-orders .wrap .subsubsub a { min-height: 44px; border-radius: 22px; }
+	/* The room to press is around the words, so what is under them stays where it is. */
+	.woocommerce_page_wc-orders .wp-list-table a.order-view { display: inline-block; padding-block: 12px; margin-block: -12px; }
+	.woocommerce_page_wc-orders .wp-list-table .mizzey-items { min-height: 44px; }
+	.woocommerce_page_wc-orders .wp-list-table .mizzey-next .button { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 782px) {
+	/* One row of queues that moves sideways, not the page. */
+	.woocommerce_page_wc-orders .wrap .subsubsub { float: none; position: relative; flex-wrap: nowrap; overflow-x: auto; margin: 8px 0 12px; padding: 4px; }
+}

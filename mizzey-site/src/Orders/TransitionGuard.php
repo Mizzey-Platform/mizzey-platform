@@ -200,7 +200,7 @@ final class TransitionGuard
 
     /**
      * Before every order save: refuse a forbidden move without side effects, store a cancellation's reason, complete
-     * the timeline when WooCommerce leaves out the transition note, and record the first entry into the new status.
+     * the timeline when WooCommerce leaves out the transition note, and record the entry into the new status.
      */
     public static function beforeSave(\WC_Order $order): void
     {
@@ -267,6 +267,8 @@ final class TransitionGuard
         if ($order->get_meta(StatusModel::metaKey($to), true) === '') {
             $order->update_meta_data(StatusModel::metaKey($to), (string) time());
         }
+        // The orders list counts from here how long an order has waited in its status.
+        $order->update_meta_data(StatusModel::SINCE, (string) time());
     }
 
     public static function notices(): void
