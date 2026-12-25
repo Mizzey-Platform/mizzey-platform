@@ -189,8 +189,10 @@ run(
 		}
 		$statuses = array_unique( array_column( t200_send( $tries ), 'status' ) );
 		$check( array() === array_diff( $statuses, array( 404, 405 ) ), 'no address changes or deletes a row (statuses ' . implode( ', ', $statuses ) . ')' );
+		// Built again: this process may have made its list of routes while the switch was still off.
+		$GLOBALS['wp_rest_server'] = null;
 		$routes = preg_grep( '~assistant~i', array_keys( rest_get_server()->get_routes() ) );
-		$check( array( '/mizzey/v1/assistant' ) === array_values( $routes ), 'the endpoint is the only route that names it' );
+		$check( array( '/mizzey/v1/assistant' ) === array_values( $routes ), 'the endpoint is the only route that names it (' . implode( ', ', $routes ) . ')' );
 		// A signed-in customer reads WordPress's own lists of abilities, and must not learn of these tasks there.
 		list( $customer ) = two_factor_user( $s, 'customer' );
 		$until            = time() + HOUR_IN_SECONDS;
