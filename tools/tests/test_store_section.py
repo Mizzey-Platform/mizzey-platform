@@ -240,6 +240,10 @@ class WhoSeesIt(unittest.TestCase):
         self.assertEqual(Page(ask("shop_manager")["page"]).names(), names_for(MANAGER, TRACKING, EDITOR))
         self.assertEqual(Page(ask("marketing")["page"]).names(), ["Promotional banners", "Marketing tags"])
 
+    def test_a_user_without_the_woocommerce_menu_is_not_sent_through_it(self) -> None:
+        self.assertIn("Opens WooCommerce, Promotional banners.", ask("shop_manager")["page"])
+        self.assertNotIn("Opens WooCommerce", ask("marketing")["page"])
+
     def test_a_group_with_no_card_the_user_may_open_prints_nothing(self) -> None:
         manager, marketing = ask("shop_manager")["page"], ask("marketing")["page"]
         self.assertEqual([h[1] for h in Page(manager).headings], ["Mizzey store", SHOP, ORDERS, STOCK, MARKETING])
@@ -354,8 +358,14 @@ class TheSheet(unittest.TestCase):
     def test_the_sheet_uses_logical_properties_only(self) -> None:
         self.assertNotRegex(self.css, r"\b(left|right)\b")
 
-    def test_the_sheet_leaves_the_focus_ring_to_wordpress(self) -> None:
-        self.assertNotRegex(self.css, r"outline|:focus|box-shadow")
+    def test_the_sheet_leaves_the_keyboard_ring_to_wordpress(self) -> None:
+        pointer_only = r"\.mizzey-store__card a:focus:not\(:focus-visible\)\s*\{[^}]*\}"
+        self.assertRegex(self.css, pointer_only)
+        self.assertNotRegex(re.sub(pointer_only, "", self.css), r"outline|:focus|box-shadow")
+
+    def test_the_hover_mark_is_only_for_a_pointer_that_hovers(self) -> None:
+        self.assertRegex(self.css, r"@media \(hover: hover\)\s*\{\s*\.mizzey-store__card:hover")
+        self.assertEqual(1, self.css.count(":hover"))
 
     def test_a_card_is_at_least_44_px_high(self) -> None:
         self.assertRegex(self.css, r"\.mizzey-store__card\s*\{[^}]*min-block-size:\s*44px")

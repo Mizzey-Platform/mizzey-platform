@@ -106,7 +106,8 @@ final class StoreSection
         $groups = [];
         foreach (self::cards() as $card) {
             if (current_user_can($card['cap']) && ($card['kind'] === self::MOVED || class_exists('WooCommerce'))) {
-                $groups[$card['group']][] = $card;
+                // The way through WooCommerce's menu means nothing to someone who does not have that menu.
+                $groups[$card['group']][] = current_user_can(self::MANAGER) ? $card : ['where' => ''] + $card;
             }
         }
 

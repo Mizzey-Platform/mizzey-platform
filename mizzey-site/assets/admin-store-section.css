@@ -10,6 +10,7 @@
 .mizzey-store__card {
 	background: #fff;
 	border: 1px solid #c3c4c7;
+	border-radius: 8px;
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
@@ -32,11 +33,20 @@
 	position: absolute;
 }
 
-.mizzey-store__card:hover {
-	border-color: #2271b1;
+/* Not on a touch screen, where a press would leave the mark behind. */
+@media (hover: hover) {
+	.mizzey-store__card:hover {
+		border-color: var(--wp-admin-theme-color, #2271b1);
+	}
+}
+
+/* The ring is for the keyboard only. */
+.mizzey-store__card a:focus:not(:focus-visible) {
+	box-shadow: none;
+	outline: 0;
 }
 
 .mizzey-store__card small {
 	color: #646970;
-	font-size: 12px;
+	font-size: 13px;
 }

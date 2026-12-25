@@ -186,8 +186,8 @@ dashboard widget; our notices. They belong to the record they sit on, and staff 
   as a top menu entry "Mizzey store" with the same slug. Nothing else depends on CoreX: no CoreX class is called
   (AC-5).
 - **FR-010 Keyboard, screen reader, direction.** One `h1`, one `h2` a group, each group a list; every card is
-  reached by Tab in reading order and shows WordPress's own focus ring; a card's line is tied to its link as its
-  description; nothing needs a script or a pointer. The sheet uses logical properties only, so the page mirrors
+  reached by Tab in reading order and shows WordPress's own focus ring, which a touch does not leave behind; a
+  card's line is tied to its link as its description; nothing needs a script or a pointer. The sheet uses logical properties only, so the page mirrors
   when the admin is right to left. Text is English, in the `mizzey-site` text domain (AC-6).
 - **FR-011 The words.** Every string, comment and document of ours that names an old menu path of the twelve says
   "CoreX, Mizzey store, <name>" instead. `docs/settings-needed-for-operation.md` gains a short section on the page
