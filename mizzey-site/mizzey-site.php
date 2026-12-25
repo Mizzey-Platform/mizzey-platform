@@ -558,6 +558,7 @@ MizzeySite\Roles\MarketingRole::register();
 MizzeySite\Stock\FixtureStockSource::register();
 // The store's own stock beside the ERP's, switchable per product, and the route that feeds it: D-28, specs/049.
 MizzeySite\Stock\StoreStockSource::register();
+MizzeySite\Stock\StockAlerts::register();
 MizzeySite\Stock\Erp\ErpExchange::register();
 MizzeySite\Stock\Erp\ErpSettings::register();
 MizzeySite\Stock\RoutedStockSource::register();

@@ -279,7 +279,7 @@ final class Db {
             $this->locks[$m[1]] = ($this->locks[$m[1]] ?? 0) + 1;
             return '1';
         }
-        if (preg_match("/SELECT RELEASE_LOCK\('([^']+)'/", $sql, $m)) { $this->locks[$m[1]]--; return '1'; }
+        if (preg_match("/SELECT RELEASE_LOCK\('([^']+)'/", $sql, $m)) { ($GLOBALS['on_release'][$m[1]] ?? static fn () => null)(); $this->locks[$m[1]]--; return '1'; }
         if (preg_match("/SHOW TABLES LIKE '([^']+)'/", $sql, $m)) { return $m[1]; }
         $done = $this->run($sql);
         $value = $done === false ? false : $done->fetchColumn();

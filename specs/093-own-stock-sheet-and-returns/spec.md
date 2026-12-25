@@ -280,14 +280,20 @@ criteria wait for PRE-09 as well.
 
 **Alerts**
 
-- **FR-024 The trigger.** After a change of origin order that lowers the figure of an item on the store's own stock
-  is done, and outside its lock: when the figure crossed to or below the out-of-stock amount, `woocommerce_no_stock`
-  is raised; else when it crossed to or below the item's low stock amount, `woocommerce_low_stock`. Once per
-  crossing, with the item's source-language product. WooCommerce's own switches and recipient still decide, and a
-  failed email never touches the change. A sheet or a staff change raises none: staff made it and the result lists
-  it (AC-13).
+- **FR-024 The trigger.** A change of origin order that lowers the figure of an item on the store's own stock notes a
+  crossing: "out" when the figure went to or below the out-of-stock amount, else "low" when it went to or below the
+  item's low stock amount. When the whole reservation has succeeded and the order's lock is let go, one background
+  action is queued for each item and kind, unless the same one already waits. A refused reservation queues none. A
+  sale an earlier request left unfinished queues its alert when it is completed. When the action runs it reads the
+  figure again: "out" raises `woocommerce_no_stock` only if the figure is still at or below the out-of-stock amount,
+  "low" raises `woocommerce_low_stock` only if it is still at or below the low amount and above the out-of-stock
+  amount, and neither for an item now on the ERP source. Each names the item's source-language product. WooCommerce's
+  own switches and recipient still decide. No email is sent inside a shopper's request; an alert that cannot be
+  queued or sent is logged and never touches the sale. A sheet or a staff change raises none: staff made it and the
+  result lists it (AC-13).
 - **FR-025 The item's own amount.** For an item on the store's own stock, the stock panel of specs/049 gains "Low
-  stock alert at", blank for the store-wide amount, saved to WooCommerce's `_low_stock_amount` (AC-13).
+  stock alert at", blank for the store-wide amount, saved to WooCommerce's `_low_stock_amount` (AC-13). The same
+  amount decides when shoppers read "Only a few left", and the field's help text says so.
 
 **For all of it**
 
@@ -437,14 +443,18 @@ Files: `mizzey-site/src/Checkout/OrderStock.php` (what a line holds, `putBack`, 
 
 Criteria: AC-13. FR-024, FR-025.
 
-Files: `mizzey-site/src/Stock/StoreStockSource.php` (the figure before and after, handed on once the change is done),
+Files: `mizzey-site/src/Stock/StoreStockSource.php` (the figure before and after, noted once the change is done),
+`mizzey-site/src/Checkout/OrderStock.php` (the alerts wait for the order's lock and its success),
 `mizzey-site/src/Stock/StockAlerts.php`, `mizzey-site/src/Stock/StockSourceAdmin.php` (one field), `mizzey-site.php`,
-`mizzey-site/tests/integration/t199-own-stock-alerts.php`.
+`mizzey-site/tests/integration/t199-own-stock-alerts.php`, `tools/tests/test_stock_alerts.py`.
 
-- Site (t199): an order that takes an item from above its low amount to it sends one low stock email, a second sale
-  below it sends none, the sale that empties it sends one out-of-stock email; the item's own amount beats the
-  store's; a sheet and a staff change send none; an item on the ERP source sends none; with the email failing, the
-  sale stands.
+- Unit (`test_stock_alerts`, with the order's lock and the item's): a refused second line queues none, its retry one,
+  three lines crossing three; nothing is queued or sent before the order's lock is let go; the figure is read again
+  when the action runs; a queue that fails leaves the sale as it is.
+- Site (t199, running the queued action after each event): an order that takes an item from above its low amount to it
+  sends one low stock email, a second sale below it sends none, the sale that empties it sends one out-of-stock email;
+  the item's own amount beats the store's; a sheet and a staff change send none; an item on the ERP source sends none;
+  with the email failing, the sale stands.
 - Pins: t192 (the staff emails), t75 (the dashboard counts), t107 and t139 (no figure on the shop front).
 
 ## Known limits
@@ -464,6 +474,11 @@ Files: `mizzey-site/src/Stock/StoreStockSource.php` (the figure before and after
   Latin letters and digits; a SKU with other letters needs `.xlsx`.
 - The refund panel's row is renamed and removed by script; the server decides whatever the page shows.
 - Alerts start with the first sale after this change; an item already low gets no email until it crosses again.
+- Stock given back and then sold again is a new crossing, so the same item may be told of again.
+- An item restocked before its alert runs is not told of.
+- A request that stops after its sale is saved and before its alert is queued loses that alert.
+- When a refused order's pieces, held for a moment, are what let another order's sale pass the amount, or when a
+  change that stays was made in an attempt that is then refused, that crossing may go untold.
 
 ## Assumptions
 

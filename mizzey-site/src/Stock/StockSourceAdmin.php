@@ -201,9 +201,9 @@ final class StockSourceAdmin
             esc_html(sprintf(
                 $product instanceof \WC_Product_Variation
                     /* translators: %d: the number used when the field is blank. */
-                    ? __('The team gets an email when an order brings the stock down to this number. Leave it blank to use the product\'s number, or the store\'s, now %d.', 'mizzey-site')
+                    ? __('The team gets an email when an order brings the stock down to this number, and from then on shoppers read "Only a few left". Leave it blank to use the product\'s number, or the store\'s, now %d.', 'mizzey-site')
                     /* translators: %d: the number used when the field is blank. */
-                    : __('The team gets an email when an order brings the stock down to this number. Leave it blank to use the store\'s number, now %d.', 'mizzey-site'),
+                    : __('The team gets an email when an order brings the stock down to this number, and from then on shoppers read "Only a few left". Leave it blank to use the store\'s number, now %d.', 'mizzey-site'),
                 (int) wc_get_low_stock_amount($blank)
             ))
         );

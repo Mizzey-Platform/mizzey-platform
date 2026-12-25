@@ -53,9 +53,6 @@ final class StoreStockSource implements StockSource
     /** How many item locks this request holds now. */
     private static int $locked = 0;
 
-    /** @var list<array{0: StockItem, 1: int, 2: int}> Sales saved and not yet told to StockAlerts: item, before, after. */
-    private static array $sold = [];
-
     public static function register(): void
     {
         add_action('init', [self::class, 'install'], 1);
@@ -393,12 +390,10 @@ final class StoreStockSource implements StockSource
         } finally {
             self::$locked--;
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-            // An order holds the item's lock around its own work too: staff are told once the last one is let go, so
-            // no email is sent while another shopper waits for the item (specs/093 FR-024).
-            if (self::$locked === 0 && self::$sold !== []) {
-                $sold       = self::$sold;
-                self::$sold = [];
-                StockAlerts::raise($sold);
+            // An alert is queued only once the last item is let go, and not before the order's own lock is, when an
+            // order is at work (specs/093 FR-024).
+            if (self::$locked === 0) {
+                StockAlerts::queue();
             }
         }
     }
@@ -571,11 +566,15 @@ final class StoreStockSource implements StockSource
         }
     }
 
-    /** Keeps a sale's figures, as its ledger row holds them, for StockAlerts. A sheet, staff and a put-back tell nobody. */
-    private static function sold(StockItem $holder, string $origin, int $change, int $after): void
+    /**
+     * Hands a sale's figures, as its ledger row holds them, to StockAlerts. A sheet, staff and a put-back tell nobody.
+     *
+     * @param bool $finished A sale an earlier request left unfinished, completed now.
+     */
+    private static function sold(StockItem $holder, string $origin, int $change, int $after, bool $finished = false): void
     {
         if ($origin === self::ORDER && $change < 0) {
-            self::$sold[] = [$holder, $after - $change, $after];
+            StockAlerts::note($holder, $after - $change, $after, $finished);
         }
     }
 
@@ -607,11 +606,23 @@ final class StoreStockSource implements StockSource
                 throw new StockSourceUnavailable('an unfinished change could not be marked done');
             }
             // The request that began it never got as far as telling staff.
-            self::sold($holder, (string) $row->origin, (int) $row->delta, (int) $row->level_after);
+            self::sold($holder, (string) $row->origin, (int) $row->delta, (int) $row->level_after, true);
         }
         self::forget($holder->id);
         if (function_exists('wc_get_logger')) {
             wc_get_logger()->warning(sprintf('stock change of record %d completed after its request stopped part way (figure %d)', $holder->id, (int) $rows[0]->level_after), ['source' => StockGateway::LOG_SOURCE]);
+        }
+    }
+
+    /** The figure stored now, read past every cache; null when the item is gone or its stock is not counted. */
+    public static function current(StockItem $item): ?int
+    {
+        try {
+            $holder = StockMode::holder($item);
+
+            return self::product($holder->id, true)->get_manage_stock() === true ? (int) self::stored($holder->id) : null;
+        } catch (StockSourceRefused) {
+            return null;
         }
     }
 

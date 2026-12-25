@@ -2,11 +2,11 @@
 /**
  * t199, the low stock and out-of-stock alerts of the store's own stock (specs/093-own-stock-sheet-and-returns, slice 4;
  * AC-13, FR-024, FR-025; ADM-74, ADM-75). Real orders take real stock, and WooCommerce's own switches, recipient and
- * emails do the rest: one low stock email when an order brings an item to its low amount, none for the next sale, one
+ * emails do the rest, in a background action that this scenario runs after each event: one low stock email when an order brings an item to its low amount, none for the next sale, one
  * out-of-stock email for the sale that empties it. The item's own amount beats the store's, a variation reads its own,
  * its product's or the store's, and an Arabic record names the source-language one. A sheet, a staff change, a put-back
  * and an item on the ERP source send none. A mail program that throws or refuses, or an error in something listening,
- * leaves the sale as it is.
+ * leaves the sale as it is. An order refused at its second line tells nobody.
  *
  * Mails are caught at wp_mail's own short circuit, so nothing leaves the machine. Every product, order, person, stock
  * record and setting is put back.
@@ -21,6 +21,7 @@ use MizzeySite\Emails\Transport;
 use MizzeySite\Stock\Erp\ErpExchange;
 use MizzeySite\Stock\Erp\ErpOutbox;
 use MizzeySite\Stock\FixtureStockSource;
+use MizzeySite\Stock\StockAlerts;
 use MizzeySite\Stock\StockGateway;
 use MizzeySite\Stock\StockIdentity;
 use MizzeySite\Stock\StockItem;
@@ -95,15 +96,19 @@ run(
 		};
 		add_filter( 'pre_wp_mail', $trap, 10, 2 );
 		$logged = array();
-		$quiet  = static function ( $message, $level = '', $context = array() ) use ( &$logged ) {
+		$quiet  = static function ( $message, $level = '', $context = array(), $handler = null ) use ( &$logged ) {
 			$source = $context['source'] ?? '';
+			// WooCommerce asks once for each of its log handlers, and has two: the store's own log, and its remote one.
+			if ( $handler instanceof \Automattic\WooCommerce\Internal\Logging\RemoteLogger ) {
+				return StockGateway::LOG_SOURCE === $source || Transport::SOURCE === $source ? null : $message;
+			}
 			if ( StockGateway::LOG_SOURCE === $source && false !== strpos( (string) $message, 'stock alert of record' ) ) {
 				$logged[] = (string) $message;
 				return null;
 			}
 			return Transport::SOURCE === $source ? null : $message;
 		};
-		add_filter( 'woocommerce_logger_log_message', $quiet, 999, 3 );
+		add_filter( 'woocommerce_logger_log_message', $quiet, 999, 4 );
 		$raised = array();
 		$heard  = static function ( $product ) use ( &$raised ): void {
 			$raised[] = $product->get_id();
@@ -133,16 +138,25 @@ run(
 				$wpdb->delete( ErpOutbox::table(), array( 'item_id' => $id ), array( '%d' ) );
 			}
 			if ( function_exists( 'as_unschedule_all_actions' ) ) {
+				foreach ( $ids as $id ) {
+					as_unschedule_all_actions( StockAlerts::HOOK, array( $id, StockAlerts::LOW ), StockAlerts::GROUP );
+					as_unschedule_all_actions( StockAlerts::HOOK, array( $id, StockAlerts::OUT ), StockAlerts::GROUP );
+				}
 				as_unschedule_all_actions( ErpExchange::HOOK, array(), ErpExchange::GROUP );
 				as_unschedule_all_actions( ErpExchange::WATCH_HOOK, array(), ErpExchange::GROUP );
 			}
 		} );
-		// A product with its figure, and its own low stock amount when one is given.
-		$own_amount = static function ( int $id, string $amount ): void {
-			$p = wc_get_product( $id );
-			$p->set_low_stock_amount( $amount );
-			$p->save();
+		$amount = static fn ( int $id ): string => (string) $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_low_stock_amount'", $id ) );
+		// The item's own amount, saved through the stock panel as staff do: WooCommerce blanks it on an uncounted product.
+		$own_amount = static function ( int $id, string $wanted ) use ( $staff, $previous, $amount, $check ): void {
+			wp_set_current_user( $staff );
+			$error = StockSourceAdmin::save( $id, null, '', '', $wanted );
+			wp_set_current_user( $previous );
+			if ( '' !== $error || $wanted !== $amount( $id ) ) {
+				$check( false, "the panel stored the amount '{$wanted}' of {$id} ({$error}; stored '" . $amount( $id ) . "')" );
+			}
 		};
+		// A product with its figure, and its own low stock amount when one is given.
 		$item = static function ( string $name, int $left, string $amount = '' ) use ( $w, $tag, &$ids, $own_amount ): int {
 			$id = $w->simple( "{$tag}-{$name}", null );
 			$ids[ $name ] = $id;
@@ -165,11 +179,27 @@ run(
 			$s->track_order( $o->get_id() );
 			return OrderStock::reserve( $o, StockGateway::make() ) ? $o->get_id() : 0;
 		};
-		// The subjects one event sent to the notice address.
-		$sent = static function ( callable $event ) use ( &$mails, &$raised, $address ): array {
+		// Our items' alerts that wait in the background queue.
+		$waiting = static function () use ( &$ids ): array {
+			$found = array();
+			foreach ( $ids as $id ) {
+				foreach ( array( StockAlerts::LOW, StockAlerts::OUT ) as $kind ) {
+					$found = array_merge( $found, as_get_scheduled_actions( array( 'hook' => StockAlerts::HOOK, 'args' => array( $id, $kind ), 'group' => StockAlerts::GROUP, 'status' => 'pending', 'per_page' => 5 ), 'ids' ) );
+				}
+			}
+			return $found;
+		};
+		// The subjects one event sent to the notice address: none while it runs, then those of the queued action.
+		$sent = static function ( callable $event ) use ( &$mails, &$raised, $address, $waiting, $check ): array {
 			$mails  = array();
 			$raised = array();
 			$event();
+			if ( array() !== $mails || array() !== $raised ) {
+				$check( false, 'FR-024 nothing is told inside the request that sells (' . count( $mails ) . ' mails)' );
+			}
+			foreach ( $waiting() as $action ) {
+				\ActionScheduler::runner()->process_action( (int) $action, 't199' );
+			}
 			$subjects = array();
 			foreach ( $mails as $mail ) {
 				if ( false !== strpos( implode( ',', (array) $mail['to'] ), $address ) ) {
@@ -201,6 +231,29 @@ run(
 		$emptied = $item( 'EMPTIED', 5 );
 		$got     = $sent( static fn () => $sell( $emptied, 5 ) );
 		$check( $is( $got, 'Out of stock' ) && 0 === $level( $emptied ), 'AC-13 an order that takes all of it sends the out-of-stock email only' . $seen( $got ) );
+
+		// ---- An order refused at its second line -------------------------------------------------------------------------------
+		$first_line  = $item( 'FIRST', 3 );
+		$second_line = $item( 'SECOND', 1 );
+		$both        = wc_create_order();
+		$both->add_product( wc_get_product( $first_line ), 1 );
+		$both->add_product( wc_get_product( $second_line ), 1 );
+		foreach ( $both->get_items() as $line ) {
+			if ( $line->get_product_id() === $second_line ) {
+				$line->set_quantity( 2 );
+				$line->save();
+			}
+		}
+		$both->calculate_totals();
+		$both->save();
+		$s->track_order( $both->get_id() );
+		$took = true;
+		$got  = $sent( static function () use ( $both, &$took ): void { $took = OrderStock::reserve( $both, StockGateway::make() ); } );
+		$check( false === $took && array() === $got && 3 === $level( $first_line ), 'FR-024 an order refused at its second line sends none' . $seen( $got ) );
+		$own_shelf = new StoreStockSource();
+		$own_shelf->set( StockIdentity::resolve( $second_line ), 9, "{$tag}-second", StoreStockSource::STAFF, 't199', $staff );
+		$got = $sent( static function () use ( $both, &$took ): void { $took = OrderStock::reserve( wc_get_order( $both->get_id() ), StockGateway::make() ); } );
+		$check( true === $took && $is( $got, 'Low stock' ) && 2 === $level( $first_line ), 'FR-024 its retry, once it is taken, sends one' . $seen( $got ) );
 
 		// ---- Whose amount decides ------------------------------------------------------------------------------------------
 		$higher = $item( 'HIGHER', 7, '6' );
@@ -278,7 +331,6 @@ run(
 		wp_set_current_user( $staff );
 		$kept   = $item( 'KEPT', 9 );
 		$error  = StockSourceAdmin::save( $kept, null, '', '', '7' );
-		$amount = static fn ( int $id ): string => (string) $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_low_stock_amount'", $id ) );
 		$check( '' === $error && '7' === $amount( $kept ), "FR-025 the panel saves the item's amount ({$error})" );
 		// WooCommerce's editor sends no stock fields here, and so asks for an uncounted product without an amount.
 		$p = wc_get_product( $kept );
@@ -311,7 +363,8 @@ run(
 		} finally {
 			remove_action( 'woocommerce_low_stock', $breaks, 2 );
 		}
-		$check( $took > 0 && 2 === $level( $broken ) && 1 === count( $logged ), 'AC-13 an error in something listening: the sale stands, and the error is logged' );
+		$check( $took > 0 && 2 === $level( $broken ), 'AC-13 an error in something listening: the sale stands' );
+		$check( 1 === count( $logged ), 'AC-13 an error in something listening is logged, once' . $seen( $logged ) );
 
 		return $ok;
 	}
