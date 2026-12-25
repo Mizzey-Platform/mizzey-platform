@@ -29,8 +29,16 @@ final class StockMode
     public const DEFAULT_OPTION = 'mizzey_stock_default_source';
     /** `yes` while the ERP is switched off for every item. */
     public const ERP_OFF_OPTION = 'mizzey_stock_erp_off';
+    /** When either of the two settings above last changed, which no item's history says. */
+    public const SWITCHED_OPTION = 'mizzey_stock_source_changed';
     /** An item's own choice, on its stock identity record: `erp`, `store`, or absent to follow the default. */
     public const ITEM_META = '_mizzey_stock_source';
+
+    /** Whether the whole store changed source at this moment or after it. */
+    public static function switchedSince(int $moment): bool
+    {
+        return (int) get_option(self::SWITCHED_OPTION, 0) >= $moment;
+    }
 
     public static function storeDefault(): string
     {

@@ -146,6 +146,7 @@ final class WordsList
         'src/Signups/WelcomeEmail.php::__construct',
         'src/Stock/Erp/ErpComparison.php',
         'src/Stock/Erp/ErpSettings.php',
+        'src/Stock/Sheet/',
         'src/Stock/StockFeedRoute.php',
         'src/Stock/StockSourceAdmin.php',
         'src/Stock/StockWriteGuard.php',
