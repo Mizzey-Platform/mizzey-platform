@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Stock;
 
+use MizzeySite\Stock\Sheet\SheetRows;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -185,18 +187,34 @@ final class StoreStockSource implements StockSource
             if ($holder === null) {
                 return ['outcome' => 'on_product'] + $left;
             }
-            $known = self::recorded($operationKey);
-            $newer = self::since($holder->id, 'created_at >= %s AND id < %d', gmdate('Y-m-d H:i:s', $since), $known['id'] ?? PHP_INT_MAX);
-            if ($known === null) {
-                if ($newer['staff']) {
+            if (self::recorded($operationKey) === null) {
+                $newer = self::since($holder->id, 'created_at >= %s', gmdate('Y-m-d H:i:s', $since));
+                if ($newer['staff'] || StockMode::switchedSince($since)) {
                     return ['outcome' => 'staff'] + $left;
                 }
                 $this->change($item, null, max(0, $counted + $newer['moved']), $operationKey, self::STAFF, $reason, $userId);
-                $known = self::recorded($operationKey) ?? throw new StockSourceUnavailable('the change could not be read back');
             }
 
-            return ['outcome' => 'applied', 'before' => $known['level_after'] - $known['delta'], 'after' => $known['level_after'], 'moved' => $newer['moved'], 'recount' => $counted + $newer['moved'] < 0];
+            return self::counted($holder->id, $counted, $since, $operationKey) ?? throw new StockSourceUnavailable('the change could not be read back');
         });
+    }
+
+    /**
+     * What a count recorded under this key did, as the stock history has it. Null when nothing is recorded.
+     *
+     * @return array{outcome:string,before:int,after:int,moved:int,recount:bool}|null
+     *
+     * @throws StockSourceUnavailable
+     */
+    public static function counted(int $itemId, int $counted, int $since, string $operationKey): ?array
+    {
+        $known = self::recorded($operationKey);
+        if ($known === null) {
+            return null;
+        }
+        $moved = self::since($itemId, 'created_at >= %s AND id < %d', gmdate('Y-m-d H:i:s', $since), $known['id'])['moved'];
+
+        return ['outcome' => 'applied', 'before' => $known['level_after'] - $known['delta'], 'after' => $known['level_after'], 'moved' => $moved, 'recount' => $counted + $moved < 0];
     }
 
     /**
@@ -285,12 +303,54 @@ final class StoreStockSource implements StockSource
     private static function since(int $itemId, string $where, int|string ...$values): array
     {
         global $wpdb;
-        $row = $wpdb->get_row($wpdb->prepare('SELECT SUM(CASE WHEN origin = %s THEN delta ELSE 0 END) AS moved, MAX(origin <> %s) AS staff FROM ' . self::table() . ' WHERE item_id = %d AND ' . $where, self::ORDER, self::ORDER, $itemId, ...$values), ARRAY_A); // phpcs:ignore WordPress.DB
+        $row = $wpdb->get_row($wpdb->prepare('SELECT ' . self::whose() . ' FROM ' . self::table() . ' WHERE item_id = %d AND ' . $where, $itemId, ...$values), ARRAY_A); // phpcs:ignore WordPress.DB
         if (! is_array($row) || $wpdb->last_error !== '') {
             throw new StockSourceUnavailable('the stock history could not be read');
         }
 
         return ['moved' => (int) $row['moved'], 'staff' => (int) $row['staff'] === 1];
+    }
+
+    /**
+     * The same for many items, from a moment on. A change in the same second as that moment counts as after it. An
+     * item nothing changed is left out.
+     *
+     * @param list<int> $items
+     * @return array<int,array{moved:int,staff:bool}>
+     *
+     * @throws StockSourceUnavailable
+     */
+    public static function changesSince(array $items, int $since): array
+    {
+        global $wpdb;
+        $changes = [];
+        foreach (array_chunk($items, 500) as $some) {
+            // phpcs:ignore WordPress.DB -- the list is of integers.
+            $found = $wpdb->get_results($wpdb->prepare('SELECT item_id, ' . self::whose() . ' FROM ' . self::table() . ' WHERE item_id IN (' . implode(',', array_map('intval', $some)) . ') AND created_at >= %s GROUP BY item_id', gmdate('Y-m-d H:i:s', $since)), ARRAY_A);
+            if (! is_array($found) || $wpdb->last_error !== '') {
+                throw new StockSourceUnavailable('the stock history could not be read');
+            }
+            foreach ($found as $row) {
+                $changes[(int) $row['item_id']] = ['moved' => (int) $row['moved'], 'staff' => (int) $row['staff'] === 1];
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Whose the changes of an item are, as the two columns every reader of the history takes, for `prepare()`.
+     *
+     * `moved` adds up what orders took and gave back. Items staff put back from an order are part of it: they are
+     * recorded as a change by staff, and only their key names the order. `staff` tells whether anything else changed
+     * the item. A sheet that was undone, and its undo, are neither: together they left the figure as it was.
+     */
+    private static function whose(): string
+    {
+        $order  = "(origin = '" . self::ORDER . "' OR operation_key LIKE 'order-%%-item-%%-g%%-%%')";
+        $undone = 'EXISTS (SELECT 1 FROM ' . SheetRows::sheets() . " s WHERE s.state = '" . SheetRows::UNDONE . "' AND operation_key LIKE CONCAT('sheet-', s.id, '-%%'))";
+
+        return "SUM(CASE WHEN {$order} THEN delta ELSE 0 END) AS moved, MAX(CASE WHEN {$order} OR {$undone} THEN 0 ELSE 1 END) AS staff";
     }
 
     /**

@@ -14,6 +14,8 @@
 		return;
 	}
 	var running = false;
+	// How often a batch that found the sheet busy is asked for again, two seconds apart, before it stops.
+	var TRIES = 5;
 
 	function runs( how ) {
 		return part.querySelector( 'form[data-sheet-run="' + how + '"]' );
@@ -36,7 +38,7 @@
 		stopped.hidden = false;
 	}
 
-	function next( form, pressed ) {
+	function next( form, pressed, tries ) {
 		var fields = new FormData( form );
 		// The first batch of an apply or an undo changes what the screen shows, so it answers with all of it.
 		fields.append( 'json', form.dataset.sheetRun === 'first' ? 'start' : '1' );
@@ -46,6 +48,13 @@
 			}
 			return answer.json();
 		} ).then( function ( told ) {
+			// Another request is at the sheet. A run under way waits for it; a press is told, and may be made again.
+			if ( told.busy && form.dataset.sheetRun !== 'first' && tries > 0 ) {
+				window.setTimeout( function () {
+					next( form, pressed, tries - 1 );
+				}, 2000 );
+				return;
+			}
 			if ( told.error ) {
 				stop( form, told.error );
 				return;
@@ -55,8 +64,11 @@
 				hold( false );
 				if ( pressed ) {
 					document.getElementById( 'mizzey-stock-sheet-heading' ).focus();
+				} else {
+					document.getElementById( 'mizzey-stock-sheet-said' ).textContent = told.said;
 				}
-				if ( form.dataset.sheetRun === 'first' && runs( 'next' ) ) {
+				// Only what was pressed goes on: an undo that met an apply must never carry the apply on.
+				if ( form.dataset.sheetRun === 'first' && runs( 'next' ) && runs( 'next' ).action === form.action ) {
 					start( runs( 'next' ), pressed );
 				}
 				return;
@@ -69,7 +81,7 @@
 			bar.value = told.done;
 			document.getElementById( 'mizzey-stock-sheet-text' ).textContent = told.text;
 			window.setTimeout( function () {
-				next( form, pressed );
+				next( form, pressed, TRIES );
 			}, waits ? 2000 : 0 );
 		} ).catch( function () {
 			stop( form );
@@ -82,7 +94,7 @@
 		}
 		form.querySelector( '[data-sheet-stopped]' ).hidden = true;
 		hold( true );
-		next( form, pressed );
+		next( form, pressed, TRIES );
 	}
 
 	part.addEventListener( 'submit', function ( event ) {

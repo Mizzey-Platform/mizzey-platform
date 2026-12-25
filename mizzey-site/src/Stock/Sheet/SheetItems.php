@@ -13,6 +13,8 @@ defined('ABSPATH') || exit;
 use MizzeySite\Checkout\OrderStock;
 use MizzeySite\Stock\StockIdentity;
 use MizzeySite\Stock\StockMode;
+use MizzeySite\Stock\StockSourceUnavailable;
+use MizzeySite\Stock\StoreStockSource;
 
 /**
  * The stock items a sheet is about: which have a row of their own, and their figures. Read only, and read in batches:
@@ -129,14 +131,21 @@ final class SheetItems
     }
 
     /**
-     * What orders not yet Shipped hold of each item, from their reservation records, by the item that keeps the stock.
+     * What orders not yet Shipped held of each item at a moment just past, by the item that keeps the stock. The
+     * reservation records say what is held now, and the stock history what orders took or gave back since the moment:
+     * pieces an order let go in between were still held then, and pieces it took were not.
      *
+     * @param list<int> $items
      * @return array<int,int>
+     *
+     * @throws StockSourceUnavailable
      */
-    public static function held(): array
+    public static function held(array $items, int $moment): array
     {
         $byRecord = [];
-        $orders   = (array) wc_get_orders(['type' => 'shop_order', 'status' => self::NOT_SHIPPED, 'limit' => -1, 'return' => 'ids']);
+        // Only the orders that still hold stock: failed ones pile up for good, and most have let theirs go.
+        $holding  = [['key' => OrderStock::RECORD, 'value' => '"reserved"', 'compare' => 'LIKE']]; // phpcs:ignore WordPress.DB.SlowDBQuery -- one query a download.
+        $orders   = (array) wc_get_orders(['type' => 'shop_order', 'status' => self::NOT_SHIPPED, 'limit' => -1, 'return' => 'ids', 'meta_query' => $holding]); // phpcs:ignore WordPress.DB.SlowDBQuery -- as above.
         foreach (array_chunk($orders, 100) as $ids) {
             foreach ((array) wc_get_orders(['type' => 'shop_order', 'post__in' => $ids, 'status' => self::NOT_SHIPPED, 'limit' => -1]) as $order) {
                 foreach ($order instanceof \WC_Order ? OrderStock::record($order) : [] as $line) {
@@ -154,6 +163,9 @@ final class SheetItems
                 $holder        = StockMode::holder($item)->id;
                 $held[$holder] = ($held[$holder] ?? 0) + $pieces;
             }
+        }
+        foreach (StoreStockSource::changesSince($items, $moment) as $id => $change) {
+            $held[$id] = max(0, ($held[$id] ?? 0) + $change['moved']);
         }
 
         return $held;

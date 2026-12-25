@@ -158,8 +158,8 @@ final class SheetFile
         self::guard($path);
         try {
             $book = Workbook::read($path, self::MAX_ROWS + 1);
-        } catch (\Throwable) {
-            throw new \DomainException('unreadable');
+        } catch (\Throwable $e) {
+            throw new \DomainException(self::otherTab($e->getMessage()) ? 'other_tab' : 'unreadable');
         }
         if (count($book['rows']) > self::MAX_ROWS) {
             throw new \DomainException('too_many_rows');
@@ -172,6 +172,15 @@ final class SheetFile
         }
 
         return array_values(array_filter($rows));
+    }
+
+    /** Whether the reader stopped at a tab with other columns. It says so only in words, so they are compared. */
+    private static function otherTab(string $message): bool
+    {
+        /* translators: 1: the tab, 2: the columns it lacks, 3: the columns the first tab lacks. */
+        $words = __('The tab "%1$s" does not have the same columns as the first tab. Missing: %2$s. Not in the first tab: %3$s. Give every tab the same header row.', 'mizzey-site');
+
+        return preg_match('/^' . preg_replace('/%\d\\\\\$s/', '.*', preg_quote($words, '/')) . '$/su', $message) === 1;
     }
 
     /** @return list<array{place:string,sku:string,counted:string}> */
@@ -204,7 +213,9 @@ final class SheetFile
                 if (++$lines > self::MAX_ROWS) {
                     throw new \DomainException('too_many_rows');
                 }
-                $rows[] = self::row((string) $place, $cells, $sku, $counted);
+                // The apostrophe csv() puts before such a text is not part of the SKU.
+                $cells[$sku] = (string) preg_replace('/^\'(?=[=+\-@\t\r\n])/', '', $cells[$sku] ?? '');
+                $rows[]      = self::row((string) $place, $cells, $sku, $counted);
             }
 
             return array_values(array_filter($rows));
@@ -275,7 +286,8 @@ final class SheetFile
                     throw new \DomainException('too_large_unpacked');
                 }
             }
-            $tags = 0;
+            $tags  = 0;
+            $lines = 0;
             for ($i = 0; $i < $zip->numFiles; ++$i) {
                 $name = strtolower((string) $zip->getNameIndex($i));
                 if (! str_ends_with($name, '.xml') && ! str_ends_with($name, '.rels')) {
@@ -286,8 +298,13 @@ final class SheetFile
                     throw new \DomainException('unreadable');
                 }
                 $tags += substr_count($part, '<');
-                if ($tags > self::MAX_TAGS) {
+                if ($tags > self::MAX_TAGS || ! self::narrow($part)) {
                     throw new \DomainException('too_large_unpacked');
+                }
+                // Twice the limit leaves room for rows that are only formatted. The reader's own count is the exact one.
+                $lines += (int) preg_match_all('/<(?:[\w.-]+:)?row[\s>\/]/', $part);
+                if ($lines > 2 * self::MAX_ROWS) {
+                    throw new \DomainException('too_many_rows');
                 }
             }
         } finally {
@@ -311,6 +328,15 @@ final class SheetFile
 
         // 0 is the only answer that says no such cell: false is a pattern that could not be run.
         return preg_match('/<(?:[\w.-]+:)?c\s[^>]*?\br\s*=\s*["\'](?:[^"\'&]{0,20}?[A-Za-z]{3}|[^"\'&]{0,20}&|[^"\']{21})/', $text) === 0;
+    }
+
+    /**
+     * Whether no cell is beyond column CZ. The reader fills each row up to its last cell, so a small file with one
+     * far cell in every row would take all the memory. It reads only the letters of a place, wherever they stand.
+     */
+    private static function narrow(string $part): bool
+    {
+        return preg_match('/<(?:[\w.-]+:)?c\s[^>]*?\br\s*=\s*["\'][^"\'A-Za-z]*(?:[D-Zd-z][^"\'A-Za-z]*[A-Za-z]|[A-Za-z][^"\'A-Za-z]*[A-Za-z][^"\'A-Za-z]*[A-Za-z])/', $part) === 0;
     }
 
     /** Whether every part the workbook points at is one the check above has read. */

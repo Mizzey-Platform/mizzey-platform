@@ -84,6 +84,7 @@ final class StockSourceAdmin
     {
         if ((string) $old !== (string) $value) {
             self::log(sprintf('setting %s changed from "%s" to "%s"', (string) $option, (string) $old, (string) $value));
+            update_option(StockMode::SWITCHED_OPTION, time(), true);
             StockWriteGuard::forgetFigures();
         }
     }
@@ -95,6 +96,10 @@ final class StockSourceAdmin
     public static function settingAdded($option, $value): void
     {
         self::log(sprintf('setting %s set to "%s"', (string) $option, (string) $value));
+        // Saved for the first time as it already was, the setting changes nothing.
+        if (! in_array((string) $value, [StockMode::ERP, 'no'], true)) {
+            update_option(StockMode::SWITCHED_OPTION, time(), true);
+        }
         StockWriteGuard::forgetFigures();
     }
 

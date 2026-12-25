@@ -96,7 +96,7 @@ final class StockSheetScreen
             printf('<div class="notice notice-error"><p>%s</p></div>', esc_html($error === 'same' ? self::sameAgain($kept) : self::refusal($error)));
         }
         self::downloadPart();
-        echo '<div id="mizzey-stock-sheet">' . self::sheetPart($page, $kept) . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped where it is made.
+        echo '<div id="mizzey-stock-sheet">' . self::sheetPart($page, $kept) . '</div><p id="mizzey-stock-sheet-said" class="screen-reader-text" role="status"></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped where it is made.
     }
 
     public static function download(): void
@@ -222,6 +222,8 @@ final class StockSheetScreen
         } catch (\RuntimeException) {
             $error = 'not_stored';
         }
+        // To an upload, busy means that another sheet is open. Here it is this sheet, for the length of one batch.
+        $error = $error === 'busy' ? 'working' : $error;
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in allow().
         $json = isset($_POST['json']) && is_string($_POST['json']) ? sanitize_key($_POST['json']) : '';
         if ($json === '') {
@@ -229,7 +231,7 @@ final class StockSheetScreen
         }
         nocache_headers();
         if ($error !== '') {
-            wp_send_json(['error' => self::refusal($error)]);
+            wp_send_json(['error' => self::refusal($error), 'busy' => $error === 'working']);
         }
         $sheet = SheetRows::current();
         $going = $sheet !== null && $sheet['state'] === [self::CHECK => SheetRows::CHECKING, self::APPLY => SheetRows::APPLYING, self::UNDO => SheetRows::UNDOING][$action];
@@ -238,6 +240,7 @@ final class StockSheetScreen
             'total' => $sheet['total'] ?? 0,
             'text'  => $sheet === null ? '' : self::progress($sheet),
             'html'  => $going && $json !== 'start' ? '' : self::sheetPart(1),
+            'said'  => $action === self::CHECK && ! $going && $sheet !== null ? self::checked($sheet) : '',
         ]);
     }
 
@@ -282,8 +285,13 @@ final class StockSheetScreen
         if (count($items) > SheetFile::MAX_ROWS) {
             return 'too_many_items';
         }
-        $held  = SheetItems::held();
-        $names = SheetItems::names(array_column($items, 'id'));
+        $ids   = array_column($items, 'id');
+        try {
+            $held = SheetItems::held($ids, $now);
+        } catch (\RuntimeException) {
+            return 'not_made';
+        }
+        $names = SheetItems::names($ids);
         $rows  = array_map(static fn (array $item): array => [$item['sku'], $names[$item['id']] ?? '', $item['figure'], $held[$item['id']] ?? 0, null], $items);
         usort($rows, static fn (array $a, array $b): int => strnatcasecmp($a[1], $b[1]) ?: strnatcasecmp($a[0], $b[0]));
         $zip = class_exists(\ZipArchive::class);
@@ -376,14 +384,14 @@ final class StockSheetScreen
         $begun = in_array($sheet['state'] ?? '', [SheetRows::APPLYING, SheetRows::UNDOING], true);
         $html  = sprintf('<h2>%s</h2>', esc_html__('2. Upload', 'mizzey-site'));
         $html .= $sheet === null ? self::uploadForm() : sprintf('<p>%s</p>', $begun ? esc_html__('One sheet at a time: finish the open one below to upload another.', 'mizzey-site') : esc_html__('One sheet at a time: discard the open one below to upload another.', 'mizzey-site'));
-        // The script moves the focus here when it puts a new result in place.
-        $html .= sprintf('<h2 id="mizzey-stock-sheet-heading" tabindex="-1">%s</h2>', esc_html__('3. The sheet', 'mizzey-site'));
+        // The script moves the focus here when a press put a new result in place. It is no control, so it shows no ring.
+        $html .= sprintf('<h2 id="mizzey-stock-sheet-heading" tabindex="-1" style="outline:none">%s</h2>', esc_html__('3. The sheet', 'mizzey-site'));
         if ($sheet === null) {
             return $html . self::keptPart($page, $kept);
         }
         $html .= self::about($sheet, $begun ? '' : ' ' . __('It is discarded by itself after 24 hours.', 'mizzey-site'));
         $html .= match ($sheet['state']) {
-            SheetRows::CHECKED  => self::result($sheet, $page) . self::applyForm($sheet),
+            SheetRows::CHECKED  => self::result($sheet, $page) . self::likeAnother($sheet) . self::applyForm($sheet),
             SheetRows::APPLYING => self::going($sheet, self::APPLY, __('Applying the sheet', 'mizzey-site'), __('Continue applying', 'mizzey-site')) . self::undoForm($sheet['id']),
             SheetRows::UNDOING  => self::going($sheet, self::UNDO, __('Undoing the sheet', 'mizzey-site'), __('Continue undoing', 'mizzey-site')),
             default             => self::going($sheet, self::CHECK, __('Checking the sheet', 'mizzey-site'), __('Check the next rows', 'mizzey-site')),
@@ -421,8 +429,11 @@ final class StockSheetScreen
                 : __('Applied by %1$s on %2$s. Reason: %3$s', 'mizzey-site'), self::who($sheet['applied_by']), self::time($sheet['applied_at']), $sheet['reason']);
         }
         if ($sheet['undone_at'] > 0) {
-            /* translators: 1: who undid the sheet, 2: when. */
-            $lines[] = sprintf(__('Undone by %1$s on %2$s.', 'mizzey-site'), self::who($sheet['undone_by']), self::time($sheet['undone_at']));
+            $lines[] = sprintf($sheet['state'] === SheetRows::UNDONE
+                /* translators: 1: who undid the sheet, 2: when. */
+                ? __('Undone by %1$s on %2$s.', 'mizzey-site')
+                /* translators: 1: who began to undo the sheet, 2: when. */
+                : __('Undo was started by %1$s on %2$s and has not finished.', 'mizzey-site'), self::who($sheet['undone_by']), self::time($sheet['undone_at']));
         }
 
         return sprintf('<p><strong>%s</strong><br />%s</p>', esc_html($sheet['file_name']), implode('<br />', array_map('esc_html', $lines)));
@@ -437,7 +448,13 @@ final class StockSheetScreen
         }
         $sheet  = $all[$asked] ?? reset($all);
         $counts = SheetRows::tally($sheet['id']);
-        $html   = sprintf('<p>%s</p>', esc_html__('No sheet is open. This one was applied:', 'mizzey-site')) . self::about($sheet);
+        $html   = sprintf('<p>%s</p>', esc_html(match (true) {
+            $sheet['state'] === SheetRows::UNDONE  => __('No sheet is open. This one was undone:', 'mizzey-site'),
+            // Only an undo with rows it could not take back leaves a stopped sheet with the time of an undo.
+            $sheet['state'] === SheetRows::STOPPED && $sheet['undone_at'] > 0 => __('No sheet is open. Some rows of this one could not be undone yet:', 'mizzey-site'),
+            $sheet['state'] === SheetRows::STOPPED => __('No sheet is open. This one was stopped before its last row:', 'mizzey-site'),
+            default                                => __('No sheet is open. This one was applied:', 'mizzey-site'),
+        })) . self::about($sheet);
         $html  .= '<table class="widefat striped" style="max-width:40em"><tbody>';
         foreach ([
             'applied' => __('Applied', 'mizzey-site'),
@@ -461,7 +478,7 @@ final class StockSheetScreen
             $html .= sprintf('<h3>%s</h3>', esc_html__('Rows to look at', 'mizzey-site')) . self::rows(SheetRows::leftOut($sheet['id'], $page), true) . self::pages($page, $pages, ['kept' => $sheet['id']]);
         }
         if (count($all) > 1) {
-            $html .= sprintf('<h3>%s</h3><ul class="ul-disc">', esc_html__('The last sheets applied', 'mizzey-site'));
+            $html .= sprintf('<h3>%s</h3><ul class="ul-disc">', esc_html__('The last sheets', 'mizzey-site'));
             foreach ($all as $one) {
                 $html .= sprintf('<li><a href="%s">%s</a>, %s</li>', esc_url(self::url(['kept' => $one['id']])), esc_html($one['file_name']), esc_html(self::time($one['applied_at'])));
             }
@@ -469,6 +486,40 @@ final class StockSheetScreen
         }
 
         return $html;
+    }
+
+    /**
+     * A warning when an applied sheet has the same rows with another counting time. It is not refused: counting again
+     * can give the same figures.
+     *
+     * @param array<string,int|string> $sheet
+     */
+    private static function likeAnother(array $sheet): string
+    {
+        $like = SheetRows::likeIt($sheet);
+
+        return $like === null ? '' : sprintf('<div class="notice notice-warning inline"><p>%s</p></div>', esc_html(sprintf(
+            /* translators: 1: who applied the earlier sheet, 2: when, 3: when its counting started. */
+            __('A sheet with the same SKUs and counts was already applied by %1$s on %2$s. Its counting started on %3$s. If this is the same count, discard this sheet.', 'mizzey-site'),
+            self::who($like['applied_by']),
+            self::time($like['applied_at']),
+            self::time($like['count_started'])
+        )));
+    }
+
+    /**
+     * The end of a check in one sentence, for a screen reader: nobody pressed anything, so the focus stays.
+     *
+     * @param array<string,int|string> $sheet
+     */
+    private static function checked(array $sheet): string
+    {
+        return sprintf(
+            /* translators: 1: how many rows can be applied, 2: how many there are. */
+            __('The sheet was checked. %1$s of %2$s rows can be applied. Nothing is applied yet.', 'mizzey-site'),
+            number_format_i18n(array_sum(array_intersect_key(SheetRows::counts($sheet['id']), array_flip(SheetRows::TAKEN)))),
+            number_format_i18n($sheet['total'])
+        );
     }
 
     /** @param array<string,int|string> $sheet */
@@ -716,6 +767,8 @@ final class StockSheetScreen
             'no_time'            => __('Say when counting started.', 'mizzey-site'),
             'future'             => __('Counting cannot have started in the future.', 'mizzey-site'),
             'too_old'            => __('Counting started more than 7 days ago. Download a new sheet and count again.', 'mizzey-site'),
+            'other_tab'          => __('The workbook has a second tab with other columns. Keep only the sheet\'s own tab and upload it again.', 'mizzey-site'),
+            'working'            => __('Another request is working on this sheet. Try again in a moment.', 'mizzey-site'),
             'busy'               => __('Another sheet is open. Finish it or discard it first.', 'mizzey-site'),
             'same'               => __('This sheet, with this counting time, was already applied. Nothing was done.', 'mizzey-site'),
             'not_open'           => __('That sheet is not open any more, or its check has not finished. Nothing was changed.', 'mizzey-site'),

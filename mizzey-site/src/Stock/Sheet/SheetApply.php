@@ -39,15 +39,15 @@ final class SheetApply
 
     /**
      * Applies the next rows of the open sheet. The first request must bring a reason and say the preview was read;
-     * later ones only continue. When another request is at it, this one does nothing.
+     * later ones only continue. When another request is at the sheets, this one does nothing and says `busy`.
      *
-     * @return string Why it was refused: `not_open`, `no_reason` or `not_read`; empty when it was not.
+     * @return string Why it was refused: `not_open`, `no_reason`, `not_read` or `busy`; empty when it was not.
      *
      * @throws \RuntimeException When what was done could not be stored.
      */
     public static function apply(int $sheet, int $user, string $reason = '', bool $read = false): string
     {
-        return (string) SheetRows::locked(0, static function () use ($sheet, $user, $reason, $read): string {
+        return (string) (SheetRows::locked(0, static function () use ($sheet, $user, $reason, $read): string {
             $open = SheetRows::current();
             if (($open['id'] ?? 0) !== $sheet) {
                 // A press that came after the last row has nothing left to do, and nothing went wrong.
@@ -72,19 +72,19 @@ final class SheetApply
             }
 
             return '';
-        });
+        }) ?? 'busy');
     }
 
     /**
      * Undoes the next rows of the last sheet, applied or part applied.
      *
-     * @return string `no_undo` when it is refused.
+     * @return string `no_undo` or `busy` when it is refused.
      *
      * @throws \RuntimeException When what was done could not be stored.
      */
     public static function undo(int $sheet, int $user): string
     {
-        return (string) SheetRows::locked(0, static function () use ($sheet, $user): string {
+        return (string) (SheetRows::locked(0, static function () use ($sheet, $user): string {
             $kept = self::kept($sheet);
             if ($kept === null) {
                 return 'no_undo';
@@ -96,14 +96,15 @@ final class SheetApply
                 if ((self::undoable()['id'] ?? 0) !== $sheet) {
                     return 'no_undo';
                 }
+                SheetRows::settle($kept);
                 SheetRows::become($sheet, SheetRows::UNDOING, ['undone_by' => $user, 'undone_at' => gmdate('Y-m-d H:i:s')]);
             }
             if (self::batch($sheet, true, static fn (array $row): array => self::undoRow($row, (string) $kept['reason'], $user))) {
-                SheetRows::become($sheet, SheetRows::UNDONE);
+                SheetRows::endUndo($sheet);
             }
 
             return '';
-        });
+        }) ?? 'busy');
     }
 
     /**
@@ -162,7 +163,7 @@ final class SheetApply
             return ['outcome' => $done['outcome'], 'becomes' => null, 'recount' => 0];
         }
 
-        return ['outcome' => SheetRows::ROW_APPLIED, 'figure_now' => $done['before'], 'moved' => $done['moved'], 'becomes' => $done['after'], 'recount' => (int) $done['recount']];
+        return SheetRows::applied($done);
     }
 
     /**

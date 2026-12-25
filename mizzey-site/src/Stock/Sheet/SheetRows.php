@@ -139,8 +139,11 @@ final class SheetRows
   PRIMARY KEY  (id),
   KEY sheet_kind (sheet_id,kind)
 ) {$charset};");
-            foreach ([$sheets, $rows] as $table) {
-                if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            // Saved as done only when it is, or the next admin page tries again: an ALTER that failed says nothing here.
+            foreach ([$sheets => ['contents', 'reason', 'applied_by', 'applied_at', 'undone_by', 'undone_at'], $rows => ['outcome', 'undo_state', 'given_back']] as $table => $added) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- a table name of ours.
+                $columns = $wpdb->get_col("SHOW COLUMNS FROM {$table}");
+                if (array_diff($added, (array) $columns) !== []) {
                     return;
                 }
             }
@@ -226,7 +229,7 @@ final class SheetRows
         $keys  = array_map(static fn (array $line): string => $line['sku'] !== '' && self::fits($line['sku']) ? $index->key($line['sku']) : '', $lines);
         $times = array_count_values($keys);
 
-        $contents = self::contents($countStarted, $lines);
+        $contents = self::contents($lines);
 
         return (int) self::locked(10, static function () use ($userId, $fileName, $countStarted, $lines, $keys, $times, $contents): int {
             global $wpdb;
@@ -314,16 +317,17 @@ final class SheetRows
 
     /**
      * The kept sheet that already applied these counts for this counting time, or null. One that was undone, stopped
-     * or left with a failed row may be uploaded again.
+     * or left with a failed row may be uploaded again. The same counts with another counting time are not refused, as
+     * a true recount can be identical: likeIt() finds those.
      *
      * @param list<array{place:string,sku:string,counted:string}> $lines
      * @return array<string,int|string>|null
      */
     public static function sameAs(int $countStarted, array $lines): ?array
     {
-        $contents = self::contents($countStarted, $lines);
+        $contents = self::contents($lines);
         foreach (self::kept() as $sheet) {
-            if ($sheet['state'] === self::APPLIED && $sheet['contents'] === $contents && self::tally($sheet['id'])['failed'] === 0) {
+            if ($sheet['state'] === self::APPLIED && $sheet['contents'] === $contents && $sheet['count_started'] === $countStarted && self::tally($sheet['id'])['failed'] === 0) {
                 return $sheet;
             }
         }
@@ -332,14 +336,31 @@ final class SheetRows
     }
 
     /**
-     * What tells one count from another: when it began, and each SKU with its cell. Not the file, whose bytes change
-     * each time it is saved.
+     * The last applied sheet with the same rows as this one and another counting time, or null.
+     *
+     * @param array<string,int|string> $open
+     * @return array<string,int|string>|null
+     */
+    public static function likeIt(array $open): ?array
+    {
+        foreach (self::kept() as $sheet) {
+            if ($sheet['state'] === self::APPLIED && $sheet['id'] !== $open['id'] && $sheet['contents'] === $open['contents'] && $sheet['count_started'] !== $open['count_started']) {
+                return $sheet;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What tells the rows of one count from another's: each SKU with its cell. Not the file, whose bytes change each
+     * time it is saved.
      *
      * @param list<array{place:string,sku:string,counted:string}> $lines
      */
-    public static function contents(int $countStarted, array $lines): string
+    public static function contents(array $lines): string
     {
-        return hash('sha256', serialize([$countStarted, array_map(static fn (array $line): array => [$line['sku'], $line['counted']], $lines)])); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- hashed, never read back.
+        return hash('sha256', serialize(array_map(static fn (array $line): array => [$line['sku'], $line['counted']], $lines))); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- hashed, never read back.
     }
 
     /**
@@ -354,12 +375,61 @@ final class SheetRows
                 return;
             }
             if ($open['state'] === self::APPLYING) {
+                self::settle($open);
                 self::become($sheet, self::STOPPED);
 
                 return;
             }
             self::clear();
         });
+    }
+
+    /**
+     * Marks as applied the rows whose change is in the stock history and that were not marked, because the request
+     * died between the two. Without it, a sheet that stops there would call them not reached.
+     *
+     * @param array<string,int|string> $sheet
+     *
+     * @throws \RuntimeException
+     */
+    public static function settle(array $sheet): void
+    {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- the conditions are this class's own.
+        $rows = (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::rows() . " WHERE sheet_id = %d AND outcome IN ('', 'failed') AND " . self::recorded(), $sheet['id']), ARRAY_A);
+        foreach ($rows as $row) {
+            $done = StoreStockSource::counted((int) $row['item_id'], (int) SheetFile::number((string) $row['typed']), (int) $sheet['count_started'], "sheet-{$row['sheet_id']}-{$row['item_id']}");
+            if ($done !== null) {
+                self::mark((int) $row['id'], self::applied($done));
+            }
+        }
+    }
+
+    /**
+     * What to mark on a row whose count was applied.
+     *
+     * @param array{before:int,after:int,moved:int,recount:bool} $done
+     * @return array<string,int|string>
+     */
+    public static function applied(array $done): array
+    {
+        return ['outcome' => self::ROW_APPLIED, 'figure_now' => $done['before'], 'moved' => $done['moved'], 'becomes' => $done['after'], 'recount' => (int) $done['recount']];
+    }
+
+    /**
+     * Ends an undo. When some rows could not be undone the sheet is stopped, not undone, and their marks are taken
+     * off, so Undo is offered again and goes over those rows only.
+     *
+     * @throws \RuntimeException
+     */
+    public static function endUndo(int $sheet): void
+    {
+        global $wpdb;
+        $failed = $wpdb->update(self::rows(), ['undo_state' => ''], ['sheet_id' => $sheet, 'undo_state' => self::ROW_FAILED]); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        if ($failed === false) {
+            throw new \RuntimeException('the end of the undo was not stored');
+        }
+        self::become($sheet, $failed > 0 ? self::STOPPED : self::UNDONE);
     }
 
     /**
@@ -539,7 +609,9 @@ final class SheetRows
         }
         $all   = array_values(array_unique(array_merge([], ...array_values($matched))));
         $items = SheetItems::items($all);
-        $since = self::changes($all, $countStarted);
+        $since = StoreStockSource::changesSince($all, $countStarted);
+        // A switch of the whole store to the ERP or back is in no item's history.
+        $erp   = StockMode::switchedSince($countStarted);
         $set   = [];
         foreach ($rows as $row) {
             if (! isset($matched[$row['id']])) {
@@ -548,7 +620,7 @@ final class SheetRows
             $ids    = array_values(array_filter($matched[$row['id']], static fn (int $id): bool => isset($items[$id])));
             $item   = count($ids) === 1 ? $items[$ids[0]] : null;
             $change = $item === null ? null : ($since[$item['id']] ?? ['moved' => 0, 'staff' => false]);
-            $is     = self::judge(SheetFile::number($row['typed']), (int) $row['repeated'] === 1, count($ids), $item, $change['moved'] ?? 0, $change['staff'] ?? false);
+            $is     = self::judge(SheetFile::number($row['typed']), (int) $row['repeated'] === 1, count($ids), $item, $change['moved'] ?? 0, $erp || ($change['staff'] ?? false));
             $set[]  = $wpdb->prepare('(%d, %s, %d, ', $row['id'], $is['kind'], $item['id'] ?? 0)
                 . implode(', ', array_map(static fn (?int $n): string => $n === null ? 'NULL' : (string) $n, [$item['figure'] ?? null, $change['moved'] ?? null, $is['becomes'], (int) $is['recount']])) . ')';
         }
@@ -584,29 +656,6 @@ final class SheetRows
         return array_map(static fn (string $sku): array => $byKey[$index->key($sku)] ?? [], $skus);
     }
 
-    /**
-     * What the stock history says of these items since the count started: the pieces orders took and gave back, and
-     * whether anything else (staff, a sheet, a switch of source, the feed) changed them. A change in the same second
-     * as the start counts as after it.
-     *
-     * @param list<int> $items
-     * @return array<int,array{moved:int,staff:bool}>
-     */
-    private static function changes(array $items, int $since): array
-    {
-        global $wpdb;
-        if ($items === []) {
-            return [];
-        }
-        $changes = [];
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- the list is of integers.
-        foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT item_id, SUM(CASE WHEN origin = %s THEN delta ELSE 0 END) AS moved, MAX(origin <> %s) AS staff FROM ' . StoreStockSource::table() . ' WHERE item_id IN (' . implode(',', $items) . ') AND created_at >= %s GROUP BY item_id', StoreStockSource::ORDER, StoreStockSource::ORDER, gmdate('Y-m-d H:i:s', $since)), ARRAY_A) as $row) {
-            $changes[(int) $row['item_id']] = ['moved' => (int) $row['moved'], 'staff' => (int) $row['staff'] === 1];
-        }
-
-        return $changes;
-    }
-
     /** Whether a text can be a SKU of the store: no longer than its column. */
     private static function fits(string $sku): bool
     {
@@ -631,9 +680,15 @@ final class SheetRows
      */
     private static function changed(): string
     {
+        return self::recorded(' AND m.delta <> 0');
+    }
+
+    /** The rows the stock history has a change of this sheet for, even one that left the figure as it was. */
+    private static function recorded(string $also = ''): string
+    {
         $rows = self::rows();
 
-        return self::taken() . ' AND EXISTS (SELECT 1 FROM ' . StoreStockSource::table() . " m WHERE m.operation_key = CONCAT('sheet-', {$rows}.sheet_id, '-', {$rows}.item_id) AND m.delta <> 0)";
+        return self::taken() . ' AND EXISTS (SELECT 1 FROM ' . StoreStockSource::table() . " m WHERE m.operation_key = CONCAT('sheet-', {$rows}.sheet_id, '-', {$rows}.item_id){$also})";
     }
 
     /** The rows leftOut() lists, as a condition. */

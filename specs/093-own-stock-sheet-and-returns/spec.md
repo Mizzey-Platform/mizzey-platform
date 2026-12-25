@@ -221,17 +221,22 @@ criteria wait for PRE-09 as well.
 - **FR-010 A count against sales.** `StoreStockSource::count`, inside the lock every change of the item takes:
   finishes any unfinished change first; skips the row when a staff, sheet, switch or feed change of the item is newer
   than the count; otherwise sets the figure to the count plus every order change (a sale, a release, a put-back)
-  recorded after the count started, never below 0. One ledger row, once per key (AC-4).
+  recorded after the count started, never below 0. One ledger row, once per key (AC-4). A put-back counts as an order
+  change although staff made it, the changes of an undone sheet and of its undo are not looked at, and every row is
+  skipped when the whole store's stock source was switched after the count started.
 - **FR-011 One sheet at a time.** While a sheet is checked, waiting or part applied, no other can be uploaded; the
   screen names who started it and offers Continue, Undo what was applied, or Discard. An unapplied sheet is discarded
   after 24 hours. Two requests for the same batch change nothing twice: the key decides (AC-5).
+  A request that finds another one working on the sheet changes nothing, and is told so and to try again in a moment.
 - **FR-012 The same sheet twice.** A file with the same contents and the same counting time as an applied sheet is
   refused, naming who applied it and when. Retyped into a new file it changes nothing either, since every item then
-  carries a newer sheet change (FR-010) (AC-5).
+  carries a newer sheet change (FR-010) (AC-5). The same rows with another counting time are not refused, since a true
+  recount can be identical: the checked sheet warns, naming who applied the earlier one, when, and its counting time.
 - **FR-013 Undo.** For 7 days the last applied or part applied sheet can be undone by staff holding the permission.
   Each applied row moves back by what the sheet changed, under `sheet-{sheet id}-undo-{stock record}`, so sales made
   since stay taken off. A row whose item has a newer staff or sheet figure is left; one that would go below 0 stops
-  at 0. Both are listed (AC-5).
+  at 0. Both are listed (AC-5). When some rows could not be undone, the sheet stays stopped and Undo is offered again,
+  for those rows only.
 - **FR-014 The result.** Applied, skipped and failed counts, who, when, the file's name and the reason, with the
   rows that were skipped or failed. The last five sheets are kept; no log screen is built (ADM-76).
 
@@ -446,6 +451,8 @@ Files: `mizzey-site/src/Stock/StoreStockSource.php` (the figure before and after
 
 - A sale made while the shelf is being counted may be taken off twice, so the figure reads one lower than the shelf
   until the next count. It never reads higher.
+- A download made in the repeated hour when the clocks go back is read an hour early.
+- Rows continued by another member of staff carry that person's name in the stock history.
 - A count is only as good as the rule of FR-003: pieces counted that an open order is waiting for will be sold twice.
 - Deleting a refund does not take its pieces out of stock again; staff lower the figure on the product.
 - A cancelled order brought back by a late payment reserves its whole lines again, pieces refunded before included.

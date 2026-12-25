@@ -24,6 +24,7 @@ use MizzeySite\Roles\StockSheetCapability;
 use MizzeySite\Stock\Erp\ErpExchange;
 use MizzeySite\Stock\Erp\ErpOutbox;
 use MizzeySite\Stock\FixtureStockSource;
+use MizzeySite\Stock\Sheet\SheetItems;
 use MizzeySite\Stock\Sheet\SheetRows;
 use MizzeySite\Stock\Sheet\StockSheetScreen;
 use MizzeySite\Stock\StockGateway;
@@ -127,7 +128,7 @@ $t197_part_a = static function ( Scenario $s ): bool {
 		$check( false, 'a stock sheet is already open on this site: discard it on Products, Stock sheet, and run again' );
 		return $ok;
 	}
-	sign_in_options( $s, array( 'woocommerce_manage_stock' => 'yes', StockMode::DEFAULT_OPTION => StockMode::STORE, StockMode::ERP_OFF_OPTION => 'no' ) );
+	sign_in_options( $s, array( 'woocommerce_manage_stock' => 'yes', StockMode::DEFAULT_OPTION => StockMode::STORE, StockMode::ERP_OFF_OPTION => 'no', StockMode::SWITCHED_OPTION => 0 ) );
 
 	// ---- The items ---------------------------------------------------------------------------------------------
 	$tag    = 't197' . wp_rand( 1000, 9999 );
@@ -158,6 +159,11 @@ $t197_part_a = static function ( Scenario $s ): bool {
 		$p->set_virtual( 'VIRTUAL' === $name );
 		$p->save();
 	}
+	$ids['NOSKU'] = $w->simple( "{$tag}-NOSKU", null );
+	$ledger[]     = $ids['NOSKU'];
+	$p            = wc_get_product( $ids['NOSKU'] );
+	$p->set_sku( '' );
+	$p->save();
 	update_post_meta( $ids['ERP'], StockMode::ITEM_META, StockMode::ERP );
 	list( $own, $own_vars )       = $w->variable( "{$tag}-OWN", array( 'S' => null, 'L' => null ) );
 	list( $pooled, $pooled_vars ) = $w->variable( "{$tag}-POOL", array( 'S' => null, 'L' => null ) );
@@ -194,6 +200,15 @@ $t197_part_a = static function ( Scenario $s ): bool {
 	foreach ( array( 'CHANGE' => array( -2, StoreStockSource::ORDER ), 'RECOUNT' => array( -3, StoreStockSource::ORDER ), 'STAFF' => array( 1, StoreStockSource::STAFF ) ) as $name => list( $delta, $origin ) ) {
 		$wpdb->insert( StoreStockSource::table(), array( 'item_id' => $ids[ $name ], 'operation_key' => "{$tag}-{$name}", 'delta' => $delta, 'level_after' => 10, 'origin' => $origin, 'state' => StoreStockSource::DONE, 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) );
 	}
+	// One order still holding three pieces, and one already shipped. Only their records are written, so no stock moves.
+	$orders = array();
+	foreach ( array( 'pending' => 3, 'shipped' => 2 ) as $status => $pieces ) {
+		$order = wc_create_order( array( 'status' => $status ) );
+		$s->track_order( $order->get_id() );
+		$order->update_meta_data( OrderStock::RECORD, array( 1 => array( 'record' => $ids['SAME'], 'qty' => $pieces, 'gen' => 1, 'state' => 'reserved' ) ) );
+		$order->save_meta_data();
+		$orders[] = $order;
+	}
 	wp_cache_flush();
 	$before  = t197_stock();
 	$manager = t197_staff( $s, true );
@@ -226,6 +241,14 @@ $t197_part_a = static function ( Scenario $s ): bool {
 	sort( $got );
 	$check( $want === $got, 'AC-1 the whole sheet has a row for each item on the store\'s own stock, a product in two languages once, and none for the ERP item, the virtual one or a pooled variation (' . wp_json_encode( $got ) . ')' );
 	$check( 1 === count( $all[ "{$tag}-SAME" ] ?? array() ) && '10' === ( $all[ "{$tag}-SAME" ][0][2] ?? '' ) && '' === ( $all[ "{$tag}-FIRST" ][0][2] ?? '-' ), 'AC-1 it shows the figure now, and none for an item that has none' );
+	$check( '3' === ( $all[ "{$tag}-SAME" ][0][3] ?? '' ), 'FR-003 Held for open orders counts the order not shipped yet, and not the shipped one (' . wp_json_encode( $all[ "{$tag}-SAME" ][0] ?? null ) . ')' );
+	// Taken off again, so that deleting the two orders gives nothing back.
+	foreach ( $orders as $order ) {
+		$order->delete_meta_data( OrderStock::RECORD );
+		$order->save_meta_data();
+	}
+	$left = SheetItems::survey( $ledger );
+	$check( 1 === $left['erp'] && 1 === $left['not_stocked'] && array( $ids['NOSKU'] ) === $left['no_sku'], 'FR-002 what is left out is counted: one on the ERP, one not kept in stock, and the item without a SKU by name (' . wp_json_encode( array( $left['erp'], $left['not_stocked'], $left['no_sku'] ) ) . ')' );
 	// Read from the served form: this process still holds the account's details as they were before the download.
 	$offered = preg_match( '/name="started" value="([^"]+)"/', two_factor_http( 'GET', $screen, array(), $manager[1] )['body'], $found ) ? $found[1] : '';
 	$from    = date_create_immutable( '' === $offered ? 'invalid' : $offered, wp_timezone() );
@@ -317,6 +340,8 @@ $t197_part_b = static function ( Scenario $s ): bool {
 		ErpExchange::SWITCH_OPTION   => 'no',
 		ErpExchange::URL_OPTION      => '',
 		ErpOutbox::STATE_OPTION      => array(),
+		// Last: setting the two above stamps it, and the counts below began before that.
+		StockMode::SWITCHED_OPTION   => 0,
 	) );
 	$tag    = 't197b' . wp_rand( 1000, 9999 );
 	$w      = new Workflows( $s );
