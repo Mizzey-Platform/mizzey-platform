@@ -144,7 +144,8 @@ recovery request for one account within the window is refused.
   sitemap MUST not exist; the oEmbed answer and every feed item MUST name the site, never the author's display name or
   archive address. Signed-in users with `list_users` or `edit_posts` keep the users endpoint.
 - **FR-004**: Application-password availability, and so authentication with one, MUST be restricted to target users
-  with `manage_options`, preserving any upstream refusal.
+  with `manage_options`, preserving any upstream refusal. The key of the assistant connection (specs/065) is not an
+  application password: it opens its own endpoint and signs in no other route.
 - **FR-005**: The unknown-username, unknown-email and wrong-password failures MUST return one generic message on both
   sign-in pages; every other error, CoreX's lockout included, MUST pass unchanged, and the failure MUST still fire
   `wp_login_failed`.

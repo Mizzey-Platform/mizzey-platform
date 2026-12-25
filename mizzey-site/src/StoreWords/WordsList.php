@@ -29,6 +29,7 @@ final class WordsList
         'src/Account/CustomerRecords.php::save',
         'src/Address/AddressDirectoryAdmin.php',
         'src/Accounts/GoogleSignIn.php::settings',
+        'src/Assistant/',
         'src/Blocks/SectionLibrary.php',
         'src/Cart/FreeShippingProgress.php::extend',
         'src/Cart/GuestCartRetention.php',

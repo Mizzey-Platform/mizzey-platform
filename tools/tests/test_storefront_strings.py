@@ -92,6 +92,17 @@ IGNORE_PATTERNS = (
 # Exact sentences allowed in exact files. WooCommerce's own English message ids, used as array keys to recognise the
 # messages it prints; they are matched and never shown, the shop's own translated words go in their place.
 KEYS_NEVER_PRINTED = {
+    # Not words: a date's format, a header's scheme, and the patterns that keep a phone number out of the record.
+    "mizzey-site/src/Assistant/Cli/AssistantCommand.php": frozenset({'Y-m-d H:i'}),
+    "mizzey-site/src/Assistant/Endpoint.php": frozenset({'Bearer resource_metadata="'}),
+    "mizzey-site/src/Assistant/Record.php": frozenset({
+        r'/[^a-z0-9_ .\/\-]/i',
+    }),
+    # The Arabic half of a pair the connection keeps side by side, its two placeholders read as letters.
+    "mizzey-site/src/Assistant/Words.php": frozenset({
+        'حتى %1$s طلبًا خلال %2$s دقيقة.',
+        'حتى %1$s طلبًا خلال %2$s ساعة.',
+    }),
     "mizzey-site/src/Stock/StockFigures.php": frozenset({
         'You cannot add that amount of &quot;%1$s&quot; to the cart because there is not enough stock (%2$s remaining).',
         'The maximum quantity of &quot;%1$s&quot; allowed in the cart is %2$s',

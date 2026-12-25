@@ -51,6 +51,7 @@ final class StaffActivityScreen
             StaffActivityLog::AGENCY_DELETED  => __('Agency: content deleted', 'mizzey-site'),
             StaffActivityLog::AGENCY_MEDIA    => __('Agency: media added', 'mizzey-site'),
             StaffActivityLog::AGENCY_TRACKING => __('Agency: tracking changed', 'mizzey-site'),
+            StaffActivityLog::ASSISTANT_REFUSED => __('Assistant: refused', 'mizzey-site'),
         ];
     }
 
