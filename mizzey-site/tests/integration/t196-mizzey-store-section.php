@@ -69,7 +69,7 @@ $t196_part_a = static function ( Scenario $s ): bool {
 	$expected = array(
 		'administrator'    => $manager + array( 'Owner only' => array( 'Limits and bot check', 'Activity log', 'Email delivery', 'Second release', 'Site credit' ) ),
 		'shop_manager'     => $manager,
-		'mizzey_marketing' => array( 'Customers and marketing' => array( 'Marketing tags' ) ),
+		'mizzey_marketing' => array( 'Shop front' => array( 'Promotional banners' ), 'Customers and marketing' => array( 'Marketing tags' ) ),
 	);
 
 	$cookies = array();

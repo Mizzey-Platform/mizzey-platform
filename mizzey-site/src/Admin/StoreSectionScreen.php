@@ -39,10 +39,9 @@ final class StoreSectionScreen
             return;
         }
 
-        $title = __('Mizzey store', 'mizzey-site');
         $hook = self::hasCoreXMenu()
-            ? add_submenu_page(self::COREX_MENU, $title, $title, $cap, self::PAGE, [self::class, 'render'], self::position())
-            : add_menu_page($title, $title, $cap, self::PAGE, [self::class, 'render'], 'dashicons-store');
+            ? add_submenu_page(self::COREX_MENU, __('Mizzey store', 'mizzey-site'), __('Mizzey store', 'mizzey-site'), $cap, self::PAGE, [self::class, 'render'], self::position())
+            : add_menu_page(__('Mizzey store', 'mizzey-site'), __('Mizzey store', 'mizzey-site'), $cap, self::PAGE, [self::class, 'render'], 'dashicons-store');
         self::$hook = (string) $hook;
     }
 

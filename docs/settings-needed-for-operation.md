@@ -154,6 +154,7 @@ Owner, Manager and Content may approve. There is no setting to fill in.
 
 | Screen | What it does | Who | Language | Default | When empty |
 |---|---|---|---|---|---|
+| CoreX, Mizzey store | One page that leads to every settings screen built for this store. Each person sees the ones they may open | Manager, Marketing | English | Not applicable | Never empty |
 | WooCommerce, Search synonyms | Words and spellings that find the same products, one group a line | Manager | Both, in one list | Empty | Searches find only the words as they are written |
 | WooCommerce, Store words | The store's own sentences. An empty box means the shipped words | Manager | Each | The shipped words | The shipped words are shown |
 | WooCommerce, Languages check | Lists what one language has and the other does not. Nothing is set here | Manager | Both | Not applicable | It says that nothing is missing |

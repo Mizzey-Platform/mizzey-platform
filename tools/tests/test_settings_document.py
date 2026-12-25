@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "mizzey-site" / "src"
 DOC = (ROOT / "docs" / "settings-needed-for-operation.md").read_text(encoding="utf-8")
 TEXT = r"""(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")"""
-PAGE = re.compile(r"\badd_(?:menu|submenu|options|management|users|theme|dashboard)_page\(\s*(?:'[^']*',\s*)?(?:__\(\s*" + TEXT + r")?")
+PAGE = re.compile(r"\badd_(?:menu|submenu|options|management|users|theme|dashboard)_page\(\s*(?:(?:'[^']*'|[\w:]+),\s*)?(?:__\(\s*" + TEXT + r")?")
 TITLE = re.compile(r"'(?:title|label)'\s*=>\s*__\(\s*" + TEXT)
 FIELDS = ("Storefront/ProductPage.php", "Shipping/DeliveryDates.php", "Storefront/ContactLinks.php",
           "Promotions/PromotionSettings.php", "Promotions/Combination.php", "Cart/GuestCartRetention.php")
@@ -46,6 +46,7 @@ class TheSettingsDocument(unittest.TestCase):
 
     def test_a_new_screen_would_be_found(self) -> None:
         self.assertEqual(["New thing"], screens("add_submenu_page('woocommerce', __('New thing', 'mizzey-site'), 'x');"))
+        self.assertEqual(["New thing"], screens("add_submenu_page(self::MENU, __('New thing', 'mizzey-site'), 'x');"))
         self.assertEqual([""], screens("add_options_page($title, $title, 'manage_options', 'x');"))
 
     def test_every_field_is_named(self) -> None:

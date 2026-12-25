@@ -24,9 +24,10 @@ SHEET = SITE / "assets" / "admin-store-section.css"
 MANAGER = "manage_woocommerce"
 OWNER = "manage_options"
 TRACKING = "mizzey_manage_tracking"
+EDITOR = "edit_pages"
 # What each role holds, as WooCommerce and MarketingRole give it.
-ROLES = {"administrator": [MANAGER, OWNER, TRACKING, "read"], "shop_manager": [MANAGER, TRACKING, "read"],
-         "marketing": [TRACKING, "read"], "customer": ["read"]}
+ROLES = {"administrator": [MANAGER, OWNER, TRACKING, EDITOR, "read"], "shop_manager": [MANAGER, TRACKING, EDITOR, "read"],
+         "marketing": [TRACKING, EDITOR, "read"], "customer": ["read"]}
 
 TAB = "admin.php?page=wc-settings&tab="
 SHOP, ORDERS, STOCK = "Shop front", "Orders, delivery and payment", "Stock"
@@ -40,7 +41,7 @@ LAYOUT = [
     (SHOP, "Product page", "Returns, authenticity and delivery lines, and delivery dates", TAB + "products&section=mizzey_product_page", MANAGER, "linked"),
     (SHOP, "Shop pages", "The default product order and how Quick look opens", TAB + "products", MANAGER, "linked"),
     (SHOP, "Store contact", "The WhatsApp number and greeting", TAB + "general", MANAGER, "linked"),
-    (SHOP, "Promotional banners", "The banners, their dates and their places", "edit.php?post_type=mizzey_promo", MANAGER, "linked"),
+    (SHOP, "Promotional banners", "The banners, their dates and their places", "edit.php?post_type=mizzey_promo", EDITOR, "linked"),
     (ORDERS, "Carrier statuses", "Which order status each carrier status means", TAB + "shipping&section=mizzey_carrier_statuses", MANAGER, "linked"),
     (ORDERS, "Address list", "The places a customer can choose for delivery", TAB + "shipping&section=mizzey_address_list", MANAGER, "linked"),
     (ORDERS, "Invoices", "The legal name, numbers and note printed on an invoice", TAB + "general", MANAGER, "linked"),
@@ -230,20 +231,20 @@ class WhoSeesIt(unittest.TestCase):
     """AC-4, FR-004."""
 
     def test_each_capability_prints_exactly_the_cards_it_opens(self) -> None:
-        for cap in (MANAGER, OWNER, TRACKING):
+        for cap in (MANAGER, OWNER, TRACKING, EDITOR):
             with self.subTest(cap=cap):
                 self.assertEqual(Page(ask(caps=[cap])["page"]).names(), names_for(cap))
 
     def test_each_role_sees_its_own_cards(self) -> None:
         self.assertEqual(len(Page(ask("administrator")["page"]).names()), 23)
-        self.assertEqual(Page(ask("shop_manager")["page"]).names(), names_for(MANAGER, TRACKING))
-        self.assertEqual(Page(ask("marketing")["page"]).names(), ["Marketing tags"])
+        self.assertEqual(Page(ask("shop_manager")["page"]).names(), names_for(MANAGER, TRACKING, EDITOR))
+        self.assertEqual(Page(ask("marketing")["page"]).names(), ["Promotional banners", "Marketing tags"])
 
     def test_a_group_with_no_card_the_user_may_open_prints_nothing(self) -> None:
         manager, marketing = ask("shop_manager")["page"], ask("marketing")["page"]
         self.assertEqual([h[1] for h in Page(manager).headings], ["Mizzey store", SHOP, ORDERS, STOCK, MARKETING])
-        self.assertEqual([h[1] for h in Page(marketing).headings], ["Mizzey store", MARKETING])
-        self.assertEqual(Page(marketing).tags.count("ul"), 1)
+        self.assertEqual([h[1] for h in Page(marketing).headings], ["Mizzey store", SHOP, MARKETING])
+        self.assertEqual(Page(marketing).tags.count("ul"), 2)
 
     def test_the_entry_uses_the_first_capability_the_user_holds(self) -> None:
         for caps, cap in ((ROLES["administrator"], MANAGER), ([OWNER, TRACKING], OWNER), (ROLES["marketing"], TRACKING)):

@@ -39,6 +39,8 @@ final class StoreSection
 
     private const MANAGER = 'manage_woocommerce';
     private const OWNER = 'manage_options';
+    /** Banners are edited with the rights of a page, which the marketing account holds too. */
+    private const EDITOR = 'edit_pages';
 
     /** @return array<string, string> group key => its heading, in the page's order */
     public static function groups(): array
@@ -70,7 +72,7 @@ final class StoreSection
             self::linked('shop', __('Product page', 'mizzey-site'), __('Returns, authenticity and delivery lines, and delivery dates', 'mizzey-site'), self::tab('products', ProductPage::SECTION), __('WooCommerce, Settings, Products, Product page', 'mizzey-site')),
             self::linked('shop', __('Shop pages', 'mizzey-site'), __('The default product order and how Quick look opens', 'mizzey-site'), self::tab('products'), __('WooCommerce, Settings, Products, General', 'mizzey-site'), __('Shop pages', 'mizzey-site')),
             self::linked('shop', __('Store contact', 'mizzey-site'), __('The WhatsApp number and greeting', 'mizzey-site'), self::tab('general'), $general, __('Store contact', 'mizzey-site')),
-            self::linked('shop', __('Promotional banners', 'mizzey-site'), __('The banners, their dates and their places', 'mizzey-site'), 'edit.php?post_type=' . Promotions::TYPE, __('WooCommerce, Promotional banners', 'mizzey-site')),
+            self::linked('shop', __('Promotional banners', 'mizzey-site'), __('The banners, their dates and their places', 'mizzey-site'), 'edit.php?post_type=' . Promotions::TYPE, __('WooCommerce, Promotional banners', 'mizzey-site'), cap: self::EDITOR),
 
             self::linked('orders', __('Carrier statuses', 'mizzey-site'), __('Which order status each carrier status means', 'mizzey-site'), self::tab('shipping', 'mizzey_carrier_statuses'), __('WooCommerce, Settings, Shipping, Carrier statuses', 'mizzey-site')),
             self::linked('orders', __('Address list', 'mizzey-site'), __('The places a customer can choose for delivery', 'mizzey-site'), self::tab('shipping', AddressDirectoryAdmin::SECTION), __('WooCommerce, Settings, Shipping, Address list', 'mizzey-site')),
@@ -130,7 +132,7 @@ final class StoreSection
     }
 
     /** @return array{group: string, name: string, line: string, address: string, cap: string, kind: string, where: string} */
-    private static function linked(string $group, string $name, string $line, string $address, string $place, string $heading = '', string $second = ''): array
+    private static function linked(string $group, string $name, string $line, string $address, string $place, string $heading = '', string $second = '', string $cap = self::MANAGER): array
     {
         /* translators: %s: the path to a settings page, for example "WooCommerce, Settings, General". */
         $where = sprintf(__('Opens %s.', 'mizzey-site'), $place);
@@ -142,7 +144,7 @@ final class StoreSection
             $where .= ' ' . sprintf(__('Look for the heading %s.', 'mizzey-site'), $heading);
         }
 
-        return ['group' => $group, 'name' => $name, 'line' => $line, 'address' => $address, 'cap' => self::MANAGER, 'kind' => self::LINKED, 'where' => $where];
+        return ['group' => $group, 'name' => $name, 'line' => $line, 'address' => $address, 'cap' => $cap, 'kind' => self::LINKED, 'where' => $where];
     }
 
     private static function tab(string $tab, string $section = ''): string

@@ -36,7 +36,7 @@ with one naming, beside the standard store screens. It adds no function.
 | ADM-140, ADM-143, ADM-145 | DEF | "Operations Console: a dedicated admin landing page combining the day's outstanding work", today's summary and quick actions are deferred. The new page is an index of settings only: no orders, figures, queues or actions (FR-008) |
 | ADM-159a | P2 | No Arabic admin text is written. Right-to-left is handled as layout only (FR-010) |
 | ROLE-07, ROLE-08 | P1 | Shop manager (Admin) and Administrator (Owner) are the launch staff roles |
-| ROLE-05 | DEF | The Marketing account of specs/064 holds one setting of ours, Marketing tags, and keeps exactly that |
+| ROLE-05 | DEF | The Marketing account of specs/064 holds one setting of ours, Marketing tags, and may edit the banners. It keeps exactly that |
 | ADM-85 to ADM-93 | P1, P1-L | The order list and order screen are WooCommerce's and are not moved or linked differently |
 | SHIP-14 | P1 | "visible in admin": Carrier statuses stays at the path specs/087 names |
 
@@ -55,7 +55,7 @@ with one naming, beside the standard store screens. It adds no function.
 | F-5 | `woocommerce_get_settings_products`: `Storefront/DefaultSorting.php:28` and `ProductQuickLook.php:66` (General), `Stock/StockSourceAdmin.php:36` and `Stock/Erp/ErpSettings.php:43` (Inventory), `Storefront/ProductPage.php:51-52` and `Shipping/DeliveryDates.php:43` (our section Product page) | Our fields inside WooCommerce, Settings, Products |
 | F-6 | `Address/AddressDirectoryAdmin.php:35-36`, `Shipping/CarrierStatus.php:118-119`, `Payments/PayTabs/PayTabsGateway.php` | Two sections of ours under Shipping and our gateway under Payments |
 | F-7 | CoreX 0.47.0 (`corex.lock`), `corex-config/src/Settings/AdminDashboard.php:66` | The CoreX menu is the slug `corex-settings`, made with `manage_options`. A plugin joins with a plain `add_submenu_page( 'corex-settings', ... )`. CoreX's own Guides entry opens with `read` (`corex-guides/src/GuidesScreen.php:47`), so WordPress already shows the CoreX menu to staff who cannot open its first entry |
-| F-8 | `corex-config/src/AdminUi/CorexScreens.php` and `corex-core/src/Admin/AdminPage.php` (`railItems`) | A page whose slug starts with `corex-` gets the CoreX look, with a side list of CoreX's own screens. For a user without `manage_options` WordPress re-points the menu, and the side list then falls back to its fixed list of every CoreX screen, which that user cannot open |
+| F-8 | `corex-config/src/AdminUi/CorexScreens.php` and `corex-core/src/Admin/AdminPage.php` (`railItems`) | A page whose slug starts with `corex-` gets the CoreX look, with a side list of CoreX's own screens. The twelve screens have the WordPress look |
 | F-9 | `mizzey-site/tests/email-inventory.json`, `tools/tests/test_launch_security_s6.py`, `test_staff_sends.py`, t85, t104, t137 | Addresses such as `admin.php?page=mizzey-limits` and `options-general.php?page=mizzey-email-delivery` are written in alert emails and read by tests |
 | F-10 | `docs/settings-needed-for-operation.md`, `docs/security-baseline.md`, and strings or comments in thirteen files under `mizzey-site/src` | Staff-facing text names the old menu paths ("WooCommerce, Limits", "Settings, Email delivery") |
 
@@ -87,7 +87,7 @@ it. "Linked" means the setting stays inside WooCommerce and the card opens it th
 | Shop front | Product page | Returns, authenticity and delivery lines, and delivery dates | Linked: Products, Product page | Manager |
 | Shop front | Shop pages | The default product order and how Quick look opens | Linked: Products, General | Manager |
 | Shop front | Store contact | The WhatsApp number and greeting | Linked: General, heading "Store contact" | Manager |
-| Shop front | Promotional banners | The banners, their dates and their places | Linked: WooCommerce, Promotional banners | Manager |
+| Shop front | Promotional banners | The banners, their dates and their places | Linked: WooCommerce, Promotional banners | Manager, Marketing |
 | Orders, delivery and payment | Carrier statuses | Which order status each carrier status means | Linked: Shipping, Carrier statuses | Manager |
 | Orders, delivery and payment | Address list | The places a customer can choose for delivery | Linked: Shipping, Address list | Manager |
 | Orders, delivery and payment | Invoices | The legal name, numbers and note printed on an invoice | Linked: General, heading "Invoices" | Manager |
@@ -129,7 +129,7 @@ dashboard widget; our notices. They belong to the record they sit on, and staff 
 
 1. **Given** an alert email that links to `admin.php?page=mizzey-limits`, **When** the Administrator follows it,
    **Then** Limits opens. **When** a Shop manager follows it, **Then** it is refused, as before (AC-2, AC-4).
-2. **Given** the Marketing account, **Then** the page shows one card, Marketing tags, and
+2. **Given** the Marketing account, **Then** the page shows two cards, Promotional banners and Marketing tags, and
    `options-general.php?page=mizzey-marketing-tags` still opens and saves (AC-4).
 3. **Given** the CoreX settings plugin is switched off, **Then** "Mizzey store" is a top menu entry and every card
    still opens (AC-5).
@@ -149,7 +149,7 @@ dashboard widget; our notices. They belong to the record they sit on, and staff 
 | Need | What covers it | Gap |
 |---|---|---|
 | A menu entry under another plugin's menu | WordPress `add_submenu_page`, with a position | None |
-| A menu shown to staff who cannot open its first entry | WordPress re-points the top entry to the first one the user may open | None. CoreX's Guides entry already relies on it |
+| A menu shown to staff who cannot open its first entry | WordPress opens a menu at the first of its lines the user may open | None. CoreX's Guides entry already relies on it |
 | One place that lists the store's own settings across WooCommerce's tabs and our screens | Nothing. WordPress and WooCommerce list by their own menus | The page of FR-002, and the list behind it |
 | A registered screen with no menu line | WordPress keeps a page registered when its menu line is taken out after the page is resolved | None |
 
@@ -209,14 +209,14 @@ overruled by the owner.
 | D-1 | The twelve screens of our own move into the section; their menu lines go | They are the store's own and sat in three menus with nothing marking them. One place is what staff can learn |
 | D-2 | Fields inside WooCommerce's settings stay and are linked | Moving them means rebuilding WooCommerce's save, field types and previews for some thirty fields, and changing t137, t132 and the paths of specs/087 and the operation document, for no gain a link does not give. Staff also expect invoice, shipping and payment settings under WooCommerce |
 | D-3 | Order screens and fields on products, pages, categories and customers are untouched and not listed | They are part of daily work on a record, not settings. The owner asked for orders to stay |
-| D-4 | The page uses the WordPress look, with the slug `mizzey-store`, not the CoreX shell | The twelve screens it opens have the WordPress look; the shell's side list would show a Shop manager CoreX screens they cannot open (F-8); and the page then needs nothing from CoreX but the menu slug |
+| D-4 | The page uses the WordPress look, with the slug `mizzey-store`, not the CoreX shell | The twelve screens it opens have the WordPress look; a page in the other look would read as CoreX's, not the store's (F-8); and the page then needs nothing from CoreX but the menu slug |
 | D-5 | One menu entry, five groups, ordered by how often staff need them, Owner only last | Fewer entries. A Shop manager never sees the last group |
 | D-6 | The entry is second in the CoreX menu for a user with CoreX's Overview, and first for everyone else | A press on the CoreX menu opens its first line, which would otherwise be the CoreX guides |
 | D-7 | The entry opens with whichever of the three capabilities the user holds, and each card keeps its screen's own | The CoreX menu itself needs `manage_options`, most of our screens `manage_woocommerce`. Nobody loses a screen and nobody gains one |
 | D-8 | Screens keep their registration and old address; only the menu line goes | Alert emails, documents, bookmarks and tests point at those addresses (F-9). No redirect is needed and none can break |
 | D-9 | With no CoreX menu, the page becomes its own top entry | The settings must stay reachable whatever happens to CoreX |
 | D-10 | No Arabic admin text; right to left by layout only | ADM-159 makes the admin English, ADM-159a (Arabic admin) is P2 |
-| D-11 | Promotional banners keeps its line under WooCommerce and is also linked | It is content staff add to, like products, not a setting |
+| D-11 | Promotional banners keeps its line under WooCommerce and is also linked, for whoever may edit pages | It is content staff add to, like products, not a setting, and the Marketing account edits it too |
 | D-12 | The site scenario is t196 | t195 is the highest on main and on every pushed branch (checked 25 December 2026) |
 
 ## Notes
@@ -224,8 +224,6 @@ overruled by the owner.
 - **A landing page is deferred (ADM-140).** The page is kept to a list of settings so that it is not the Operations
   Console. Figures or shortcuts on it would be that deferred row.
 - **The top label is CoreX's**, "COREX FRAMEWORK". A plainer label for store staff is a CoreX task, not done here.
-- **Seen, not changed**: the CoreX shell's side list offers every CoreX screen to a user who cannot open them (F-8,
-  read in the code, not run). It affects CoreX's Guides screen today and is a CoreX task.
 
 ## Optional safeguards (not owed)
 
@@ -324,4 +322,4 @@ Run: `python -m unittest tools.tests.test_store_section`; on a test site,
 - CoreX stays at the version in `corex.lock` (0.47.0), where the menu slug is `corex-settings`.
 - Shop manager holds `manage_woocommerce` and not `manage_options`, as WooCommerce ships it; the Marketing account
   holds `mizzey_manage_tracking` and neither of the others (specs/064).
-- WordPress keeps re-pointing a top menu entry to the first entry a user may open, as it does for CoreX's Guides.
+- WordPress keeps opening a menu at the first of its lines that the user may open, as it does for CoreX's Guides.
