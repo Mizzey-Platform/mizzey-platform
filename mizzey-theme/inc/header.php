@@ -426,8 +426,9 @@ function account_menu(array $d = []): string
     $card    = element('span', ['class' => 'mizzey-header__account-card', 'aria-hidden' => 'true'], element('span', ['class' => 'mizzey-header__account-dot'], ''));
     // The name keeps its own direction (bdi) inside a block that follows the page's, so a Latin name in the Arabic
     // menu sits on the start side like the Arabic words; the email is always Latin, so its own line takes dir="auto".
+    // data-who tells the in-place navigation whose page it is (cache.who).
     $who = element('span', ['class' => 'mizzey-header__account-title'], element('bdi', [], esc_html('' !== $first ? $first : __('My account', 'mizzey-site'))))
-        . element('span', ['class' => 'mizzey-header__account-email', 'dir' => 'auto'], esc_html((string) $user->user_email));
+        . element('span', ['class' => 'mizzey-header__account-email', 'dir' => 'auto', 'data-who' => substr(wp_hash('who|' . $user->ID . '|' . $user->user_email), 0, 16)], esc_html((string) $user->user_email));
     $items = element(
         'li',
         [],
