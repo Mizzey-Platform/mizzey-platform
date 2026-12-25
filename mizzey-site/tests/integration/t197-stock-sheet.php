@@ -202,13 +202,20 @@ $t197_part_a = static function ( Scenario $s ): bool {
 	}
 	// One order still holding three pieces, and one already shipped. Only their records are written, so no stock moves.
 	$orders = array();
+	// An order cannot be made already Shipped: it goes there by the store's own steps.
 	foreach ( array( 'pending' => 3, 'shipped' => 2 ) as $status => $pieces ) {
-		$order = wc_create_order( array( 'status' => $status ) );
+		$order = wc_create_order( array( 'status' => 'pending' ) );
 		$s->track_order( $order->get_id() );
+		foreach ( 'shipped' === $status ? array( 'processing', 'preparing', 'shipped' ) : array() as $step ) {
+			$order = wc_get_order( $order->get_id() );
+			$order->update_status( $step );
+		}
+		$order = wc_get_order( $order->get_id() );
 		$order->update_meta_data( OrderStock::RECORD, array( 1 => array( 'record' => $ids['SAME'], 'qty' => $pieces, 'gen' => 1, 'state' => 'reserved' ) ) );
 		$order->save_meta_data();
-		$orders[] = $order;
+		$orders[ $status ] = $order;
 	}
+	$check( 'shipped' === $orders['shipped']->get_status(), 'the second order is Shipped' );
 	wp_cache_flush();
 	$before  = t197_stock();
 	$manager = t197_staff( $s, true );
