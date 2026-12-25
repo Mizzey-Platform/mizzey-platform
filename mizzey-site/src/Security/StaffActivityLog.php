@@ -224,14 +224,25 @@ final class StaffActivityLog
         self::write($user->ID, $user->user_login, self::RESET_DONE, 'success', (string) $user->ID, $user->user_login, []);
     }
 
-    /** @param object $event CoreX's LoginLockoutEvent. */
+    /**
+     * CoreX's LoginLockoutEvent, in either of its forms: with the typed name and the address, or, in later releases,
+     * with the account's id and no address. The event is raised in the locked visitor's own request, so the address
+     * is then the one of that request.
+     *
+     * @param object $event
+     */
     public static function lockedOut(object $event): void
     {
         $identity = isset($event->identity) && is_string($event->identity) ? mb_substr($event->identity, 0, 100) : '';
         $user     = $identity === '' ? false : (get_user_by('login', $identity) ?: get_user_by('email', $identity));
-        $until    = isset($event->lockedUntil) && $event->lockedUntil instanceof \DateTimeInterface ? $event->lockedUntil->format(DATE_ATOM) : '';
-        $id       = $user instanceof \WP_User ? $user->ID : 0;
-        self::write($id, $user instanceof \WP_User ? $user->user_login : '', self::LOCKOUT, 'denied', (string) $id, $identity, ['locked_until' => $until], isset($event->clientIp) && is_string($event->clientIp) ? $event->clientIp : null);
+        if (! $user instanceof \WP_User && isset($event->userId) && is_int($event->userId)) {
+            $user = get_user_by('id', $event->userId);
+        }
+        $known = $user instanceof \WP_User;
+        $id    = $known ? $user->ID : 0;
+        $login = $known ? $user->user_login : '';
+        $until = isset($event->lockedUntil) && $event->lockedUntil instanceof \DateTimeInterface ? $event->lockedUntil->format(DATE_ATOM) : '';
+        self::write($id, $login, self::LOCKOUT, 'denied', (string) $id, $identity !== '' ? $identity : $login, ['locked_until' => $until], isset($event->clientIp) && is_string($event->clientIp) ? $event->clientIp : null);
     }
 
     /** The visitor's address as CoreX's sign-in protection resolves it, behind the trusted proxy. */
