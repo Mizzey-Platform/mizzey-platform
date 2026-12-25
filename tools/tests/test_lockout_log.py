@@ -50,6 +50,10 @@ class LockoutLog(unittest.TestCase):
     def test_an_event_with_only_the_account_id_still_names_the_account_and_the_address(self):
         self.assertEqual((7, "sara", "sara", "203.0.113.9"), self.row(self.by_id))
 
+    def test_every_entry_says_until_when(self):
+        for entry in (self.typed, self.ghost, self.by_id, self.nobody):
+            self.assertEqual("2026-12-25T12:00:00+00:00", entry["context"]["locked_until"])
+
     def test_an_event_for_no_account_is_recorded_with_its_address(self):
         self.assertEqual((0, "203.0.113.9"), (self.nobody["actor_id"], self.nobody["context"]["address"]))
         self.assertEqual(self.nobody["actor_label"], self.nobody["target_label"])
