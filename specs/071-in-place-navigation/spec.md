@@ -123,6 +123,9 @@ page by a normal load. 2. Given a page that must load in full (Classification of
 - **FR-008**: Security MUST be unchanged: the same nonces, permissions, limits and answers; in-place requests refused
   when cross-site (`Sec-Fetch-Site` or `Origin`); responses that carry anything private sent `Cache-Control: no-store`;
   no CORS headers; nothing private placed in a URL.
+  *Whose page* (25 December 2026): a fetched page is matched to the customer by the header's mark, never by the words
+  of the email address, which a service in front of the site may rewrite. A page the browser has just loaded again is
+  never loaded once more by its own quiet refresh.
 - **FR-009**: Analytics MUST count each in-place page change as one page view (the tag manager's history change, the
   Meta pixel's PageView), and never twice for one change.
 - **FR-010**: A failed, refused or slow in-place request (about 15 seconds), or an error answer that carries no page

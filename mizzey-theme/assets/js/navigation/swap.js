@@ -84,7 +84,12 @@ export function parse( got, href ) {
 	const doc = new DOMParser().parseFromString( got.text, 'text/html' );
 	const toolbar = ( page ) => !! page.getElementById( 'wpadminbar' );
 	const signedIn = ( classes = '' ) => !! config.cache?.private && words( classes ).includes( config.cache.private );
-	const who = ( page ) => config.cache?.who && page.querySelector( config.cache.who )?.textContent;
+	// The mark, not the words: a service in front of the site may rewrite an email address in what it sends (Cloudflare
+	// hides it and a script puts it back, which a fetched page never runs), so the words never match.
+	const who = ( page ) => {
+		const el = config.cache?.who && page.querySelector( config.cache.who );
+		return el && ( el.dataset?.who || el.textContent );
+	};
 	// Drawn for another sign-in, or for another customer's: a private page never stays on screen for what was typed in it
 	// (router.js, fail). A drawn 500 has no header and no body class, so it says nothing of the sign-in.
 	const state = 500 !== got.status && ( toolbar( doc ) !== toolbar( document ) || signedIn( doc.body?.className ) !== signedIn( serverBody ) || who( doc ) !== who( document ) );

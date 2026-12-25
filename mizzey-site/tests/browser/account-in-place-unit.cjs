@@ -172,7 +172,7 @@ const document_ = ( { pages, config, away, bar = false }, lang, name, signedIn =
 ${ [ 'tokens', 'base', 'components', 'header', 'page', 'policies', 'account', 'account-hub', ...( own.css || [] ) ].map( sheet ).join( '' ) }
 <script type="importmap">${ JSON.stringify( { imports: IMPORTS } ) }</script></head><body class="${ signedIn ? 'logged-in ' : '' }woocommerce-account woocommerce-page${ bar ? ' admin-bar' : '' }">${ bar ? BAR : '' }
 <div class="wp-site-blocks"><header><div class="mizzey-header mizzey-header--form-${ { home: 'home', product: 'compact' }[ name ] || 'listing' }"><div class="mizzey-header__bar">${ 'product' === name ? '<button type="button" class="mizzey-button mizzey-button--icon mizzey-header__search-toggle" aria-label="Search"></button>' : '' }<div class="mizzey-header__search">Search</div></div><nav class="mizzey-header__nav"></nav>${ 'home' === name ? '<nav class="mizzey-header__chips"><ul><li><a class="mizzey-chip" href="/shop/">Shop</a></li></ul></nav>' : '' }<div class="mizzey-header__drawer"><button type="button" id="x-all" hidden data-wp-interactive="x">All categories</button></div></div><a href="/">Mizzey</a> <a id="menu-profile" href="${ pages[ 'edit-account' ].path }">Profile</a>
-<nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span><span class="mizzey-header__account-hint"><bdi aria-hidden="true">${ saved || '' }</bdi></span></a></nav>${ 'product' === name ? '' : '<nav class="mizzey-tabbar" data-wp-interactive="x">' + tabs( pages, name ) + '</nav><section class="mizzey-categories" id="mizzey-categories" hidden data-wp-interactive="x"></section>' }<dialog id="mizzey-mini-cart"></dialog></header>
+<nav hidden>${ signedIn ? `<span class="mizzey-header__account-who"><span class="mizzey-header__account-email" data-who="${ who }">${ who }@example.com</span></span><a class="mizzey-header__account-item" href="${ pages.orders.path }"><svg class="mizzey-icon mizzey-icon--bag"></svg><span class="mizzey-header__account-label">Orders</span>${ 'mona' === who ? '<span class="mizzey-header__account-hint">3 on the way</span>' : '' }</a>` : '' }<a class="mizzey-header__account-item" href="${ pages.wishlist.path }"><svg class="mizzey-icon mizzey-icon--heart"></svg><span class="mizzey-header__account-label">Wishlist</span><span class="mizzey-header__account-hint"><bdi aria-hidden="true">${ saved || '' }</bdi></span></a></nav>${ 'product' === name ? '' : '<nav class="mizzey-tabbar" data-wp-interactive="x">' + tabs( pages, name ) + '</nav><section class="mizzey-categories" id="mizzey-categories" hidden data-wp-interactive="x"></section>' }<dialog id="mizzey-mini-cart"></dialog></header>
 ${ 'product' === name ? `<div class="wp-block-group woocommerce product is-layout-flow"><main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow"><div class="x-room"></div><div><div class="x-gallery"></div></div><h1>Home</h1></main></div>` : PLAIN[ name ] ? `<main class="wp-block-group ${ PLAIN[ name ] } is-layout-flow" style="margin-top:0"><h1>Home</h1></main>` : `<main class="entry-content mizzey-page wp-block-post-content is-layout-flow"><div class="woocommerce">${ signedIn ? pages[ name ].body : '<div class="mizzey-auth" id="sign-in-card"><h1>Sign in</h1></div>' }</div></main>` }<footer>Footer</footer></div>
 <script type="application/json" id="wp-script-module-data-${ LAYER }">${ JSON.stringify( PLAIN[ name ] && ! bar && away || config ) }</script>
 ${ ( own.js || [] ).map( ( file ) => `<script src="/assets/js/${ file }.js" defer></script>` ).join( '' ) }
@@ -877,6 +877,60 @@ async function leaving( { pw, launch }, sites ) {
 	}
 	await browser.close();
 	console.log( 'ok - a link that leaves the account in full keeps the page transition and a clean console, for a shopper and for staff' );
+}
+
+/**
+ * A service in front of the site that rewrites a page (Cloudflare hides each email address, and a script puts it back,
+ * which a fetched page never runs): the same customer's sections still change in place. Without the header's mark of
+ * whose page it is, a page may load in full once and then stays: it never loads itself again and again (seen on a
+ * phone, 25 December 2026, on the Wishlist after a product and Back).
+ */
+async function rewritten( { pw, launch }, sites ) {
+	const hidden = ( body ) => body.replace( />([\w.]+@example\.com)</g, ( all, email ) => `><span class="hidden-email" data-real="${ Buffer.from( email ).toString( 'base64' ) }">[email\u00a0protected]</span><` )
+		.replace( '</body>', '<script defer src="/put-back.js"></script></body>' );
+	for ( const engine of [ 'chromium', 'webkit' ] ) {
+		const browser = await pw[ engine ].launch( 'chromium' === engine ? launch : {} );
+		for ( const lang of [ 'en', 'ar' ] ) for ( const marked of [ true, false ] ) {
+			const site = sites[ lang ];
+			const label = `${ engine } ${ lang }, ${ marked ? 'with' : 'without' } the mark`;
+			const context = await browser.newContext( { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } );
+			let loads = 0;
+			await serve( context, async ( pathname, route ) => {
+				if ( '/put-back.js' === pathname ) return route.fulfill( { contentType: 'text/javascript', body: `document.querySelectorAll( '.hidden-email' ).forEach( ( el ) => el.replaceWith( atob( el.dataset.real ) ) );` } );
+				const name = Object.keys( site.pages ).find( ( key ) => site.pages[ key ].path.toLowerCase() === pathname.toLowerCase() );
+				if ( ! name ) return html_( route, '<!doctype html><title>left</title><p>Left</p>' );
+				loads += 'document' === route.request().resourceType();
+				const body = hidden( document_( site, lang, name ) );
+				return html_( route, marked ? body : body.replace( / data-who="\w+"/, '' ) );
+			} );
+			const tab = await context.newPage();
+			const calm = async ( most, what ) => {
+				await tab.waitForTimeout( 2500 );
+				assert.ok( loads <= most, `${ label }: ${ what }, ${ loads } full loads, at most ${ most }` );
+			};
+			await tab.goto( ORIGIN + site.pages.wishlist.path );
+			await tab.waitForFunction( () => 'ready' === document.documentElement.dataset.navigationState );
+			await tab.waitForTimeout( 400 );
+			if ( marked ) {
+				loads = 0;
+				await tab.locator( `${ PILLS } a[href="${ ORIGIN + site.pages.orders.path }"]` ).tap();
+				await tab.waitForFunction( () => 'orders' === document.title );
+				await tab.goBack();
+				await tab.waitForFunction( () => 'wishlist' === document.title );
+				await calm( 0, 'to a section and Back' );
+			}
+			loads = 0;
+			await tab.reload();
+			await calm( 1, 'loaded again' );
+			await tab.goto( ORIGIN + '/left/' );
+			loads = 0;
+			await tab.goBack();
+			await calm( marked ? 1 : 2, 'Back from a page that loaded in full' );
+			await context.close();
+		}
+		await browser.close();
+	}
+	console.log( 'ok - behind a service that rewrites email addresses the account changes in place, and no page loads itself again and again' );
 }
 
 /**
@@ -2252,8 +2306,8 @@ async function morph( { pw, launch } ) {
 		return;
 	}
 	const sites = { en: rendered( 'en' ), ar: rendered( 'ar' ) };
-	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, rail, pills, line, quick, unseen, glide, clipped, morph, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
-	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, boards, rail, pills, line, quick, unseen, glide, clipped, morph, measure };
+	// `--only=forms` (or refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, rewritten, boards, rail, pills, line, quick, unseen, glide, clipped, morph, measure) runs that check alone; `--measure` is the measuring pass, as it always was.
+	const checks = { forms, refusals, header, parts, taps, arrival, late, words, kept, fallback, overtaken, leaving, rewritten, boards, rail, pills, line, quick, unseen, glide, clipped, morph, measure };
 	const only = process.argv.includes( '--measure' ) ? 'measure' : ( process.argv.find( ( one ) => one.startsWith( '--only=' ) ) || '' ).slice( 7 );
 	if ( only ) return checks[ only ]( loaded, sites );
 	for ( const check of Object.values( checks ) ) await check( loaded, sites );

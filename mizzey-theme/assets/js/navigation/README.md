@@ -146,7 +146,7 @@ custom property, read as the page computes it.
 | `analytics` | `null` | The name of a window function told of each page view |
 | `fullLoad` | see below | What always loads in full |
 | `prefetch` | `{ hover: 65, concurrent: 2, idle: '', bytes: 400000, exclude: [] }` | Rest before a hover prefetch, requests at once, links prefetched on idle, bytes of them a page, the paths never prefetched (a private page that changes in place) |
-| `cache` | `{ entries: 10, ttl: 300000, fresh: 0, once: 10000, private: 'logged-in', who: '', clear: [] }` | Pages kept, how long, age before a refresh, how long a page that may not be kept can be used once, the body class of a private page, the part that names who is signed in (a page drawn for someone else loads in full), the events that empty it |
+| `cache` | `{ entries: 10, ttl: 300000, fresh: 0, once: 10000, private: 'logged-in', who: '', clear: [] }` | Pages kept, how long, age before a refresh, how long a page that may not be kept can be used once, the body class of a private page, the part that names who is signed in, by its `data-who`, else its words (a page drawn for someone else loads in full; give it the mark where a service in front of the site may rewrite the words, as Cloudflare does an email address), the events that empty it |
 | `speculation` | `{ eagerness: 'moderate', exclude: [] }` | Rules for the links that load in full; `null` for a signed-in visitor |
 | `modules` (not printed) | `[]` | Script modules a page reached in place may load, named in the import map from the start |
 
@@ -245,7 +245,8 @@ There is no spinner, no full-page preloader and no fade of the page leaving.
 - A page whose answer is not HTML, not 200 (a drawn 404, 410 or 429 shows at its address, a drawn 500 at the address
   shown), redirected to one of the above, needs a script module the first page did not name, has the WordPress
   toolbar or the signed-in body class when the page shown has not or the other way round (the sign-in state
-  changed), names another customer in `cache.who`, or does not come in time. A drawn 500 has no header and says nothing of the sign-in.
+  changed), names another customer in `cache.who`, or does not come in time. A page the browser has just loaded again is
+  never loaded once more by its own quiet refresh, whatever that refresh met: the page on screen stays, so nothing loops. A drawn 500 has no header and says nothing of the sign-in.
 - With the toolbar, nothing loads in full for it: the toolbar stays, its menus keep the handlers WordPress bound at
   the first load, and its page items (Edit Product, Edit Category) follow the page shown.
 

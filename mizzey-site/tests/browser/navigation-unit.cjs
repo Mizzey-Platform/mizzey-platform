@@ -461,6 +461,20 @@ test( 'a quiet refresh that fails reloads the page, but never one typed in', asy
 	}
 } );
 
+test( 'a page just loaded again is never loaded again for a copy said to be of another sign-in, so nothing loops', async ( t ) => {
+	for ( const [ type, persisted, loads ] of [ [ 'reload', false, 0 ], [ 'back_forward', false, 1 ], [ 'reload', true, 1 ], [ 'navigate', true, 1 ] ] ) {
+		const f = await fixture( { config: { timeout: 500 } } ); t.after( f.cleanup );
+		f.sandbox.performance.getEntriesByType = () => [ { type } ];
+		let asked = 0;
+		f.router.take = () => ( asked++, Promise.reject( Object.assign( new Error( 'not in place' ), { state: true } ) ) );
+		f.event( 'pageshow', { persisted } );
+		await pause( 20 );
+		assert.equal( asked, 1, `${ type }, kept ${ persisted }: asked once` );
+		assert.equal( f.reloads.length, loads, `${ type }, kept ${ persisted }` );
+		assert.equal( f.router.busy(), !! loads, `${ type }, kept ${ persisted }: the next link is taken when the page stays` );
+	}
+} );
+
 test( 'scroll positions are saved on the history entry before leaving the document', async ( t ) => {
 	const f = await fixture( { scroll: 420 } ); t.after( f.cleanup );
 	f.event( 'scroll' );

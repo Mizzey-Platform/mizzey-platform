@@ -137,10 +137,11 @@ function inPlace( link, event ) {
 /**
  * Go to an address in place (README.md, "go"). push: a new history entry (a link); otherwise the entry is there
  * (Back, Forward) and scroll is where it was. quiet: a page refreshed where it is (no feedback, no focus move). given:
- * the page already fetched (a promise from prefetch.js). delay batches actions while aborting older intent at once;
+ * the page already fetched (a promise from prefetch.js). again: a page just loaded in full, which a failure never loads
+ * once more: what failed then would fail each time, without an end. delay batches actions while aborting older intent at once;
  * feedback refocuses a control and announces its result, suppressing page-level motion and dimming.
  */
-async function go( href, { push = true, scroll = null, quiet = false, given = null, delay = 0, feedback = null } = {} ) {
+async function go( href, { push = true, scroll = null, quiet = false, given = null, again = false, delay = 0, feedback = null } = {} ) {
 	if ( quiet && loading ) { return; }
 	const link = Object.assign( document.createElement( 'a' ), { href } );
 	// A newer press wins over a page still on its way in full, which would otherwise land over it (going.js, halt).
@@ -168,7 +169,7 @@ async function go( href, { push = true, scroll = null, quiet = false, given = nu
 		if ( mine === token ) {
 			// Drawn for another state of the sign-in (error.state): loaded in full whatever is open, typed or pressed.
 			// Never over a form on its way (going.js, sent): its own answer is the page that comes.
-			const full = ! router.sent?.() && ( !! error?.state || ! ( left || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) ) ) ) );
+			const full = ! again && ! router.sent?.() && ( !! error?.state || ! ( left || ( quiet && ( router.typed || document.querySelector( 'dialog[open]' ) ) ) ) );
 			if ( full ) {
 				whole = true;
 				// The state, and so the look, goes back only when that page does not come (cancel: Escape, a newer press).
@@ -299,7 +300,10 @@ if ( mainOf( document ) ) {
 	} );
 	// A page shown again by Back or Forward from the browser's caches may be from before a sign-in, a sign-out or a cart
 	// change: it is asked for again and, quietly, put where the shopper is. The test reads the load's type: back_forward or reload.
-	addEventListener( 'pageshow', ( event ) => ( event.persisted || /^[br]/.test( performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type ) ) && go( location.href.split( '#' )[ 0 ], { push: false, scroll: scrollY, quiet: true } ) );
+	addEventListener( 'pageshow', ( { persisted } ) => {
+		const type = performance.getEntriesByType?.( 'navigation' )[ 0 ]?.type;
+		( persisted || /^[br]/.test( type ) ) && go( location.href.split( '#' )[ 0 ], { push: false, scroll: scrollY, quiet: true, again: ! persisted && 'reload' === type } );
+	} );
 	html.dataset.navigationState = 'ready';
 	// The rest (the swap, prefetch, the memory cache, speculation rules) after the page has loaded, on idle, or after
 	// two seconds on a page never idle.

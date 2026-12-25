@@ -337,6 +337,18 @@ run(
 
             // FR-014: the heart, the phone's tab and the pill lead to the account's Wishlist.
             $front = t156_get($home, $customers['owner'])['body'];
+            // Whose page it is, for the in-place navigation (specs/071 FR-008): a mark no service in front rewrites.
+            $marksOf = static fn (string $html): array => 1 <= preg_match_all('#<span\b(?=[^>]*\bmizzey-header__account-email\b)[^>]*\bdata-who="([0-9a-f]{16})"#', $html, $found) ? array_values(array_unique($found[1])) : [];
+            $ownMark  = $marksOf($front);
+            $otherMark = $marksOf(t156_get($home, $customers['other'])['body']);
+            $check(1 === count($ownMark) && $ownMark === $marksOf(t156_get($account, $customers['owner'])['body']), "{$lang} the header carries one mark of the customer, the same on two pages");
+            $check(1 === count($otherMark) && $otherMark !== $ownMark, "{$lang} another customer's mark is another");
+            $check(! str_contains($guest, 'data-who'), "{$lang} signed out there is no mark");
+            foreach (['signed in' => $front, 'signed out' => $guest] as $state => $html) {
+                $opens = strpos($html, '<!--email_off-->');
+                $closes   = strpos($html, '<!--/email_off-->');
+                $check(false !== $opens && false !== $closes && $opens < strpos($html, '<header') && $closes > strrpos($html, '</footer>') && 1 === substr_count($html, '<!--email_off-->') && 1 === substr_count($html, '<!--/email_off-->'), "{$lang} {$state}, the page's email addresses are kept from Cloudflare's rewriting, once, from the header to the footer");
+            }
             $hrefs = static function (string $page, string $class): array {
                 preg_match_all('#<a\b[^>]*\b' . $class . '\b[^>]*>#', $page, $m);
                 return array_map(static fn (string $tag): string => preg_match('#href="([^"]*)"#', $tag, $h) ? html_entity_decode($h[1], ENT_QUOTES) : '', $m[0]);

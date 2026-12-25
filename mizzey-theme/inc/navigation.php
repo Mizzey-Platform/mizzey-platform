@@ -253,6 +253,11 @@ namespace MizzeySite\Theme\Navigation {
         }
     );
 
+    // Cloudflare hides the email addresses of a page it sends and adds a script that puts them back. A page put in place
+    // never runs that script, so its addresses would stay hidden: these comments, Cloudflare's own, keep it from them.
+    add_action('wp_body_open', static function (): void { echo '<!--email_off-->'; }, PHP_INT_MIN);
+    add_action('wp_footer', static function (): void { echo '<!--/email_off-->'; }, PHP_INT_MAX);
+
     /** The account page's path in the language shown, with its last slash, or ''. */
     function account_path(): string
     {
