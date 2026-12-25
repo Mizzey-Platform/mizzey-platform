@@ -149,6 +149,12 @@ namespace {
             return new WP_User();
         }
     }
+    if (! function_exists('wp_hash')) {
+        function wp_hash(string $data): string
+        {
+            return md5($data);
+        }
+    }
 
     $words = 'ar' === $lang
         ? ['dropped' => 'انخفض السعر', 'rose' => 'ارتفع السعر', 'gone' => 'غير متاح الآن', 'sold' => 'لم يعد يُباع', 'back' => 'عاد إلى المخزون', 'price' => '1,750 ج.م', 'was' => '2,035 ج.م', 'name' => 'اسم منتج طويل يأخذ سطرين كاملين على البطاقة في هذه القائمة رقم ']

@@ -880,12 +880,6 @@ async function leaving( { pw, launch }, sites ) {
 }
 
 /**
- * FR-025, the owner's comment of 23 December 2026: between account pages the member card and the links on screen stay
- * real, where they stand, in every frame until the landing; only what changes shows a placeholder. `kept` reads each frame.
- * From the landing on, between the Overview and a section they travel to their new place (spec 086, FR-006 to FR-010, held
- * by `morph`): the links stay real throughout, and the card is there or its copy is. Between two sections they stand still.
- */
-/**
  * A service in front of the site that rewrites a page (Cloudflare hides each email address, and a script puts it back,
  * which a fetched page never runs): the same customer's sections still change in place. Without the header's mark of
  * whose page it is, a page may load in full once and then stays: it never loads itself again and again (seen on a
@@ -939,6 +933,12 @@ async function rewritten( { pw, launch }, sites ) {
 	console.log( 'ok - behind a service that rewrites email addresses the account changes in place, and no page loads itself again and again' );
 }
 
+/**
+ * FR-025, the owner's comment of 23 December 2026: between account pages the member card and the links on screen stay
+ * real, where they stand, in every frame until the landing; only what changes shows a placeholder. `kept` reads each frame.
+ * From the landing on, between the Overview and a section they travel to their new place (spec 086, FR-006 to FR-010, held
+ * by `morph`): the links stay real throughout, and the card is there or its copy is. Between two sections they stand still.
+ */
 async function kept( { pw, launch }, sites ) {
 	const wrong = [];
 	const first = { dashboard: [ 'hub', '.mizzey-hub__grid' ], orders: [ 'order-card', '.mizzey-orders__card' ], 'edit-account': [ 'profile-card', '.mizzey-profile__card' ], 'view-order': [ 'order-panel', '.mizzey-order__panel' ], wishlist: [ 'banner', '.mizzey-wishlist__banner' ] };
