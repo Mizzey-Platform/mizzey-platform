@@ -158,7 +158,7 @@ final class SheetApply
     private static function applyRow(array $row, int $since, string $reason, int $user): array
     {
         $key  = self::key($row);
-        $done = self::on($row, $key, static fn (StockItem $item): array => (new StoreStockSource())->count($item, (int) SheetFile::number((string) $row['typed']), $since, $key, 'Stock sheet: ' . $reason, $user));
+        $done = self::on($row, $key, static fn (StockItem $item): array => (new StoreStockSource())->count($item, (int) SheetFile::number((string) $row['typed']), $since, $key, self::reason(/* translators: %s: the reason staff gave for the sheet. */ __('Stock sheet: %s', 'mizzey-site'), $reason), $user));
         if ($done['outcome'] !== SheetRows::ROW_APPLIED) {
             return ['outcome' => $done['outcome'], 'becomes' => null, 'recount' => 0];
         }
@@ -173,7 +173,7 @@ final class SheetApply
     private static function undoRow(array $row, string $reason, int $user): array
     {
         $key  = "sheet-{$row['sheet_id']}-undo-{$row['item_id']}";
-        $done = self::on($row, $key, static fn (StockItem $item): array => (new StoreStockSource())->takeBack($item, self::key($row), $key, 'Stock sheet undone: ' . $reason, $user));
+        $done = self::on($row, $key, static fn (StockItem $item): array => (new StoreStockSource())->takeBack($item, self::key($row), $key, self::reason(/* translators: %s: the reason staff gave for the sheet. */ __('Stock sheet undone: %s', 'mizzey-site'), $reason), $user));
 
         return ['undo_state' => $done['outcome'], 'given_back' => in_array($done['outcome'], ['undone', 'short'], true) ? $done['delta'] : null];
     }
@@ -208,6 +208,12 @@ final class SheetApply
         } catch (StockSourceRefused | StockSourceUnavailable) {
             return ['outcome' => SheetRows::ROW_FAILED];
         }
+    }
+
+    /** What the stock history says of a change, no longer than it holds in any language. */
+    private static function reason(string $words, string $reason): string
+    {
+        return mb_substr(sprintf($words, $reason), 0, StoreStockSource::REASON_MAX);
     }
 
     /** @param array<string,string|null> $row */
