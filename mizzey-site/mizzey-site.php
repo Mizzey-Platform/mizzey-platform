@@ -205,6 +205,7 @@ require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
 require_once __DIR__ . '/src/Admin/OrderListTidy.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
+require_once __DIR__ . '/src/Roles/StockSheetCapability.php';
 require_once __DIR__ . '/src/Roles/MarketingRole.php';
 require_once __DIR__ . '/src/Promotions/PromotionSettings.php';
 require_once __DIR__ . '/src/Promotions/PromotionRules.php';
@@ -285,6 +286,10 @@ require_once __DIR__ . '/src/Stock/StockFeedRoute.php';
 require_once __DIR__ . '/src/Stock/LocalStockWriters.php';
 require_once __DIR__ . '/src/Stock/StockWriteGuard.php';
 require_once __DIR__ . '/src/Stock/StockFigures.php';
+require_once __DIR__ . '/src/Stock/Sheet/SheetFile.php';
+require_once __DIR__ . '/src/Stock/Sheet/SheetItems.php';
+require_once __DIR__ . '/src/Stock/Sheet/SheetRows.php';
+require_once __DIR__ . '/src/Stock/Sheet/StockSheetScreen.php';
 require_once __DIR__ . '/src/Cart/CartLimits.php';
 require_once __DIR__ . '/src/Cart/CartChanges.php';
 require_once __DIR__ . '/src/Cart/RemovedLines.php';
@@ -545,6 +550,7 @@ MizzeySite\Orders\TransitionGuard::register();
 
 // Refunding is a capability of its own (ROLE-07, ROLE-08; D-10, D-11 item 7). See specs/013-launch-roles.
 MizzeySite\Roles\RefundCapability::register();
+MizzeySite\Roles\StockSheetCapability::register();
 MizzeySite\Roles\MarketingRole::register();
 // The cart: stock through the adapter, the guest cart merge and window, free shipping progress, suggestions (#306). See specs/018-cart.
 MizzeySite\Stock\FixtureStockSource::register();
@@ -558,6 +564,8 @@ MizzeySite\Stock\StockFeedRoute::register();
 MizzeySite\Stock\LocalStockWriters::register();
 MizzeySite\Stock\StockWriteGuard::register();
 MizzeySite\Stock\StockFigures::register();
+MizzeySite\Stock\Sheet\SheetRows::register();
+MizzeySite\Stock\Sheet\StockSheetScreen::register();
 MizzeySite\Cart\CartLimits::register();
 MizzeySite\Cart\CartChanges::register();
 MizzeySite\Cart\RemovedLines::register();

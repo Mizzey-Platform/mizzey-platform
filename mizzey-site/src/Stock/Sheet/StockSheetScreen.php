@@ -1,0 +1,505 @@
+<?php
+
+/**
+ * @package MizzeySite
+ */
+
+declare(strict_types=1);
+
+namespace MizzeySite\Stock\Sheet;
+
+defined('ABSPATH') || exit;
+
+use MizzeySite\Roles\StockSheetCapability;
+
+/**
+ * Products, Stock sheet: staff download the items on the store's own stock with their figures, type what they counted,
+ * and upload the file to see what each row would do. The sheet is only checked: this screen changes no figure, and
+ * says so.
+ *
+ * Every request asks for the permission first and then for its own nonce, which stands in the form's address, so an
+ * upload larger than the server takes (which arrives with no fields at all) still gets its answer. The check runs in
+ * batches: the page's script asks for one after another, and without scripts a button does.
+ *
+ * See specs/093-own-stock-sheet-and-returns, FR-001 to FR-007, FR-009, FR-011, FR-026.
+ */
+final class StockSheetScreen
+{
+    public const SLUG = 'mizzey-stock-sheet';
+
+    /** The bulk action on the products list. */
+    public const BULK = 'mizzey_stock_sheet';
+
+    public const DOWNLOAD = 'mizzey_stock_sheet_download';
+    public const UPLOAD   = 'mizzey_stock_sheet_upload';
+    public const CHECK    = 'mizzey_stock_sheet_check';
+    public const DISCARD  = 'mizzey_stock_sheet_discard';
+
+    /** When this user last downloaded a sheet. */
+    public const DOWNLOADED = 'mizzey_stock_sheet_downloaded';
+
+    /** The sheet's columns are read back by their names, so they are the same in every language. */
+    private const HEADER = ['SKU', 'Product', 'Stock now', 'Held for open orders', 'Counted'];
+
+    /** How many items with no SKU are named on the screen. */
+    private const NAMED = 100;
+
+    public static function register(): void
+    {
+        add_action('admin_menu', [self::class, 'menu'], 60);
+        add_action('admin_enqueue_scripts', [self::class, 'script']);
+        add_action('admin_post_' . self::DOWNLOAD, [self::class, 'download']);
+        add_action('admin_post_' . self::UPLOAD, [self::class, 'upload']);
+        add_action('admin_post_' . self::CHECK, [self::class, 'check']);
+        add_action('admin_post_' . self::DISCARD, [self::class, 'discard']);
+        add_filter('bulk_actions-edit-product', [self::class, 'bulkAction']);
+        add_filter('handle_bulk_actions-edit-product', [self::class, 'bulkDownload'], 10, 3);
+    }
+
+    public static function menu(): void
+    {
+        add_submenu_page('edit.php?post_type=product', __('Stock sheet', 'mizzey-site'), __('Stock sheet', 'mizzey-site'), StockSheetCapability::CAP, self::SLUG, [self::class, 'render']);
+    }
+
+    public static function script(string $hook): void
+    {
+        if ($hook !== 'product_page_' . self::SLUG) {
+            return;
+        }
+        $file = WP_PLUGIN_DIR . '/mizzey-site/assets/stock-sheet.js';
+        wp_enqueue_script('mizzey-stock-sheet', plugins_url('mizzey-site/assets/stock-sheet.js'), [], is_readable($file) ? (string) filemtime($file) : null, true);
+    }
+
+    /**
+     * @param array<string,string> $actions
+     * @return array<string,string>
+     */
+    public static function bulkAction(array $actions): array
+    {
+        return current_user_can(StockSheetCapability::CAP) ? $actions + [self::BULK => __('Download stock sheet', 'mizzey-site')] : $actions;
+    }
+
+    public static function render(): void
+    {
+        self::allow();
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- which message and page to show, not an action.
+        $error = isset($_GET['sheet_error']) && is_string($_GET['sheet_error']) ? sanitize_key(wp_unslash($_GET['sheet_error'])) : '';
+        $page  = isset($_GET['paged']) ? max(1, absint($_GET['paged'])) : 1;
+        // phpcs:enable
+        printf('<div class="wrap"><h1>%s</h1>', esc_html__('Stock sheet', 'mizzey-site'));
+        if ($error !== '') {
+            printf('<div class="notice notice-error"><p>%s</p></div>', esc_html(self::refusal($error)));
+        }
+        self::downloadPart();
+        echo '<div id="mizzey-stock-sheet">' . self::sheetPart($page) . '</div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped where it is made.
+    }
+
+    public static function download(): void
+    {
+        self::allow(self::DOWNLOAD);
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in allow().
+        $category = isset($_POST['category']) ? absint($_POST['category']) : 0;
+        self::back(self::send($category > 0 ? SheetItems::inCategory($category) : null));
+    }
+
+    /**
+     * The products ticked on the products list. WordPress has checked the list's own nonce before this runs; it is
+     * checked here too.
+     *
+     * @param mixed        $redirect
+     * @param mixed        $action
+     * @param array<mixed> $ids
+     * @return mixed
+     */
+    public static function bulkDownload($redirect, $action, $ids)
+    {
+        if ($action !== self::BULK) {
+            return $redirect;
+        }
+        self::allow('bulk-posts');
+
+        return self::url(['sheet_error' => self::send(array_values(array_map('absint', (array) $ids)))]);
+    }
+
+    public static function upload(): void
+    {
+        self::allow(self::UPLOAD);
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- checked in allow().
+        if ($_POST === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            self::back('too_big'); // PHP drops every field of a request over its own limit.
+        }
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- PHP's own array; each part is checked below.
+        $file = isset($_FILES['sheet']) && is_array($_FILES['sheet']) ? $_FILES['sheet'] : [];
+        $path = $file['tmp_name'] ?? '';
+        $name = $file['name'] ?? '';
+        $code = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+        if (! is_string($path) || ! is_string($name) || ! is_int($code)) {
+            self::back('unreadable');
+        }
+        if ($code !== UPLOAD_ERR_OK) {
+            self::back(match ($code) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'too_big',
+                UPLOAD_ERR_NO_FILE                        => 'no_file',
+                default                                   => 'unreadable',
+            });
+        }
+        if (! is_uploaded_file($path)) {
+            self::back('unreadable');
+        }
+        $started = SheetRows::countStarted(isset($_POST['started']) && is_string($_POST['started']) ? sanitize_text_field(wp_unslash($_POST['started'])) : '', wp_timezone(), time());
+        // phpcs:enable
+        if (is_string($started)) {
+            self::back($started);
+        }
+        if (SheetRows::current() !== null) {
+            self::back('busy');
+        }
+        wp_raise_memory_limit('admin');
+        try {
+            $rows = SheetFile::read($path, $name);
+        } catch (\DomainException $e) {
+            self::back($e->getMessage());
+        }
+        if ($rows === []) {
+            self::back('no_rows');
+        }
+        try {
+            $sheet = SheetRows::create(get_current_user_id(), $name, $started, $rows);
+        } catch (\RuntimeException) {
+            self::back('not_stored');
+        }
+        self::back($sheet > 0 ? '' : 'busy');
+    }
+
+    /** Checks the next batch. The page's script gets how far it is, and the whole result with the last one. */
+    public static function check(): void
+    {
+        self::allow(self::CHECK);
+        try {
+            SheetRows::check(self::sheetAsked());
+        } catch (\RuntimeException) {
+            self::back('not_stored');
+        }
+        if (! isset($_POST['json'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in allow().
+            self::back('');
+        }
+        $sheet = SheetRows::current();
+        $ended = $sheet === null || $sheet['state'] === SheetRows::CHECKED;
+        nocache_headers();
+        wp_send_json([
+            'done'  => $sheet['done'] ?? 0,
+            'total' => $sheet['total'] ?? 0,
+            'text'  => $sheet === null ? '' : self::progress($sheet),
+            'html'  => $ended ? self::sheetPart(1) : '',
+        ]);
+    }
+
+    public static function discard(): void
+    {
+        self::allow(self::DISCARD);
+        SheetRows::discard(self::sheetAsked());
+        self::back('');
+    }
+
+    /** The permission, then the request's own nonce. */
+    private static function allow(string $nonce = ''): void
+    {
+        if (! current_user_can(StockSheetCapability::CAP)) {
+            wp_die(esc_html__('You are not allowed to use the stock sheet.', 'mizzey-site'), '', ['response' => 403]);
+        }
+        if ($nonce !== '') {
+            check_admin_referer($nonce);
+        }
+    }
+
+    /** The sheet a request is about, so an old page cannot act on a newer one. */
+    private static function sheetAsked(): int
+    {
+        return isset($_POST['sheet']) ? absint($_POST['sheet']) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in allow().
+    }
+
+    /**
+     * Sends the sheet of these products and ends the request, or says why there is none.
+     *
+     * @param list<int>|null $products
+     */
+    private static function send(?array $products): string
+    {
+        wp_raise_memory_limit('admin');
+        // Taken before the figures are read: a sale while they are being read is then one after the count started.
+        $now   = time();
+        $items = SheetItems::survey($products)['rows'];
+        if ($items === []) {
+            return 'no_items';
+        }
+        if (count($items) > SheetFile::MAX_ROWS) {
+            return 'too_many_items';
+        }
+        $held  = SheetItems::held();
+        $names = SheetItems::names(array_column($items, 'id'));
+        $rows  = array_map(static fn (array $item): array => [$item['sku'], $names[$item['id']] ?? '', $item['figure'], $held[$item['id']] ?? 0, null], $items);
+        usort($rows, static fn (array $a, array $b): int => strnatcasecmp($a[1], $b[1]) ?: strnatcasecmp($a[0], $b[0]));
+        $zip = class_exists(\ZipArchive::class);
+        try {
+            $file = $zip ? SheetFile::workbook(self::HEADER, $rows) : SheetFile::csv(self::HEADER, $rows);
+        } catch (\RuntimeException) {
+            return 'not_made';
+        }
+        update_user_meta(get_current_user_id(), self::DOWNLOADED, $now);
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        nocache_headers();
+        header('Content-Type: ' . ($zip ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'text/csv; charset=utf-8'));
+        header('Content-Disposition: attachment; filename="stock-sheet-' . wp_date('Y-m-d-Hi', $now) . ($zip ? '.xlsx' : '.csv') . '"');
+        header('Content-Length: ' . strlen($file));
+        header('X-Content-Type-Options: nosniff');
+        echo $file; // phpcs:ignore WordPress.Security.EscapeOutput -- a file, not a page.
+        exit;
+    }
+
+    private static function back(string $error): never
+    {
+        wp_safe_redirect(self::url($error === '' ? [] : ['sheet_error' => $error]));
+        exit;
+    }
+
+    /** @param array<string,string|int> $args */
+    private static function url(array $args = []): string
+    {
+        return add_query_arg(['post_type' => 'product', 'page' => self::SLUG] + $args, admin_url('edit.php'));
+    }
+
+    /** The start of a form that posts to one of the requests, its nonce in the address. */
+    private static function form(string $action, string $attributes = ''): string
+    {
+        return sprintf('<form method="post" action="%s"%s>', esc_url(wp_nonce_url(admin_url('admin-post.php?action=' . $action), $action)), $attributes);
+    }
+
+    private static function downloadPart(): void
+    {
+        $survey = SheetItems::survey();
+        printf('<h2>%s</h2>', esc_html__('1. Download', 'mizzey-site'));
+        printf('<p>%s</p>', esc_html(sprintf(
+            /* translators: %s: how many items. */
+            _n('%s item is on the store\'s own stock and has an SKU, so it has a row in the sheet.', '%s items are on the store\'s own stock and have an SKU, so each has a row in the sheet.', count($survey['rows']), 'mizzey-site'),
+            number_format_i18n(count($survey['rows']))
+        )));
+        echo '<ul class="ul-disc">';
+        foreach ([
+            [__('Left out because their stock comes from the ERP: %s', 'mizzey-site'), $survey['erp']],
+            [__('Left out because they hold no stock (virtual, grouped or external): %s', 'mizzey-site'), $survey['not_stocked']],
+            [__('Left out because they have no SKU: %s', 'mizzey-site'), count($survey['no_sku'])],
+        ] as [$text, $count]) {
+            if ($count > 0) {
+                printf('<li>%s</li>', esc_html(sprintf($text, number_format_i18n($count))));
+            }
+        }
+        echo '</ul>';
+        self::withoutSku($survey['no_sku']);
+        echo self::form(self::DOWNLOAD); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped where it is made.
+        printf('<p><label for="mizzey-stock-sheet-category">%s</label> ', esc_html__('Which items', 'mizzey-site'));
+        wp_dropdown_categories(['taxonomy' => 'product_cat', 'name' => 'category', 'id' => 'mizzey-stock-sheet-category', 'show_option_all' => __('All of them', 'mizzey-site'), 'hierarchical' => true, 'hide_empty' => false, 'orderby' => 'name']);
+        printf(' <button type="submit" class="button button-primary">%s</button></p></form>', esc_html__('Download stock sheet', 'mizzey-site'));
+        printf('<p class="description">%s</p>', esc_html__('For chosen products only, tick them on the products list and pick "Download stock sheet" from its bulk actions.', 'mizzey-site'));
+    }
+
+    /** @param list<int> $ids */
+    private static function withoutSku(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+        printf('<details><summary>%s</summary><ul class="ul-disc">', esc_html__('Items with no SKU', 'mizzey-site'));
+        foreach (SheetItems::names(array_slice($ids, 0, self::NAMED)) as $id => $name) {
+            printf('<li><a href="%s">%s</a></li>', esc_url((string) get_edit_post_link(wp_get_post_parent_id($id) ?: $id, 'raw')), esc_html($name));
+        }
+        if (count($ids) > self::NAMED) {
+            /* translators: %s: how many more items there are. */
+            printf('<li>%s</li>', esc_html(sprintf(__('and %s more', 'mizzey-site'), number_format_i18n(count($ids) - self::NAMED))));
+        }
+        printf('</ul><p>%s</p></details>', esc_html__('Give each one an SKU, or set its stock on the product itself.', 'mizzey-site'));
+    }
+
+    /** The upload, and the open sheet with its result. */
+    private static function sheetPart(int $page): string
+    {
+        $sheet = SheetRows::current();
+        $html  = sprintf('<h2>%s</h2>', esc_html__('2. Upload', 'mizzey-site'));
+        $html .= $sheet === null ? self::uploadForm() : sprintf('<p>%s</p>', esc_html__('One sheet at a time: discard the open one below to upload another.', 'mizzey-site'));
+        $html .= sprintf('<h2>%s</h2>', esc_html__('3. The sheet', 'mizzey-site'));
+        if ($sheet === null) {
+            return $html . sprintf('<p>%s</p>', esc_html__('No sheet is open.', 'mizzey-site'));
+        }
+        $user  = get_userdata($sheet['user_id']);
+        $html .= sprintf('<p><strong>%s</strong><br />%s<br />%s</p>', esc_html($sheet['file_name']), esc_html(sprintf(
+            /* translators: 1: who uploaded the sheet, 2: when. */
+            __('Uploaded by %1$s on %2$s. It is discarded by itself after 24 hours.', 'mizzey-site'),
+            $user instanceof \WP_User ? $user->display_name : __('a removed user', 'mizzey-site'),
+            self::time($sheet['created_at'])
+        )), esc_html(sprintf(
+            /* translators: %s: the date and time. */
+            __('Counting started on %s.', 'mizzey-site'),
+            self::time($sheet['count_started'])
+        )));
+        $html .= $sheet['state'] === SheetRows::CHECKED ? self::result($sheet, $page) : self::checking($sheet);
+
+        return $html . self::form(self::DISCARD) . sprintf('<p><input type="hidden" name="sheet" value="%d" /><button type="submit" class="button">%s</button></p></form>', $sheet['id'], esc_html__('Discard this sheet', 'mizzey-site'));
+    }
+
+    private static function uploadForm(): string
+    {
+        $last  = (int) get_user_meta(get_current_user_id(), self::DOWNLOADED, true);
+        $html  = sprintf(
+            '<p>%s<br />%s</p>',
+            esc_html__('Counted: the pieces free to sell. Count what is on the shelf, not what is packed or put aside for an order.', 'mizzey-site'),
+            esc_html__('Held for open orders: what orders not yet Shipped were holding when the sheet was downloaded. Do not count those pieces.', 'mizzey-site')
+        );
+        $html .= self::form(self::UPLOAD, ' enctype="multipart/form-data"') . '<table class="form-table" role="presentation"><tr>';
+        $html .= sprintf('<th scope="row"><label for="mizzey-stock-sheet-file">%s</label></th>', esc_html__('The sheet', 'mizzey-site'));
+        $html .= sprintf('<td><input type="file" id="mizzey-stock-sheet-file" name="sheet" accept=".xlsx,.csv" required /><p class="description">%s</p></td></tr><tr>', esc_html__('An .xlsx or .csv file with the columns SKU and Counted, up to 5,000 rows and 2 MB. A blank Counted leaves the item as it is; a 0 means none left.', 'mizzey-site'));
+        $html .= sprintf('<th scope="row"><label for="mizzey-stock-sheet-started">%s</label></th>', esc_html__('When did counting start?', 'mizzey-site'));
+        $html .= sprintf(
+            '<td><input type="datetime-local" step="1" id="mizzey-stock-sheet-started" name="started" value="%s" required /><p class="description">%s</p></td></tr></table>',
+            esc_attr($last > 0 ? (string) wp_date('Y-m-d\TH:i:s', $last) : ''),
+            esc_html__('Your last download, unless you change it, and at most 7 days ago. What sells after this time is taken off your count.', 'mizzey-site')
+        );
+
+        return $html . sprintf('<p><button type="submit" class="button button-primary">%s</button></p></form>', esc_html__('Upload and check', 'mizzey-site'));
+    }
+
+    /** @param array{id:int,done:int,total:int} $sheet */
+    private static function checking(array $sheet): string
+    {
+        $html  = sprintf('<p><progress id="mizzey-stock-sheet-bar" max="%d" value="%d" aria-label="%s"></progress> <span id="mizzey-stock-sheet-text" role="status">%s</span></p>', max(1, $sheet['total']), $sheet['done'], esc_attr__('Checking the sheet', 'mizzey-site'), esc_html(self::progress($sheet)));
+        $html .= sprintf('<div class="notice notice-error inline" id="mizzey-stock-sheet-stopped" hidden><p>%s</p></div>', esc_html__('The check stopped. Press the button to go on from where it was.', 'mizzey-site'));
+
+        return $html . self::form(self::CHECK, ' id="mizzey-stock-sheet-check"') . sprintf('<p><input type="hidden" name="sheet" value="%d" /><button type="submit" class="button button-primary">%s</button></p></form>', $sheet['id'], esc_html__('Check the next rows', 'mizzey-site'));
+    }
+
+    /** @param array{done:int,total:int} $sheet */
+    private static function progress(array $sheet): string
+    {
+        /* translators: 1: how many rows are checked, 2: how many there are. */
+        return sprintf(__('%1$s of %2$s rows checked', 'mizzey-site'), number_format_i18n($sheet['done']), number_format_i18n($sheet['total']));
+    }
+
+    /** @param array{id:int,total:int} $sheet */
+    private static function result(array $sheet, int $page): string
+    {
+        $html   = sprintf('<div class="notice notice-info inline"><p>%s</p></div>', esc_html__('This sheet was only checked. No stock figure has been changed.', 'mizzey-site'));
+        $counts = SheetRows::counts($sheet['id']);
+        $html  .= '<table class="widefat striped" style="max-width:40em"><tbody>';
+        foreach (self::kinds() as $kind => $label) {
+            if (($counts[$kind] ?? 0) > 0) {
+                $html .= sprintf('<tr data-kind="%s"><th scope="row">%s</th><td>%s</td></tr>', esc_attr($kind), esc_html($label), esc_html(number_format_i18n($counts[$kind])));
+            }
+        }
+        $html    .= '</tbody></table>';
+        $recounts = SheetRows::recounts($sheet['id']);
+        if ($recounts > 0) {
+            $html .= sprintf('<p>%s</p>', esc_html(sprintf(
+                /* translators: %s: how many rows. */
+                _n('%s row has more sold since the count than was counted. Count that item again.', '%s rows have more sold since the count than was counted. Count those items again.', $recounts, 'mizzey-site'),
+                number_format_i18n($recounts)
+            )));
+        }
+        $pages = max(1, (int) ceil($sheet['total'] / SheetRows::PER_PAGE));
+        $page  = min($page, $pages);
+
+        return $html . self::rows(SheetRows::page($sheet['id'], $page)) . self::pages($page, $pages);
+    }
+
+    /** @param list<array<string,string|null>> $rows */
+    private static function rows(array $rows): string
+    {
+        $kinds = self::kinds();
+        $names = SheetItems::names(array_values(array_unique(array_filter(array_map(static fn (array $row): int => (int) $row['item_id'], $rows)))));
+        $html  = '<br /><table class="widefat striped"><thead><tr>';
+        foreach ([__('Line', 'mizzey-site'), __('SKU', 'mizzey-site'), __('Product', 'mizzey-site'), __('Figure now', 'mizzey-site'), __('Counted', 'mizzey-site'), __('Sold or given back since', 'mizzey-site'), __('Becomes', 'mizzey-site'), __('Result', 'mizzey-site')] as $heading) {
+            $html .= sprintf('<th scope="col">%s</th>', esc_html($heading));
+        }
+        $html .= '</tr></thead><tbody>';
+        foreach ($rows as $row) {
+            $result = $kinds[$row['kind']] ?? '';
+            if ((int) $row['recount'] === 1) {
+                $result .= '. ' . __('More sold than counted: count it again', 'mizzey-site');
+            }
+            $html .= '<tr>';
+            foreach ([$row['place'], $row['sku'], $names[(int) $row['item_id']] ?? '', $row['figure_now'], $row['typed'], $row['moved'], $row['becomes'], $result] as $cell) {
+                $html .= sprintf('<td>%s</td>', esc_html((string) $cell));
+            }
+            $html .= '</tr>';
+        }
+
+        return $html . '</tbody></table>';
+    }
+
+    private static function pages(int $page, int $pages): string
+    {
+        if ($pages < 2) {
+            return '';
+        }
+        $html = '<p>';
+        if ($page > 1) {
+            $html .= sprintf('<a class="button" href="%s">%s</a> ', esc_url(self::url(['paged' => $page - 1])), esc_html__('Previous', 'mizzey-site'));
+        }
+        /* translators: 1: the page shown, 2: how many pages. */
+        $html .= esc_html(sprintf(__('Page %1$s of %2$s', 'mizzey-site'), number_format_i18n($page), number_format_i18n($pages)));
+        if ($page < $pages) {
+            $html .= sprintf(' <a class="button" href="%s">%s</a>', esc_url(self::url(['paged' => $page + 1])), esc_html__('Next', 'mizzey-site'));
+        }
+
+        return $html . '</p>';
+    }
+
+    /** @return array<string,string> Each kind of row in words, in the order they are counted. */
+    private static function kinds(): array
+    {
+        return [
+            'change'         => __('Would change', 'mizzey-site'),
+            'first'          => __('Would get its first figure', 'mizzey-site'),
+            'zero'           => __('Would be set to 0', 'mizzey-site'),
+            'same'           => __('No change', 'mizzey-site'),
+            'blank'          => __('Left as it is: Counted is blank', 'mizzey-site'),
+            'unknown'        => __('Not used: no item has this SKU', 'mizzey-site'),
+            'shared'         => __('Not used: more than one item has this SKU', 'mizzey-site'),
+            'bad'            => __('Not used: Counted is not a whole number from 0 to 999999', 'mizzey-site'),
+            'repeated'       => __('Not used: the item is in the sheet more than once', 'mizzey-site'),
+            'erp'            => __('Not used: its stock comes from the ERP', 'mizzey-site'),
+            'on_product'     => __('Not used: its stock is kept on its product', 'mizzey-site'),
+            'has_variations' => __('Not used: its variations keep the stock', 'mizzey-site'),
+            'not_stocked'    => __('Not used: this product holds no stock', 'mizzey-site'),
+            'staff'          => __('Not used: its stock was changed by staff or the ERP after counting started', 'mizzey-site'),
+        ];
+    }
+
+    private static function refusal(string $code): string
+    {
+        return match ($code) {
+            'no_file'            => __('Choose a file to upload.', 'mizzey-site'),
+            'too_big'            => __('The file is over 2 MB, or over what this server takes. Nothing was read.', 'mizzey-site'),
+            'too_many_rows'      => __('The file has more than 5,000 rows. Split it into smaller sheets.', 'mizzey-site'),
+            'too_large_unpacked' => __('The workbook is too large once opened. Save only the sheet\'s own tab as a new file and try again.', 'mizzey-site'),
+            'wrong_type'         => __('Upload an .xlsx or a .csv file.', 'mizzey-site'),
+            'no_zip'             => __('This server cannot open .xlsx files. Save the sheet as .csv and upload that.', 'mizzey-site'),
+            'no_columns'         => __('The first row must have a column named SKU and one named Counted.', 'mizzey-site'),
+            'two_columns'        => __('The first row names SKU or Counted more than once. Keep one of each.', 'mizzey-site'),
+            'no_rows'            => __('The file has no rows to check.', 'mizzey-site'),
+            'no_time'            => __('Say when counting started.', 'mizzey-site'),
+            'future'             => __('Counting cannot have started in the future.', 'mizzey-site'),
+            'too_old'            => __('Counting started more than 7 days ago. Download a new sheet and count again.', 'mizzey-site'),
+            'busy'               => __('Another sheet is open. Discard it first.', 'mizzey-site'),
+            'no_items'           => __('None of these products has a row in a stock sheet.', 'mizzey-site'),
+            'too_many_items'     => __('That is more than 5,000 items. Download one category at a time.', 'mizzey-site'),
+            'not_made'           => __('The sheet could not be made. Try again.', 'mizzey-site'),
+            'not_stored'         => __('The sheet could not be saved. Try again.', 'mizzey-site'),
+            default              => __('The file could not be read. Save it again as .xlsx or .csv and upload it.', 'mizzey-site'),
+        };
+    }
+
+    private static function time(int $at): string
+    {
+        return (string) wp_date(get_option('date_format') . ' ' . get_option('time_format'), $at);
+    }
+}
