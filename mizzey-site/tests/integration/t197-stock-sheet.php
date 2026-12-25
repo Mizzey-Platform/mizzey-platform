@@ -217,7 +217,10 @@ $t197_part_a = static function ( Scenario $s ): bool {
 	sort( $got );
 	$check( $want === $got, 'AC-1 the whole sheet has a row for each item on the store\'s own stock, a product in two languages once, and none for the ERP item, the virtual one or a pooled variation (' . wp_json_encode( $got ) . ')' );
 	$check( 1 === count( $all[ "{$tag}-SAME" ] ?? array() ) && '10' === ( $all[ "{$tag}-SAME" ][0][2] ?? '' ) && '' === ( $all[ "{$tag}-FIRST" ][0][2] ?? '-' ), 'AC-1 it shows the figure now, and none for an item that has none' );
-	$check( (int) get_user_meta( $manager[0]->ID, StockSheetScreen::DOWNLOADED, true ) >= time() - 120, 'FR-005 the time of the download is kept for the upload' );
+	// Read from the served form: this process still holds the account's details as they were before the download.
+	$offered = preg_match( '/name="started" value="([^"]+)"/', two_factor_http( 'GET', $screen, array(), $manager[1] )['body'], $found ) ? $found[1] : '';
+	$from    = date_create_immutable( '' === $offered ? 'invalid' : $offered, wp_timezone() );
+	$check( false !== $from && abs( time() - $from->getTimestamp() ) <= 120, "FR-005 the upload offers the time of the download as the start of the count ({$offered})" );
 	$got = $mine( t197_sheet( t197_post( $manager, StockSheetScreen::DOWNLOAD, array( 'category' => (string) $term['term_id'] ) ) ) );
 	sort( $got );
 	$check( array( "{$tag}-OWN-L", "{$tag}-OWN-S", "{$tag}-SAME" ) === $got, 'AC-1 one category: its items, and the variations of its products (' . wp_json_encode( $got ) . ')' );
