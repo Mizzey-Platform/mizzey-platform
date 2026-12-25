@@ -136,6 +136,19 @@ function update_option(string $name, $value, $autoload = null): void { $GLOBALS[
 function wp_cache_delete(...$a): void {}
 function _prime_post_caches(...$a): void {}
 function apply_filters(string $hook, $value, ...$a) { return $value; }
+/** The two alerts are kept as [hook, item, locks held, figure stored]; what $GLOBALS['hooks'] lists for a hook runs. */
+function do_action(string $hook, ...$a): void {
+    if (in_array($hook, ['woocommerce_low_stock', 'woocommerce_no_stock'], true)) {
+        $GLOBALS['raised'][] = [$hook, $a[0]->get_id(), array_sum($GLOBALS['wpdb']->locks), (int) meta($a[0]->get_id(), '_stock')];
+    }
+    foreach ($GLOBALS['hooks'][$hook] ?? [] as $work) { $work(...$a); }
+}
+/** WooCommerce's order: the item's own amount, a variation's product's, the store's. */
+function wc_get_low_stock_amount(WC_Product $product): int {
+    $own = $product->get_low_stock_amount();
+    if ($own === '' && isset($GLOBALS['child_of'][$product->get_id()])) { $own = wc_get_product($GLOBALS['child_of'][$product->get_id()])->get_low_stock_amount(); }
+    return $own === '' ? (int) get_option('woocommerce_notify_low_stock_amount', 2) : $own;
+}
 function sanitize_text_field($s): string { return trim(strip_tags((string) $s)); }
 function current_time(string $type, $gmt = 0): string { return gmdate('Y-m-d H:i:s'); }
 function absint($n): int { return abs((int) $n); }
@@ -161,11 +174,20 @@ function dbDelta(string $sql): void {
 }
 class WC_Product {
     private string $manage;
-    public function __construct(protected int $id) { $this->manage = meta($id, '_manage_stock'); }
+    private string $low;
+    public function __construct(protected int $id) { $this->manage = meta($id, '_manage_stock'); $this->low = meta($id, '_low_stock_amount'); }
+    public function get_low_stock_amount() { return $this->low === '' ? '' : (int) $this->low; }
+    public function set_low_stock_amount($amount): void { $this->low = $amount === '' ? '' : (string) absint($amount); }
     public function get_id(): int { return $this->id; }
     public function get_manage_stock() { return $this->manage === 'yes'; }
     public function set_manage_stock(bool $on): void { $this->manage = $on ? 'yes' : 'no'; }
-    public function save(): void { put($this->id, '_manage_stock', $this->manage); }
+    /** As WooCommerce saves: a product that is not counted loses its low stock amount before the hook runs. */
+    public function save(): void {
+        if (! $this->get_manage_stock()) { $this->low = ''; }
+        do_action('woocommerce_before_product_object_save', $this);
+        put($this->id, '_manage_stock', $this->manage);
+        put($this->id, '_low_stock_amount', $this->low);
+    }
     public function get_name(): string { return 'Item ' . $this->id; }
     public function get_stock_quantity(): int { return (int) meta($this->id, '_stock'); }
     public function get_backorders(): string { return 'no'; }
@@ -183,8 +205,9 @@ function wc_update_product_stock(WC_Product $product, int $to, string $how): voi
     $id = $product->get_id();
     $GLOBALS['held_at_write'][] = $GLOBALS['wpdb']->locks['mz_wp_stock_' . $id] ?? 0;
     put($id, '_stock', (string) $to);
-    put($id, '_stock_status', $to > 0 ? 'instock' : 'outofstock');
-    $GLOBALS['wpdb']->db->exec("UPDATE wp_wc_product_meta_lookup SET stock_quantity = $to, stock_status = '" . ($to > 0 ? 'instock' : 'outofstock') . "' WHERE product_id = $id");
+    $status = $to > (int) get_option('woocommerce_notify_no_stock_amount', 0) ? 'instock' : 'outofstock';
+    put($id, '_stock_status', $status);
+    $GLOBALS['wpdb']->db->exec("UPDATE wp_wc_product_meta_lookup SET stock_quantity = $to, stock_status = '" . $status . "' WHERE product_id = $id");
 }
 /** An order with its reservation record: item => [pieces, state]. */
 class WC_Order {
@@ -297,7 +320,7 @@ namespace MizzeySite\Stock\Sheet {
 }
 namespace {
 $site = $argv[1];
-foreach (['StockItem', 'StockSource', 'StockSourceUnavailable', 'StockSourceRefused', 'StockMode', 'StoreStockSource', 'Sheet/SheetFile', 'Sheet/SheetItems', 'Sheet/SheetRows', 'Sheet/SheetApply'] as $class) {
+foreach (['StockItem', 'StockSource', 'StockSourceUnavailable', 'StockSourceRefused', 'StockMode', 'StoreStockSource', 'StockAlerts', 'Sheet/SheetFile', 'Sheet/SheetItems', 'Sheet/SheetRows', 'Sheet/SheetApply'] as $class) {
     require $site . '/src/Stock/' . $class . '.php';
 }
 use MizzeySite\Stock\Sheet\SheetApply;
@@ -307,9 +330,9 @@ use MizzeySite\Stock\StoreStockSource;
 /** A new shop with these figures (null: own stock, no figure yet), by item. */
 function shop(array $figures): void {
     $GLOBALS['wpdb'] = new Db();
-    $GLOBALS['on'] = $GLOBALS['parents'] = $GLOBALS['queued'] = $GLOBALS['held_at_write'] = [];
+    $GLOBALS['on'] = $GLOBALS['parents'] = $GLOBALS['queued'] = $GLOBALS['held_at_write'] = $GLOBALS['raised'] = $GLOBALS['hooks'] = $GLOBALS['child_of'] = [];
     $GLOBALS['tick'] = 0.0;
-    unset($GLOBALS['options']['mizzey_stock_sheet_schema'], $GLOBALS['options']['mizzey_stock_source_changed']);
+    unset($GLOBALS['options']['mizzey_stock_sheet_schema'], $GLOBALS['options']['woocommerce_notify_no_stock_amount'], $GLOBALS['options']['mizzey_stock_source_changed']);
     $GLOBALS['orders'] = [];
     $GLOBALS['loaded'] = 0;
     SheetRows::install();

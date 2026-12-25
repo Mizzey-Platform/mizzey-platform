@@ -19,6 +19,7 @@ defined('ABSPATH') || exit;
  *   own stock, its figure, set with a reason, and its last changes. Saved after WooCommerce's own save, which has checked
  *   the editor's nonce; the user must be able to edit the product. The choice and the figure belong to the stock
  *   identity record, so editing either language changes the one item.
+ * - There too, for an item on its own stock: its own low stock amount (specs/093 FR-025), kept as WooCommerce's.
  *
  * WooCommerce's own stock fields stay locked on every item (specs/026): the figure of an item on its own stock is
  * changed here, through the store's stock source, which records it (ADM-73).
@@ -30,6 +31,10 @@ final class StockSourceAdmin
     public const FIELD_SOURCE = 'mizzey_stock_source';
     public const FIELD_FIGURE = 'mizzey_own_stock';
     public const FIELD_REASON = 'mizzey_own_stock_reason';
+    public const FIELD_LOW    = 'mizzey_low_stock_alert';
+
+    /** @var array<int, string> The low stock amount being saved from the panel, by product. */
+    private static array $saving = [];
 
     public static function register(): void
     {
@@ -43,6 +48,8 @@ final class StockSourceAdmin
         add_action('woocommerce_product_after_variable_attributes', [self::class, 'variationPanel'], 20, 3);
         add_action('woocommerce_process_product_meta', [self::class, 'saveProduct'], 30, 1);
         add_action('woocommerce_save_product_variation', [self::class, 'saveVariation'], 30, 2);
+        // Before StockWriteGuard puts the stock fields back, and before TranslationSync notes what changed.
+        add_action('woocommerce_before_product_object_save', [self::class, 'keepLowAmount'], 0, 1);
     }
 
     /**
@@ -107,7 +114,7 @@ final class StockSourceAdmin
     {
         global $product_object;
         if ($product_object instanceof \WC_Product && $product_object->get_id() > 0) {
-            self::panel((int) $product_object->get_id(), self::FIELD_SOURCE, self::FIELD_FIGURE, self::FIELD_REASON, 'form-field');
+            self::panel((int) $product_object->get_id(), self::FIELD_SOURCE, self::FIELD_FIGURE, self::FIELD_REASON, self::FIELD_LOW, 'form-field');
         }
     }
 
@@ -120,11 +127,11 @@ final class StockSourceAdmin
     {
         if ($variation instanceof \WP_Post) {
             $i = (int) $loop;
-            self::panel((int) $variation->ID, self::FIELD_SOURCE . "[{$i}]", self::FIELD_FIGURE . "[{$i}]", self::FIELD_REASON . "[{$i}]", 'form-row form-row-full');
+            self::panel((int) $variation->ID, self::FIELD_SOURCE . "[{$i}]", self::FIELD_FIGURE . "[{$i}]", self::FIELD_REASON . "[{$i}]", self::FIELD_LOW . "[{$i}]", 'form-row form-row-full');
         }
     }
 
-    private static function panel(int $productId, string $sourceName, string $figureName, string $reasonName, string $class): void
+    private static function panel(int $productId, string $sourceName, string $figureName, string $reasonName, string $lowName, string $class): void
     {
         $item = StockIdentity::resolve($productId);
         if ($item === null) {
@@ -170,9 +177,36 @@ final class StockSourceAdmin
                 StoreStockSource::REASON_MAX,
                 esc_attr($reasonName)
             );
+            self::lowField($item->id, $lowName, $class);
             self::history($item->id, $class);
         }
         echo '</div>';
+    }
+
+    private static function lowField(int $itemId, string $name, string $class): void
+    {
+        $product = wc_get_product($itemId);
+        if (! $product instanceof \WC_Product) {
+            return;
+        }
+        // What blank would give is asked of a copy: the product itself may be shared by the rest of the request.
+        $blank = clone $product;
+        $blank->set_low_stock_amount('');
+        printf(
+            '<p class="%s"><label>%s</label><input type="number" min="0" step="1" name="%s" value="%s"><span class="description">%s</span></p>',
+            esc_attr($class),
+            esc_html__('Low stock alert at', 'mizzey-site'),
+            esc_attr($name),
+            esc_attr((string) $product->get_low_stock_amount()),
+            esc_html(sprintf(
+                $product instanceof \WC_Product_Variation
+                    /* translators: %d: the number used when the field is blank. */
+                    ? __('The team gets an email when an order brings the stock down to this number. Leave it blank to use the product\'s number, or the store\'s, now %d.', 'mizzey-site')
+                    /* translators: %d: the number used when the field is blank. */
+                    : __('The team gets an email when an order brings the stock down to this number. Leave it blank to use the store\'s number, now %d.', 'mizzey-site'),
+                (int) wc_get_low_stock_amount($blank)
+            ))
+        );
     }
 
     private static function history(int $itemId, string $class): void
@@ -212,8 +246,9 @@ final class StockSourceAdmin
         $source = isset($_POST[self::FIELD_SOURCE]) && ! is_array($_POST[self::FIELD_SOURCE]) ? sanitize_key(wp_unslash($_POST[self::FIELD_SOURCE])) : null;
         $figure = isset($_POST[self::FIELD_FIGURE]) && ! is_array($_POST[self::FIELD_FIGURE]) ? trim((string) wp_unslash($_POST[self::FIELD_FIGURE])) : '';
         $reason = isset($_POST[self::FIELD_REASON]) && ! is_array($_POST[self::FIELD_REASON]) ? sanitize_text_field(wp_unslash($_POST[self::FIELD_REASON])) : '';
+        $low    = isset($_POST[self::FIELD_LOW]) && ! is_array($_POST[self::FIELD_LOW]) ? trim((string) wp_unslash($_POST[self::FIELD_LOW])) : null;
         // phpcs:enable
-        self::save((int) $postId, $source, $figure, $reason);
+        self::save((int) $postId, $source, $figure, $reason, $low);
     }
 
     /**
@@ -227,14 +262,16 @@ final class StockSourceAdmin
         $source = isset($_POST[self::FIELD_SOURCE][$i]) && ! is_array($_POST[self::FIELD_SOURCE][$i]) ? sanitize_key(wp_unslash($_POST[self::FIELD_SOURCE][$i])) : null;
         $figure = isset($_POST[self::FIELD_FIGURE][$i]) && ! is_array($_POST[self::FIELD_FIGURE][$i]) ? trim((string) wp_unslash($_POST[self::FIELD_FIGURE][$i])) : '';
         $reason = isset($_POST[self::FIELD_REASON][$i]) && ! is_array($_POST[self::FIELD_REASON][$i]) ? sanitize_text_field(wp_unslash($_POST[self::FIELD_REASON][$i])) : '';
+        $low    = isset($_POST[self::FIELD_LOW][$i]) && ! is_array($_POST[self::FIELD_LOW][$i]) ? trim((string) wp_unslash($_POST[self::FIELD_LOW][$i])) : null;
         // phpcs:enable
-        self::save((int) $variationId, $source, $figure, $reason);
+        self::save((int) $variationId, $source, $figure, $reason, $low);
     }
 
     /**
-     * Applies an editor's choice and figure for one item. Returns the error shown to staff, or '' when nothing failed.
+     * Applies an editor's choice, figure and low stock amount for one item (null: not sent). Returns the errors shown
+     * to staff, or '' when nothing failed.
      */
-    public static function save(int $productId, ?string $source, string $figure, string $reason): string
+    public static function save(int $productId, ?string $source, string $figure, string $reason, ?string $low = null): string
     {
         if ($productId <= 0 || ! current_user_can('edit_product', $productId)) {
             return '';
@@ -244,6 +281,16 @@ final class StockSourceAdmin
             // A variation whose stock its product keeps is set on the product.
             return '';
         }
+        $errors = array_filter([self::saveStock($item, $source, $figure, $reason), $low === null ? '' : self::saveLowAmount($item, $low)]);
+        if (class_exists(\WC_Admin_Meta_Boxes::class)) {
+            array_map([\WC_Admin_Meta_Boxes::class, 'add_error'], $errors);
+        }
+
+        return implode(' ', $errors);
+    }
+
+    private static function saveStock(StockItem $item, ?string $source, string $figure, string $reason): string
+    {
         $error = '';
         if ($source !== null && in_array($source, ['', StockMode::ERP, StockMode::STORE], true)) {
             try {
@@ -256,10 +303,6 @@ final class StockSourceAdmin
             }
         }
         if ($figure === '') {
-            if ($error !== '' && class_exists(\WC_Admin_Meta_Boxes::class)) {
-                \WC_Admin_Meta_Boxes::add_error($error);
-            }
-
             return $error;
         }
         if (StockMode::sourceFor($item) !== StockMode::STORE) {
@@ -277,11 +320,48 @@ final class StockSourceAdmin
                 $error = sprintf(__('Stock was not changed: %s.', 'mizzey-site'), $e->getMessage());
             }
         }
-        if ($error !== '' && class_exists(\WC_Admin_Meta_Boxes::class)) {
-            \WC_Admin_Meta_Boxes::add_error($error);
-        }
 
         return $error;
+    }
+
+    private static function saveLowAmount(StockItem $item, string $low): string
+    {
+        if (StockMode::sourceFor($item) !== StockMode::STORE) {
+            // Switched to the ERP in this save, or in another window: the field is not for it.
+            return '';
+        }
+        if ($low !== '' && ! preg_match('/^\d{1,6}$/', $low)) {
+            return __('The low stock alert was not changed: give a whole number of 0 or more, or leave it blank.', 'mizzey-site');
+        }
+        $low     = $low === '' ? '' : (string) (int) $low;
+        $product = wc_get_product($item->id);
+        if (! $product instanceof \WC_Product || (string) $product->get_low_stock_amount() === $low) {
+            return '';
+        }
+        self::$saving[$item->id] = $low;
+        try {
+            $product->set_low_stock_amount($low);
+            $product->save();
+        } finally {
+            unset(self::$saving[$item->id]);
+        }
+
+        return '';
+    }
+
+    /**
+     * WooCommerce blanks the low stock amount of a product it does not count, and of every product saved in the
+     * editor, where its own stock fields are locked and so not sent. The amount stored, or the one given in the panel,
+     * is put back before the save.
+     *
+     * @param mixed $product
+     */
+    public static function keepLowAmount($product): void
+    {
+        if ($product instanceof \WC_Product && $product->get_id() > 0 && $product->get_manage_stock() !== true) {
+            $id = $product->get_id();
+            $product->set_low_stock_amount(self::$saving[$id] ?? (string) get_post_meta($id, '_low_stock_amount', true));
+        }
     }
 
     /**

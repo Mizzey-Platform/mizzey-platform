@@ -265,6 +265,7 @@ require_once __DIR__ . '/src/Reviews/ReviewPhotos.php';
 require_once __DIR__ . '/src/Stock/FixtureStockSource.php';
 require_once __DIR__ . '/src/Stock/StockMode.php';
 require_once __DIR__ . '/src/Stock/StoreStockSource.php';
+require_once __DIR__ . '/src/Stock/StockAlerts.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpChange.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpAnswer.php';
 require_once __DIR__ . '/src/Stock/Erp/ErpSnapshot.php';

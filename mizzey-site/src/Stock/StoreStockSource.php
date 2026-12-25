@@ -50,6 +50,12 @@ final class StoreStockSource implements StockSource
     public const KEY_MAX    = 191;
     public const REASON_MAX = 191;
 
+    /** How many item locks this request holds now. */
+    private static int $locked = 0;
+
+    /** @var list<array{0: StockItem, 1: int, 2: int}> Sales saved and not yet told to StockAlerts: item, before, after. */
+    private static array $sold = [];
+
     public static function register(): void
     {
         add_action('init', [self::class, 'install'], 1);
@@ -381,10 +387,19 @@ final class StoreStockSource implements StockSource
         if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, $wait)) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             throw new StockSourceUnavailable('stock busy');
         }
+        self::$locked++;
         try {
             return $work();
         } finally {
+            self::$locked--;
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            // An order holds the item's lock around its own work too: staff are told once the last one is let go, so
+            // no email is sent while another shopper waits for the item (specs/093 FR-024).
+            if (self::$locked === 0 && self::$sold !== []) {
+                $sold       = self::$sold;
+                self::$sold = [];
+                StockAlerts::raise($sold);
+            }
         }
     }
 
@@ -488,6 +503,7 @@ final class StoreStockSource implements StockSource
                 self::evict($ids);
                 throw $e instanceof StockSourceRefused || $e instanceof StockSourceUnavailable ? $e : new StockSourceUnavailable($e->getMessage());
             }
+            self::sold($holder, $origin, $change, $after);
             self::evict($ids);
             self::forget($holder->id);
             if ($queued > 0) {
@@ -555,6 +571,14 @@ final class StoreStockSource implements StockSource
         }
     }
 
+    /** Keeps a sale's figures, as its ledger row holds them, for StockAlerts. A sheet, staff and a put-back tell nobody. */
+    private static function sold(StockItem $holder, string $origin, int $change, int $after): void
+    {
+        if ($origin === self::ORDER && $change < 0) {
+            self::$sold[] = [$holder, $after - $change, $after];
+        }
+    }
+
     /**
      * Completes a change of the record that was recorded as pending and never finished: its figure is written, and it
      * is marked done. Under the record's lock, before any new change. Fails closed: until it is complete, the record
@@ -565,7 +589,7 @@ final class StoreStockSource implements StockSource
     private static function rollForward(StockItem $holder): void
     {
         global $wpdb;
-        $rows = $wpdb->get_results($wpdb->prepare('SELECT id, level_after FROM ' . self::table() . ' WHERE item_id = %d AND state = %s ORDER BY id DESC', $holder->id, self::PENDING)); // phpcs:ignore WordPress.DB
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT id, delta, level_after, origin FROM ' . self::table() . ' WHERE item_id = %d AND state = %s ORDER BY id DESC', $holder->id, self::PENDING)); // phpcs:ignore WordPress.DB
         if (! is_array($rows) || $wpdb->last_error !== '') {
             throw new StockSourceUnavailable('unfinished changes could not be read');
         }
@@ -582,6 +606,8 @@ final class StoreStockSource implements StockSource
             if ($wpdb->update(self::table(), ['state' => self::DONE], ['id' => (int) $row->id], ['%s'], ['%d']) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
                 throw new StockSourceUnavailable('an unfinished change could not be marked done');
             }
+            // The request that began it never got as far as telling staff.
+            self::sold($holder, (string) $row->origin, (int) $row->delta, (int) $row->level_after);
         }
         self::forget($holder->id);
         if (function_exists('wc_get_logger')) {
