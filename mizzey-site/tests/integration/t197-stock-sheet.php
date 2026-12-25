@@ -5,10 +5,13 @@
  * permission get 403 on the screen and on every request, their nonces being valid; a sheet with a row of every kind is
  * uploaded and checked, and each kind is counted and said; a variation on its product's stock, the SKU of an Arabic
  * record and an item on the ERP land where they should; and every stock figure and the stock history are the same
- * before and after.
+ * before and after. Part B (slice 2, the apply and its undo): a first load, sales and a cancellation after the count,
+ * a staff change, a switch to the ERP, batches cut short and sent twice at once, the undo after a sale, and what is
+ * queued for the ERP.
  *
  * Everything made here (products, a category, users, history rows, the sheet) is removed when the scenario finishes. A
- * sheet someone left open on the site is not touched: the scenario stops and says so.
+ * sheet someone left open on the site is not touched: the scenario stops and says so. Part B does not run on a site that
+ * keeps an applied sheet, which its own would push out.
  *
  * @package MizzeySite\Tests\Integration
  */
@@ -16,9 +19,15 @@
 namespace MizzeySite\Tests\Integration;
 
 use MizzeySite\Catalogue\Import\Workbook;
+use MizzeySite\Checkout\OrderStock;
 use MizzeySite\Roles\StockSheetCapability;
+use MizzeySite\Stock\Erp\ErpExchange;
+use MizzeySite\Stock\Erp\ErpOutbox;
+use MizzeySite\Stock\FixtureStockSource;
 use MizzeySite\Stock\Sheet\SheetRows;
 use MizzeySite\Stock\Sheet\StockSheetScreen;
+use MizzeySite\Stock\StockGateway;
+use MizzeySite\Stock\StockIdentity;
 use MizzeySite\Stock\StockMode;
 use MizzeySite\Stock\StoreStockSource;
 
@@ -197,12 +206,12 @@ $t197_part_a = static function ( Scenario $s ): bool {
 		'selection' => t197_selection( $refused, array( $ids['SAME'] ) )['status'],
 		'upload'    => t197_upload( $refused, "SKU,Counted\n{$tag}-SAME,10\n", wp_date( 'Y-m-d\TH:i:s' ) )['status'],
 	);
-	foreach ( array( StockSheetScreen::DOWNLOAD, StockSheetScreen::CHECK, StockSheetScreen::DISCARD ) as $action ) {
+	foreach ( array( StockSheetScreen::DOWNLOAD, StockSheetScreen::CHECK, StockSheetScreen::DISCARD, StockSheetScreen::APPLY, StockSheetScreen::UNDO ) as $action ) {
 		$answers[ $action ] = t197_post( $refused, $action )['status'];
 	}
 	$check( array( 403 ) === array_values( array_unique( $answers ) ), 'AC-12 staff without the permission get 403 on the screen and on every request (' . wp_json_encode( $answers ) . ')' );
 	$bare = array( t197_upload( $manager, "SKU,Counted\n", '', false )['status'] );
-	foreach ( array( StockSheetScreen::DOWNLOAD, StockSheetScreen::CHECK, StockSheetScreen::DISCARD ) as $action ) {
+	foreach ( array( StockSheetScreen::DOWNLOAD, StockSheetScreen::CHECK, StockSheetScreen::DISCARD, StockSheetScreen::APPLY, StockSheetScreen::UNDO ) as $action ) {
 		$bare[] = t197_post( $manager, $action, array(), false )['status'];
 	}
 	$check( array( 403 ) === array_values( array_unique( $bare ) ), 'AC-12 a request without its nonce gets 403, with the permission too (' . wp_json_encode( $bare ) . ')' );
@@ -245,12 +254,12 @@ $t197_part_a = static function ( Scenario $s ): bool {
 	}
 	$check( str_contains( t197_upload( $manager, "SKU,Counted\n{$tag}-SAME,1\n", $started )['location'], 'sheet_error=busy' ), 'FR-011 a second sheet is refused while one is open' );
 	$body = two_factor_http( 'GET', $screen, array(), $manager[1] )['body'];
-	$check( str_contains( $body, 'id="mizzey-stock-sheet-check"' ) && str_contains( $body, 'assets/stock-sheet.js' ), 'FR-009 the screen shows the check, and its script' );
+	$check( str_contains( $body, 'data-sheet-run="itself"' ) && str_contains( $body, 'assets/stock-sheet.js' ), 'FR-009 the screen shows the check, and its script' );
 	$told = array();
 	for ( $i = 0; $i < 10 && '' === ( $told['html'] ?? '' ); $i++ ) {
 		$told = (array) json_decode( t197_post( $manager, StockSheetScreen::CHECK, array( 'sheet' => (string) $open['id'], 'json' => '1' ) )['body'], true );
 	}
-	$check( 18 === ( $told['done'] ?? 0 ) && str_contains( $told['html'] ?? '', 'This sheet was only checked. No stock figure has been changed.' ), 'FR-009 the check ends with the result, which says that nothing was changed' );
+	$check( 18 === ( $told['done'] ?? 0 ) && str_contains( $told['html'] ?? '', 'This sheet was checked and is not applied. No stock figure has been changed yet.' ), 'FR-009 the check ends with the result, which says that nothing was changed' );
 
 	$wanted = array(
 		'CHANGE' => array( 'change', '4' ), 'ZERO' => array( 'zero', '0' ), 'SAME' => array( 'same', '10' ), 'FIRST' => array( 'first', '7' ),
@@ -272,19 +281,213 @@ $t197_part_a = static function ( Scenario $s ): bool {
 		$shown[ $kind ] = 1 === preg_match( '/data-kind="' . $kind . '"><th scope="row">[^<]+<\/th><td>' . $n . '<\/td>/', $page );
 	}
 	$check( 13 === count( $shown ) && ! in_array( false, $shown, true ), 'AC-2 the screen counts each kind in words (' . wp_json_encode( $shown ) . ')' );
-	$check( 1 !== preg_match( '/<button[^>]*>\s*(Apply|Undo|Continue)/i', $page ), 'nothing on the screen offers to apply the sheet' );
+	$check( str_contains( $page, 'name="reason" required' ) && str_contains( $page, 'name="read" value="1" required' ) && str_contains( $page, 'Apply this sheet' ), 'FR-008 the screen offers to apply it, with a reason and a tick' );
 	$check( $before === t197_stock(), 'AC-2 every stock figure and the stock history are as they were' );
 
 	t197_post( $manager, StockSheetScreen::DISCARD, array( 'sheet' => (string) ( $open['id'] + 1 ) ) );
 	$check( null !== SheetRows::current(), 'a discard meant for another sheet leaves this one' );
 	t197_post( $manager, StockSheetScreen::DISCARD, array( 'sheet' => (string) $open['id'] ) );
-	$check( null === SheetRows::current() && 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . SheetRows::rows() ), 'FR-011 a discarded sheet leaves no rows' );
+	$check( null === SheetRows::current() && 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . SheetRows::rows() . ' WHERE sheet_id = %d', $open['id'] ) ), 'FR-011 a discarded sheet leaves no rows' );
+	return $ok;
+};
+
+/** One request of the screen as its script sends it, ready to be sent with others at the same moment. */
+function t197_request( array $staff, string $action, array $fields ): array {
+	$cookie = implode( '; ', array_map( static fn ( \WP_Http_Cookie $c ): string => $c->getHeaderValue(), $staff[1] ) );
+	return array( 'url' => admin_url( 'admin-post.php?action=' . $action ) . '&_wpnonce=' . two_factor_nonce( $staff[0], $staff[1], $action ), 'type' => 'POST', 'headers' => array( 'Cookie' => $cookie ), 'data' => $fields );
+}
+
+$t197_part_b = static function ( Scenario $s ): bool {
+	global $wpdb;
+	$ok    = true;
+	$check = static function ( bool $pass, string $label ) use ( $s, &$ok ): void {
+		$ok = $ok && $pass;
+		$s->note( ( $pass ? 'PASS  ' : 'FAIL  ' ) . $label );
+	};
+	if ( null !== SheetRows::current() || array() !== SheetRows::kept() ) {
+		$check( false, 'part B applies sheets of its own, and only the last five are kept: this site already has an open or applied one, so it is not run' );
+		return $ok;
+	}
+	ErpOutbox::install();
+	sign_in_options( $s, array(
+		FixtureStockSource::OPTION   => 'no',
+		'woocommerce_manage_stock'   => 'yes',
+		StockMode::DEFAULT_OPTION    => StockMode::STORE,
+		StockMode::ERP_OFF_OPTION    => 'no',
+		ErpExchange::SWITCH_OPTION   => 'no',
+		ErpExchange::URL_OPTION      => '',
+		ErpOutbox::STATE_OPTION      => array(),
+	) );
+	$tag    = 't197b' . wp_rand( 1000, 9999 );
+	$w      = new Workflows( $s );
+	$ids    = array();
+	$s->on_finish( static function () use ( &$ids ) {
+		global $wpdb;
+		foreach ( $ids as $id ) {
+			$wpdb->delete( StoreStockSource::table(), array( 'item_id' => $id ), array( '%d' ) );
+			$wpdb->delete( ErpOutbox::table(), array( 'item_id' => $id ), array( '%d' ) );
+		}
+		// Every sheet on the site is this scenario's: it does not start when there is one.
+		$wpdb->query( 'DELETE FROM ' . SheetRows::rows() );
+		$wpdb->query( 'DELETE FROM ' . SheetRows::sheets() );
+		if ( function_exists( 'as_unschedule_all_actions' ) ) {
+			as_unschedule_all_actions( ErpExchange::HOOK, array(), ErpExchange::GROUP );
+			as_unschedule_all_actions( ErpExchange::WATCH_HOOK, array(), ErpExchange::GROUP );
+		}
+	} );
+
+	// ---- The items: six with a story, and enough others for a second batch ---------------------------------------
+	$names = array( 'FIRST', 'SOLD', 'CANCEL', 'OVER', 'STAFF', 'ERP' );
+	for ( $i = 1; $i <= 46; $i++ ) {
+		$names[] = "FILL{$i}";
+	}
+	foreach ( $names as $name ) {
+		$ids[ $name ] = $w->simple( "{$tag}-{$name}", null );
+	}
+	$p = wc_get_product( $ids['FIRST'] );
+	$p->set_manage_stock( false );
+	$p->save();
+	$arabic = $w->translate( 'duplicate', $ids['FIRST'] );
+	$check( $arabic > 0, 'the Arabic record of an item was made' );
+	// Read from the database: the changes are made by the web server, and this process keeps what it read before.
+	$level = static function ( int $id ) use ( $wpdb ): ?int {
+		$at = $wpdb->get_var( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = '_stock'", $id ) );
+		return null === $at || '' === $at ? null : (int) $at;
+	};
+	$moves = static fn ( string $key ): int => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . StoreStockSource::table() . ' WHERE operation_key = %s', $key ) );
+	// What was done until now was done before the count began.
+	$past = static function () use ( &$ids, $wpdb ): void {
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . StoreStockSource::table() . ' SET created_at = %s WHERE item_id IN (' . implode( ',', array_map( 'intval', $ids ) ) . ')', gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ) ) );
+	};
+	$order = static function ( int $item, int $pieces ) use ( $s, $check ): int {
+		wp_cache_flush();
+		$o = wc_create_order();
+		$o->add_product( wc_get_product( $item ), $pieces );
+		$o->calculate_totals();
+		$o->save();
+		$s->track_order( $o->get_id() );
+		if ( ! OrderStock::reserve( $o, StockGateway::make() ) ) {
+			$check( false, 'an order took its pieces' );
+		}
+		return $o->get_id();
+	};
+	$manager = t197_staff( $s, true );
+	$screen  = admin_url( 'edit.php?post_type=product&page=' . StockSheetScreen::SLUG );
+	$told    = static fn ( array $answer ): array => (array) json_decode( $answer['body'], true );
+	$checked = static function ( string $csv, string $started ) use ( $manager, $told ): int {
+		t197_upload( $manager, $csv, $started );
+		$open = SheetRows::current();
+		for ( $i = 0; $i < 10 && null !== $open && SheetRows::CHECKED !== $open['state']; $i++ ) {
+			$told( t197_post( $manager, StockSheetScreen::CHECK, array( 'sheet' => (string) $open['id'], 'json' => '1' ) ) );
+			$open = SheetRows::current();
+		}
+		return SheetRows::CHECKED === ( $open['state'] ?? '' ) ? $open['id'] : 0;
+	};
+	$at_once = static function ( string $action, int $sheet ) use ( $manager ): array {
+		$one     = t197_request( $manager, $action, array( 'sheet' => (string) $sheet, 'json' => '1' ) );
+		$answers = \WpOrg\Requests\Requests::request_multiple( array( $one, $one ), array( 'timeout' => 60, 'follow_redirects' => false ) ); // storefront-guard: exempt, two administration requests at once, not storefront pages.
+		return array_values( array_map( static fn ( $r ): int => $r instanceof \WpOrg\Requests\Response ? (int) $r->status_code : 0, $answers ) );
+	};
+
+	// ---- The count, its preview, and what happened after it ----------------------------------------------------------
+	$held = $order( $ids['CANCEL'], 1 );
+	$past();
+	$started = wp_date( 'Y-m-d\TH:i:s', time() - 5 * MINUTE_IN_SECONDS );
+	$csv     = "SKU,Counted\n{$tag}-FIRST,7\n{$tag}-SOLD,9\n{$tag}-CANCEL,9\n{$tag}-OVER,1\n{$tag}-STAFF,4\n{$tag}-ERP,4\n";
+	for ( $i = 1; $i <= 46; $i++ ) {
+		$csv .= "{$tag}-FILL{$i},4\n";
+	}
+	$sheet = $checked( $csv, $started );
+	$check( $sheet > 0, 'the sheet is uploaded and checked' );
+	if ( 0 === $sheet ) {
+		return $ok;
+	}
+	$order( $ids['SOLD'], 2 );
+	$order( $ids['OVER'], 3 );
+	OrderStock::release( wc_get_order( $held ), StockGateway::make() );
+	( new StoreStockSource() )->set( StockIdentity::resolve( $ids['STAFF'] ), 6, "{$tag}-shelf", StoreStockSource::STAFF, 'shelf', $manager[0]->ID );
+	StockMode::choose( StockIdentity::resolve( $ids['ERP'] ), StockMode::ERP );
+
+	$send  = array( 'sheet' => (string) $sheet, 'json' => 'start' );
+	$no    = $told( t197_post( $manager, StockSheetScreen::APPLY, $send + array( 'read' => '1' ) ) );
+	$tick  = $told( t197_post( $manager, StockSheetScreen::APPLY, $send + array( 'reason' => 'First count' ) ) );
+	$other = $told( t197_post( $manager, StockSheetScreen::APPLY, array( 'sheet' => (string) ( $sheet + 1 ), 'json' => 'start', 'reason' => 'First count', 'read' => '1' ) ) );
+	$check( isset( $no['error'], $tick['error'], $other['error'] ) && SheetRows::CHECKED === ( SheetRows::current()['state'] ?? '' ) && null === $level( $ids['FIRST'] ), 'FR-008 no reason, no tick, or another sheet: refused with words, and nothing changes (' . wp_json_encode( array( $no, $tick, $other ) ) . ')' );
+
+	// ---- One batch, then the rest by two requests at once --------------------------------------------------------------
+	$from = microtime( true );
+	$one  = $told( t197_post( $manager, StockSheetScreen::APPLY, $send + array( 'reason' => 'First count', 'read' => '1' ) ) );
+	$took = microtime( true ) - $from;
+	$open = SheetRows::current();
+	$check( SheetRows::APPLYING === ( $open['state'] ?? '' ) && $open['done'] > 0 && $open['done'] <= 50 && 52 === $open['total'] && str_contains( $one['html'] ?? '', 'Continue applying' ), 'FR-009 one request applies at most 50 rows and answers with the bar (' . wp_json_encode( array( $open['done'] ?? null, $open['total'] ?? null ) ) . ')' );
+	$check( $took < 15, sprintf( 'SC-001 it answered in %.1f seconds', $took ) );
+	$check( str_contains( t197_upload( $manager, "SKU,Counted\n{$tag}-SOLD,1\n", $started )['location'], 'sheet_error=busy' ), 'FR-011 another sheet is refused while one is part applied' );
+	$body = two_factor_http( 'GET', $screen, array(), $manager[1] )['body'];
+	$check( str_contains( $body, 'Applying was started by ' . esc_html( $manager[0]->display_name ) ) && str_contains( $body, 'Continue applying' ) && str_contains( $body, 'Undo what was applied' ) && str_contains( $body, 'Discard the rest of this sheet' ), 'FR-011 the screen names who began it, and offers to continue, to undo and to discard' );
+	$codes = array();
+	for ( $i = 0; $i < 6 && null !== SheetRows::current(); $i++ ) {
+		$codes = $at_once( StockSheetScreen::APPLY, $sheet );
+	}
+	$check( array( 200, 200 ) === $codes && null === SheetRows::current(), 'FR-009 what a cut apply left is continued, by two requests at once (' . wp_json_encode( $codes ) . ')' );
+	$again = $told( t197_post( $manager, StockSheetScreen::APPLY, $send ) );
+	$check( ! isset( $again['error'] ) && str_contains( $again['html'] ?? '', 'Applied by' ), 'a press after the last row shows the result' );
+
+	$want = array( 'FIRST' => 7, 'SOLD' => 7, 'CANCEL' => 10, 'OVER' => 0, 'STAFF' => 6, 'ERP' => 10, 'FILL1' => 4, 'FILL46' => 4 );
+	$got  = array();
+	foreach ( $want as $name => $figure ) {
+		$got[ $name ] = $level( $ids[ $name ] );
+	}
+	$check( $want === $got, 'AC-3, AC-4 each figure is the count with the orders since, and the staff and ERP items are left (' . wp_json_encode( $got ) . ')' );
+	$twice = array();
+	foreach ( $ids as $name => $id ) {
+		if ( ( in_array( $name, array( 'STAFF', 'ERP' ), true ) ? 0 : 1 ) !== $moves( "sheet-{$sheet}-{$id}" ) ) {
+			$twice[] = $name;
+		}
+	}
+	$check( array() === $twice, 'FR-009 each item was changed once (' . wp_json_encode( $twice ) . ')' );
+	$check( 7 === $level( $arabic ), 'AC-3 the first figure reads the same on the Arabic record (' . wp_json_encode( $level( $arabic ) ) . ')' );
+	$last = StoreStockSource::history( $ids['FIRST'] )[0] ?? null;
+	$check( null !== $last && 7 === (int) $last->delta && str_contains( $last->reason, 'First count' ) && $manager[0]->ID === (int) $last->user_id, 'AC-3 the history holds the change, the reason and the user (' . wp_json_encode( $last ) . ')' );
+	$tally = SheetRows::tally( $sheet );
+	$check( 50 === $tally['applied'] && 2 === $tally['skipped'] && 0 === $tally['failed'], 'FR-014 the result counts what was applied, skipped and failed (' . wp_json_encode( $tally ) . ')' );
+	$body = two_factor_http( 'GET', $screen, array(), $manager[1] )['body'];
+	$check( str_contains( $body, 'its stock was changed by staff or the ERP' ) && str_contains( $body, 'its stock comes from the ERP now' ) && str_contains( $body, 'Reason: First count' ), 'FR-014 the screen says why each row was left' );
+	$check( str_contains( t197_upload( $manager, $csv, $started )['location'], 'sheet_error=same' ) && null === SheetRows::current(), 'FR-012 the same sheet with the same counting time is refused' );
+
+	// ---- The undo, after a sale ----------------------------------------------------------------------------------------
+	$order( $ids['SOLD'], 1 );
+	$codes = array();
+	for ( $i = 0; $i < 6 && SheetRows::UNDONE !== ( SheetRows::kept()[0]['state'] ?? '' ); $i++ ) {
+		$codes = $at_once( StockSheetScreen::UNDO, $sheet );
+	}
+	$want = array( 'FIRST' => 0, 'SOLD' => 7, 'CANCEL' => 10, 'OVER' => 7, 'STAFF' => 6, 'ERP' => 10, 'FILL1' => 10, 'FILL46' => 10 );
+	$got  = array();
+	foreach ( $want as $name => $figure ) {
+		$got[ $name ] = $level( $ids[ $name ] );
+	}
+	$check( $want === $got && array( 200, 200 ) === $codes, 'AC-5 the undo gives back what the sheet changed, and the piece sold since stays sold (' . wp_json_encode( array( $got, $codes ) ) . ')' );
+	$check( 1 === $moves( "sheet-{$sheet}-undo-{$ids['SOLD']}" ), 'FR-013 two undo requests at once change an item once' );
+	$body = two_factor_http( 'GET', $screen, array(), $manager[1] )['body'];
+	$check( str_contains( $body, 'Undone by ' ) && ! str_contains( $body, 'Undo what was applied' ), 'FR-013 the undo is used once' );
+
+	// ---- With the ERP exchange on: one adjustment a row, and one more for its undo ----------------------------------------
+	update_option( ErpExchange::SWITCH_OPTION, 'yes' );
+	$past();
+	$queued = static fn ( string $name ): array => $wpdb->get_results( $wpdb->prepare( 'SELECT quantity, reason FROM ' . ErpOutbox::table() . ' WHERE item_id = %d ORDER BY id', $ids[ $name ] ), ARRAY_N );
+	$second = $checked( "SKU,Counted\n{$tag}-FILL1,8\n{$tag}-FILL2,12\n", $started );
+	t197_post( $manager, StockSheetScreen::APPLY, array( 'sheet' => (string) $second, 'json' => 'start', 'reason' => 'Shelf again', 'read' => '1' ) );
+	$got = array( $queued( 'FILL1' ), $queued( 'FILL2' ) );
+	$check( array( array( array( '-2', 'adjustment' ) ), array( array( '2', 'adjustment' ) ) ) === $got, 'each applied row queues one adjustment for the ERP (' . wp_json_encode( $got ) . ')' );
+	t197_post( $manager, StockSheetScreen::UNDO, array( 'sheet' => (string) $second, 'json' => 'start' ) );
+	$got = array( $queued( 'FILL1' ), $queued( 'FILL2' ) );
+	$check( array( '2', 'adjustment' ) === ( $got[0][1] ?? null ) && array( '-2', 'adjustment' ) === ( $got[1][1] ?? null ) && 2 === count( $got[0] ) && 2 === count( $got[1] ), 'and its undo queues one more (' . wp_json_encode( $got ) . ')' );
 	return $ok;
 };
 
 run(
 	new Scenario( 't197-stock-sheet', 'ADM-73, ADM-77, MIG-14, ERP-07, ROLE-07, ADM-159: the stock sheet of the store\'s own stock' ),
-	static function ( Scenario $s ) use ( $t197_part_a ): bool {
-		return $t197_part_a( $s );
+	static function ( Scenario $s ) use ( $t197_part_a, $t197_part_b ): bool {
+		$a = $t197_part_a( $s );
+		return $t197_part_b( $s ) && $a;
 	}
 );

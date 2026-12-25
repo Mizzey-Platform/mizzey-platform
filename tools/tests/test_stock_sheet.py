@@ -1,9 +1,12 @@
-"""The stock sheet of specs/093-own-stock-sheet-and-returns, slice 1: a file read safely, and each row told apart.
+"""The stock sheet of specs/093-own-stock-sheet-and-returns, slices 1 and 2: a file read safely, each row told apart,
+and a checked sheet applied once, continued and undone.
 
 The PHP classes run under the command line with the few WordPress functions they call stood in for, so these are the
 rules themselves: the number in a cell (FR-004, edge cases), the header, the limits on an uploaded file (FR-004), the
 files the store writes (FR-002), when counting started (FR-005), the kinds of row (FR-006, FR-010) and the permission
-(FR-026). What the screen does on a running store is t197's.
+(FR-026). For slice 2 the real sheet and stock classes run over an in-memory SQLite database with products stood in for:
+the count against sales (FR-010), once per key (FR-008, FR-011), Undo (FR-013) and what is kept (FR-014). What the
+screen does on a running store, and what MySQL's own locks do, is t197's.
 """
 
 from __future__ import annotations
@@ -44,7 +47,7 @@ function wp_load_alloptions(): array { return $GLOBALS['options']; }
 function wp_set_option_autoload(string $name, bool $on): void {}
 function update_option(string $name, $value, $autoload = null): void { $GLOBALS['options'][$name] = $value; }
 function current_user_can(string $cap): bool { return in_array($cap, $GLOBALS['caps'], true); }
-function check_admin_referer(string $action): int { $GLOBALS['nonces'][] = $action; return 1; }
+function check_admin_referer(string $action): int { $GLOBALS['nonces'][] = $action; if (! empty($GLOBALS['stale'])) { throw new Halt('nonce'); } return 1; }
 function wp_die($text, $title = '', $args = []): void { throw new Halt((string) ($args['response'] ?? 500)); }
 $site = $argv[1];
 require $site . '/src/Catalogue/Import/Workbook.php';
@@ -53,6 +56,7 @@ require $site . '/src/Roles/StockSheetCapability.php';
 require $site . '/src/Stock/Sheet/SheetFile.php';
 require $site . '/src/Stock/Sheet/SheetItems.php';
 require $site . '/src/Stock/Sheet/SheetRows.php';
+require $site . '/src/Stock/Sheet/SheetApply.php';
 require $site . '/src/Stock/Sheet/StockSheetScreen.php';
 use MizzeySite\Catalogue\Import\Workbook;
 use MizzeySite\Roles\StockSheetCapability;
@@ -99,6 +103,7 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $case) {
         case 'request':
             $GLOBALS['caps'] = $case['caps'];
             $GLOBALS['nonces'] = [];
+            $GLOBALS['stale'] = $case['stale'] ?? false;
             try {
                 StockSheetScreen::{$case['handler']}(...$case['args']);
                 $out[] = 'answered';
@@ -110,6 +115,539 @@ foreach (json_decode(stream_get_contents(STDIN), true) as $case) {
 }
 echo json_encode($out);
 """
+
+# The apply and its undo: the real classes over SQLite. `$GLOBALS['on']` runs a piece of work the first time a query
+# holds a text, which is how a sale, a staff change or a crash is put at an exact moment.
+APPLY = r"""<?php
+declare(strict_types=1);
+namespace {
+define('ABSPATH', __DIR__ . '/');
+define('MB_IN_BYTES', 1048576);
+define('ARRAY_A', 'ARRAY_A');
+define('OBJECT', 'OBJECT');
+@mkdir(ABSPATH . 'wp-admin/includes', 0777, true);
+file_put_contents(ABSPATH . 'wp-admin/includes/upgrade.php', '<?php');
+$GLOBALS['options'] = ['mizzey_stock_moves_schema' => '3', 'mizzey_stock_default_source' => 'store'];
+$GLOBALS['clock'] = null;
+$GLOBALS['queued'] = [];
+function __($text, $domain = '') { return $text; }
+function get_option(string $name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
+function update_option(string $name, $value, $autoload = null): void { $GLOBALS['options'][$name] = $value; }
+function wp_cache_delete(...$a): void {}
+function _prime_post_caches(...$a): void {}
+function apply_filters(string $hook, $value, ...$a) { return $value; }
+function sanitize_text_field($s): string { return trim(strip_tags((string) $s)); }
+function current_time(string $type, $gmt = 0): string { return gmdate('Y-m-d H:i:s'); }
+function absint($n): int { return abs((int) $n); }
+function wp_get_post_parent_id(int $id): int { return 0; }
+function get_post_type(int $id): string { return 'product'; }
+function get_children(array $a): array { return []; }
+function delete_transient(string $name): void {}
+function meta(int $id, string $key): string { return (string) $GLOBALS['wpdb']->db->query("SELECT meta_value FROM wp_postmeta WHERE post_id = $id AND meta_key = '$key'")->fetchColumn(); }
+function get_post_meta(int $id, string $key, bool $single = false): string { return meta($id, $key); }
+function put(int $id, string $key, string $value): void { $db = $GLOBALS['wpdb']->db; $db->exec("DELETE FROM wp_postmeta WHERE post_id = $id AND meta_key = '$key'"); $db->exec("INSERT INTO wp_postmeta (post_id, meta_key, meta_value) VALUES ($id, '$key', '$value')"); }
+function dbDelta(string $sql): void {
+    $sql = str_replace('bigint(20) unsigned NOT NULL AUTO_INCREMENT', 'INTEGER PRIMARY KEY AUTOINCREMENT', preg_replace('/,\s*PRIMARY KEY\s+\(id\)/', '', $sql));
+    $sql = str_replace('(20) unsigned', '', $sql);
+    $sql = preg_replace('/,\s*(UNIQUE )?KEY \w+ \([^)]*\)/', '', $sql);
+    $GLOBALS['wpdb']->db->exec($sql) === false && throw new \RuntimeException(implode(' ', $GLOBALS['wpdb']->db->errorInfo()));
+}
+class WC_Product {
+    private string $manage;
+    public function __construct(protected int $id) { $this->manage = meta($id, '_manage_stock'); }
+    public function get_id(): int { return $this->id; }
+    public function get_manage_stock() { return $this->manage === 'yes'; }
+    public function set_manage_stock(bool $on): void { $this->manage = $on ? 'yes' : 'no'; }
+    public function save(): void { put($this->id, '_manage_stock', $this->manage); }
+    public function get_name(): string { return 'Item ' . $this->id; }
+    public function get_stock_quantity(): int { return (int) meta($this->id, '_stock'); }
+    public function get_backorders(): string { return 'no'; }
+    public function is_type(string $type): bool { return $type === 'simple'; }
+}
+class WC_Product_Variation extends WC_Product {
+    public function get_manage_stock() { return $GLOBALS['parents'][$this->id] ?? 0 ? 'parent' : parent::get_manage_stock(); }
+    public function get_stock_managed_by_id(): int { return $GLOBALS['parents'][$this->id]; }
+}
+function wc_get_product(int $id) {
+    $at = $GLOBALS['wpdb']->db->query("SELECT post_type FROM wp_posts WHERE ID = $id")->fetchColumn();
+    return $at === false ? false : ($at === 'product_variation' ? new WC_Product_Variation($id) : new WC_Product($id));
+}
+function wc_update_product_stock(WC_Product $product, int $to, string $how): void {
+    $id = $product->get_id();
+    $GLOBALS['held_at_write'][] = $GLOBALS['wpdb']->locks['mz_wp_stock_' . $id] ?? 0;
+    put($id, '_stock', (string) $to);
+    put($id, '_stock_status', $to > 0 ? 'instock' : 'outofstock');
+    $GLOBALS['wpdb']->db->exec("UPDATE wp_wc_product_meta_lookup SET stock_quantity = $to, stock_status = '" . ($to > 0 ? 'instock' : 'outofstock') . "' WHERE product_id = $id");
+}
+final class Crash extends \Error {}
+final class Db {
+    public string $prefix = 'wp_';
+    public string $posts = 'wp_posts';
+    public string $postmeta = 'wp_postmeta';
+    public string $terms = 'wp_terms';
+    public string $term_taxonomy = 'wp_term_taxonomy';
+    public string $term_relationships = 'wp_term_relationships';
+    public string $last_error = '';
+    public int $insert_id = 0;
+    public array $locks = [];
+    public array $busy = [];
+    public \PDO $db;
+    public function __construct() {
+        $this->db = new \PDO('sqlite::memory:');
+        $this->db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_SILENT);
+        $this->db->sqliteCreateFunction('CONCAT', static fn (...$parts): string => implode('', $parts));
+        foreach (['wp_posts (ID INTEGER PRIMARY KEY, post_type TEXT, post_status TEXT, post_parent INT DEFAULT 0)',
+            'wp_postmeta (meta_id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INT, meta_key TEXT, meta_value TEXT)',
+            'wp_terms (term_id INT, slug TEXT)', 'wp_term_taxonomy (term_taxonomy_id INT, term_id INT, taxonomy TEXT)', 'wp_term_relationships (object_id INT, term_taxonomy_id INT)',
+            'wp_wc_product_meta_lookup (product_id INT, sku TEXT, virtual INT DEFAULT 0, stock_quantity INT, stock_status TEXT)',
+            'wp_mizzey_stock_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INT, operation_key TEXT UNIQUE, delta INT, level_after INT, origin TEXT, reason TEXT, user_id INT, state TEXT, created_at TEXT)'] as $table) {
+            $this->db->exec('CREATE TABLE ' . $table);
+        }
+    }
+    public function get_charset_collate(): string { return ''; }
+    public function esc_like(string $s): string { return $s; }
+    public function prepare(string $sql, ...$args): string {
+        $args = isset($args[0]) && is_array($args[0]) ? $args[0] : $args;
+        return vsprintf(str_replace('%s', "'%s'", $sql), array_map(static fn ($v) => is_string($v) ? str_replace("'", "''", $v) : $v, $args));
+    }
+    private function run(string $sql) {
+        foreach ($GLOBALS['on'] ?? [] as $text => $work) {
+            if (str_contains($sql, $text)) { unset($GLOBALS['on'][$text]); $work($sql); }
+        }
+        $this->last_error = '';
+        $done = $this->db->query($sql === 'START TRANSACTION' ? 'BEGIN' : $sql);
+        if ($done === false) { $this->last_error = implode(' ', $this->db->errorInfo()); }
+        return $done;
+    }
+    public function get_var(string $sql): ?string {
+        if (preg_match("/SELECT GET_LOCK\('([^']+)'/", $sql, $m)) {
+            foreach ($GLOBALS['on'] ?? [] as $text => $work) {
+                if ($text === 'lock ' . $m[1]) { unset($GLOBALS['on'][$text]); $work($sql); }
+            }
+            if (isset($this->busy[$m[1]])) { return '0'; }
+            $this->locks[$m[1]] = ($this->locks[$m[1]] ?? 0) + 1;
+            return '1';
+        }
+        if (preg_match("/SELECT RELEASE_LOCK\('([^']+)'/", $sql, $m)) { $this->locks[$m[1]]--; return '1'; }
+        if (preg_match("/SHOW TABLES LIKE '([^']+)'/", $sql, $m)) { return $m[1]; }
+        $done = $this->run($sql);
+        $value = $done === false ? false : $done->fetchColumn();
+        return $value === false || $value === null ? null : (string) $value;
+    }
+    public function get_col(string $sql): array { $done = $this->run($sql); return $done === false ? [] : $done->fetchAll(\PDO::FETCH_COLUMN, 0); }
+    public function get_results(string $sql, string $as = OBJECT): ?array { $done = $this->run($sql); return $done === false ? null : $done->fetchAll($as === ARRAY_A ? \PDO::FETCH_ASSOC : \PDO::FETCH_OBJ); }
+    public function get_row(string $sql, string $as = OBJECT) { return $this->get_results($sql, $as)[0] ?? null; }
+    public function query(string $sql) { $done = $this->run($sql); return $done === false ? false : $done->rowCount(); }
+    private function values(array $row): string { return implode(', ', array_map(fn ($v): string => $v === null ? 'NULL' : (is_int($v) ? (string) $v : $this->db->quote((string) $v)), $row)); }
+    public function insert(string $table, array $row, $f = null) {
+        $done = $this->run("INSERT INTO $table (" . implode(', ', array_keys($row)) . ') VALUES (' . $this->values($row) . ')');
+        $this->insert_id = (int) $this->db->lastInsertId();
+        return $done === false ? false : 1;
+    }
+    private function pairs(array $row, string $glue): string { return implode($glue, array_map(fn ($k): string => $k . ' = ' . $this->values([$row[$k]]), array_keys($row))); }
+    public function update(string $table, array $set, array $where, $f = null, $w = null) { return $this->query("UPDATE $table SET " . $this->pairs($set, ', ') . ' WHERE ' . $this->pairs($where, ' AND ')); }
+    public function delete(string $table, array $where, $f = null) { return $this->query("DELETE FROM $table WHERE " . $this->pairs($where, ' AND ')); }
+}
+}
+namespace MizzeySite\Stock {
+    final class StockIdentity { public static function resolve(int $id): ?StockItem { return \wc_get_product($id) ? new StockItem($id, 'product', 'S' . $id) : null; } }
+    final class StockWriteGuard { public const FIGURE = 'f_'; public static function projection(callable $work) { return $work(); } }
+    final class StockGateway { public const LOG_SOURCE = 'x'; }
+}
+namespace MizzeySite\Catalogue\Import {
+    final class SkuIndex { public static function build(array $s): self { return new self(); } public function key(string $s): string { return strtolower($s); } }
+}
+namespace MizzeySite\Stock\Erp {
+    final class ErpOutbox { public static function record($holder, string $origin, string $key, int $delta, string $note, int $user): int { $GLOBALS['queued'][] = [$key, $delta]; return 0; } public static function withdraw(int $id): void {} }
+    final class ErpExchange { public static function nudge(): void {} }
+}
+namespace MizzeySite\Stock\Sheet {
+    function microtime(bool $float = false): float { $GLOBALS['clock'] = ($GLOBALS['clock'] ?? 0.0) + ($GLOBALS['tick'] ?? 0.0); return $GLOBALS['clock']; }
+}
+namespace {
+$site = $argv[1];
+foreach (['StockItem', 'StockSource', 'StockSourceUnavailable', 'StockSourceRefused', 'StockMode', 'StoreStockSource', 'Sheet/SheetFile', 'Sheet/SheetItems', 'Sheet/SheetRows', 'Sheet/SheetApply'] as $class) {
+    require $site . '/src/Stock/' . $class . '.php';
+}
+use MizzeySite\Stock\Sheet\SheetApply;
+use MizzeySite\Stock\Sheet\SheetRows;
+use MizzeySite\Stock\StockItem;
+use MizzeySite\Stock\StoreStockSource;
+/** A new shop with these figures (null: own stock, no figure yet), by item. */
+function shop(array $figures): void {
+    $GLOBALS['wpdb'] = new Db();
+    $GLOBALS['on'] = $GLOBALS['parents'] = $GLOBALS['queued'] = $GLOBALS['held_at_write'] = [];
+    $GLOBALS['tick'] = 0.0;
+    unset($GLOBALS['options']['mizzey_stock_sheet_schema']);
+    SheetRows::install();
+    foreach ($figures as $id => $figure) {
+        $GLOBALS['wpdb']->db->exec("INSERT INTO wp_posts (ID, post_type, post_status) VALUES ($id, 'product', 'publish')");
+        $GLOBALS['wpdb']->db->exec("INSERT INTO wp_wc_product_meta_lookup (product_id, sku, stock_quantity, stock_status) VALUES ($id, 'S$id', " . ($figure ?? 'NULL') . ", 'instock')");
+        put($id, '_manage_stock', $figure === null ? 'no' : 'yes');
+        if ($figure !== null) { put($id, '_stock', (string) $figure); }
+    }
+}
+/** A checked sheet with these counts, by item. */
+function sheet(array $counts, int $ago = 3600, string $kind = 'change'): int {
+    $id = SheetRows::create(3, 'shelf.xlsx', time() - $ago, array_map(static fn (int $item, $count): array => ['place' => 'Row ' . $item, 'sku' => '', 'counted' => (string) $count], array_keys($counts), $counts));
+    $rows = $GLOBALS['wpdb']->get_col('SELECT id FROM ' . SheetRows::rows() . " WHERE sheet_id = $id ORDER BY id");
+    foreach (array_keys($counts) as $at => $item) {
+        $GLOBALS['wpdb']->db->exec('UPDATE ' . SheetRows::rows() . " SET sku = 'S$item', kind = '$kind', item_id = $item, figure_now = 1, moved = 0, becomes = 999 WHERE id = {$rows[$at]}");
+    }
+    $GLOBALS['wpdb']->db->exec('UPDATE ' . SheetRows::sheets() . " SET state = 'checked' WHERE id = $id");
+    return $id;
+}
+function item(int $id): StockItem { return new StockItem($id, 'product', 'S' . $id); }
+function sale(int $id, int $pieces, string $key): void { (new StoreStockSource())->adjust(item($id), -$pieces, $key); }
+function staff(int $id, int $to, string $key): void { (new StoreStockSource())->set(item($id), $to, $key, StoreStockSource::STAFF, 'shelf', 4); }
+function apply(int $sheet, int $user = 9): string { return SheetApply::apply($sheet, $user, 'First count', true); }
+function figures(): array { return array_map('intval', $GLOBALS['wpdb']->get_col("SELECT meta_value FROM wp_postmeta WHERE meta_key = '_stock' ORDER BY post_id")); }
+function moves(string $like = 'sheet-'): array { return array_map(static fn ($r): array => [$r['operation_key'], (int) $r['delta']], $GLOBALS['wpdb']->get_results("SELECT operation_key, delta FROM wp_mizzey_stock_moves WHERE operation_key LIKE '$like%' ORDER BY id", ARRAY_A)); }
+function col(string $column): array { return $GLOBALS['wpdb']->get_col("SELECT $column FROM " . SheetRows::rows() . ' ORDER BY id'); }
+function state(int $sheet): string { return (string) $GLOBALS['wpdb']->get_var('SELECT state FROM ' . SheetRows::sheets() . " WHERE id = $sheet"); }
+function later(string $what, callable $work): void { $GLOBALS['on'][$what] = $work; }
+function sql(string $sql): void { if ($GLOBALS['wpdb']->db->exec($sql) === false) { throw new \RuntimeException($sql . implode(' ', $GLOBALS['wpdb']->db->errorInfo())); } }
+function run(callable $work): mixed { return $work(); }
+$out = run(static function () { __CASE__ });
+echo json_encode($out);
+}
+"""
+
+# What the screen needs on top of APPLY. An answer to the script ends the request, as WordPress does.
+SCREEN = r"""<?php
+define('HOUR_IN_SECONDS', 3600);
+class WP_User { public function __construct(public string $display_name) {} }
+class Answer extends \Exception { public function __construct(public array $told) { parent::__construct(); } }
+function esc_html($s): string { return htmlspecialchars((string) $s); }
+function esc_attr($s): string { return htmlspecialchars((string) $s); }
+function esc_url($s): string { return htmlspecialchars((string) $s); }
+function esc_html__($s, $d = ''): string { return htmlspecialchars($s); }
+function _n($one, $many, $n, $d = '') { return $n === 1 ? $one : $many; }
+function number_format_i18n($n): string { return number_format((float) $n); }
+function get_userdata(int $id) { return $id === 0 ? false : new WP_User('User ' . $id); }
+function get_user_meta(...$a): string { return ''; }
+function get_current_user_id(): int { return 9; }
+function get_the_title(int $id): string { return 'Item ' . $id; }
+function get_edit_post_link(int $id): string { return '/edit/' . $id; }
+function admin_url(string $path): string { return '/admin/' . $path; }
+function add_query_arg(array $args, string $url): string { return $url . '?' . http_build_query($args); }
+function wp_nonce_url(string $url, string $action): string { return $url . '&_wpnonce=' . $action; }
+function wp_timezone(): \DateTimeZone { return new \DateTimeZone('UTC'); }
+function wp_date(string $format, ?int $at = null): string { return gmdate('Y-m-d H:i', $at ?? time()); }
+function wp_unslash($v) { return $v; }
+function wp_strip_all_tags($s): string { return strip_tags((string) $s); }
+function sanitize_key(string $s): string { return $s; }
+function current_user_can(string $cap): bool { return true; }
+function check_admin_referer(string $action): void {}
+function nocache_headers(): void {}
+function wp_send_json(array $told): never { throw new Answer($told); }
+function wp_safe_redirect(string $to): never { throw new Answer(['to' => $to]); }
+function part(int $kept = 0): string { return (new \ReflectionMethod(\MizzeySite\Stock\Sheet\StockSheetScreen::class, 'sheetPart'))->invoke(null, 1, $kept); }
+function press(string $what, array $fields): array {
+    $_POST = $fields;
+    try { \MizzeySite\Stock\Sheet\StockSheetScreen::$what(); } catch (Answer $a) { return $a->told; }
+}
+require $GLOBALS['site'] . '/src/Roles/StockSheetCapability.php';
+require $GLOBALS['site'] . '/src/Stock/Sheet/StockSheetScreen.php';
+"""
+
+# The page's script over a page small enough to write here: `answers` is what the server says, in turn.
+PAGE = r"""
+const [script, load, answers] = [require('fs').readFileSync(process.argv[1], 'utf8'), process.argv[2], JSON.parse(process.argv[3])];
+const sent = [], waits = [], listen = {};
+let html = load, focused = 0;
+const bar = { value: 0, max: 1 }, text = {};
+function form(how) {
+  const stopped = { hidden: true, firstElementChild: {} }, button = { disabled: false };
+  return { how, stopped, button, action: '/' + how, dataset: { sheetRun: how }, querySelector: () => stopped, matches: () => true };
+}
+let forms = [];
+const show = (value) => { html = value; forms = value.split(' ').filter(Boolean).map(form); };
+const part = {
+  set innerHTML(value) { show(value); },
+  querySelector: (css) => forms.find((f) => css.includes('"' + f.how + '"')) || null,
+  querySelectorAll: () => forms.map((f) => f.button),
+  addEventListener: (name, work) => { listen[name] = work; },
+};
+show(load);
+global.document = { getElementById: (id) => ({ 'mizzey-stock-sheet': part, 'mizzey-stock-sheet-bar': bar, 'mizzey-stock-sheet-text': text, 'mizzey-stock-sheet-heading': { focus: () => { focused++; } } })[id] };
+global.FormData = class { constructor(f) { this.how = f.how; } append(name, value) { this[name] = value; } };
+global.window = { setTimeout: (work, ms) => { waits.push(ms); setImmediate(work); }, fetch: true };
+global.fetch = (url, options) => {
+  sent.push(options.body.how + ':' + options.body.json + ':' + forms.map((f) => f.button.disabled).join());
+  const told = answers.shift();
+  return told ? Promise.resolve({ ok: told !== 'refused', json: () => Promise.resolve(told) }) : Promise.reject(new Error('lost'));
+};
+(0, eval)(script);
+let kept = 0;
+const press = () => { const f = forms[0]; if (f) { listen.submit({ target: f, preventDefault: () => { kept++; } }); listen.submit({ target: f, preventDefault: () => { kept++; } }); } };
+if (process.argv[4] === 'press') { press(); }
+setTimeout(() => console.log(JSON.stringify({ sent, waits, html, focused, kept, text: text.textContent, stopped: forms.map((f) => [f.stopped.hidden, f.stopped.firstElementChild.textContent || '', f.button.disabled]) })), 60);
+"""
+
+
+class ApplyAndUndo(unittest.TestCase):
+    def php(self, case: str) -> object:
+        folder = Path(tempfile.mkdtemp(prefix="stock-apply-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        script = folder / "run.php"
+        script.write_text(APPLY.replace("__CASE__", case), encoding="utf-8", newline="\n")
+        done = subprocess.run([PHP, "-d", "display_errors=stderr", str(script), str(SITE)], capture_output=True, timeout=120)
+        self.assertEqual(done.returncode, 0, (done.stderr + done.stdout).decode(errors="replace")[:1500])
+        self.assertEqual(done.stderr, b"")
+        return json.loads(done.stdout)
+
+    # The figure is worked out at that moment (FR-008, FR-010, AC-3, AC-4).
+
+    def test_a_sale_after_the_count_is_taken_off_whatever_the_preview_said(self) -> None:
+        got = self.php("""shop([1 => 12, 2 => null]); $s = sheet([1 => 10, 2 => 6]); sale(1, 2, 'order-1');
+            $said = apply($s); return [$said, state($s), figures(), moves(), col('outcome'), col('becomes'), $GLOBALS['queued']];""")
+        self.assertEqual(got, ["", "applied", [8, 6], [["sheet-1-1", -2], ["sheet-1-2", 6]], ["applied", "applied"], [8, 6],
+                               [["order-1", -2], ["sheet-1-1", -2], ["sheet-1-2", 6]]])
+
+    def test_a_sale_while_the_apply_runs_is_neither_lost_nor_counted_twice(self) -> None:
+        # One lands just before the item's lock is taken, one after the row was written.
+        got = self.php("""shop([1 => 12, 2 => 5]); $s = sheet([1 => 10, 2 => 5]);
+            later('lock mz_wp_stock_1', static fn () => sale(1, 3, 'order-1')); later('lock mz_wp_stock_2', static fn () => sale(1, 1, 'order-2'));
+            apply($s); return [figures(), $GLOBALS['wpdb']->locks['mz_wp_stock_1']];""")
+        self.assertEqual(got, [[6, 5], 0])
+
+    def test_a_count_reads_the_sales_and_writes_under_the_items_own_lock(self) -> None:
+        got = self.php("""shop([1 => 12]); $held = 0;
+            later('MAX(origin', static function () use (&$held) { $held = $GLOBALS['wpdb']->locks['mz_wp_stock_1'] ?? 0; });
+            (new StoreStockSource())->count(item(1), 10, time() - 60, 'sheet-1-1', 'x', 9);
+            $back = 0; later('operation_key = \\'sheet-1-undo-1\\'', static function () use (&$back) { $back = $GLOBALS['wpdb']->locks['mz_wp_stock_1'] ?? 0; });
+            (new StoreStockSource())->takeBack(item(1), 'sheet-1-1', 'sheet-1-undo-1', 'x', 9);
+            return [$held > 0, $back > 0, min($GLOBALS['held_at_write']) > 0, $GLOBALS['wpdb']->locks['mz_wp_stock_1']];""")
+        self.assertEqual(got, [True, True, True, 0])
+
+    def test_more_sold_than_counted_is_nothing_left_and_marked_to_count_again(self) -> None:
+        got = self.php("""shop([1 => 9]); $s = sheet([1 => 2]); sale(1, 5, 'order-1'); apply($s); return [figures(), col('recount'), col('outcome')];""")
+        self.assertEqual(got, [[0], [1], ["applied"]])
+
+    def test_a_cancelled_order_gives_its_pieces_back_to_the_count(self) -> None:
+        got = self.php("""shop([1 => 9]); $s = sheet([1 => 7]); sale(1, -2, 'order-1-release'); apply($s); return figures();""")
+        self.assertEqual(got, [9])
+
+    def test_the_change_carries_the_reason_and_the_user(self) -> None:
+        got = self.php("""shop([1 => 9]); $s = sheet([1 => 7]); apply($s, 9); SheetApply::undo($s, 11);
+            return $GLOBALS['wpdb']->get_results('SELECT origin, reason, user_id FROM wp_mizzey_stock_moves ORDER BY id', ARRAY_A);""")
+        self.assertEqual(got, [{"origin": "staff", "reason": "Stock sheet: First count", "user_id": 9},
+                               {"origin": "staff", "reason": "Stock sheet undone: First count", "user_id": 11}])
+
+    def test_sales_that_cannot_be_read_fail_the_row_and_change_nothing(self) -> None:
+        got = self.php("""shop([1 => 9, 2 => 9]); $s = sheet([1 => 7, 2 => 7]); later('MAX(origin', static fn () => sql('ALTER TABLE wp_mizzey_stock_moves RENAME TO gone'));
+            later('lock mz_wp_stock_2', static fn () => sql('ALTER TABLE gone RENAME TO wp_mizzey_stock_moves')); apply($s); return [figures(), col('outcome')];""")
+        self.assertEqual(got, [[9, 7], ["failed", "applied"]])
+
+    # Once, whatever happens (FR-008, FR-009, FR-011, AC-5).
+
+    def test_a_row_written_and_not_marked_is_not_written_again(self) -> None:
+        got = self.php("""shop([1 => 12, 2 => 4]); $s = sheet([1 => 10, 2 => 3]);
+            later("SET outcome", static function () { throw new Crash(); });
+            try { apply($s); } catch (Crash) {}
+            $cut = [figures(), col('outcome'), state($s)]; sale(1, 1, 'order-1'); $said = SheetApply::apply($s, 9);
+            return [$cut, $said, figures(), moves(), col('outcome'), col('becomes'), state($s)];""")
+        self.assertEqual(got, [[[10, 4], ["", ""], "applying"], "", [9, 3], [["sheet-1-1", -2], ["sheet-1-2", -1]], ["applied", "applied"], [10, 3], "applied"])
+
+    def test_a_change_cut_before_its_figure_was_written_is_finished_once(self) -> None:
+        got = self.php("""shop([1 => 12]); $s = sheet([1 => 10]);
+            sql("INSERT INTO wp_mizzey_stock_moves (item_id, operation_key, delta, level_after, origin, reason, user_id, state, created_at) VALUES (1, 'sheet-$s-1', -2, 10, 'staff', '', 9, 'pending', '" . gmdate('Y-m-d H:i:s') . "')");
+            apply($s); return [figures(), moves(), col('outcome')];""")
+        self.assertEqual(got, [[10], [["sheet-1-1", -2]], ["applied"]])
+
+    def test_the_sheet_is_marked_before_its_first_figure_is_written(self) -> None:
+        got = self.php("""shop([1 => 12]); $s = sheet([1 => 10]); $at = ''; later('INSERT INTO wp_mizzey_stock_moves', static function () use (&$at, $s) { $at = state($s); });
+            apply($s); return $at;""")
+        self.assertEqual(got, "applying")
+
+    def test_fifty_rows_a_request_and_a_later_request_goes_on_from_there(self) -> None:
+        got = self.php("""$all = array_fill(1, 60, 5); shop($all); $s = sheet(array_fill(1, 60, 4)); apply($s); $one = SheetRows::current(); $now = array_count_values(figures());
+            SheetApply::apply($s, 9); return [[$one['state'], $one['done'], $one['total']], $now, array_count_values(figures()), count(moves()), state($s), SheetRows::current()];""")
+        self.assertEqual(got, [["applying", 50, 60], {"4": 50, "5": 10}, {"4": 60}, 60, "applied", None])
+
+    def test_a_request_starts_no_row_after_ten_seconds(self) -> None:
+        got = self.php("""shop(array_fill(1, 9, 5)); $s = sheet(array_fill(1, 9, 4)); $GLOBALS['tick'] = 4.0; apply($s); $n = count(moves()); SheetApply::undo($s, 9);
+            return [$n, count(moves('sheet-1-undo-'))];""")
+        self.assertEqual(got, [3, 3])
+
+    def test_a_second_request_at_the_same_time_does_nothing(self) -> None:
+        got = self.php("""shop([1 => 5]); $s = sheet([1 => 4]); $GLOBALS['wpdb']->busy['mz_wp_stock_sheet'] = true; $a = apply($s); $b = SheetApply::undo($s, 9); return [$a, $b, figures(), state($s)];""")
+        self.assertEqual(got, ["", "", [5], "checked"])
+
+    def test_a_press_after_the_last_row_says_nothing_wrong_and_changes_nothing(self) -> None:
+        got = self.php("""shop([1 => 5]); $s = sheet([1 => 4]); apply($s); sale(1, 1, 'order-1'); return [apply($s), figures(), count(moves())];""")
+        self.assertEqual(got, ["", [3], 1])
+
+    # Only the open, checked sheet, with a reason and the tick (FR-008).
+
+    def test_what_is_not_the_open_checked_sheet_is_not_applied(self) -> None:
+        got = self.php("""shop([1 => 5]); $s = sheet([1 => 4]); $said = [apply($s + 1), SheetApply::apply($s, 9), SheetApply::apply($s, 9, 'ab', true), SheetApply::apply($s, 9, 'First count', false)];
+            sql('UPDATE ' . SheetRows::sheets() . " SET state = 'checking'"); $said[] = apply($s);
+            sql('UPDATE ' . SheetRows::sheets() . " SET state = 'checked', created_at = '" . gmdate('Y-m-d H:i:s', time() - 90000) . "'"); $said[] = apply($s);
+            return [$said, figures(), moves()];""")
+        self.assertEqual(got, [["not_open", "no_reason", "no_reason", "not_read", "not_open", "not_open"], [5], []])
+
+    def test_a_row_the_check_did_not_accept_is_never_applied(self) -> None:
+        got = self.php("""shop([1 => 5]); $s = sheet([1 => 4], 3600, 'repeated'); apply($s); return [figures(), moves(), state($s)];""")
+        self.assertEqual(got, [[5], [], "applied"])
+
+    # What changed since the preview is left out, in words (edge cases, FR-010).
+
+    def test_an_item_that_is_no_longer_what_was_checked_is_left_and_named(self) -> None:
+        got = self.php("""shop([1 => 5, 2 => 5, 3 => 5, 4 => 5, 5 => 5, 6 => 5]); $s = sheet([1 => 4, 2 => 4, 3 => 4, 4 => 4, 5 => 4, 6 => 4]);
+            put(1, '_mizzey_stock_source', 'erp'); staff(2, 7, 'staff-4-a'); sql("UPDATE wp_posts SET post_status = 'trash' WHERE ID = 3"); sql('DELETE FROM wp_posts WHERE ID = 4');
+            sql("UPDATE wp_posts SET post_type = 'product_variation', post_parent = 6 WHERE ID = 5"); put(5, '_manage_stock', 'no'); $GLOBALS['parents'][5] = 6;
+            $said = apply($s); return [$said, figures(), col('outcome'), col('becomes'), moves()];""")
+        self.assertEqual(got, ["", [5, 7, 5, 5, 5, 4], ["erp", "staff", "unknown", "unknown", "on_product", "applied"], [None, None, None, None, None, 4], [["sheet-1-6", -1]]])
+
+    def test_a_count_and_an_undo_refuse_an_item_whose_stock_another_record_holds(self) -> None:
+        got = self.php("""shop([5 => 5, 6 => 5]); sql("UPDATE wp_posts SET post_type = 'product_variation', post_parent = 6 WHERE ID = 5"); $GLOBALS['parents'][5] = 6; $store = new StoreStockSource();
+            return [$store->count(item(5), 3, time() - 60, 'k', 'x', 9)['outcome'], $store->takeBack(item(5), 'k', 'u', 'x', 9)['outcome'], figures()];""")
+        self.assertEqual(got, ["on_product", "on_product", [5, 5]])
+
+    def test_a_staff_change_before_the_count_does_not_stop_it(self) -> None:
+        got = self.php("""shop([1 => 5]); staff(1, 6, 'staff-4-a'); sql("UPDATE wp_mizzey_stock_moves SET created_at = '" . gmdate('Y-m-d H:i:s', time() - 7200) . "'"); $s = sheet([1 => 4]); apply($s); return figures();""")
+        self.assertEqual(got, [4])
+
+    def test_a_busy_item_fails_alone_and_the_rest_go_on(self) -> None:
+        got = self.php("""shop([1 => 5, 2 => 5]); $s = sheet([1 => 4, 2 => 4]); $GLOBALS['wpdb']->busy['mz_wp_stock_1'] = true;
+            apply($s); return [figures(), col('outcome'), state($s)];""")
+        self.assertEqual(got, [[5, 4], ["failed", "applied"], "applied"])
+
+    # Undo (FR-013, AC-5).
+
+    def test_undo_moves_each_item_by_the_sheets_own_change_and_keeps_the_sales(self) -> None:
+        got = self.php("""shop([1 => 12, 2 => null, 3 => 4]); $s = sheet([1 => 10, 2 => 6, 3 => 4]); apply($s); sale(1, 3, 'order-1'); $said = SheetApply::undo($s, 9);
+            return [$said, figures(), state($s), col('undo_state'), col('given_back'), moves('sheet-1-undo-')];""")
+        self.assertEqual(got, ["", [9, 0, 4], "undone", ["undone", "undone", ""], [2, -6, None], [["sheet-1-undo-1", 2], ["sheet-1-undo-2", -6]]])
+
+    def test_undo_leaves_an_item_changed_since_and_stops_at_nothing(self) -> None:
+        got = self.php("""shop([1 => 2, 2 => 2, 3 => 2, 4 => 2]); $s = sheet([1 => 9, 2 => 9, 3 => 9, 4 => 9]); apply($s); staff(1, 9, 'staff-4-a'); sale(2, 5, 'order-2'); put(3, '_mizzey_stock_source', 'erp'); sql("UPDATE wp_posts SET post_status = 'trash' WHERE ID = 4");
+            SheetApply::undo($s, 9); return [figures(), col('undo_state'), col('given_back')];""")
+        self.assertEqual(got, [[9, 0, 9, 9], ["staff", "short", "erp", "unknown"], [None, -4, None, None]])
+
+    def test_an_undo_cut_short_goes_on_and_is_used_once(self) -> None:
+        got = self.php("""shop([1 => 12, 2 => 12]); $s = sheet([1 => 10, 2 => 10]); apply($s); later('SET undo_state', static function () { throw new Crash(); });
+            try { SheetApply::undo($s, 9); } catch (Crash) {} $cut = [figures(), state($s), SheetRows::current()['state']]; $said = [SheetApply::undo($s, 9), SheetApply::undo($s, 9)];
+            return [$cut, $said, figures(), count(moves('sheet-1-undo-')), SheetApply::undoable()];""")
+        self.assertEqual(got, [[[12, 10], "undoing", "undoing"], ["", ""], [12, 12], 2, None])
+
+    def test_a_part_applied_sheet_is_undone_with_the_row_that_was_never_marked(self) -> None:
+        got = self.php("""shop([1 => 12, 2 => 12]); $s = sheet([1 => 10, 2 => 10]); later('SET outcome', static function () { throw new Crash(); }); try { apply($s); } catch (Crash) {}
+            $said = SheetApply::undo($s, 9); return [$said, figures(), state($s), apply($s), figures()];""")
+        self.assertEqual(got, ["", [12, 12], "undone", "", [12, 12]])
+
+    def test_undo_is_for_the_last_sheet_and_for_seven_days(self) -> None:
+        got = self.php("""shop([1 => 12, 2 => 12]); $a = sheet([1 => 10]); apply($a); $b = sheet([2 => 10]); $open = SheetApply::undo($a, 9); apply($b); $said = [SheetApply::undo($a, 9)];
+            $age = static fn (int $s) => sql('UPDATE ' . SheetRows::sheets() . " SET applied_at = '" . gmdate('Y-m-d H:i:s', time() - $s) . "' WHERE id = $b");
+            $age(7 * 86400 + 5); $said[] = SheetApply::undo($b, 9); $age(7 * 86400 - 60); $said[] = SheetApply::undo($b, 9); $said[] = SheetApply::undo($a, 9); return [$open, $said, figures()];""")
+        self.assertEqual(got, ["no_undo", ["no_undo", "no_undo", "", "no_undo"], [10, 12]])
+
+    # What is kept, and one sheet at a time (FR-011, FR-012, FR-014).
+
+    def test_an_applied_sheet_is_kept_and_only_the_last_five(self) -> None:
+        got = self.php("""shop([1 => 12]); $ids = []; foreach (range(1, 6) as $n) { $s = sheet([1 => $n]); apply($s); $ids[] = $s; } $open = sheet([1 => 3]); SheetRows::discard($open);
+            return [$ids, array_column(SheetRows::kept(), 'id'), array_map('intval', col('sheet_id')), SheetRows::current()];""")
+        self.assertEqual(got, [[1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2], [2, 3, 4, 5, 6], None])
+
+    def test_no_sheet_is_taken_while_one_is_part_applied_however_old_it_is(self) -> None:
+        got = self.php("""shop(array_fill(1, 60, 5)); $s = sheet(array_fill(1, 60, 4)); apply($s); sql('UPDATE ' . SheetRows::sheets() . " SET created_at = '" . gmdate('Y-m-d H:i:s', time() - 2 * 86400) . "'");
+            $new = SheetRows::create(3, 'b.csv', time(), [['place' => '2', 'sku' => '', 'counted' => '1']]); return [$new, SheetRows::current()['id'], SheetApply::apply($s, 9), count(moves())];""")
+        self.assertEqual(got, [0, 1, "", 60])
+
+    def test_a_part_applied_sheet_that_is_discarded_stops_and_can_still_be_undone(self) -> None:
+        got = self.php("""shop(array_fill(1, 60, 5)); $s = sheet(array_fill(1, 60, 4)); apply($s); SheetRows::discard($s); $state = state($s); $said = apply($s); $n = count(moves()); $can = SheetApply::undoable()['id'] ?? 0;
+            SheetApply::undo($s, 9); return [$state, $said, $n, $can, array_count_values(figures()), state($s)];""")
+        self.assertEqual(got, ["stopped", "", 50, 1, {"5": 60}, "undone"])
+
+    def test_the_same_sheet_again_is_known_until_it_is_undone(self) -> None:
+        got = self.php("""shop([1 => 5]); $at = time() - 3600; $lines = [['place' => 'Row 2', 'sku' => 'S1', 'counted' => '4']]; $s = sheet([1 => 4]);
+            sql('UPDATE ' . SheetRows::sheets() . " SET contents = '" . SheetRows::contents($at, $lines) . "'"); $before = SheetRows::sameAs($at, $lines); apply($s);
+            $said = [SheetRows::sameAs($at, $lines)['id'] ?? 0, SheetRows::sameAs($at + 1, $lines)['id'] ?? 0, SheetRows::sameAs($at, [['place' => 'Row 2', 'sku' => 'S1', 'counted' => '5']])['id'] ?? 0];
+            SheetApply::undo($s, 9); return [$before, $said, SheetRows::sameAs($at, $lines)];""")
+        self.assertEqual(got, [None, [1, 0, 0], None])
+
+    def test_the_result_counts_applied_skipped_failed_and_lists_what_was_left(self) -> None:
+        got = self.php("""shop([1 => 5, 2 => 5, 3 => 5]); $s = sheet([1 => 4, 2 => 4, 3 => 4]); staff(2, 7, 'staff-4-a'); $GLOBALS['wpdb']->busy['mz_wp_stock_3'] = true; apply($s);
+            return [SheetRows::tally($s), array_column(SheetRows::leftOut($s, 1), 'sku')];""")
+        self.assertEqual(got, [{"applied": 1, "skipped": 1, "failed": 1, "waiting": 0, "undone": 0, "kept": 0, "left": 2}, ["S2", "S3"]])
+
+    # The screen (FR-008, FR-009, FR-011 to FR-014).
+
+    def screen(self, case: str) -> object:
+        folder = Path(tempfile.mkdtemp(prefix="stock-screen-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        (folder / "screen.php").write_text(SCREEN, encoding="utf-8", newline="\n")
+        return self.php(f"$GLOBALS['site'] = $GLOBALS['argv'][1]; require '{(folder / 'screen.php').as_posix()}'; {case}")
+
+    def test_a_checked_sheet_says_nothing_changed_and_asks_for_a_reason_and_a_tick(self) -> None:
+        got = self.screen("shop([1 => 9]); sheet([1 => 7]); return part();")
+        self.assertIn("is not applied. No stock figure has been changed yet.", got)
+        self.assertRegex(got, r'<input type="text"[^>]+name="reason" required minlength="3" maxlength="150"')
+        self.assertRegex(got, r'<input type="checkbox" name="read" value="1" required')
+        self.assertIn("mizzey_stock_sheet_apply&amp;_wpnonce=mizzey_stock_sheet_apply", got)
+        self.assertNotIn("Undo", got)
+        self.assertNotIn('name="reason"', self.screen("shop([1 => 9]); sheet([1 => 7], 3600, 'staff'); return part();"))
+
+    def test_the_first_press_answers_with_the_bar_and_the_last_batch_with_the_result(self) -> None:
+        got = self.screen("""shop(array_fill(1, 60, 9)); $s = sheet(array_fill(1, 60, 7)); $f = ['sheet' => (string) $s, 'json' => 'start'];
+            $no = press('apply', $f + ['reason' => 'x', 'read' => '1']); $unread = press('apply', $f + ['reason' => 'Count']); $other = press('apply', ['sheet' => (string) ($s + 1)] + $f + ['reason' => 'Count', 'read' => '1']);
+            $one = press('apply', $f + ['reason' => 'Count', 'read' => '1']); $two = press('apply', ['sheet' => (string) $s, 'json' => '1']);
+            $back = press('undo', ['sheet' => (string) $s]); return [$no, $unread, $other, $one, $two, $back, press('undo', ['sheet' => (string) $s, 'json' => '1'])];""")
+        self.assertEqual([list(one) for one in got[:3]], [["error"]] * 3)
+        self.assertEqual((got[3]["done"], got[3]["total"], got[3]["text"]), (50, 60, "50 of 60 rows applied"))
+        for words in ("Applying was started by User 9", "Reason: Count", "Continue applying", "Undo what was applied", "Discard the rest", "50 of 60 rows applied"):
+            self.assertIn(words, got[3]["html"])
+        self.assertIn('data-count="applied"><th scope="row">Applied</th><td>60</td>', got[4]["html"])
+        self.assertEqual(got[5], {"to": "/admin/edit.php?post_type=product&page=mizzey-stock-sheet"})
+        self.assertIn('data-count="undone"><th scope="row">Undone</th><td>60</td>', got[6]["html"])
+        self.assertNotIn("Undo what was applied", got[6]["html"])
+
+    def test_the_result_names_who_when_why_and_each_row_that_was_left(self) -> None:
+        got = self.screen("""shop([1 => 9, 2 => 9, 3 => 9, 4 => 9]); $s = sheet([1 => 7, 2 => 7, 3 => 7, 4 => 7]); staff(1, 8, 'staff-1'); put(2, '_mizzey_stock_source', 'erp');
+            sql('DELETE FROM wp_posts WHERE ID = 3'); apply($s); $applied = part(); staff(4, 5, 'staff-2'); SheetApply::undo($s, 11); return [$applied, part()];""")
+        for words in ("shelf.xlsx", "Uploaded by User 3", "Applied by User 9", "Reason: First count", "Undo what was applied",
+                      "Left as it was: its stock was changed by staff or the ERP", "Left as it was: its stock comes from the ERP now", "Left as it was: the product was deleted"):
+            self.assertIn(words, got[0])
+        self.assertIn('data-count="skipped"><th scope="row">Skipped</th><td>3</td>', got[0])
+        self.assertIn("Undone by User 11", got[1])
+        self.assertIn("Applied. Not undone: its stock was changed by staff or the ERP", got[1])
+        self.assertNotIn("Undo what was applied", got[1])
+
+    def test_an_undo_under_way_offers_only_to_go_on(self) -> None:
+        got = self.screen("shop(array_fill(1, 60, 9)); $s = sheet(array_fill(1, 60, 7)); apply($s); apply($s); SheetApply::undo($s, 9); return part();")
+        self.assertIn("50 of 60 rows undone", got)
+        self.assertIn("Continue undoing", got)
+        self.assertNotIn("mizzey_stock_sheet_discard", got)
+
+    def test_an_older_sheet_kept_is_shown_on_request_without_its_undo(self) -> None:
+        got = self.screen("shop([1 => 9]); $a = sheet([1 => 7], 3600); apply($a); $b = sheet([1 => 6], -5); apply($b); return [part(), part($a)];")
+        self.assertIn("kept=1", got[0])
+        self.assertIn("Undo what was applied", got[0])
+        self.assertNotIn("Undo what was applied", got[1])
+
+    # The page's script (FR-009).
+
+    def page(self, load: str, answers: list, press: bool = False) -> dict:
+        done = subprocess.run(["node", "-e", PAGE, str(SITE / "assets/stock-sheet.js"), load, json.dumps(answers), "press" if press else "wait"], capture_output=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr.decode(errors="replace")[:1500])
+        return json.loads(done.stdout)
+
+    def test_only_a_check_starts_by_itself(self) -> None:
+        self.assertEqual(self.page("itself", [{"html": "first"}])["sent"], ["itself:1:true"])
+        self.assertEqual([self.page(one, [])["sent"] for one in ("first", "next")], [[], []])
+
+    def test_a_press_runs_every_batch_in_place_and_a_second_press_sends_nothing(self) -> None:
+        got = self.page("first", [{"html": "next first"}, {"done": 100, "total": 120, "text": "100"}, {"done": 100, "total": 120, "text": "100"}, {"html": "first"}], True)
+        self.assertEqual(got["sent"], ["first:start:true", "next:1:true,true", "next:1:true,true", "next:1:true,true"])
+        self.assertEqual((got["waits"], got["kept"], got["focused"], got["html"]), ([0, 2000], 2, 2, "first"))
+
+    def test_a_lost_answer_or_a_refusal_stops_it_and_says_so(self) -> None:
+        self.assertEqual(self.page("next", ["refused"], True)["stopped"], [[False, "", False]])
+        self.assertEqual(self.page("next", [], True)["stopped"], [[False, "", False]])
+        self.assertEqual(self.page("first", [{"error": "Give a reason"}], True)["stopped"], [[False, "Give a reason", False]])
+
 
 ITEM = {"id": 7, "type": "simple", "virtual": False, "manage": True, "pooled": False, "shares": False,
         "source": "store", "figure": 4}
@@ -340,16 +878,22 @@ class StockSheet(unittest.TestCase):
 
     def test_every_request_refuses_a_user_without_the_permission(self) -> None:
         handlers = [("render", []), ("download", []), ("upload", []), ("check", []), ("discard", []),
-                    ("bulkDownload", ["/", "mizzey_stock_sheet", [1]])]
+                    ("apply", []), ("undo", []), ("bulkDownload", ["/", "mizzey_stock_sheet", [1]])]
         got = self.run_php([{"do": "request", "handler": name, "args": args, "caps": ["edit_products", "manage_woocommerce"]}
                             for name, args in handlers])
         self.assertEqual(got, [["403", []]] * len(handlers))
 
-    def test_nothing_in_the_sheet_writes_stock(self) -> None:
+    def test_every_request_that_changes_something_asks_for_its_own_nonce(self) -> None:
+        handlers = ["download", "upload", "check", "discard", "apply", "undo"]
+        got = self.run_php([{"do": "request", "handler": name, "args": [], "caps": ["mizzey_stock_sheet"], "stale": True} for name in handlers])
+        self.assertEqual(got, [["nonce", [f"mizzey_stock_sheet_{name}"]] for name in handlers])
+
+    def test_the_sheet_changes_stock_only_through_the_count_and_its_undo(self) -> None:
         for file in sorted((SITE / "src/Stock/Sheet").glob("*.php")):
             text = file.read_text(encoding="utf-8")
-            for call in ("set_stock_quantity", "wc_update_product_stock", "update_post_meta", "StoreStockSource(", "->save(", "StockWriteGuard", "move_uploaded_file"):
+            for call in ("set_stock_quantity", "wc_update_product_stock", "update_post_meta", "->save(", "StockWriteGuard", "move_uploaded_file", "->set(", "->move(", "->adjust("):
                 self.assertNotIn(call, text, file.name)
+            self.assertEqual("StoreStockSource()" in text, file.name == "SheetApply.php", file.name)
 
 
 if __name__ == "__main__":

@@ -289,6 +289,7 @@ require_once __DIR__ . '/src/Stock/StockFigures.php';
 require_once __DIR__ . '/src/Stock/Sheet/SheetFile.php';
 require_once __DIR__ . '/src/Stock/Sheet/SheetItems.php';
 require_once __DIR__ . '/src/Stock/Sheet/SheetRows.php';
+require_once __DIR__ . '/src/Stock/Sheet/SheetApply.php';
 require_once __DIR__ . '/src/Stock/Sheet/StockSheetScreen.php';
 require_once __DIR__ . '/src/Cart/CartLimits.php';
 require_once __DIR__ . '/src/Cart/CartChanges.php';

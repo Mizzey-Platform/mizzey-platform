@@ -17,21 +17,21 @@ use MizzeySite\Stock\StoreStockSource;
 
 /**
  * The sheet that was uploaded, its rows, and what each of them would do. Two tables of our own hold them; nothing here
- * writes stock.
+ * writes stock: SheetApply does, and marks here what became of each row.
  *
  * One sheet is open at a time. Everything that changes the two tables takes one lock, so two uploads, or a check and a
- * discard, cannot cross. A sheet nobody finished is dropped after a day.
+ * discard, cannot cross. A sheet nobody applied is dropped after a day; one that changed a figure is kept, the last five.
  *
  * A row waits (its kind is empty) until the check reaches it. The check works in batches: the SKUs of a batch are
  * matched to records with the comparison the database itself uses (SkuIndex), each record to its stock identity, so
  * the SKU of a translation is the same item, and the facts and the changes since the count are read for all at once.
  *
- * See specs/093-own-stock-sheet-and-returns, FR-005, FR-006, FR-007, FR-009, FR-010, FR-011.
+ * See specs/093-own-stock-sheet-and-returns, FR-005, FR-006, FR-007, FR-009 to FR-014.
  */
 final class SheetRows
 {
     public const SCHEMA   = 'mizzey_stock_sheet_schema';
-    public const VERSION  = '1';
+    public const VERSION  = '2';
     public const BATCH    = 200;
     public const SECONDS  = 10;
     public const PER_PAGE = 50;
@@ -39,10 +39,24 @@ final class SheetRows
     /** The kinds an apply would act on, or that already read right. Every other kind is a row that is not applied. */
     public const TAKEN = ['change', 'first', 'zero', 'same'];
 
+    /** What became of a row that is not simply what kept it from being applied. */
+    public const ROW_APPLIED = 'applied';
+    public const ROW_FAILED  = 'failed';
+
     /** A sheet's state: its rows are being stored, are being checked, or are all checked. */
     private const LOADING  = 'loading';
-    private const CHECKING = 'checking';
+    public const CHECKING = 'checking';
     public const CHECKED   = 'checked';
+
+    /** Once it has begun to change figures: under way, all done, stopped part way, being undone, undone. */
+    public const APPLYING = 'applying';
+    public const APPLIED  = 'applied';
+    public const STOPPED  = 'stopped';
+    public const UNDOING  = 'undoing';
+    public const UNDONE   = 'undone';
+
+    private const BEGUN = "'applying', 'applied', 'stopped', 'undoing', 'undone'";
+    private const KEEP  = 5;
 
     private const COUNT_WITHIN = 7 * 86400;
     private const KEPT_FOR     = 86400;
@@ -98,6 +112,12 @@ final class SheetRows
   file_name varchar(190) NOT NULL DEFAULT '',
   count_started datetime NOT NULL,
   created_at datetime NOT NULL,
+  contents varchar(64) NOT NULL DEFAULT '',
+  reason varchar(190) NOT NULL DEFAULT '',
+  applied_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  applied_at datetime DEFAULT NULL,
+  undone_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  undone_at datetime DEFAULT NULL,
   PRIMARY KEY  (id)
 ) {$charset};");
             dbDelta("CREATE TABLE {$rows} (
@@ -113,6 +133,9 @@ final class SheetRows
   moved int(11) DEFAULT NULL,
   becomes int(11) DEFAULT NULL,
   recount tinyint(1) NOT NULL DEFAULT 0,
+  outcome varchar(20) NOT NULL DEFAULT '',
+  undo_state varchar(20) NOT NULL DEFAULT '',
+  given_back int(11) DEFAULT NULL,
   PRIMARY KEY  (id),
   KEY sheet_kind (sheet_id,kind)
 ) {$charset};");
@@ -203,7 +226,9 @@ final class SheetRows
         $keys  = array_map(static fn (array $line): string => $line['sku'] !== '' && self::fits($line['sku']) ? $index->key($line['sku']) : '', $lines);
         $times = array_count_values($keys);
 
-        return (int) self::locked(10, static function () use ($userId, $fileName, $countStarted, $lines, $keys, $times): int {
+        $contents = self::contents($countStarted, $lines);
+
+        return (int) self::locked(10, static function () use ($userId, $fileName, $countStarted, $lines, $keys, $times, $contents): int {
             global $wpdb;
             if (! self::ready()) {
                 throw new \RuntimeException('the tables are not installed');
@@ -220,7 +245,8 @@ final class SheetRows
                 'file_name'     => mb_substr(sanitize_text_field($fileName), 0, 190),
                 'count_started' => gmdate('Y-m-d H:i:s', $countStarted),
                 'created_at'    => gmdate('Y-m-d H:i:s'),
-            ], ['%d', '%s', '%s', '%s', '%s']);
+                'contents'      => $contents,
+            ], ['%d', '%s', '%s', '%s', '%s', '%s']);
             $sheet = (int) $wpdb->insert_id;
             if ($stored !== 1 || $sheet < 1) {
                 throw new \RuntimeException('the sheet was not stored');
@@ -243,9 +269,10 @@ final class SheetRows
     }
 
     /**
-     * The open sheet, with how far its check is, or null.
+     * The open sheet, with how far its check, its apply or its undo is, or null. One that has begun to change figures
+     * stays open whatever its age.
      *
-     * @return array{id:int,user_id:int,state:string,file_name:string,count_started:int,created_at:int,total:int,done:int}|null
+     * @return array<string,int|string>|null
      */
     public static function current(): ?array
     {
@@ -253,34 +280,173 @@ final class SheetRows
             return null;
         }
         global $wpdb;
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
-        $sheet = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::sheets() . ' WHERE state <> %s AND created_at > %s ORDER BY id DESC LIMIT 1', self::LOADING, gmdate('Y-m-d H:i:s', time() - self::KEPT_FOR)), ARRAY_A);
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- the lists are this class's own.
+        $sheet = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::sheets() . ' WHERE state IN (%s, %s) OR (state IN (%s, %s) AND created_at > %s) ORDER BY id DESC LIMIT 1', self::APPLYING, self::UNDOING, self::CHECKING, self::CHECKED, gmdate('Y-m-d H:i:s', time() - self::KEPT_FOR)), ARRAY_A);
         if (! is_array($sheet)) {
             return null;
         }
-        $rows = (array) $wpdb->get_row($wpdb->prepare('SELECT COUNT(*) AS total, SUM(kind <> %s) AS done FROM ' . self::rows() . ' WHERE sheet_id = %d', '', $sheet['id']), ARRAY_A);
+        [$of, $done] = match ($sheet['state']) {
+            self::APPLYING => [self::taken(), "outcome <> ''"],
+            self::UNDOING  => [self::changed(), "undo_state <> ''"],
+            default        => ['1 = 1', "kind <> ''"],
+        };
+        $rows = (array) $wpdb->get_row($wpdb->prepare('SELECT COUNT(*) AS total, SUM(CASE WHEN ' . $done . ' THEN 1 ELSE 0 END) AS done FROM ' . self::rows() . ' WHERE sheet_id = %d AND ' . $of, $sheet['id']), ARRAY_A);
         // phpcs:enable
 
-        return [
-            'id'            => (int) $sheet['id'],
-            'user_id'       => (int) $sheet['user_id'],
-            'state'         => (string) $sheet['state'],
-            'file_name'     => (string) $sheet['file_name'],
-            'count_started' => (int) strtotime($sheet['count_started'] . ' UTC'),
-            'created_at'    => (int) strtotime($sheet['created_at'] . ' UTC'),
-            'total'         => (int) ($rows['total'] ?? 0),
-            'done'          => (int) ($rows['done'] ?? 0),
-        ];
+        return self::shape($sheet) + ['total' => (int) ($rows['total'] ?? 0), 'done' => (int) ($rows['done'] ?? 0)];
     }
 
-    /** Drops an open sheet and its rows. One that is no longer the open one is left alone. */
+    /**
+     * The sheets that changed figures, or began to, newest first: the last five are kept.
+     *
+     * @return list<array<string,int|string>>
+     */
+    public static function kept(): array
+    {
+        if (! self::ready()) {
+            return [];
+        }
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
+        return array_map(self::shape(...), (array) $wpdb->get_results('SELECT * FROM ' . self::sheets() . ' WHERE state IN (' . self::BEGUN . ') ORDER BY id DESC LIMIT ' . self::KEEP, ARRAY_A));
+    }
+
+    /**
+     * The kept sheet that already applied these counts for this counting time, or null. One that was undone, stopped
+     * or left with a failed row may be uploaded again.
+     *
+     * @param list<array{place:string,sku:string,counted:string}> $lines
+     * @return array<string,int|string>|null
+     */
+    public static function sameAs(int $countStarted, array $lines): ?array
+    {
+        $contents = self::contents($countStarted, $lines);
+        foreach (self::kept() as $sheet) {
+            if ($sheet['state'] === self::APPLIED && $sheet['contents'] === $contents && self::tally($sheet['id'])['failed'] === 0) {
+                return $sheet;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What tells one count from another: when it began, and each SKU with its cell. Not the file, whose bytes change
+     * each time it is saved.
+     *
+     * @param list<array{place:string,sku:string,counted:string}> $lines
+     */
+    public static function contents(int $countStarted, array $lines): string
+    {
+        return hash('sha256', serialize([$countStarted, array_map(static fn (array $line): array => [$line['sku'], $line['counted']], $lines)])); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- hashed, never read back.
+    }
+
+    /**
+     * Closes an open sheet. One that changed nothing yet is dropped with its rows; one part applied stops where it is
+     * and is kept, so it can still be undone. One that is no longer the open one, or is being undone, is left alone.
+     */
     public static function discard(int $sheet): void
     {
         self::locked(SheetRows::SECONDS + 10, static function () use ($sheet): void {
-            if ((self::current()['id'] ?? 0) === $sheet) {
-                self::clear();
+            $open = self::current();
+            if ($open === null || $open['id'] !== $sheet || $open['state'] === self::UNDOING) {
+                return;
             }
+            if ($open['state'] === self::APPLYING) {
+                self::become($sheet, self::STOPPED);
+
+                return;
+            }
+            self::clear();
         });
+    }
+
+    /**
+     * Moves a sheet to its next state, with what that state records.
+     *
+     * @param array<string,int|string> $also
+     *
+     * @throws \RuntimeException
+     */
+    public static function become(int $sheet, string $state, array $also = []): void
+    {
+        global $wpdb;
+        if ($wpdb->update(self::sheets(), ['state' => $state] + $also, ['id' => $sheet]) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            throw new \RuntimeException('the state of the sheet was not stored');
+        }
+        if ($state === self::APPLYING) {
+            // It is one of the last five from here on.
+            self::clear();
+        }
+    }
+
+    /**
+     * The next rows to apply, or to undo.
+     *
+     * @return list<array<string,string|null>>
+     */
+    public static function next(int $sheet, bool $undo, int $limit): array
+    {
+        global $wpdb;
+        $which = $undo ? self::changed() . " AND undo_state = ''" : self::taken() . " AND outcome = ''";
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
+        return (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::rows() . ' WHERE sheet_id = %d AND ' . $which . ' ORDER BY id LIMIT %d', $sheet, $limit), ARRAY_A);
+    }
+
+    /**
+     * Writes down what became of a row.
+     *
+     * @param array<string,int|string|null> $what
+     *
+     * @throws \RuntimeException
+     */
+    public static function mark(int $row, array $what): void
+    {
+        global $wpdb;
+        if ($wpdb->update(self::rows(), $what, ['id' => $row]) === false) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            throw new \RuntimeException('what became of the row was not stored');
+        }
+    }
+
+    /**
+     * How many rows of a kept sheet were applied, skipped (at the check or at the apply), failed or never reached,
+     * and what an undo gave back and left. `left` is how many leftOut() lists.
+     *
+     * @return array{applied:int,skipped:int,failed:int,waiting:int,undone:int,kept:int,left:int}
+     */
+    public static function tally(int $sheet): array
+    {
+        global $wpdb;
+        $taken = self::taken();
+        $count = [
+            'applied' => "outcome = 'applied'",
+            'skipped' => "(NOT {$taken} AND kind <> 'blank') OR outcome NOT IN ('', 'applied', 'failed')",
+            'failed'  => "outcome = 'failed'",
+            'waiting' => "{$taken} AND outcome = ''",
+            'undone'  => "undo_state IN ('undone', 'short')",
+            'kept'    => "undo_state NOT IN ('', 'undone', 'short')",
+            'left'    => self::left(),
+        ];
+        $parts = array_map(static fn (string $name): string => "SUM(CASE WHEN {$count[$name]} THEN 1 ELSE 0 END) AS n_{$name}", array_keys($count));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
+        $row = (array) $wpdb->get_row($wpdb->prepare('SELECT ' . implode(', ', $parts) . ' FROM ' . self::rows() . ' WHERE sheet_id = %d', $sheet), ARRAY_A);
+
+        return array_combine(array_keys($count), array_map(static fn (string $name): int => (int) ($row['n_' . $name] ?? 0), array_keys($count)));
+    }
+
+    /**
+     * A page of a kept sheet's rows that need a look: not applied, sold past the count, or not given back whole.
+     *
+     * @return list<array<string,string|null>>
+     */
+    public static function leftOut(int $sheet, int $page): array
+    {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
+        return (array) $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . self::rows() . ' WHERE sheet_id = %d AND (' . self::left() . ') ORDER BY id LIMIT %d OFFSET %d', $sheet, self::PER_PAGE, (max(1, $page) - 1) * self::PER_PAGE), ARRAY_A);
     }
 
     /**
@@ -453,16 +619,69 @@ final class SheetRows
         return mb_strlen($text) > $length ? mb_substr($text, 0, $length - 3) . '...' : $text;
     }
 
-    /** Empties both tables. Only an applied sheet is worth keeping, and none can be applied yet. */
+    /** The rows an apply acts on, as a condition. */
+    private static function taken(): string
+    {
+        return "kind IN ('" . implode("','", self::TAKEN) . "')";
+    }
+
+    /**
+     * The rows whose figure the sheet changed, as a condition. Read from the stock history, not from the rows: one
+     * whose request died after the change and before it was marked is there too.
+     */
+    private static function changed(): string
+    {
+        $rows = self::rows();
+
+        return self::taken() . ' AND EXISTS (SELECT 1 FROM ' . StoreStockSource::table() . " m WHERE m.operation_key = CONCAT('sheet-', {$rows}.sheet_id, '-', {$rows}.item_id) AND m.delta <> 0)";
+    }
+
+    /** The rows leftOut() lists, as a condition. */
+    private static function left(): string
+    {
+        $taken = self::taken();
+
+        return "(NOT {$taken} AND kind <> 'blank') OR ({$taken} AND (outcome <> 'applied' OR recount = 1 OR undo_state NOT IN ('', 'undone')))";
+    }
+
+    /**
+     * @param array<string,string|null> $sheet
+     * @return array<string,int|string>
+     */
+    private static function shape(array $sheet): array
+    {
+        $time = static fn (?string $at): int => $at === null ? 0 : (int) strtotime($at . ' UTC');
+
+        return [
+            'id'            => (int) $sheet['id'],
+            'user_id'       => (int) $sheet['user_id'],
+            'state'         => (string) $sheet['state'],
+            'file_name'     => (string) $sheet['file_name'],
+            'count_started' => $time($sheet['count_started']),
+            'created_at'    => $time($sheet['created_at']),
+            'contents'      => (string) $sheet['contents'],
+            'reason'        => (string) $sheet['reason'],
+            'applied_by'    => (int) $sheet['applied_by'],
+            'applied_at'    => $time($sheet['applied_at']),
+            'undone_by'     => (int) $sheet['undone_by'],
+            'undone_at'     => $time($sheet['undone_at']),
+        ];
+    }
+
+    /** Removes every sheet that changed nothing, the kept ones older than the last five, and rows without a sheet. */
     private static function clear(): void
     {
         global $wpdb;
-        $wpdb->query('DELETE FROM ' . self::rows()); // phpcs:ignore WordPress.DB
-        $wpdb->query('DELETE FROM ' . self::sheets()); // phpcs:ignore WordPress.DB
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL -- the lists are this class's own.
+        $wpdb->query('DELETE FROM ' . self::sheets() . ' WHERE state NOT IN (' . self::BEGUN . ')');
+        $last = (int) $wpdb->get_var('SELECT id FROM ' . self::sheets() . ' ORDER BY id DESC LIMIT 1 OFFSET ' . (self::KEEP - 1));
+        $wpdb->query($wpdb->prepare('DELETE FROM ' . self::sheets() . ' WHERE id < %d', $last));
+        $wpdb->query('DELETE FROM ' . self::rows() . ' WHERE sheet_id NOT IN (SELECT id FROM ' . self::sheets() . ')');
+        // phpcs:enable
     }
 
     /** Runs the work with the one lock of the sheet; null when it is not free in time. */
-    private static function locked(int $wait, callable $work): mixed
+    public static function locked(int $wait, callable $work): mixed
     {
         global $wpdb;
         $lock = substr('mz_' . $wpdb->prefix . 'stock_sheet', 0, 64);
