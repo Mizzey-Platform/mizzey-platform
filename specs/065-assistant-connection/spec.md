@@ -119,7 +119,7 @@ own abilities routes. The endpoint lists and runs that category only.
 | Two-step sign-in (WP 2FA, specs/008, 078) | It applies once, at the sign-in that ends in Allow. A call made with the key afterwards asks for no code, as a browser session does not | The Allow page is refused to an account that has not finished setting up its second step, and so is every call (C-7 stays in force). The key lives 1 hour and its renewal 30 days without use, 90 days at most (FR-006), after which staff sign in again |
 | The private staff sign-in address (C-8) | A signed-out visitor at the Allow page is sent to the public sign-in, never to the private address | The return address is kept through the password and the second step. Nothing in the metadata, the 401 answer or the Allow page names the private address |
 | The page cache (C-10) | The endpoint and its key routes are REST: never cached. The two discovery documents at `/.well-known/` are plain GETs that could be stored | Both documents and the Allow page are marked not to be stored and sent `Cache-Control: no-store`. A scenario reads them twice with the cache on |
-| Cloudflare in front (S-3, S-8) | The apps call from their provider's cloud. A bot rule, a challenge page or an access wall answers them instead of the store, and the connection fails with no message from us | Server list item V-07 (FR-010): no challenge and no bot rule on the endpoint, its key routes and the two discovery documents; for Claude the exception is kept to the published ranges of S-3. Bot Fight Mode cannot be skipped by a rule, so it is off or replaced by the mode that can |
+| Cloudflare in front (S-3, S-8) | The apps call from their provider's cloud. A bot rule, a challenge page or an access wall answers them instead of the store, and the connection fails with no message from us | Server list item V-09 (FR-010): no challenge and no bot rule on the endpoint, its key routes and the two discovery documents; for Claude the exception is kept to the published ranges of S-3. Bot Fight Mode cannot be skipped by a rule, so it is off or replaced by the mode that can |
 | Request limits (C-9) | Signed-in staff are never counted, so none of today's limits holds an assistant. Every member of staff on Claude arrives from the same few cloud addresses, so a limit by address would put them on one counter | Limits of the assistant's own, by account and by key (FR-040); by address only for callers with no valid key, with numbers set for a crowd |
 | Application passwords (C-6) | Unchanged: still administrators and the stock feed only | The assistant's key is not an application password and opens the assistant's routes only |
 | XML-RPC, REST disclosure (specs/007) | Unchanged | Nothing |
@@ -246,7 +246,7 @@ criteria.
   and last used. At most 5 per account. Each can be removed on its own, by its holder or the owner. This is D-30's
   personal key: there is no shared key.
 - **FR-010 What the key opens.** The endpoint and nothing else: a request to any other route signed with it is not
-  signed in. Server list V-07 (specs/070) is added: no challenge, bot rule or access wall on the endpoint, the key
+  signed in. Server list V-09 (specs/070) is added: no challenge, bot rule or access wall on the endpoint, the key
   routes and the two discovery documents. Those two documents and the Allow page are never stored by the page cache.
 - **FR-011 The permission.** `mizzey_use_assistant`, given by the owner to one account at a time and to no role by
   default (AC-1). Only an account that is an Administrator or a Shop manager can hold it; the Marketing account and
@@ -462,11 +462,11 @@ overruled by the owner.
 | O-4 | D-30 says each call is written to the staff log in CoreX Activity. The full record needs more than that log holds (C-11) | A table of the store's own, shown inside the staff log under "Assistant", with the same protection and the same year |
 | O-5 | The limits of "Safety" | As written, changeable on the Limits screen |
 | O-6 | Trying from a real Claude needs an address the app's cloud can reach, with no access wall on the assistant's paths | A test site on the shipped versions with made-up data, behind a temporary public HTTPS address, for slices 2 to 6; the reviewed staging copy when the owner opens those paths there |
-| O-7 | Bot protection at Cloudflare on the production site (V-07) | Super Bot Fight Mode with a skip rule for the assistant's paths, or Bot Fight Mode off. The client's account, done at go-live |
+| O-7 | Bot protection at Cloudflare on the production site (V-09) | Super Bot Fight Mode with a skip rule for the assistant's paths, or Bot Fight Mode off. The client's account, done at go-live |
 | O-8 | After PRE-09: which product fields the ERP owns, and where products are created | FR-031's setting stays empty until then |
 
 **Earlier specs changed.** specs/007 FR-004 gains one line: the assistant's key is not an application password.
-specs/070 gains limits and server item V-07. specs/031's screen gains "Assistant". None of their criteria changes.
+specs/070 gains limits and server item V-09. specs/031's screen gains "Assistant". None of their criteria changes.
 
 ## Optional safeguards (not owed)
 

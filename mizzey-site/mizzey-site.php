@@ -171,6 +171,17 @@ require_once __DIR__ . '/src/Security/OrderLimitsPanel.php';
 require_once __DIR__ . '/src/Security/OrderLimitsPrivacy.php';
 require_once __DIR__ . '/src/Security/SiteCredit.php';
 require_once __DIR__ . '/src/Security/ConsoleNotice.php';
+require_once __DIR__ . '/src/Assistant/Words.php';
+require_once __DIR__ . '/src/Assistant/Tables.php';
+require_once __DIR__ . '/src/Assistant/Keys.php';
+require_once __DIR__ . '/src/Assistant/Record.php';
+require_once __DIR__ . '/src/Assistant/Task.php';
+require_once __DIR__ . '/src/Assistant/Task/WhatCanYouDo.php';
+require_once __DIR__ . '/src/Assistant/Tasks.php';
+require_once __DIR__ . '/src/Assistant/Runner.php';
+require_once __DIR__ . '/src/Assistant/Endpoint.php';
+require_once __DIR__ . '/src/Assistant/Cli/AssistantCommand.php';
+register_deactivation_hook(__FILE__, [MizzeySite\Assistant\Tables::class, 'unschedule']);
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteRefused.php';
 require_once __DIR__ . '/src/Catalogue/Import/CatalogueWriteGuard.php';
 require_once __DIR__ . '/src/Catalogue/Import/ExportReader.php';
@@ -206,6 +217,7 @@ require_once __DIR__ . '/src/Admin/OrderListTidy.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
 require_once __DIR__ . '/src/Roles/MarketingRole.php';
+require_once __DIR__ . '/src/Roles/AssistantCapability.php';
 require_once __DIR__ . '/src/Promotions/PromotionSettings.php';
 require_once __DIR__ . '/src/Promotions/PromotionRules.php';
 require_once __DIR__ . '/src/Promotions/DiscountCap.php';
@@ -546,6 +558,10 @@ MizzeySite\Orders\TransitionGuard::register();
 // Refunding is a capability of its own (ROLE-07, ROLE-08; D-10, D-11 item 7). See specs/013-launch-roles.
 MizzeySite\Roles\RefundCapability::register();
 MizzeySite\Roles\MarketingRole::register();
+// D-30 (specs/065): the assistant connection for the staff, off until it is switched on.
+MizzeySite\Assistant\Tables::register();
+MizzeySite\Assistant\Tasks::register();
+MizzeySite\Assistant\Endpoint::register();
 // The cart: stock through the adapter, the guest cart merge and window, free shipping progress, suggestions (#306). See specs/018-cart.
 MizzeySite\Stock\FixtureStockSource::register();
 // The store's own stock beside the ERP's, switchable per product, and the route that feeds it: D-28, specs/049.
@@ -651,6 +667,7 @@ MizzeySite\Accounts\PendingRegistration::register();
 if (defined('WP_CLI') && WP_CLI) {
     WP_CLI::add_command('mizzey catalogue', MizzeySite\Catalogue\Import\Cli\CatalogueCommand::class);
     // The Arabic storefront's records and settings, run at release: specs/003-information-architecture-urls.
+    WP_CLI::add_command('mizzey assistant', MizzeySite\Assistant\Cli\AssistantCommand::class);
     WP_CLI::add_command('mizzey languages', MizzeySite\I18n\Cli\LanguagesCommand::class);
     // `wp mizzey error-page logo`: the error page's copy of the store's logo, made again.
     WP_CLI::add_command('mizzey error-page logo', static function (): void {

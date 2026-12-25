@@ -34,6 +34,7 @@ This list grows as each part of the baseline lands. It does not claim the whole 
 | Page limit against scraping | A visitor who is not signed in and opens more than 1,200 product, category or search pages (or Store API product calls) in a minute from one network address gets the store's drawn notice page with status 429 for a full minute, the only limit that holds past its window; it is never cached. Pages fetched ahead of a tap are refused past half the number, with no hold, and a listing's count of its filters is not counted. It too waits for V-01. Pages the server's page cache answers are not counted | `CatalogueLimit` | WooCommerce, Limits | t188, `test_launch_security_s4` |
 | Longest inputs | Names take 100 characters (a full name typed in one field 201, the name shown on reviews 250), address lines 200, a review 5,000 and a note 500, counted in characters, a line break as one; a longer one is refused with a message and never cut | `InputLengths` | none | t188, `test_launch_security_s4` |
 | Request checks | Every write route checks a nonce or, where a cached page cannot carry one, that the request came from the store's own pages: the list is below | each route | none | t188, `test_launch_security_s4`, t56 |
+| The assistant connection | Off, its address answers 404 like one that does not exist. On, it answers only a key of its own, sent as a bearer token over HTTPS; the key signs in no other route, and the database holds only its SHA-256. The account, its permission, its role and its second step are checked at every call. Every call of a task is recorded before it runs, for a year. 60 calls a minute and 2,000 a day by account; 60 calls with no valid key in 10 minutes by address. WooCommerce's own assistant connection stays off, and the security check reports it when it is on | `Assistant\Endpoint`, `Assistant\Runner` | `wp mizzey assistant`, `MIZZEY_ASSISTANT_OFF`, WooCommerce, Limits | t200, `test_assistant_door` |
 
 **Known boundary:** an administrator's application password reaches the REST API without a second factor, as WordPress
 designs it; D-21 keeps application passwords for administrators. Revoke one that is no longer needed.
@@ -94,6 +95,7 @@ treats a REST request with cookies and no REST nonce as a signed-out one.
 | REST review photos | WordPress's REST nonce | Signed in, own review while it is pending |
 | REST sign-up | Signed form token used once, hidden field, limits | Anyone |
 | REST language, recently viewed, sign-in link request | Same-site check | Anyone, on their own state; the link request also has its limits |
+| REST assistant | Its own bearer key, never a cookie; an Origin that is not the store's or a listed app's is refused | An allowed administrator or shop manager with a finished second step |
 | REST stock | Sign-in with a machine key | The stock feed's capability |
 | REST site title and logo | WordPress's REST nonce | The route's capability check |
 | `?add-to-cart=`, buy now | None, as WooCommerce builds it: it only adds to the sender's cart, and it is limited | Anyone |
