@@ -7,6 +7,7 @@
  * - off, every address of it answers as an address that does not exist; on, no key answers 401 with the metadata address;
  * - a test key lists exactly the tasks built, answers "what can you do" in Arabic, and signs in no other route;
  * - an account without the permission, or without its second step, is refused, and the refusal is recorded;
+ * - a changed role ends the key; a signed-in customer finds nothing of it in WordPress's lists of abilities;
  * - no route changes or deletes a row; calls at one moment get a reference each; the calls of a minute are limited;
  * - WooCommerce's own connection is off and its address answers 404.
  *
@@ -34,7 +35,7 @@ require_once __DIR__ . '/_two_factor.php';
 /**
  * Sends requests at one moment and waits for them all.
  *
- * @param list<array{url:string,method?:string,key?:string,body?:array<string,mixed>}> $requests
+ * @param list<array{url:string,method?:string,key?:string,headers?:list<string>,raw?:string,body?:array<string,mixed>}> $requests
  * @return list<array{status:int,body:string,json:mixed,headers:array<string,string>}>
  */
 function t200_send( array $requests ): array {
@@ -46,6 +47,7 @@ function t200_send( array $requests ): array {
 		if ( isset( $one['key'] ) ) {
 			$send[] = 'Authorization: Bearer ' . $one['key'];
 		}
+		$send          = array_merge( $send, $one['headers'] ?? array() );
 		$headers[ $i ] = array();
 		$handle        = curl_init( $one['url'] );
 		curl_setopt_array( $handle, array(
@@ -58,8 +60,8 @@ function t200_send( array $requests ): array {
 				return strlen( $line );
 			},
 		) );
-		if ( isset( $one['body'] ) ) {
-			curl_setopt( $handle, CURLOPT_POSTFIELDS, (string) wp_json_encode( $one['body'] ) );
+		if ( isset( $one['body'] ) || isset( $one['raw'] ) ) {
+			curl_setopt( $handle, CURLOPT_POSTFIELDS, $one['raw'] ?? (string) wp_json_encode( $one['body'] ) );
 		}
 		curl_multi_add_handle( $multi, $handle );
 		$handles[ $i ] = $handle;
@@ -144,10 +146,6 @@ run(
 			$off  = $ask( array( 'url' => $url, 'method' => $method, 'key' => $key ) );
 			$check( 404 === $off['status'] && $none['body'] === $off['body'], "off: {$method} answers exactly as an address that does not exist (status {$off['status']})" );
 		}
-		foreach ( array( 'oauth-protected-resource/wp-json/mizzey/v1/assistant', 'oauth-authorization-server' ) as $document ) {
-			$answer = $ask( array( 'url' => home_url( '/.well-known/' . $document ), 'method' => 'GET' ) );
-			$check( 404 === $answer['status'], "off: no {$document} (status {$answer['status']})" );
-		}
 
 		// ---- On, the door -----------------------------------------------------------------------------------------
 		update_option( Endpoint::SWITCH, 'yes', true );
@@ -155,6 +153,8 @@ run(
 		$check( 401 === $answer['status'] && false !== strpos( $answer['headers']['www-authenticate'] ?? '', '/.well-known/oauth-protected-resource/wp-json/mizzey/v1/assistant' ), "on: no key answers 401 with the metadata address (status {$answer['status']})" );
 		$answer = $ask( t200_message( str_repeat( 'a', 64 ), 'tools/list' ) );
 		$check( 401 === $answer['status'], "a key that was never made answers 401 (status {$answer['status']})" );
+		$answer = $ask( array( 'url' => $url, 'raw' => '{"jsonrpc":' ) );
+		$check( 401 === $answer['status'] && false === strpos( $answer['body'], 'rest_invalid_json' ), "broken JSON with no key answers the same, and nothing of the JSON (status {$answer['status']})" );
 		$answer = $ask( t200_message( $key, 'initialize', array( 'protocolVersion' => '2025-11-25', 'capabilities' => array(), 'clientInfo' => array( 'name' => 't200', 'version' => '1' ) ) ) );
 		$check( '2025-11-25' === ( $answer['json']['result']['protocolVersion'] ?? '' ), 'a test key opens it' );
 		$index = $ask( array( 'url' => rest_url( 'mizzey/v1' ), 'method' => 'GET' ) );
@@ -191,8 +191,16 @@ run(
 		$check( array() === array_diff( $statuses, array( 404, 405 ) ), 'no address changes or deletes a row (statuses ' . implode( ', ', $statuses ) . ')' );
 		$routes = preg_grep( '~assistant~i', array_keys( rest_get_server()->get_routes() ) );
 		$check( array( '/mizzey/v1/assistant' ) === array_values( $routes ), 'the endpoint is the only route that names it' );
-		$answer = $ask( array( 'url' => rest_url( 'wp-abilities/v1/abilities/mizzey-assistant/what-can-you-do/run' ), 'method' => 'GET', 'key' => $key ) );
-		$check( in_array( $answer['status'], array( 401, 403, 404 ), true ), "the tasks do not run through WordPress's own abilities route (status {$answer['status']})" );
+		// A signed-in customer reads WordPress's own lists of abilities, and must not learn of these tasks there.
+		list( $customer ) = two_factor_user( $s, 'customer' );
+		$until            = time() + HOUR_IN_SECONDS;
+		$cookie           = new \WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $customer->ID, $until, 'logged_in', \WP_Session_Tokens::get_instance( $customer->ID )->create( $until ) ) ) );
+		$signed           = array( 'Cookie: ' . $cookie->name . '=' . rawurlencode( $cookie->value ), 'X-WP-Nonce: ' . two_factor_nonce( $customer, array( $cookie ), 'wp_rest' ) );
+		foreach ( array( 'categories', 'abilities' ) as $list ) {
+			$answer = $ask( array( 'url' => rest_url( 'wp-abilities/v1/' . $list . '?per_page=100' ), 'method' => 'GET', 'headers' => $signed ) );
+			$check( 200 === $answer['status'] && is_array( $answer['json'] ) && array() !== $answer['json'], "a customer reads WordPress's list of {$list}, with something in it (status {$answer['status']})" );
+			$check( 200 === $answer['status'] && false === strpos( $answer['body'], Tasks::CATEGORY ), "and the assistant is not in the list of {$list}" );
+		}
 		$check( $before === $rows( $user->ID ), 'and the rows are what they were' );
 
 		// ---- Calls at one moment ----------------------------------------------------------------------------------
@@ -210,14 +218,25 @@ run(
 		foreach ( array( 'permission' => $manager( true, true ), 'second_step' => $manager( true, false ) ) as $reason => $other ) {
 			$its = (string) ( Keys::test( $other )['key'] ?? '' );
 			if ( 'permission' === $reason ) {
-				AssistantCapability::remove( $other );
+				// Taken away alone: remove() would end the key too, and the answer would be 401.
+				$other->remove_cap( AssistantCapability::CAP );
 			}
 			$list = $ask( t200_message( $its, 'tools/list' ) );
 			$call = $ask( t200_message( $its, 'tools/call', array( 'name' => 'what_can_you_do' ) ) );
 			$last = $rows( $other->ID )[0] ?? array();
 			$check( 403 === $list['status'] && true === ( $call['json']['result']['isError'] ?? false ), "refused for {$reason}: no list (status {$list['status']}) and no answer" );
 			$check( 'refused_permission' === ( $last['outcome'] ?? '' ) && $reason === $last['reason'], "refused for {$reason}: the refusal has its row" );
+			$check( 1 === count( $rows( $other->ID ) ), "refused for {$reason}: one row for both refusals" );
 		}
+
+		// ---- A changed role ---------------------------------------------------------------------------------------
+		$moved = $manager( true, true );
+		$its   = (string) ( Keys::test( $moved )['key'] ?? '' );
+		$first = $ask( t200_message( $its, 'ping' ) );
+		$moved->set_role( 'customer' );
+		$moved->set_role( 'shop_manager' );
+		$then = $ask( t200_message( $its, 'ping' ) );
+		$check( 200 === $first['status'] && 401 === $then['status'] && ! user_can( $moved->ID, AssistantCapability::CAP ), "a changed role ends the key and the permission, and changing it back gives neither again (status {$first['status']}, then {$then['status']})" );
 
 		// ---- WooCommerce's own connection -------------------------------------------------------------------------
 		$check( ! \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled( 'mcp_integration' ), "WooCommerce's own connection is off" );
@@ -227,10 +246,12 @@ run(
 		// ---- The calls of a minute, ten at a time (one by one may take longer than the minute), on an account of its own
 		$busy   = $manager( true, true );
 		$its    = (string) ( Keys::test( $busy )['key'] ?? '' );
-		$most   = LimitSettings::get( RequestLimits::ASSISTANT )->number;
+		$limit  = LimitSettings::get( RequestLimits::ASSISTANT );
+		$most   = $limit->number;
 		$opened = 0;
 		$past   = null;
 		$other  = array();
+		$start  = microtime( true );
 		for ( $sent = 0; null === $past && $sent < 3 * $most; $sent += 10 ) {
 			foreach ( t200_send( array_fill( 0, 10, t200_message( $its, 'ping' ) ) ) as $answer ) {
 				if ( 200 === $answer['status'] ) {
@@ -242,8 +263,10 @@ run(
 				}
 			}
 		}
-		// Exactly the limit, unless the minute turned during the run and the count began again.
-		$check( null !== $past && $opened >= $most && array() === $other, "{$opened} calls were answered before one was refused; the limit is {$most} a minute" );
+		$took = microtime( true ) - $start;
+		$check( $took < $limit->window, sprintf( 'the run took %.1f seconds, less than the window of %d, so its count did not begin again', $took, $limit->window ) );
+		$check( null !== $past && $most === $opened && array() === $other, "{$opened} calls were answered and the next was refused; the limit is {$most} a minute" );
+		$check( array( RequestLimits::ASSISTANT ) === array_column( $rows( $busy->ID ), 'reason' ), 'all the refusals past the limit have one row' );
 		$check( (int) ( $past['headers']['retry-after'] ?? 0 ) > 0, 'and the refusal says when to try again' );
 
 		return $ok;

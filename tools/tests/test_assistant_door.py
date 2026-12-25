@@ -26,7 +26,10 @@ namespace {
     set_error_handler(static function ($no, $text, $file, $line) { throw new \ErrorException($text, 0, $no, $file, $line); });
 
     final class T {
-        public static array $options = ['mizzey_assistant_on' => 'yes', 'mizzey_assistant_schema' => '1'];
+        public static array $options = ['mizzey_assistant_on' => 'yes', 'mizzey_assistant_schema' => '2'];
+        public static array $hooks = [];
+        public static array $claimed = [];
+        public static bool $capable = false;
         public static array $users = [];
         public static int $current = 0;
         public static array $filters = [];
@@ -42,10 +45,13 @@ namespace {
         public static bool $second = true;
         public static array $pending = [];
         public static array $seen = [];
+        /** Accounts WP 2FA does not ask a second step of: none pending, none finished. */
+        public static array $excluded = [];
         public static array $order = [];
     }
     class WP_User {
         public string $user_login;
+        public string $user_pass = 'hash:old';
         public function __construct(public int $ID, public array $roles, public array $caps, public array $allcaps) { $this->user_login = 'staff' . $ID; }
         public function add_cap($cap) { $this->caps[$cap] = true; $this->allcaps[$cap] = true; }
         public function remove_cap($cap) { unset($this->caps[$cap], $this->allcaps[$cap]); }
@@ -62,7 +68,8 @@ namespace {
         public function header($k, $v) { $this->headers[$k] = $v; }
     }
     class WP_REST_Request {
-        public function __construct(private string $method, private array $headers, private string $body) {}
+        public function __construct(private string $method, private array $headers, private string $body, private string $route = '/mizzey/v1/assistant') {}
+        public function get_route() { return $this->route; }
         public function get_method() { return $this->method; }
         public function get_header($k) { return $this->headers[strtolower(str_replace('_', '-', $k))] ?? null; }
         public function get_body() { return $this->body; }
@@ -82,11 +89,26 @@ namespace {
         }
         public function execute($input = null) {
             if (($this->args['permission_callback'])($input) !== true) { return new WP_Error('ability_invalid_permissions', 'no'); }
-            return ($this->args['execute_callback'])($input);
+            // WordPress catches what a callback throws and answers an error that holds the message.
+            try { return ($this->args['execute_callback'])($input); } catch (\Throwable $e) { return new WP_Error('ability_callback_exception', 'SECRET ' . $e->getMessage()); }
         }
     }
-    function wp_register_ability($name, $args) { return T::$abilities[$name] = new WP_Ability($name, $args); }
-    function wp_register_ability_category($slug, $args) { T::$categories[$slug] = $args; }
+    final class WP_Abilities_Registry {
+        public static function get_instance() { return new self(); }
+        public function is_registered($name) { return isset(T::$abilities[$name]); }
+        public function register($name, $args) {
+            if (isset(T::$abilities[$name]) || ! isset(T::$categories[$args['category']])) { throw new \LogicException('registered twice, or with no category: ' . $name); }
+            return T::$abilities[$name] = new WP_Ability($name, $args);
+        }
+    }
+    final class WP_Ability_Categories_Registry {
+        public static function get_instance() { return new self(); }
+        public function is_registered($slug) { return isset(T::$categories[$slug]); }
+        public function register($slug, $args) {
+            if (isset(T::$categories[$slug])) { throw new \LogicException('registered twice: ' . $slug); }
+            T::$categories[$slug] = $args;
+        }
+    }
     function wp_get_ability($name) { return T::$abilities[$name] ?? null; }
     function __($t, $d = '') { return $t; }
     function get_option($k, $d = false) { return T::$options[$k] ?? $d; }
@@ -95,7 +117,18 @@ namespace {
     function wp_date($f, $t = null) { return (new DateTime('@' . ($t ?? time())))->setTimezone(new DateTimeZone('Africa/Cairo'))->format($f); }
     function get_userdata($id) { return T::$users[$id] ?? false; }
     function get_current_user_id() { return T::$current; }
-    function wp_set_current_user($id) { T::$current = $id; }
+    function wp_set_current_user($id) {
+        T::$current = $id;
+        // What listens for the new user, and what it could do at that moment.
+        T::$capable = T::$capable || ($id === 1 && user_can($id, 'manage_options'));
+    }
+    function wp_check_password($p, $hash) { return 'hash:' . $p === $hash; }
+    function add_option($k, $v = '', $x = '', $a = null) { if (isset(T::$options[$k])) { return false; } T::$options[$k] = $v; T::$order[] = "option:{$k}:" . json_encode($a); return true; }
+    function get_transient($k) { return false; }
+    function set_transient(...$a) { T::$order[] = 'install failed'; }
+    function wp_cache_delete(...$a) {}
+    function dbDelta($sql) {}
+    function fire($h, ...$a) { foreach (T::$hooks[$h] ?? [] as [$f, $n]) { $f(...array_slice($a, 0, $n)); } }
     function user_can($user, $cap) {
         $user = $user instanceof WP_User ? $user : get_userdata($user);
         if (! $user) { return false; }
@@ -105,7 +138,7 @@ namespace {
     }
     function current_user_can($cap) { return user_can(T::$current, $cap); }
     function add_filter($h, $f, $p = 10, $n = 1) { T::$filters[$h][] = $f; return true; }
-    function add_action($h, $f, $p = 10, $n = 1) { return true; }
+    function add_action($h, $f, $p = 10, $n = 1) { T::$hooks[$h][] = [$f, $n]; return true; }
     function remove_filter($h, $f, $p = 10) { T::$filters[$h] = array_values(array_filter(T::$filters[$h] ?? [], static fn ($g) => $g !== $f)); return true; }
     function is_wp_error($x) { return $x instanceof WP_Error; }
     function is_ssl() { return T::$ssl; }
@@ -184,6 +217,14 @@ namespace MizzeySite\Security {
     final class TwoFactor {
         public static function active(): bool { return \T::$second; }
         public static function pending(\WP_User $u): bool { return in_array($u->ID, \T::$pending, true); }
+        public static function finished(\WP_User $u): bool { return \T::$second && ! in_array($u->ID, \T::$pending, true) && ! in_array($u->ID, \T::$excluded, true); }
+    }
+    final class WindowCounter {
+        public static function claim(string $key, int $now, int $until): bool {
+            if ((\T::$claimed[$key] ?? 0) > $now) { return false; }
+            \T::$claimed[$key] = $until;
+            return true;
+        }
     }
     final class StaffActivityLog {
         public static function assistantFailed(int $id, string $reason): void { \T::$staff[] = ['failed', $id, $reason]; }
@@ -236,9 +277,7 @@ namespace {
     function with_fake(): void {
         $p = new ReflectionProperty(Tasks::class, 'tasks');
         $p->setValue(null, [...Tasks::all(), new FakeChange()]);
-        ability_setup();
     }
-    function ability_setup(): void { Tasks::category(); Tasks::abilities(); }
     function staff(int $id, array $roles = ['shop_manager'], bool $allowed = true, array $caps = ['edit_shop_orders' => true, 'manage_options' => true]): WP_User {
         $u = new WP_User($id, $roles, [], $caps);
         if ($allowed) { $u->add_cap('mizzey_use_assistant'); }
@@ -254,7 +293,6 @@ namespace {
     }
     function rpc(string $method, array $params = [], $id = 1): array { return ['jsonrpc' => '2.0', 'id' => $id, 'method' => $method] + ($params ? ['params' => $params] : []); }
     function call(string $name, array $args = []): array { return rpc('tools/call', ['name' => $name, 'arguments' => (object) $args]); }
-    ability_setup();
 """
 
 
@@ -294,6 +332,16 @@ class TheSwitch(unittest.TestCase):
     def test_fr001_the_address_is_not_in_the_rest_index(self) -> None:
         self.assertIs(False, run("Endpoint::routes(); echo json_encode(T::$routes['/mizzey/v1/assistant']['show_in_index']);"))
 
+
+    def test_the_switch_is_saved_as_off_when_the_tables_are_made(self) -> None:
+        out = run("""use MizzeySite\Assistant\Tables;
+            $db = static fn () => new class { public $prefix = 'wp_'; public function prepare($s, ...$a) { return [$s, $a]; } public function esc_like($t) { return $t; } public function get_charset_collate() { return ''; }
+                public function get_var($q) { return str_starts_with($q[0], 'SHOW') ? $q[1][0] : 1; } };
+            $wpdb = $db(); $r = [];
+            foreach ([null, 'yes'] as $was) { T::$options = $was ? ['mizzey_assistant_on' => $was, 'mizzey_assistant_schema' => '1'] : []; T::$order = []; Tables::install(); $r[] = [T::$options, T::$order]; }
+            echo json_encode($r);""".replace("use MizzeySite\\Assistant\\Tables;", "").replace("Tables::install", "\\MizzeySite\\Assistant\\Tables::install"))
+        self.assertEqual([{"mizzey_assistant_on": "no", "mizzey_assistant_schema": "2"}, ["option:mizzey_assistant_on:true"]], out[0])
+        self.assertEqual([{"mizzey_assistant_on": "yes", "mizzey_assistant_schema": "2"}, []], out[1], "a site that has it on keeps it on")
 
 @unittest.skipUnless(shutil.which("php"), "php is not installed")
 class TheDoor(unittest.TestCase):
@@ -339,6 +387,28 @@ class TheDoor(unittest.TestCase):
         self.assertEqual((404, -32601), (old["status"], old["body"]["error"]["code"]))
         self.assertEqual((400, -32022), (unknown["status"], unknown["body"]["error"]["code"]))
 
+    def test_fr002_the_newest_revision_names_the_apps_abilities_in_every_request(self) -> None:
+        out = run(f"""staff(1); $m = ['_meta' => ['io.modelcontextprotocol/protocolVersion' => '{MODERN}']]; echo json_encode(send(rpc('tools/list', $m, 5), key_of(1), ['MCP-Protocol-Version' => '{MODERN}', 'Mcp-Method' => 'tools/list']));""")
+        self.assertEqual((400, -32602, 5), (out["status"], out["body"]["error"]["code"], out["body"]["id"]))
+
+    def test_fr002_an_id_that_is_not_known_is_left_out(self) -> None:
+        out = run("staff(1); echo json_encode([send('{', key_of(1))['body'], send(rpc('ping'), null)['body'], send(rpc('ping', [], 7), key_of(1))['body']]);")
+        self.assertNotIn("id", out[0])
+        self.assertNotIn("id", out[1])
+        self.assertEqual(7, out[2]["id"])
+
+    def test_fr005_broken_json_is_answered_here_before_wordpress_says_anything(self) -> None:
+        out = run("""staff(1); $k = key_of(1); Endpoint::routes();
+            $ask = static function (string $body, ?string $key, string $route = '/mizzey/v1/assistant', string $method = 'POST', $earlier = null) {
+                $r = $earlier; $q = new WP_REST_Request($method, ['content-type' => 'application/json'] + ($key ? ['authorization' => "Bearer {$key}"] : []), $body, $route);
+                foreach (T::$filters['rest_pre_dispatch'] ?? [] as $f) { $r = $f($r, null, $q); }
+                return $r instanceof WP_REST_Response ? [$r->status, $r->data['error']['code']] : $r;
+            };
+            $r = [$ask('{', null), $ask('{', $k), $ask('{}', null), $ask('{', null, '/wp/v2/posts'), $ask('{', null, '/mizzey/v1/assistant', 'POST', 'earlier')];
+            T::$filters = []; T::$options['mizzey_assistant_on'] = 'no'; Endpoint::routes(); $r[] = T::$filters;
+            echo json_encode($r);""")
+        self.assertEqual([[401, -32000], [400, -32700], None, None, "earlier", []], out)
+
     def test_fr002_any_other_method_is_not_found(self) -> None:
         out = run("""staff(1); $k = key_of(1); $r = [];
             foreach (['resources/list', 'prompts/list', 'sampling/createMessage', 'server/discover', 'nothing'] as $m) { $r[] = send(rpc($m), $k)['body']['error']['code']; }
@@ -364,7 +434,7 @@ class TheDoor(unittest.TestCase):
         for answer in out[0]:
             self.assertEqual(401, answer["status"])
             self.assertIn('resource_metadata="https://shop.example/.well-known/oauth-protected-resource/wp-json/mizzey/v1/assistant"', answer["headers"]["WWW-Authenticate"])
-        self.assertEqual([["failed", 0, "unknown"], ["failed", 0, "unknown"]], out[1], "FR-040 a wrong key is in the staff log, no key is not")
+        self.assertEqual([["failed", 0, "unknown"]], out[1], "FR-040 a wrong key is in the staff log, no key is not")
         self.assertEqual([["assistant_failed_keys", None]] * 3, out[2])
 
     def test_fr043_past_the_failed_calls_an_address_waits_and_the_log_is_not_filled(self) -> None:
@@ -374,6 +444,10 @@ class TheDoor(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("php"), "php is not installed")
 class TheKey(unittest.TestCase):
+    def test_fr040_wrong_keys_are_one_line_an_hour_in_the_staff_log(self) -> None:
+        out = run("for ($i = 0; $i < 5; $i++) { $r = send(rpc('ping'), str_repeat('a', 63) . $i); } echo json_encode([$r['status'], T::$staff]);")
+        self.assertEqual([401, [["failed", 0, "unknown"]]], out, "each is refused, and they cannot fill the log")
+
     def test_fr006_the_key_is_32_random_bytes_and_only_its_hash_is_kept(self) -> None:
         out = run("staff(1); $a = key_of(1); $b = key_of(1); echo json_encode([$a, $b, $wpdb->rows['wp_mizzey_assistant_approvals']]);")
         self.assertRegex(out[0], r"^[0-9a-f]{64}$")
@@ -455,6 +529,51 @@ class WhoMay(unittest.TestCase):
     def test_fr011_with_two_step_sign_in_switched_off_nobody_passes(self) -> None:
         self.assertEqual(403, run("staff(1); T::$second = false; echo json_encode(send(rpc('tools/list'), key_of(1))['status']);"))
 
+    def test_fr008_an_account_wp_2fa_asks_nothing_of_does_not_pass(self) -> None:
+        self.assertEqual(403, run("staff(1); T::$excluded = [1]; echo json_encode(send(rpc('tools/list'), key_of(1))['status']);"))
+
+    def test_fr008_the_second_step_is_finished_only_when_wp_2fa_says_so(self) -> None:
+        guard = json.dumps((SRC / "Security" / "TwoFactor.php").as_posix())
+        code = "<?php\nnamespace { define('ABSPATH', __DIR__); class WP_User { public $ID = 1; } require " + guard + r""";
+            $u = new WP_User(); $r = [MizzeySite\Security\TwoFactor::finished($u)]; define('WP_2FA_VERSION', '4'); $r[] = MizzeySite\Security\TwoFactor::finished($u);
+            eval('namespace WP2FA\Admin\Helpers; class User_Helper { public static $does; public static function is_enforced(...$a) { return false; } public static function is_user_using_two_factor($u) { return (self::$does)(); } }');
+            foreach ([fn () => true, fn () => false, fn () => null, fn () => throw new Exception('x')] as $f) { WP2FA\Admin\Helpers\User_Helper::$does = $f; $r[] = MizzeySite\Security\TwoFactor::finished($u); }
+            define('DISABLE_2FA_LOGIN', true); WP2FA\Admin\Helpers\User_Helper::$does = fn () => true; $r[] = MizzeySite\Security\TwoFactor::finished($u);
+            echo json_encode($r); }"""
+        done = subprocess.run(["php"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual([False, False, True, False, False, False, False], json.loads(done.stdout or json.dumps(done.stderr)), done.stdout)
+
+    def test_fr045_what_takes_the_permission_away_and_ends_every_key(self) -> None:
+        out = run("""AssistantCapability::register(); $r = [];
+            $try = static function (string $what, callable $do, array $roles = ['shop_manager']) use (&$r) {
+                $u = staff(1, $roles); $other = staff(2); key_of(1); key_of(1); $k = key_of(2);
+                $do($u);
+                $r[$what] = [AssistantCapability::holds($u), count(Keys::of(1)), count(Keys::of(2)), AssistantCapability::holds($other)];
+                Keys::removeAll(1); Keys::removeAll(2);
+            };
+            $try('nothing', static fn ($u) => null);
+            foreach (['set_user_role', 'add_user_role', 'remove_user_role'] as $h) { $try($h, static fn ($u) => fire($h, 1, 'editor', [])); }
+            $old = static function (string $p) { $o = new WP_User(1, [], [], []); $o->user_pass = 'hash:' . $p; return $o; };
+            $try('password', static fn ($u) => fire('wp_set_password', 'new', 1, $old('old')));
+            $try('password, old account not given', static fn ($u) => fire('wp_set_password', 'new', 1));
+            $try('rehash at sign-in', static fn ($u) => fire('wp_set_password', 'old', 1, $old('old')));
+            $try('second step', static fn ($u) => fire('wp_2fa_after_method_is_removed', $u));
+            $try('second step, by the owner', static fn ($u) => fire('wp_2fa_method_has_been_removed', $u));
+            $try('deleted', static function ($u) { unset(T::$users[1]); fire('deleted_user', 1, null, $u); });
+            $try('removed by hand', static fn ($u) => AssistantCapability::remove($u));
+            echo json_encode($r);""")
+        for kept in ("nothing", "rehash at sign-in"):
+            self.assertEqual([True, 2, 1, True], out.pop(kept), kept)
+        self.assertEqual(0, out["deleted"][1])
+        self.assertEqual([1, True], out.pop("deleted")[2:])
+        self.assertEqual({"set_user_role", "add_user_role", "remove_user_role", "password", "password, old account not given", "second step", "second step, by the owner", "removed by hand"}, set(out))
+        for what, state in out.items():
+            self.assertEqual([False, 0, 1, True], state, what)
+
+    def test_fr045_an_account_without_the_permission_costs_no_query(self) -> None:
+        out = run("AssistantCapability::register(); staff(1, ['customer'], false); $wpdb = null; foreach (['set_user_role', 'wp_set_password'] as $h) { fire($h, $h === 'wp_set_password' ? 'new' : 1, $h === 'wp_set_password' ? 1 : 'customer', null); } echo json_encode(count(T::$hooks));")
+        self.assertGreater(out, 1)
+
     def test_fr011_a_role_that_holds_the_permission_opens_nothing(self) -> None:
         self.assertIs(False, run("$u = staff(1, ['shop_manager'], false, ['mizzey_use_assistant' => true]); echo json_encode(AssistantCapability::holds($u));"))
 
@@ -489,6 +608,19 @@ class TheTask(unittest.TestCase):
         self.assertIn(rows[0]["reference"], json.dumps(answer["body"]))
         for told in (answer, rows, logged):
             self.assertNotRegex(json.dumps(told), r"(?i)select|secret|\.php|RuntimeException\(")
+
+    def test_the_log_names_the_kind_of_error_a_task_broke_with(self) -> None:
+        out = run("""with_fake(); staff(1); $k = key_of(1, false);
+            FakeChange::$does = static fn () => throw new DomainException('SELECT secret'); send(call('fake_change'), $k);
+            FakeChange::$does = static fn () => new WP_Error('its_own_code', 'secret'); try { send(call('fake_change'), $k); } catch (Throwable) {}
+            echo json_encode(T::$logged);""")
+        self.assertIn("task failed: DomainException:", out[0][0])
+        self.assertNotIn("DomainException", json.dumps(out[1:]), "the kind of one call is not carried to the next")
+        self.assertNotRegex(json.dumps(out), r"(?i)select|secret")
+
+    def test_fr012_the_account_is_narrow_before_it_is_the_current_one(self) -> None:
+        out = run("with_fake(); staff(1); send(call('fake_change'), key_of(1, false)); echo json_encode([T::$capable, FakeChange::$ran]);")
+        self.assertEqual([False, 1], out)
 
     def test_errors_outside_a_task_say_nothing_of_the_code(self) -> None:
         out = run("staff(1); $k = key_of(1); $wpdb = new class { public $prefix = 'wp_'; public function __call($m, $a) { throw new RuntimeException('SELECT secret C:/secret/path.php'); } }; echo json_encode([send(rpc('ping'), $k), T::$logged]);")
@@ -538,13 +670,58 @@ class TheTask(unittest.TestCase):
         self.assertEqual(["refused_limit"], [r["outcome"] for r in out[3]])
         self.assertEqual(["assistant_calls", "1"], out[4][0])
 
+    def test_fr043_one_row_for_an_account_a_limit_and_a_window(self) -> None:
+        out = run("""staff(1); staff(2); $k = key_of(1); $o = key_of(2); T::$refuse['assistant_calls'] = 42;
+            $a = []; for ($i = 0; $i < 5; $i++) { $a[] = send(call('what_can_you_do'), $k)['body']['result']['content'][0]['text']; $s = send(rpc('tools/list'), $k)['status']; }
+            $one = [count($wpdb->calls()), array_sum($wpdb->days)];
+            send(call('what_can_you_do'), $o); $two = count($wpdb->calls());
+            unset(T::$refuse['assistant_calls']); T::$refuse['assistant_calls_day'] = 900; send(call('what_can_you_do'), $k); send(call('what_can_you_do'), $k); $three = count($wpdb->calls());
+            T::$claimed = array_map(static fn ($until) => time() - 1, T::$claimed); send(call('what_can_you_do'), $k); $four = count($wpdb->calls());
+            echo json_encode([$one, $two, $three, $four, $a, $s, T::$staff]);""")
+        self.assertEqual([[1, 1], 2, 3, 4], out[:4])
+        self.assertRegex(out[4][0], r"A-\d{8}-\d{4}")
+        for later in out[4][1:]:
+            self.assertIn("42", later)
+            self.assertNotRegex(later, r"A-\d{8}-\d{4}")
+        self.assertEqual([429, []], out[5:])
+
+    def test_fr040_every_refused_method_is_in_the_record_and_the_staff_log_once_a_window(self) -> None:
+        out = run("""$r = [];
+            foreach (['initialize', 'tools/list', 'ping', 'notifications/initialized', 'broken', 'params'] as $i => $m) {
+                $id = $i + 1; staff($id, ['shop_manager'], false); $k = key_of($id);
+                $body = ['broken' => '{', 'params' => rpc('tools/call', ['name' => 7]), 'notifications/initialized' => ['jsonrpc' => '2.0', 'method' => $m]][$m] ?? rpc($m);
+                for ($n = 0; $n < 4; $n++) { $s = send($body, $k)['status']; }
+                $rows = array_values(array_filter($wpdb->calls(), static fn ($row) => $row['user_id'] === $id));
+                $staff = array_values(array_filter(T::$staff, static fn ($line) => $line[1] === $id));
+                $r[$m] = [$s, array_column($rows, 'task'), array_column($rows, 'outcome'), count($staff), $staff[0][2] ?? '', ($staff[0][4] ?? '') === ($rows[0]['reference'] ?? null)];
+            }
+            echo json_encode($r);""")
+        names = {"broken": "message", "params": "tools/call"}
+        for method, answer in out.items():
+            name = names.get(method, method)
+            self.assertEqual([403, [name], ["refused_permission"], 1, name, True], answer, method)
+
+    def test_fr040_a_task_the_admin_may_not_use_is_logged_once_a_window(self) -> None:
+        out = run("with_fake(); staff(1, ['shop_manager'], true, []); $k = key_of(1, false); for ($i = 0; $i < 4; $i++) { $t = send(call('fake_change'), $k)['body']['result']['isError']; } echo json_encode([$t, count($wpdb->calls()), count(T::$staff), array_sum($wpdb->days)]);")
+        self.assertEqual([True, 1, 1, 1], out)
+
     def test_fr043_an_answer_is_cut_at_60000_characters(self) -> None:
         out = run("with_fake(); staff(1); FakeChange::$does = static fn () => ['text' => str_repeat('\u0645', 70000)]; $t = send(call('fake_change'), key_of(1, false))['body']['result']['content'][0]['text']; echo json_encode([mb_strlen($t), str_contains($t, $wpdb->calls()[0]['reference'])]);".replace("'\\u0645'", '"\\u{0645}"'))
         self.assertLessEqual(out[0], 60000)
         self.assertTrue(out[1])
 
+    def test_nothing_is_registered_before_a_call_of_a_task(self) -> None:
+        out = run("""Endpoint::register(); Endpoint::routes(); staff(1); $k = key_of(1); $hooks = array_keys(T::$hooks);
+            send(rpc('tools/list'), $k); send(rpc('tools/list'), null); $before = [T::$categories, T::$abilities];
+            send(call('what_can_you_do'), $k); $ok = send(call('what_can_you_do'), $k)['body']['result']['isError'];
+            echo json_encode([$hooks, $before, array_keys(T::$categories), array_keys(T::$abilities), $ok]);""")
+        self.assertEqual([[[], []], ["mizzey-assistant"], ["mizzey-assistant/what-can-you-do"], False], out[1:])
+        self.assertEqual([], [h for h in out[0] if "abilities" in h])
+        source = (SRC / "Assistant" / "Tasks.php").read_text(encoding="utf-8")
+        self.assertNotIn("add_action(", source, "a hook would show the category to every signed-in visitor")
+
     def test_a_task_cannot_be_run_past_the_runner(self) -> None:
-        out = run("staff(1); T::$current = 1; echo json_encode([wp_get_ability('mizzey-assistant/what-can-you-do')->execute([])->code, T::$abilities['mizzey-assistant/what-can-you-do']->args['meta']['show_in_rest'], T::$abilities['mizzey-assistant/what-can-you-do']->args['category']]);")
+        out = run("staff(1); T::$current = 1; Tasks::open(); Tasks::open(); echo json_encode([wp_get_ability('mizzey-assistant/what-can-you-do')->execute([])->code, T::$abilities['mizzey-assistant/what-can-you-do']->args['meta']['show_in_rest'], T::$abilities['mizzey-assistant/what-can-you-do']->args['category']]);")
         self.assertEqual(["ability_invalid_permissions", False, "mizzey-assistant"], out)
 
     def test_fr035_the_hints(self) -> None:
@@ -584,6 +761,50 @@ class TheRecord(unittest.TestCase):
         self.assertEqual("[key]", kept[5]["search"])
         self.assertEqual(["blue mug", 5021], [kept[6]["search"], kept[7]["order"]])
         self.assertNotIn(out[1], json.dumps([out[0], out[2]]))
+
+    def test_fr038_every_way_a_number_can_be_written_is_masked(self) -> None:
+        cases = {"01001234567 01117654321": "01001234567|01117654321", "2026-12-25 01001234567": "01001234567", "2026-12-25/01001234567": "01001234567",
+                 "\u062a01001234567": "01001234567", "tel01001234567": "01001234567", "0100-123-4567": "4567", "(0100) 123 4567": "123 4567", "01001234567890123456": "010012345678",
+                 "0100\u200e1234567": "1234567", "A-20261204-01001234567": "01001234567"}
+        out = run("with_fake(); staff(1); $k = key_of(1, false); foreach (json_decode(" + json.dumps(json.dumps(list(cases))).replace("$", "\\$").replace("\\\\u", "\\\\u") + ") as $t) { send(call('fake_change', ['search' => $t]), $k); } echo json_encode(array_column($wpdb->calls(), 'inputs'));")
+        self.assertEqual(len(cases), len(out))
+        for (text, hidden), kept in zip(cases.items(), out):
+            kept = json.loads(kept)["search"]
+            self.assertIn("...", kept, text)
+            for part in hidden.split("|"):
+                self.assertNotIn(part if part != "4567" else "123", kept, text)
+
+    def test_fr038_what_is_no_number_of_a_person_stays(self) -> None:
+        texts = ["A-20261204-0001", "2026-12-25", "from 2026-12-01 to 2026-12-25", "order 5021", "8 GB 256 GB"]
+        out = run("with_fake(); staff(1); $k = key_of(1, false); foreach (" + json.dumps(texts) + " as $t) { send(call('fake_change', ['search' => $t]), $k); } echo json_encode(array_column($wpdb->calls(), 'inputs'));")
+        self.assertEqual(texts, [json.loads(kept)["search"] for kept in out])
+
+    def test_fr038_keys_of_a_list_numbers_and_nested_values_are_masked_too(self) -> None:
+        out = run("""$a = ['id' => 0, 'user_id' => 1, 'app' => 'test', 'reads_only' => 1];
+            Record::open($a, 'x', 'read', ['order' => 201001234567, 'price' => 201001234567.0, 'low' => 12.5, 'list' => ['01001234567' => 1, 201001234567 => 2, 'a@example.com' => 3], 'phone' => ['0100', '1234567'], 'on' => true]);
+            echo $wpdb->calls()[0]['inputs'];""")
+        self.assertEqual(["...4567", "...4567", 12.5, True, ["...0100", "...4567"]], [out[k] for k in ("order", "price", "low", "on", "phone")])
+        self.assertEqual(3, len(out["list"]))
+        self.assertNotRegex(json.dumps(out), r"\d{5}|example")
+
+    def test_fr038_a_refused_input_keeps_its_known_names_and_a_short_cut(self) -> None:
+        out = run("""with_fake(); staff(1); $k = key_of(1, false);
+            send(call('fake_change', ['search' => 'call 01001234567 ' . str_repeat('private words ', 50), 'order' => ['deep' => str_repeat('y', 500)], 'phone' => '01001234567', 'stranger' => 'unknown field']), $k);
+            echo json_encode($wpdb->calls()[0]);""")
+        self.assertEqual("refused_rule", out["outcome"])
+        kept = json.loads(out["inputs"])
+        self.assertEqual({"search", "order", "phone"}, set(kept))
+        self.assertEqual("...4567", kept["phone"])
+        for value in kept.values():
+            self.assertLessEqual(len(value), 40)
+        self.assertNotIn("01001234567", out["inputs"])
+
+    def test_fr038_the_inputs_of_a_row_have_a_size(self) -> None:
+        out = run("""$a = ['id' => 0, 'user_id' => 1, 'app' => 'test', 'reads_only' => 1];
+            Record::open($a, 'x', 'read', ['search' => 'blue mug', 'many' => array_fill(0, 500, str_repeat("\\u{0645}", 150))]);
+            echo json_encode($wpdb->calls()[0]['inputs']);""")
+        self.assertLessEqual(len(out.encode("utf-8")), 4096)
+        self.assertEqual({"search", "many"}, set(json.loads(out)))
 
     def test_fr040_rows_are_kept_a_year(self) -> None:
         out = run("Record::sweep(1800000000); echo json_encode($wpdb->sent);")

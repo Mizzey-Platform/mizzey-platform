@@ -13,6 +13,7 @@ defined('ABSPATH') || exit;
 use MizzeySite\Security\Limiter;
 use MizzeySite\Security\RequestLimits;
 use MizzeySite\Security\StaffActivityLog;
+use MizzeySite\Security\WindowCounter;
 use Throwable;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -77,6 +78,25 @@ final class Endpoint
             'permission_callback' => '__return_true',
             'show_in_index'       => false,
         ]);
+        add_filter('rest_pre_dispatch', [self::class, 'broken'], 10, 3);
+    }
+
+    /**
+     * WordPress answers broken JSON itself, before any route is asked, so a request with no key would be told of its
+     * JSON. Here such a request takes the same steps as every other.
+     *
+     * @param mixed $result
+     * @param mixed $server
+     * @return mixed
+     */
+    public static function broken($result, $server, WP_REST_Request $request)
+    {
+        if ($result !== null || $request->get_method() !== 'POST' || strcasecmp($request->get_route(), '/' . self::SPACE . self::ROUTE) !== 0) {
+            return $result;
+        }
+        json_decode((string) $request->get_body(), true);
+
+        return json_last_error() === JSON_ERROR_NONE ? $result : self::handle($request);
     }
 
     public static function handle(WP_REST_Request $request): WP_REST_Response
@@ -123,16 +143,21 @@ final class Endpoint
         }
 
         $refusal = Runner::refusal($user);
+        $refuse  = static function (string $asked, $id) use ($user, $check, $refusal): WP_REST_Response {
+            Runner::refused($user, $check['approval'], $refusal, $asked);
+
+            return self::refused($refusal, $id);
+        };
         $message = self::message($body);
         $wrong   = $message instanceof WP_REST_Response ? $message : self::revision($request, $message);
         if ($wrong instanceof WP_REST_Response) {
-            return $refusal === null ? $wrong : self::refused($refusal, null);
+            return $refusal === null ? $wrong : $refuse(is_array($message) ? $message['method'] : 'message', null);
         }
         $id     = $message['id'] ?? null;
         $params = $message['params'] ?? [];
         $modern = $request->get_header('mcp-protocol-version') === self::MODERN;
         if ($refusal !== null && ($id === null || $message['method'] !== 'tools/call')) {
-            return self::refused($refusal, $id);
+            return $refuse($message['method'], $id);
         }
         if ($id === null) {
             return new WP_REST_Response(null, 202);
@@ -183,7 +208,12 @@ final class Endpoint
         $name  = $params['name'] ?? '';
         $input = $params['arguments'] ?? [];
         if (! is_string($name) || ! is_array($input)) {
-            return $refusal === null ? self::error(200, -32602, 'message', $id) : self::refused($refusal, $id);
+            if ($refusal === null) {
+                return self::error(200, -32602, 'message', $id);
+            }
+            Runner::refused($user, $approval, $refusal, 'tools/call');
+
+            return self::refused($refusal, $id);
         }
         $done = Runner::call($user, $approval, $name, $input, $refusal);
         if ($done['unknown']) {
@@ -212,7 +242,9 @@ final class Endpoint
         if (! $verdict->allowed) {
             return self::refused(['outcome' => Record::LIMIT, 'reason' => '', 'wait' => $verdict->retryAfter], null);
         }
-        if ($sent) {
+        $now = time();
+        // One line an hour for each account and reason: guessing cannot bury what else the log holds.
+        if ($sent && WindowCounter::claim('assistant_key_' . $userId . '_' . $reason, $now, $now + HOUR_IN_SECONDS)) {
             StaffActivityLog::assistantFailed($userId, $reason);
         }
         $response = self::error(401, -32000, 'no_key');
@@ -264,7 +296,11 @@ final class Endpoint
         $agree = $header === $meta && $request->get_header('mcp-method') === $message['method']
             && ($message['method'] !== 'tools/call' || self::plain((string) $request->get_header('mcp-name')) === ($params['name'] ?? null));
 
-        return $agree ? null : self::error(400, -32020, 'headers', $id);
+        if (! $agree) {
+            return self::error(400, -32020, 'headers', $id);
+        }
+
+        return $id === null || is_array($params['_meta'][self::META . 'clientCapabilities'] ?? null) ? null : self::error(400, -32602, 'message', $id);
     }
 
     /** A header's value; one that is not plain ASCII is sent as `=?base64?...?=`. */
@@ -320,10 +356,10 @@ final class Endpoint
 
     /**
      * @param array<string,mixed> $part
-     * @param int|string|null $id
+     * @param int|string|null $id Left out when it is not known.
      */
     private static function reply(int $status, array $part, $id): WP_REST_Response
     {
-        return new WP_REST_Response(['jsonrpc' => '2.0', 'id' => $id] + $part, $status);
+        return new WP_REST_Response(['jsonrpc' => '2.0'] + ($id === null ? [] : ['id' => $id]) + $part, $status);
     }
 }

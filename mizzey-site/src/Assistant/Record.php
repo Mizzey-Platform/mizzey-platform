@@ -31,8 +31,15 @@ final class Record
 
     public const KEPT_DAYS = 365;
 
-    /** The longest input value kept. */
+    /** The longest input value kept, and the longest of a call that was refused. */
     private const VALUE = 200;
+    private const BRIEF = 40;
+
+    /** The most bytes the inputs of one row may have. */
+    private const INPUTS = 4096;
+
+    /** The inputs that are always a person's own. */
+    private const PERSONAL = ['phone', 'email'];
 
     /**
      * The next reference of the day, by the store's clock: A-20261204-0001. One statement raises the day's counter and
@@ -76,7 +83,7 @@ final class Record
             'app'         => $approval['app'],
             'task'        => self::task($task),
             'kind'        => $kind,
-            'inputs'      => self::json((object) self::inputs($inputs)),
+            'inputs'      => self::sized(self::inputs($inputs)),
             'orders'      => '[]',
             'products'    => '[]',
             'changes'     => self::json($changes),
@@ -117,23 +124,47 @@ final class Record
     /** A task's name as it may be kept: what a caller sends for one is any text at all. */
     public static function task(string $name): string
     {
-        return mb_substr((string) preg_replace('/[^a-z0-9_ .\-]/i', '', self::mask($name)), 0, 64);
+        return mb_substr((string) preg_replace('/[^a-z0-9_ .\/\-]/i', '', self::mask($name)), 0, 64);
+    }
+
+    /**
+     * What is kept of a call refused before its inputs were found to be right: they can be anything, so of each only
+     * the first characters stay.
+     *
+     * @param array<string,mixed> $inputs Only the inputs the task declares.
+     * @return array<string,string>
+     */
+    public static function brief(array $inputs): array
+    {
+        $kept = [];
+        foreach ($inputs as $name => $value) {
+            $text        = is_string($value) ? $value : self::json($value);
+            $kept[$name] = in_array($name, self::PERSONAL, true) ? self::lastFour($text) : mb_substr(self::mask($text), 0, self::BRIEF);
+        }
+
+        return $kept;
     }
 
     /**
      * @param array<array-key,mixed> $inputs
      * @return array<array-key,mixed>
      */
-    private static function inputs(array $inputs): array
+    private static function inputs(array $inputs, bool $personal = false): array
     {
         $kept = [];
         foreach ($inputs as $name => $value) {
+            $own  = $personal || in_array($name, self::PERSONAL, true);
+            $name = is_int($name) && $name < 100000000 ? $name : mb_substr(self::mask((string) $name), 0, self::BRIEF);
+            // Two names may read the same once they are masked.
+            while (array_key_exists($name, $kept)) {
+                $name .= '+';
+            }
             if (is_array($value)) {
-                $kept[$name] = self::inputs($value);
-            } elseif (is_scalar($value) && ($name === 'phone' || $name === 'email')) {
-                $kept[$name] = self::lastFour((string) $value);
-            } elseif (is_string($value) || (is_int($value) && abs($value) > 99999999)) {
-                $kept[$name] = mb_substr(self::mask((string) $value), 0, self::VALUE);
+                $kept[$name] = self::inputs($value, $own);
+            } elseif (is_scalar($value) && ! is_bool($value)) {
+                $text        = (string) $value;
+                $masked      = $own ? self::lastFour($text) : mb_substr(self::mask($text), 0, self::VALUE);
+                $kept[$name] = $masked === $text ? $value : $masked;
             } else {
                 $kept[$name] = $value;
             }
@@ -142,20 +173,25 @@ final class Record
         return $kept;
     }
 
+    /** @param array<array-key,mixed> $inputs The inputs as they are kept; past the size, their names alone. */
+    private static function sized(array $inputs): string
+    {
+        $json = self::json((object) $inputs);
+
+        return strlen($json) <= self::INPUTS ? $json : self::json((object) array_fill_keys(array_slice(array_keys($inputs), 0, 20), '...'));
+    }
+
     /**
-     * Any text without a key, an email or a phone number in it. A run of 9 to 15 digits, written in either script and
-     * with the usual signs between them, is taken for a phone number; a date has eight.
+     * Any text without a key, an email or a phone number in it. A run of nine digits or more, in either script and with
+     * the usual signs between them, is taken for a phone number, whatever stands beside it; a date alone has eight, and
+     * the record's own references stay.
      */
     private static function mask(string $text): string
     {
         $text = (string) preg_replace('/[0-9a-f]{64}/i', '[key]', $text);
         $text = (string) preg_replace_callback('/[^\s@<>]+@[^\s@<>]+/u', static fn (array $m): string => self::lastFour($m[0]), $text);
 
-        return (string) preg_replace_callback('/(?<![\p{L}\p{Nd}\-])\+?\p{Nd}[\p{Nd} ().\-]{7,}\p{Nd}/u', static function (array $m): string {
-            $digits = (int) preg_match_all('/\p{Nd}/u', $m[0]);
-
-            return $digits >= 9 && $digits <= 15 ? self::lastFour($m[0]) : $m[0];
-        }, $text);
+        return (string) preg_replace_callback('/\bA-\d{8}-\d{4,6}(?!\d)|\+?\p{Nd}(?:[\s().\-\/\x{200B}-\x{200F}\x{2010}-\x{2015}\x{202A}-\x{202E}]{0,3}\p{Nd}){8,}/u', static fn (array $m): string => $m[0][0] === 'A' ? $m[0] : self::lastFour($m[0]), $text);
     }
 
     private static function lastFour(string $value): string

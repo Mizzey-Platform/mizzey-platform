@@ -19,7 +19,7 @@ defined('ABSPATH') || exit;
 final class Tables
 {
     public const SCHEMA  = 'mizzey_assistant_schema';
-    public const VERSION = '1';
+    public const VERSION = '2';
     public const EVENT   = 'mizzey_assistant_sweep';
 
     /** Set while the tables could not be made, so only one request in this many seconds tries. */
@@ -147,6 +147,8 @@ final class Tables
                     return;
                 }
             }
+            // Saved as off, so the switch is read with the other options and no request asks the database for it alone.
+            add_option(Endpoint::SWITCH, 'no', '', true);
             update_option(self::SCHEMA, self::VERSION, true);
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery

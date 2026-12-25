@@ -96,8 +96,7 @@ KEYS_NEVER_PRINTED = {
     "mizzey-site/src/Assistant/Cli/AssistantCommand.php": frozenset({'Y-m-d H:i'}),
     "mizzey-site/src/Assistant/Endpoint.php": frozenset({'Bearer resource_metadata="'}),
     "mizzey-site/src/Assistant/Record.php": frozenset({
-        r'/[^a-z0-9_ .\-]/i',
-        r'/(?<![\p{L}\p{Nd}\-])\+?\p{Nd}[\p{Nd} ().\-]{7,}\p{Nd}/u',
+        r'/[^a-z0-9_ .\/\-]/i',
     }),
     # The Arabic half of a pair the connection keeps side by side, its two placeholders read as letters.
     "mizzey-site/src/Assistant/Words.php": frozenset({

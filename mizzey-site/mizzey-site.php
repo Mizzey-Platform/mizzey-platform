@@ -560,7 +560,7 @@ MizzeySite\Roles\RefundCapability::register();
 MizzeySite\Roles\MarketingRole::register();
 // D-30 (specs/065): the assistant connection for the staff, off until it is switched on.
 MizzeySite\Assistant\Tables::register();
-MizzeySite\Assistant\Tasks::register();
+MizzeySite\Roles\AssistantCapability::register();
 MizzeySite\Assistant\Endpoint::register();
 // The cart: stock through the adapter, the guest cart merge and window, free shipping progress, suggestions (#306). See specs/018-cart.
 MizzeySite\Stock\FixtureStockSource::register();

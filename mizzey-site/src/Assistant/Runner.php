@@ -15,6 +15,7 @@ use MizzeySite\Security\Limiter;
 use MizzeySite\Security\RequestLimits;
 use MizzeySite\Security\StaffActivityLog;
 use MizzeySite\Security\TwoFactor;
+use MizzeySite\Security\WindowCounter;
 use Throwable;
 
 /**
@@ -39,6 +40,9 @@ final class Runner
 
     private static ?Task $running = null;
 
+    /** The class of the error the running task broke with. */
+    private static ?string $broke = null;
+
     /** @var list<Task> */
     private static array $available = [];
 
@@ -58,11 +62,36 @@ final class Runner
         if (! AssistantCapability::holds($user)) {
             return ['outcome' => Record::PERMISSION, 'reason' => 'permission', 'wait' => 0];
         }
-        if (! TwoFactor::active() || TwoFactor::pending($user)) {
+        if (! TwoFactor::finished($user)) {
             return ['outcome' => Record::PERMISSION, 'reason' => 'second_step', 'wait' => 0];
         }
 
         return null;
+    }
+
+    /**
+     * Records a refusal and answers its reference; null when the same one was recorded in this window. One account has
+     * one row for a limit until the limit opens again, and one row and one line in the staff log an hour for a
+     * permission, so asking again and again fills neither (FR-040).
+     *
+     * @param array{id:int,user_id:int,app:string,reads_only:int} $approval
+     * @param array{outcome:string,reason:string,wait:int}        $refusal
+     * @param string              $asked What was asked for: a task, or a method of the protocol.
+     * @param array<string,mixed> $kept
+     */
+    public static function refused(\WP_User $user, array $approval, array $refusal, string $asked, ?Task $task = null, array $kept = []): ?string
+    {
+        $now    = time();
+        $window = 'assistant_' . $user->ID . '_' . $refusal['reason'] . ($task === null ? '' : '_' . $task->name());
+        if (! WindowCounter::claim($window, $now, $now + ($refusal['wait'] > 0 ? $refusal['wait'] : HOUR_IN_SECONDS))) {
+            return null;
+        }
+        $reference = Record::open($approval, $asked, $task === null ? '' : $task->kind(), $kept, [], $refusal['outcome'], $refusal['reason']);
+        if ($refusal['outcome'] === Record::PERMISSION) {
+            StaffActivityLog::assistantRefused($user, Record::task($asked), $refusal['reason'], (string) $reference);
+        }
+
+        return $reference;
     }
 
     /**
@@ -99,6 +128,12 @@ final class Runner
         return self::$available;
     }
 
+    /** Called by the ability as its task breaks: WordPress answers one code of its own for every exception. */
+    public static function broke(Throwable $error): void
+    {
+        self::$broke = $error::class;
+    }
+
     public static function running(Task $task): bool
     {
         return self::$running === $task;
@@ -116,12 +151,7 @@ final class Runner
     {
         $language = Words::language($input);
         if ($refusal !== null) {
-            $reference = Record::open($approval, $name, '', [], [], $refusal['outcome'], $refusal['reason']);
-            if ($refusal['outcome'] === Record::PERMISSION) {
-                StaffActivityLog::assistantRefused($user, Record::task($name), $refusal['reason'], (string) $reference);
-            }
-
-            return self::answer(self::sentence($refusal, $language), $language, $reference, true);
+            return self::answer(self::sentence($refusal, $language), $language, self::refused($user, $approval, $refusal, $name), true);
         }
         $task = Tasks::find($name);
         if ($task === null) {
@@ -130,26 +160,23 @@ final class Runner
             return ['unknown' => true] + self::answer(Words::say('outside', $language), $language, $reference, true);
         }
         $kept   = array_intersect_key($input, Tasks::schema($task)['properties']);
-        $refuse = static function (string $outcome, string $reason, string $sentence) use ($approval, $task, $kept, $language): array {
-            $reference = Record::open($approval, $task->name(), $task->kind(), $kept, [], $outcome, $reason);
-
-            return [self::answer($sentence, $language, $reference, true), (string) $reference];
-        };
+        $brief  = Record::brief($kept);
+        $refuse = static fn (string $outcome, string $reason, string $sentence): array => self::answer($sentence, $language, Record::open($approval, $task->name(), $task->kind(), $brief, [], $outcome, $reason), true);
         if (! self::permitted($user, $task)) {
-            [$answer, $reference] = $refuse(Record::PERMISSION, 'task_permission', Words::say('task_permission', $language));
-            StaffActivityLog::assistantRefused($user, $task->name(), 'task_permission', $reference);
+            $reference = self::refused($user, $approval, ['outcome' => Record::PERMISSION, 'reason' => 'task_permission', 'wait' => 0], $task->name(), $task, $brief);
 
-            return $answer;
+            return self::answer(Words::say('task_permission', $language), $language, $reference, true);
         }
         if ($approval['reads_only'] === 1 && $task->kind() !== Task::READS) {
-            return $refuse(Record::RULE, 'reads_only', Words::say('reads_only', $language))[0];
+            return $refuse(Record::RULE, 'reads_only', Words::say('reads_only', $language));
         }
+        Tasks::open();
         $ability = wp_get_ability(Tasks::ability($task));
         if ($ability === null) {
-            return $refuse(Record::FAILED, 'not_registered', Words::say('failed', $language))[0];
+            return $refuse(Record::FAILED, 'not_registered', Words::say('failed', $language));
         }
         if (is_wp_error($ability->validate_input($input))) {
-            return $refuse(Record::RULE, 'input', Words::say('input', $language))[0];
+            return $refuse(Record::RULE, 'input', Words::say('input', $language));
         }
 
         return self::run($user, $approval, $task, $ability, $input, $kept, $language);
@@ -174,8 +201,9 @@ final class Runner
         ob_start();
         $level = ob_get_level();
         try {
-            wp_set_current_user($user->ID);
+            // Narrowed first: what runs when the account becomes the current one has no more than the task either.
             add_filter('user_has_cap', $narrow, PHP_INT_MAX, 4);
+            wp_set_current_user($user->ID);
             self::$running = $task;
             set_time_limit(self::SECONDS);
             $reference = Record::open($approval, $task->name(), $task->kind(), $kept, $task->before($input));
@@ -184,7 +212,7 @@ final class Runner
             }
             $done = $ability->execute($input);
             if (! is_array($done)) {
-                return self::failed($approval, $task, $kept, $reference, is_wp_error($done) ? (string) $done->get_error_code() : 'no_answer', $language);
+                return self::failed($approval, $task, $kept, $reference, self::$broke ?? (is_wp_error($done) ? (string) $done->get_error_code() : 'no_answer'), $language);
             }
             if (! Record::close($reference, Record::DONE, '', $done)) {
                 self::log('row not completed', $reference);
@@ -196,6 +224,7 @@ final class Runner
         } finally {
             remove_filter('user_has_cap', $narrow, PHP_INT_MAX);
             self::$running   = null;
+            self::$broke     = null;
             self::$available = [];
             wp_set_current_user($before);
             while (ob_get_level() >= $level) {
