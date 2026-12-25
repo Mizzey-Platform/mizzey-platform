@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace MizzeySite\Admin;
 
+use Automattic\WooCommerce\Internal\Admin\Orders\ListTable;
 use MizzeySite\Orders\StatusModel;
 use MizzeySite\Shipping\CarrierStatus;
 
@@ -44,7 +45,7 @@ final class OrderListColumns
     ];
 
     /** Shown after the queues, when there is an order in them. */
-    private const REST = ['wc-completed', 'wc-pending', 'wc-failed', 'wc-cancelled', 'wc-refunded', 'draft', 'trash'];
+    private const REST = ['wc-completed', 'wc-pending', 'wc-failed', 'wc-cancelled', 'wc-refunded', 'wc-checkout-draft', 'draft', 'trash'];
 
     public static function register(): void
     {
@@ -216,7 +217,7 @@ final class OrderListColumns
             'mizzey_placed'     => self::placed($order),
             'mizzey_items'      => self::items($order),
             'mizzey_total'      => self::total($order),
-            'mizzey_status'     => self::status($order),
+            'mizzey_status'     => print self::pill($order),
             'mizzey_next'       => self::next($order),
             'bosta_sync_status' => self::sync($order),
             default             => null,
@@ -231,26 +232,64 @@ final class OrderListColumns
             $order->get_billing_first_name(),
             $order->get_billing_last_name()
         ));
+        $name = $name !== '' ? $name : trim($order->get_billing_company());
         // The same filter as WooCommerce's own Order column.
-        $name  = (string) apply_filters('woocommerce_admin_order_buyer_name', $name !== '' ? $name : trim($order->get_billing_company()), $order);
+        $name  = (string) apply_filters('woocommerce_admin_order_buyer_name', $name !== '' ? $name : self::accountName($order), $order);
         $label = '<strong><span class="mizzey-number">#' . esc_html($order->get_order_number()) . '</span>'
             . ($name !== '' ? ' <span class="mizzey-name">' . esc_html($name) . '</span>' : '') . '</strong>';
-        // As in WooCommerce's column, an order in the trash cannot be opened.
-        echo $order->get_status() === 'trash'
-            ? $label
-            : sprintf('<a href="%s" class="order-view">%s</a>', esc_url($order->get_edit_order_url()), $label);
+        // As in WooCommerce's column, an order in the trash has no preview and cannot be opened. The preview is its own:
+        // its script, and what the courier adds to it, look for this class and this number.
+        if ($order->get_status() === 'trash') {
+            echo $label;
+        } else {
+            printf(
+                '<a href="#" class="order-preview" data-order-id="%1$s" title="%2$s">%3$s</a>',
+                esc_attr((string) $order->get_id()),
+                esc_attr__('Preview', 'mizzey-site'),
+                esc_html__('Preview', 'mizzey-site') . self::heard(' #' . $order->get_order_number())
+            );
+            printf('<a href="%s" class="order-view">%s</a>', esc_url($order->get_edit_order_url()), $label);
+        }
+        echo '<span class="mizzey-sub">' . self::place($order) . '</span>';
+        // A closed row on a phone shows this cell alone, so the status and the marks are in it there. The sheet draws
+        // them here or in their own columns, never in both, and a screen reader follows it.
+        echo '<span class="mizzey-phone">' . self::pill($order) . self::marks($order)
+            . (self::syncFailed($order) ? self::mark('sync', 'warning', __('Sync failed', 'mizzey-site')) : '') . '</span>';
+    }
+
+    /**
+     * The account's name for an order that carries none, as WooCommerce prints it. The accounts of the whole page are
+     * read together the first time one is needed.
+     */
+    private static function accountName(\WC_Order $order): string
+    {
+        $customer = (int) $order->get_customer_id();
+        if ($customer === 0) {
+            return '';
+        }
+        $ids = [$customer];
+        foreach ((array) wc_get_container()->get(ListTable::class)->items as $other) {
+            if ($other instanceof \WC_Order) {
+                $ids[] = (int) $other->get_customer_id();
+            }
+        }
+        cache_users(array_values(array_unique(array_filter($ids))));
+        $user = get_user_by('id', $customer);
+
+        return $user ? ucwords($user->display_name) : '';
+    }
+
+    private static function place(\WC_Order $order): string
+    {
         $city = trim($order->get_billing_city());
         if ($city === '') {
-            echo '<span class="mizzey-sub">' . self::dash(__('No city', 'mizzey-site')) . '</span>';
-
-            return;
+            return self::dash(__('No city', 'mizzey-site'));
         }
         $state  = $order->get_billing_state();
         $states = WC()->countries->get_states($order->get_billing_country());
         $state  = trim(is_array($states) ? (string) ($states[$state] ?? $state) : $state);
         /* translators: 1: city, 2: governorate. */
-        $place = $state === '' || $state === $city ? $city : sprintf(__('%1$s, %2$s', 'mizzey-site'), $city, $state);
-        echo '<span class="mizzey-sub">' . esc_html($place) . '</span>';
+        return esc_html($state === '' || $state === $city ? $city : sprintf(__('%1$s, %2$s', 'mizzey-site'), $city, $state));
     }
 
     /** The date as WooCommerce's own column prints it, and under it what makes the order late or back. */
@@ -272,14 +311,22 @@ final class OrderListColumns
                 esc_html($shown)
             );
         }
-        $days = self::waitingDays($order);
+        echo self::marks($order);
+    }
+
+    private static function marks(\WC_Order $order): string
+    {
+        $marks = '';
+        $days  = self::waitingDays($order);
         if ($days !== null) {
             /* translators: %s: number of days. */
-            echo self::mark('waiting', 'clock', sprintf(_n('Waiting %s day', 'Waiting %s days', $days, 'mizzey-site'), number_format_i18n($days)));
+            $marks .= self::mark('waiting', 'clock', sprintf(_n('Waiting %s day', 'Waiting %s days', $days, 'mizzey-site'), number_format_i18n($days)));
         }
         if (self::parcelReturned($order)) {
-            echo self::mark('returned', 'undo', __('Parcel returned', 'mizzey-site'));
+            $marks .= self::mark('returned', 'undo', __('Parcel returned', 'mizzey-site'));
         }
+
+        return $marks;
     }
 
     /** The count and the first name, with the whole list for a pointer, the keyboard and a screen reader. */
@@ -301,7 +348,8 @@ final class OrderListColumns
         foreach ($lines as [$name, $quantity]) {
             $all .= '<span dir="auto">' . $name . ($quantity !== 1 ? ' &times; ' . esc_html(number_format_i18n($quantity)) : '') . '</span> ';
         }
-        echo '<span class="mizzey-items" tabindex="0"><span class="mizzey-count">' . esc_html($words) . '</span>'
+        // no-link: WooCommerce opens the order on a press anywhere else in the row, and a tap here is for the list.
+        echo '<span class="mizzey-items no-link" tabindex="0"><span class="mizzey-count">' . esc_html($words) . '</span>'
             . '<span class="mizzey-sub" dir="auto" aria-hidden="true">' . $lines[0][0] . '</span>'
             . '<span class="mizzey-all">' . $all . '</span></span>';
     }
@@ -313,14 +361,15 @@ final class OrderListColumns
             . ($method !== '' ? '<span class="mizzey-sub">' . esc_html($method) . '</span>' : '');
     }
 
-    private static function status(\WC_Order $order): void
+    private static function pill(\WC_Order $order): string
     {
         $status = $order->get_status();
         $sign   = $status === StatusModel::DELIVERY_FAILED ? self::sign('warning') : '';
-        printf(
+
+        return sprintf(
             '<mark class="order-status status-%1$s" title="%2$s"><span>%3$s</span></mark>',
             esc_attr(sanitize_html_class($status)),
-            esc_attr(StatusModel::name($status)),
+            esc_attr(self::fullName($status)),
             $sign . self::named($status)
         );
     }
@@ -400,13 +449,22 @@ final class OrderListColumns
         return (string) preg_replace('/\(([^()<>]*)\)(<\/span>)/', '<span class="mizzey-bracket">(</span>$1<span class="mizzey-bracket">)</span>$2', $link);
     }
 
+    /** The registered name; trash and drafts are not order statuses, so WordPress has theirs, as in WooCommerce's list. */
+    private static function fullName(string $status): string
+    {
+        $known = in_array($status, ['trash', 'draft', 'auto-draft'], true) ? get_post_status_object($status) : null;
+
+        return $known ? (string) $known->label : StatusModel::name($status);
+    }
+
     /** The short name to look at and the register's full name to hear; one name when they are the same. */
     private static function named(string $status): string
     {
-        $full  = StatusModel::name($status);
+        $name  = StatusModel::name($status);
+        $full  = self::fullName($status);
         $short = StatusModel::shortName($status);
 
-        return $short === $full
+        return $short === $name
             ? esc_html($full)
             : '<span aria-hidden="true">' . esc_html($short) . '</span>' . self::heard($full);
     }

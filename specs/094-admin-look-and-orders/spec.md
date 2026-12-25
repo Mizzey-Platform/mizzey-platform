@@ -402,15 +402,17 @@ Not offered for contractual acceptance. Each is tested like a criterion, so the 
   `mizzey_order` is the primary column (`list_table_primary_column`). Order, Placed and Total sort as WooCommerce's
   did, through its sortable filter. A person with a saved choice gets WooCommerce's four added to their hidden list
   once (OI-3).
-- **FR-012 What each column holds.** Order: the number and the billing name as one link to the order, the city under
-  it. Placed: the date as WooCommerce prints it, and under it the waiting mark or the returned mark. Items: the count
+- **FR-012 What each column holds.** Order: WooCommerce's own preview button, the number and the billing name (or the
+  account's name) as one link to the order, the city under it, and on a phone the status and the marks. Placed: the date as WooCommerce prints it, and under it the waiting mark or the returned mark. Items: the count
   of lines and the first item's name, cut with the full list on hover and focus. Total: the total, and the payment
   method's name under it. Status: one pill with the short name of FR-014, the full name as its title and for a screen
   reader. Next step: FR-016 (OI-3).
 - **FR-013 No query for a row.** Every value of FR-012 is read from the order objects WooCommerce already loaded for
   the page (F-13): the city and the payment method's name from the order row and its address, the items from the
-  primed items, and every mark from the primed meta. No column asks the database. The site scenario counts the
-  queries of the list with 5 orders and with 20 and they are the same number (OI-3).
+  primed items, and every mark from the primed meta. The names of customers who gave no billing name are read
+  together, once for the page. Our columns ask the database no more for a longer list. This promises what is ours:
+  the courier's plugin loads the order again for every cell of every row, ours and WooCommerce's too, so where
+  WooCommerce's order cache is off the whole list asks more as it grows, and that is the courier's code (OI-3).
 - **FR-014 Queues first.** On `views_woocommerce_page_wc-orders` the links are put in this order: All, On hold,
   Confirmed, Preparing, Shipped, Out for delivery, Delivery failed, Cash to receive, then the rest (Delivered,
   Pending payment, Payment failed, Cancelled, Refunded, Draft, Trash). The seven queues are always printed, with 0
@@ -713,7 +715,8 @@ order it left as "Processing" stays so. Each is the courier plugin's own.
   confirmations, and the page never loads again.
 - **SC-002**: At 1440 px the first order row starts within 300 px of the top of the page, with no notice open. At
   390 px three orders start inside the first screen.
-- **SC-003**: The number of database queries for the orders list is the same with 5 orders on the page as with 20.
+- **SC-003**: Without the courier's cells, the orders list asks the database the same number of queries with 5 orders
+  on the page as with 20. What the courier's plugin adds for each cell is its own, and t208 reports it (FR-013).
 - **SC-004**: The sweep opens every page of the menu at both widths and passes with only the named exceptions.
 - **SC-005**: For a person on another scheme, a picture of each of ten named screens before and after slice 1
   differs in nothing.
@@ -779,8 +782,9 @@ columns), `mizzey-site/src/Orders/TransitionGuard.php` (one meta written), `mizz
   code.
 - Site (t208): the list's HTML has our columns in order and the courier's three; each cell of FR-012 for an order
   with and without a city, a phone and items; sorting by Order, Placed and Total answers as WooCommerce's did; the
-  seven queues and their counts equal the database; a status change writes the meta; the query count with 5 and
-  with 20 orders is equal (SC-003); every filter of AC-2 still returns the right orders.
+  seven queues and their counts equal the database; a status change writes the meta, and a refused change, an
+  out-of-date copy and a visit to the trash leave it; the query count with 5 and with 20 orders is equal without the
+  courier's cells, and the count with them is reported (SC-003); every filter of AC-2 still returns the right orders.
 - Rendered: picture 13a for the table, without the row button.
 - Pins: t70, t77 (order search and bulk status), t81, t181 part B, t194 part D, t51.
 

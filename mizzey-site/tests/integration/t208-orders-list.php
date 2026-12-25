@@ -157,6 +157,31 @@ run(
 		$o->update_meta_data( 'bosta_sync_status', 'failed' );
 		$o->save();
 		$check( $start - 3 * DAY_IN_SECONDS === (int) $fresh( $late )->get_meta( StatusModel::SINCE, true ), 'OI-6 a save that does not change the status leaves that moment alone' );
+		// A refused change, a change from a copy that is out of date, and a visit to the trash are not a new start.
+		$old   = $start - 5 * DAY_IN_SECONDS;
+		$aged  = static function () use ( $fresh, $bare, $old ): void {
+			$o = $fresh( $bare );
+			$o->update_meta_data( StatusModel::SINCE, (string) $old );
+			$o->save();
+		};
+		$still = static function ( int $id, string $status, int $moment ) use ( $fresh ): bool {
+			$o = $fresh( $id );
+			return $status === $o->get_status() && $moment === (int) $o->get_meta( StatusModel::SINCE, true );
+		};
+		$aged();
+		$walk( $bare, StatusModel::SHIPPED );
+		$check( $still( $bare, 'on-hold', $old ), 'OI-6 a refused change leaves that moment alone' );
+		$stale = $fresh( $bare );
+		$walk( $bare, 'processing' );
+		$aged();
+		$stale->set_status( 'failed' );
+		$stale->save();
+		$check( $still( $bare, 'processing', $old ), 'OI-6 a change from an out-of-date copy leaves that moment alone' );
+		$fresh( $late )->delete( false );
+		$check( 'trash' === $fresh( $late )->get_status(), 'OI-6 the waiting order went to the trash' );
+		$o = $fresh( $late );
+		$o->get_data_store()->untrash_order( $o );
+		$check( $still( $late, StatusModel::PREPARING, $start - 3 * DAY_IN_SECONDS ), 'OI-6 an order restored from the trash goes on waiting from where it was' );
 		$o = $fresh( $back );
 		$o->update_meta_data( CarrierStatus::APPLIED, 'bosta:2081' );
 		$o->save();
@@ -278,16 +303,23 @@ run(
 		set_current_screen( OrderListTidy::SCREEN );
 		$table = wc_get_container()->get( ListTable::class );
 		$table->setup( array( 'order_type' => 'shop_order' ) );
-		$cost  = static function ( string $term, bool $ours ) use ( $table, $wpdb ): array {
+		$heads = new \ReflectionProperty( \WP_List_Table::class, '_column_headers' );
+		$info = new \ReflectionMethod( \WP_List_Table::class, 'get_column_info' );
+		$cost = static function ( string $term, bool $ours, bool $courier ) use ( $table, $wpdb, $heads, $info ): array {
 			$_GET     = array( 'page' => 'wc-orders', 's' => $term, 'search-filter' => 'all' );
 			$_REQUEST = $_GET;
 			$cell     = array( OrderListColumns::class, 'cell' );
 			$rows     = array( OrderListColumns::class, 'rowClasses' );
 			$hook     = 'manage_' . OrderListTidy::SCREEN . '_custom_column';
+			$heads->setValue( $table, null );
 			if ( ! $ours ) {
+				$columns = $info->invoke( $table );
+				$columns = array( array_filter( $columns[0], static fn ( $key ): bool => ! str_starts_with( (string) $key, 'mizzey_' ), ARRAY_FILTER_USE_KEY ), $columns[1], $columns[2], 'order_number' );
+				$heads->setValue( $table, $columns );
 				remove_action( $hook, $cell, 20 );
 				remove_filter( 'woocommerce_shop_order_list_table_order_css_classes', $rows, 10 );
 			}
+			$removed = ! $courier && remove_action( $hook, 'bosta_wco_column_cb_data', 10 );
 			wp_cache_flush();
 			$before = $wpdb->num_queries;
 			ob_start();
@@ -299,17 +331,30 @@ run(
 				add_action( $hook, $cell, 20, 2 );
 				add_filter( 'woocommerce_shop_order_list_table_order_css_classes', $rows, 10, 2 );
 			}
+			if ( $removed ) {
+				add_action( $hook, 'bosta_wco_column_cb_data', 10, 2 );
+			}
+			$heads->setValue( $table, null );
 			return array( $asked, substr_count( $drawn, '<tr id="order-' ), substr_count( $drawn, 'class="mizzey-next"' ) );
 		};
-		$cost( $tag, true ); // What a process asks once is asked here.
-		$five   = $cost( "five{$tag}", true );
-		$twenty = $cost( $tag, true );
-		$five_without   = $cost( "five{$tag}", false );
-		$twenty_without = $cost( $tag, false );
-		$check( array( 5, 5 ) === array( $five[1], $five[2] ) && array( 20, 20 ) === array( $twenty[1], $twenty[2] ) && 0 === $twenty_without[2], "SC-003 the two lists really drew 5 and 20 orders with our cells ({$five[1]} and {$twenty[1]})" );
-		$check( $five[0] - $five_without[0] === $twenty[0] - $twenty_without[0], 'FR-013 our cells ask no more for 20 orders than for 5: ' . ( $five[0] - $five_without[0] ) . ' and ' . ( $twenty[0] - $twenty_without[0] ) );
-		// The courier's own cells load the order again on every row, which is its code and not ours: the whole is told.
-		$s->note( "The whole list asks {$five[0]} for 5 orders and {$twenty[0]} for 20; without our cells {$five_without[0]} and {$twenty_without[0]}" );
+		$cost( $tag, true, true ); // What a process asks once is asked here.
+		$five           = $cost( "five{$tag}", true, false );
+		$twenty         = $cost( $tag, true, false );
+		$five_without   = $cost( "five{$tag}", false, false );
+		$twenty_without = $cost( $tag, false, false );
+		$check( array( 5, 5 ) === array( $five[1], $five[2] ) && array( 20, 20 ) === array( $twenty[1], $twenty[2] ), "SC-003 the two lists really drew 5 and 20 orders with our columns ({$five[1]} and {$twenty[1]})" );
+		$check( array( 5, 0, 20, 0 ) === array( $five_without[1], $five_without[2], $twenty_without[1], $twenty_without[2] ), 'SC-003 and the same orders without them' );
+		$check( $five[0] === $twenty[0], "SC-003 the whole list, without the courier's cells, asks the same for 5 orders and for 20: {$five[0]} and {$twenty[0]}" );
+		$check( $five[0] - $five_without[0] === $twenty[0] - $twenty_without[0], 'FR-013 our columns ask no more for 20 orders than for 5: ' . ( $five[0] - $five_without[0] ) . ' and ' . ( $twenty[0] - $twenty_without[0] ) );
+		// The courier's plugin loads the order again for every cell of every row, ours and WooCommerce's too. That is
+		// its code, so what it adds is told and not judged.
+		if ( function_exists( 'bosta_wco_column_cb_data' ) ) {
+			$told = array();
+			foreach ( array( 'with our columns' => true, 'without them' => false ) as $words => $ours ) {
+				$told[] = $words . ' ' . $cost( "five{$tag}", $ours, true )[0] . ' for 5 orders and ' . $cost( $tag, $ours, true )[0] . ' for 20';
+			}
+			$s->note( 'With the courier\'s cells the whole list asks, ' . implode( '; ', $told ) );
+		}
 		remove_filter( 'pre_http_request', $no_net, PHP_INT_MAX );
 
 		return $ok;

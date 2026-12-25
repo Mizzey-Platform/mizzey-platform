@@ -16,6 +16,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from tools.tests import test_order_next_steps as guard
+
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "mizzey-site"
 SHEET = SITE / "assets" / "admin-lists.css"
@@ -23,6 +25,7 @@ SCREEN = "woocommerce_page_wc-orders"
 DAY = 86400
 
 RUN = r"""
+namespace Automattic\WooCommerce\Internal\Admin\Orders { class ListTable { public $items = []; } }
 namespace MizzeySite\Shipping {
 final class CarrierStatus {
     const APPLIED = '_mizzey_carrier_code_applied';
@@ -46,6 +49,7 @@ function sanitize_html_class($t) { return preg_replace('/[^A-Za-z0-9_-]/', '', $
 function sanitize_key($t) { return strtolower($t); }
 function wp_unslash($t) { return $t; }
 function esc_html__($t, $d = '') { return esc_html($t); }
+function esc_attr__($t, $d = '') { return esc_attr($t); }
 function wp_kses_post($t) { return $t; }
 function wp_strip_all_tags($t) { return strip_tags((string) $t); }
 function number_format_i18n($n) { return number_format((float) $n); }
@@ -57,6 +61,11 @@ function human_time_diff($a, $b) { return intdiv($b - $a, 3600) . ' hours'; }
 function get_post_status_object($s) { return (object) ['label' => ucfirst($s)]; }
 function wc_get_order_statuses() { return NAMES; }
 function wc_get_order_status_name($s) { return NAMES['wc-' . $s] ?? $s; }
+$GLOBALS['table'] = new \Automattic\WooCommerce\Internal\Admin\Orders\ListTable(); $GLOBALS['known'] = []; $GLOBALS['reads'] = [];
+function wc_get_container() { return new class { public function get($c) { return $GLOBALS['table']; } }; }
+// As WordPress: an account already read is not read again.
+function cache_users($ids) { $new = array_values(array_diff($ids, $GLOBALS['known'])); if ($new) { $GLOBALS['reads'][] = $new; $GLOBALS['known'] = array_merge($GLOBALS['known'], $new); } }
+function get_user_by($f, $id) { cache_users([$id]); return $id === 9 ? false : (object) ['display_name' => 'account ' . $id]; }
 function get_current_user_id() { return 7; }
 function get_user_option($k) { return $GLOBALS['saved']; }
 function get_user_meta($u, $k, $single) { return $GLOBALS['meta'][$k] ?? ''; }
@@ -80,6 +89,7 @@ class WC_Order {
     public function get_meta($k, $single = true) { return $this->d['meta'][$k] ?? ''; }
     public function get_billing_first_name() { return $this->d['first'] ?? ''; }
     public function get_billing_last_name() { return $this->d['last'] ?? ''; }
+    public function get_customer_id() { return $this->d['customer'] ?? 0; }
     public function get_billing_company() { return $this->d['company'] ?? ''; }
     public function get_billing_city() { return $this->d['city'] ?? ''; }
     public function get_billing_state() { return $this->d['state'] ?? ''; }
@@ -120,6 +130,10 @@ foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
         case 'failed': $out[] = OrderListColumns::syncFailed($order); break;
         case 'returned': $out[] = OrderListColumns::parcelReturned($order); break;
         case 'rows': $out[] = OrderListColumns::rowClasses(['order-12'], $order); break;
+        case 'accounts':
+            $GLOBALS['table']->items = array_map(fn ($d) => new WC_Order($d), $case['orders']); $GLOBALS['known'] = $GLOBALS['reads'] = [];
+            ob_start(); foreach ($GLOBALS['table']->items as $one) { OrderListColumns::cell('mizzey_order', $one); } $html = ob_get_clean();
+            $out[] = [$html, $GLOBALS['reads']]; $GLOBALS['table']->items = []; break;
         case 'cell': ob_start(); OrderListColumns::cell($case['column'], $order); $out[] = ob_get_clean(); break;
     }
 }
@@ -135,7 +149,8 @@ EARLIER = WC_DEFAULT + ["bosta_delivery_date", "bosta_customer_info"]
 SINCE = "_mizzey_status_since"
 QUEUES = ["all", "wc-on-hold", "wc-processing", "wc-preparing", "wc-shipped", "wc-out-for-delivery",
           "wc-delivery-failed", "wc-cod-collected"]
-REST = ["wc-completed", "wc-pending", "wc-failed", "wc-cancelled", "wc-refunded", "draft", "trash"]
+REST = ["wc-completed", "wc-pending", "wc-failed", "wc-cancelled", "wc-refunded",
+        "wc-checkout-draft", "draft", "trash"]
 
 # The columns as they are after the courier's callback: it takes three of WooCommerce's out and puts them back last.
 GIVEN = {"cb": "<input>", "order_number": "Order", "billing_address": "Billing", "shipping_address": "Ship to",
@@ -224,7 +239,7 @@ class Columns(unittest.TestCase):
 
     def test_oi3_no_column_asks_the_database(self) -> None:
         source = (SITE / "src/Admin/OrderListColumns.php").read_text(encoding="utf-8")
-        self.assertNotRegex(source, r"\$wpdb|wc_get_order\(|wc_get_orders|wc_get_product|get_product\(|get_user_by|get_userdata|get_post_meta|get_user\(")
+        self.assertNotRegex(source, r"\$wpdb|wc_get_order\(|wc_get_orders|wc_get_product|get_product\(|get_userdata|get_post_meta|get_user\(")
 
 
 class Cells(unittest.TestCase):
@@ -233,13 +248,40 @@ class Cells(unittest.TestCase):
         link = re.search(r"<a [^>]*class=\"order-view[^>]*>(.*?)</a>", got, re.S)
         self.assertIsNotNone(link)
         self.assertEqual(re.sub(r"\s+", " ", re.sub("<[^>]+>", "", link.group(1))).strip(), "#530412 Mona Adel")
-        self.assertEqual(got.count("<a "), 1)
         self.assertIn("Nasr City, Cairo", got[link.end():])
 
     def test_oi3_order_a_company_stands_in_for_a_name_and_a_city_is_not_said_twice(self) -> None:
         got = cell("mizzey_order", company="Example Stores", city="Cairo", state="EGC")
         self.assertIn("Example Stores", got)
         self.assertNotIn("Cairo, Cairo", got)
+
+    def test_oi3_order_keeps_woocommerces_preview_and_says_whose_it_is(self) -> None:
+        got = cell("mizzey_order", first="Mona")
+        link = re.search(r"<a ([^>]*order-preview[^>]*)>(.*?)</a>", got)
+        self.assertIsNotNone(link, "the preview's script binds a.order-preview")
+        for wanted in ('href="#"', 'class="order-preview"', 'data-order-id="12"', 'title="Preview"'):
+            self.assertIn(wanted, link.group(1))
+        self.assertEqual(re.sub("<[^>]+>", "", link.group(2)), "Preview #530412")
+        self.assertLess(got.index("order-preview"), got.index("order-view"), "in WooCommerce's place, before the order")
+
+    def test_oi3_order_without_a_billing_name_shows_the_accounts(self) -> None:
+        orders = [{"customer": 3}, {"customer": 4}, {"first": "Mona", "customer": 5}, {"customer": 0}, {"customer": 3},
+                  {"company": "Example Stores", "customer": 6}]
+        got, reads = run([{"do": "accounts", "orders": orders}])[0]
+        self.assertEqual(re.findall(r'mizzey-name">([^<]*)<', got), ["Account 3", "Account 4", "Mona", "Account 3", "Example Stores"])
+        self.assertEqual(len(reads), 1, "the accounts of a page are read together, not one for a row (FR-013)")
+        self.assertEqual(run([{"do": "accounts", "orders": [{"first": "Mona", "customer": 5}]}])[0][1], [])
+        self.assertNotIn("mizzey-name", run([{"do": "accounts", "orders": [{"customer": 9}]}])[0][0])
+
+    def test_oi3_oi6_the_order_cell_carries_the_status_and_the_marks_for_a_phone(self) -> None:
+        def phone(**order) -> str:
+            return cell("mizzey_order", **order).partition('<span class="mizzey-phone">')[2]
+        self.assertIn("order-status status-processing", phone(city="Tanta"))
+        self.assertIn("order-status status-processing", phone())
+        self.assertNotIn("mizzey-mark", phone())
+        self.assertIn("Waiting 3 days", phone(status="on-hold", ago={SINCE: 3 * DAY + 60}))
+        self.assertIn("Parcel returned", phone(status="delivery-failed", meta={"_mizzey_carrier_code_applied": "bosta:46"}))
+        self.assertIn("Sync failed", phone(meta={"bosta_sync_status": "failed"}))
 
     def test_oi3_order_without_a_city_shows_the_quiet_dash(self) -> None:
         got = cell("mizzey_order", first="Mona", state="EGC")
@@ -280,6 +322,16 @@ class Cells(unittest.TestCase):
         self.assertIn("order-status status-delivery-failed", got)
         self.assertEqual(cell("mizzey_status", status="preparing").count("Preparing"), 2, "the title and the pill")
 
+    def test_oi3_status_trash_and_draft_read_as_registered(self) -> None:
+        for status, label in (("trash", "Trash"), ("draft", "Draft"), ("auto-draft", "Auto-draft")):
+            got = cell("mizzey_status", status=status)
+            self.assertIn(f'title="{label}"', got)
+            self.assertIn(f"<span>{label}</span>", got)
+
+    def test_oi3_a_tap_on_the_items_opens_their_list_and_not_the_order(self) -> None:
+        # WooCommerce's row script leaves alone a press inside .no-link.
+        self.assertRegex(cell("mizzey_items", items=[["Steel kettle", 1]]), r'<span class="mizzey-items no-link" tabindex="0">')
+
     def test_ac3_the_next_step_cell_is_a_link_that_opens_the_order(self) -> None:
         got = cell("mizzey_next")
         self.assertRegex(got, r'<a [^>]*href="http://shop\.invalid/wp-admin/admin\.php\?page=wc-orders&amp;action=edit&amp;id=12"')
@@ -304,7 +356,7 @@ class Queues(unittest.TestCase):
                 "wc-completed": view("wc-completed", "Delivered", 900),
                 "wc-delivery-failed": view("wc-delivery-failed", "Delivery Failed / Returned to Origin", 2),
                 "wc-cancelled": view("wc-cancelled", "Cancelled", 1), "wc-failed": view("wc-failed", "Payment Failed", 1),
-                "wc-refunded": view("wc-refunded", "Refunded", 1), "trash": view("trash", "Trash", 1),
+                "wc-refunded": view("wc-refunded", "Refunded", 1), "wc-checkout-draft": view("wc-checkout-draft", "Draft", 1), "trash": view("trash", "Trash", 1),
                 "draft": view("draft", "Draft", 1), "wc-other": view("wc-other", "Other", 1)}
 
     def test_oi3_queues_first_then_the_rest(self) -> None:
@@ -358,7 +410,7 @@ class Marks(unittest.TestCase):
         self.assertEqual(days(3 * DAY + 60), 3)
         self.assertIsNone(days(4 * DAY, mizzey_order_waiting_days="5"))
         self.assertEqual(days(6 * DAY, mizzey_order_waiting_days="5"), 6)
-        for wrong in ("0", "31", "many", ""):
+        for wrong in ("0", "31", "many", "", 0, -1, 2.5, None, False, [], ["5"], {"days": 5}):
             self.assertEqual(days(2 * DAY + 60, mizzey_order_waiting_days=wrong), 2, "a wrong number is the default")
 
     def test_oi6_waiting_counts_the_three_statuses_the_store_works_on(self) -> None:
@@ -405,6 +457,14 @@ class Marks(unittest.TestCase):
 
 
 class Sheet(unittest.TestCase):
+    def test_oi3_the_status_and_the_marks_are_drawn_in_one_place_at_a_time(self) -> None:
+        css = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.S)
+        wide, phone = css[:css.index("@media")], css[css.rindex("@media (max-width: 782px)"):]
+        self.assertRegex(wide, r"\.mizzey-phone \{ display: none; \}")
+        self.assertRegex(phone, r"\.mizzey-phone \{ display: flex;")
+        for other in ("td.column-mizzey_status", ".column-mizzey_placed .mizzey-mark", ".column-bosta_sync_status > .screen-reader-text"):
+            self.assertRegex(phone, re.escape(other) + r"[^{}]*\{ display: none")
+
     def test_fr003_structure_only_for_everyone_and_no_look_scheme_needed(self) -> None:
         css = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.S)
         self.assertNotIn("admin-color-mizzey", css)
@@ -418,10 +478,21 @@ class Sheet(unittest.TestCase):
         self.assertIn("MizzeySite\\Admin\\OrderListColumns::register();", main)
 
     def test_fr015_the_guard_writes_the_time_in_the_same_save(self) -> None:
-        guard = (SITE / "src/Orders/TransitionGuard.php").read_text(encoding="utf-8")
-        body = guard[guard.index("function beforeSave"):guard.index("function notices")]
-        self.assertIn("$order->update_meta_data(StatusModel::SINCE, (string) time());", body)
-        self.assertNotIn("->save(", body)
+        for start, to in (("processing", "preparing"), ("on-hold", "processing"), ("preparing", "shipped")):
+            self.assertIn(SINCE, self.guarded(start, to), f"{start} to {to}")
+
+    def test_fr015_a_refused_or_out_of_date_change_leaves_the_time_alone(self) -> None:
+        self.assertEqual(self.guarded("completed", "preparing"), [], "not an allowed move")
+        self.assertEqual(self.guarded("processing", "preparing", stored="shipped"), [], "the order changed since it was loaded")
+
+    def test_fr015_the_trash_and_back_do_not_restart_the_wait(self) -> None:
+        self.assertNotIn(SINCE, self.guarded("trash", "preparing"))
+        self.assertNotIn(SINCE, self.guarded("processing", "trash", stored="processing"))
+
+    def guarded(self, start: str, to: str, stored: str | None = None) -> list:
+        """The meta the guard writes when a change is saved."""
+        case = {"do": "before_save", "order": guard.order(start), "to": to, "manual": False, "caps": [], "stored": stored or start}
+        return guard.run([case])[0]
 
 
 if __name__ == "__main__":

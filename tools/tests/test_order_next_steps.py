@@ -29,6 +29,7 @@ namespace {
 define('ABSPATH', __DIR__);
 define('WP_PLUGIN_DIR', __DIR__);
 define('MINUTE_IN_SECONDS', 60);
+define('ARRAY_A', 'ARRAY_A');
 $GLOBALS['notices'] = [];
 $GLOBALS['stored'] = 'processing';
 $GLOBALS['screen'] = null;
@@ -37,8 +38,10 @@ class StubDb {
     public $prefix = 'wp_';
     public function prepare($q, ...$a) { return $q; }
     public function get_var($q) { return 'wc-' . $GLOBALS['stored']; }
+    public function get_row($q, $as = null) { return null; }
 }
 $GLOBALS['wpdb'] = new StubDb();
+function wc_get_logger() { return new class { public function warning($m, $c = []) {} }; }
 function wc_get_order($id) { return $GLOBALS['order']; }
 function get_current_user_id() { return 5; }
 function get_transient($k) { return $GLOBALS['notices']; }
@@ -80,6 +83,11 @@ class WC_Order {
     public function get_changes() { return isset($this->d['to']) ? ['status' => $this->d['to']] : []; }
     public function get_data() { return ['status' => $this->d['status']]; }
     public function update_meta_data($k, $v) { $this->written[] = $k; }
+    // What a refusal puts back.
+    public function set_status($s) { $this->d['to'] = $s; }
+    public function set_date_paid($d) {}
+    public function set_date_completed($d) {}
+    public function add_order_note($n) {}
 }
 require $argv[1] . '/src/Roles/RefundCapability.php';
 require $argv[1] . '/src/Orders/StatusModel.php';
@@ -119,7 +127,7 @@ foreach (json_decode(file_get_contents('php://stdin'), true) as $case) {
             $out[] = TransitionGuard::check($order, $order->get_status(), $case['to'], 'given', $case['staff'] ?? true);
             break;
         case 'before_save': // WooCommerce's own move, or a person's, as the guard before every save sees it.
-            $GLOBALS['stored'] = $order->get_status();
+            $GLOBALS['stored'] = $case['stored'] ?? $order->get_status(); // another one: this copy is out of date.
             $order->moving($case['to'], $case['manual']);
             TransitionGuard::beforeSave($order);
             $out[] = $order->written;

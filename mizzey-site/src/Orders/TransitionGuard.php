@@ -267,8 +267,11 @@ final class TransitionGuard
         if ($order->get_meta(StatusModel::metaKey($to), true) === '') {
             $order->update_meta_data(StatusModel::metaKey($to), (string) time());
         }
-        // The orders list counts from here how long an order has waited in its status.
-        $order->update_meta_data(StatusModel::SINCE, (string) time());
+        // The orders list counts from here how long an order has waited in its status. A visit to the trash is not a new
+        // start: a restored order goes on waiting from where it was.
+        if ($from !== 'trash' && $to !== 'trash') {
+            $order->update_meta_data(StatusModel::SINCE, (string) time());
+        }
     }
 
     public static function notices(): void
