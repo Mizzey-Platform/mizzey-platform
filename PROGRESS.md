@@ -2,7 +2,7 @@
 
 Live status. First action each session: read this, then continue from **Next**.
 
-## Now (24 December 2026)
+## Now (25 December 2026)
 
 - **Every piece of Stage 3 is built and merged.** Merged since 22 December: every press answers at once (071, #710) and My
   Account's sections in place (#722); every email in the store's design (077, #725); Place order takes only the order the
@@ -17,7 +17,16 @@ Live status. First action each session: read this, then continue from **Next**.
   of `save-for-later-unit` that reads a smooth 172 px glide as a step when the test browser's frame clock wobbles. It
   found one fault of the store: on Apache the page cache took every guest for a signed-in caller (#734). Staging and its
   server were not affected.
-- **Staging runs v0.1.56** (24 December, evening): faults the owner saw on a phone. The cart's free delivery, items and
+- **Staging runs v0.1.57** (25 December): a signed-in page no longer loads itself again and again (#749). Cloudflare
+  rewrites the email address in the pages it sends, and the in-place navigation matched the customer by its words; it
+  now reads a mark in the header, and a page just loaded again is never loaded once more. No local site and no tunnel
+  to staging passes through Cloudflare, so a browser unit now plays its part. Backup `20261225-124840-before-v0.1.57`;
+  the security baseline all pass; the staging check 5 of 6, as before. Walked there signed in, on a phone in WebKit and
+  a desktop in Chromium, both languages: the Wishlist, Quick look, its product and Back.
+- **Open on staging, not in the store's code:** PayTabs' own notices are answered 400, because its constants stand after
+  `wp-settings.php` in staging's `wp-config.php` and so come too late for the listener. A payment is still confirmed when
+  the customer returns to the store. The lines move above that call; the live server needs the same order.
+- **v0.1.56 on staging** (24 December, evening): faults the owner saw on a phone. The cart's free delivery, items and
   totals stand on white cards on a phone and an upright tablet (#746); the staff code page marks one box at a time (#745);
   the address list stays above the phone's keyboard and each checkout step opens at its title (#744); the bottom bar marks
   where the shopper is, and several cart items can be removed one after another, with Checkout waiting for the last answer
