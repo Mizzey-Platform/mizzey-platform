@@ -92,6 +92,17 @@ IGNORE_PATTERNS = (
 # Exact sentences allowed in exact files. WooCommerce's own English message ids, used as array keys to recognise the
 # messages it prints; they are matched and never shown, the shop's own translated words go in their place.
 KEYS_NEVER_PRINTED = {
+    # Not words: a date's format, a header's scheme, and the patterns that keep a phone number out of the record.
+    "mizzey-site/src/Assistant/Cli/AssistantCommand.php": frozenset({'Y-m-d H:i'}),
+    "mizzey-site/src/Assistant/Endpoint.php": frozenset({'Bearer resource_metadata="'}),
+    "mizzey-site/src/Assistant/Record.php": frozenset({
+        r'/[^a-z0-9_ .\/\-]/i',
+    }),
+    # The Arabic half of a pair the connection keeps side by side, its two placeholders read as letters.
+    "mizzey-site/src/Assistant/Words.php": frozenset({
+        'حتى %1$s طلبًا خلال %2$s دقيقة.',
+        'حتى %1$s طلبًا خلال %2$s ساعة.',
+    }),
     "mizzey-site/src/Stock/StockFigures.php": frozenset({
         'You cannot add that amount of &quot;%1$s&quot; to the cart because there is not enough stock (%2$s remaining).',
         'The maximum quantity of &quot;%1$s&quot; allowed in the cart is %2$s',
@@ -183,6 +194,77 @@ KEYS_NEVER_PRINTED = {
         # CSS classes of the pay page's frame.
         'mizzey-pay__frame is-confirming',
         'mizzey-pay__frame is-',
+    }),
+    # Not words: what the stock sheet (specs/093) sends to the database and writes in its file.
+    "mizzey-site/src/Stock/Sheet/SheetApply.php": frozenset({
+        # The date as the database keeps it.
+        'Y-m-d H:i:s',
+    }),
+    "mizzey-site/src/Stock/Sheet/SheetFile.php": frozenset({
+        # The parts of an .xlsx file, which is a zip of these.
+        '<Types xmlns="',
+        '/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+        '<Relationships xmlns="',
+        '/relationships"><Relationship Id="rId1" Type="',
+        '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        '<workbook xmlns="',
+        '" xmlns:r="',
+        '/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        '<worksheet xmlns="',
+        '<row r="',
+        '<c r="',
+        '" t="inlineStr"><is><t xml:space="preserve">',
+    }),
+    "mizzey-site/src/Stock/Sheet/SheetItems.php": frozenset({
+        # SQL.
+        "JOIN {$icl} t ON t.element_id = p.ID AND t.element_type = CONCAT('post_', p.post_type) AND COALESCE(t.source_language_code, '') = ''",
+        "SELECT p.ID FROM {$wpdb->posts} p {$join} WHERE p.post_type IN ('product', 'product_variation') AND p.post_status NOT IN ('trash', 'auto-draft')",
+    }),
+    "mizzey-site/src/Stock/Sheet/SheetRows.php": frozenset({
+        # SQL, and the date as the database keeps it.
+        "'applying', 'applied', 'stopped', 'undoing', 'undone'",
+        'Y-m-d H:i:s',
+        "outcome <> ''",
+        "undo_state <> ''",
+        "kind <> ''",
+        " AND undo_state = ''",
+        " AND outcome = ''",
+        "outcome = 'applied'",
+        "(NOT {$taken} AND kind <> 'blank') OR outcome NOT IN ('', 'applied', 'failed')",
+        "outcome = 'failed'",
+        "{$taken} AND outcome = ''",
+        "undo_state IN ('undone', 'short')",
+        "undo_state NOT IN ('', 'undone', 'short')",
+        'SUM(CASE WHEN {$count[$name]} THEN 1 ELSE 0 END) AS n_{$name}',
+        "kind IN ('",
+        ' AND m.delta <> 0',
+        ' AND EXISTS (SELECT 1 FROM ',
+        " m WHERE m.operation_key = CONCAT('sheet-', {$rows}.sheet_id, '-', {$rows}.item_id){$also})",
+        "(NOT {$taken} AND kind <> 'blank') OR ({$taken} AND (outcome <> 'applied' OR recount = 1 OR undo_state NOT IN ('', 'undone')))",
+    }),
+    "mizzey-site/src/Stock/Sheet/StockSheetScreen.php": frozenset({
+        # Two columns of the file, read back by these names in every language, and the download's own headers.
+        'Stock now',
+        'Held for open orders',
+        'Content-Type: ',
+        'text/csv; charset=utf-8',
+        'Content-Disposition: attachment; filename="stock-sheet-',
+        'Content-Length: ',
+        'X-Content-Type-Options: nosniff',
+        'X-Mizzey-Downloaded: ',
+    }),
+    "mizzey-site/src/Stock/StoreStockSource.php": frozenset({
+        # SQL, and the date as the database keeps it.
+        'created_at >= %s',
+        'Y-m-d H:i:s',
+        'created_at >= %s AND id < %d',
+        'id > %d',
+        "(origin = '",
+        "' OR operation_key LIKE 'order-%%-item-%%-g%%-%%')",
+        'EXISTS (SELECT 1 FROM ',
+        " s WHERE s.state = '",
+        "' AND operation_key LIKE CONCAT('sheet-', s.id, '-%%'))",
+        'SUM(CASE WHEN {$order} THEN delta ELSE 0 END) AS moved, MAX(CASE WHEN {$order} OR {$undone} THEN 0 ELSE 1 END) AS staff',
     }),
 }
 
