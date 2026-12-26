@@ -234,16 +234,22 @@ namespace MizzeySite\Security {
         public const ASSISTANT = 'assistant_calls';
         public const ASSISTANT_DAY = 'assistant_calls_day';
         public const ASSISTANT_KEYS = 'assistant_failed_keys';
+        public const ASSISTANT_ORDERS = 'assistant_orders_opened';
+        public const ASSISTANT_ORDERS_DAY = 'assistant_orders_opened_day';
     }
     final class Limiter {
         public static function attempt(string $n, ?string $id = null, ?int $now = null): LimitVerdict {
             \T::$counted[] = [$n, $id];
             return isset(\T::$refuse[$n]) ? LimitVerdict::refuse(\T::$refuse[$n]) : LimitVerdict::serve();
         }
+        public static function check(string $n, ?string $id = null, ?int $now = null): LimitVerdict {
+            return isset(\T::$refuse[$n]) ? LimitVerdict::refuse(\T::$refuse[$n]) : LimitVerdict::serve();
+        }
     }
     final class LimitSettings {
         public static function get(string $n): ?Limit {
-            return ['assistant_calls' => new Limit($n, Limit::ACCOUNT, 60, 60, 'x'), 'assistant_calls_day' => new Limit($n, Limit::ACCOUNT, 2000, 86400, 'x')][$n] ?? null;
+            return ['assistant_calls' => new Limit($n, Limit::ACCOUNT, 60, 60, 'x'), 'assistant_calls_day' => new Limit($n, Limit::ACCOUNT, 2000, 86400, 'x'),
+                'assistant_orders_opened' => new Limit($n, Limit::ACCOUNT, 100, 3600, 'x'), 'assistant_orders_opened_day' => new Limit($n, Limit::ACCOUNT, 300, 86400, 'x')][$n] ?? null;
         }
     }
 }
@@ -253,7 +259,7 @@ namespace {
     use MizzeySite\Assistant\{Endpoint, Keys, Record, Runner, Task, Tasks, Words};
     use MizzeySite\Roles\AssistantCapability;
 
-    foreach (['Security/Limit', 'Security/LimitVerdict', 'Roles/AssistantCapability', 'Assistant/Words', 'Assistant/Tables', 'Assistant/Keys', 'Assistant/Record', 'Assistant/Task', 'Assistant/Task/WhatCanYouDo', 'Assistant/Tasks', 'Assistant/Runner', 'Assistant/Endpoint'] as $f) {
+    foreach (['Security/Limit', 'Security/LimitVerdict', 'Roles/AssistantCapability', 'Assistant/Words', 'Assistant/Tables', 'Assistant/Keys', 'Assistant/Record', 'Assistant/Task', 'Assistant/Task/WhatCanYouDo', 'Orders/StatusModel', 'Assistant/CustomerText', 'Assistant/OrdersOpened', 'Assistant/OrderView', 'Assistant/Task/FindOrders', 'Assistant/Task/ShowOrder', 'Assistant/Task/OrdersNeedingAction', 'Assistant/Tasks', 'Assistant/Runner', 'Assistant/Endpoint'] as $f) {
         require $src . '/' . $f . '.php';
     }
 
@@ -587,7 +593,7 @@ class WhoMay(unittest.TestCase):
 
     def test_d10_a_test_key_reaches_no_changing_task(self) -> None:
         out = run("with_fake(); staff(1); $k = key_of(1); $a = send(call('fake_change'), $k); $l = send(rpc('tools/list'), $k); echo json_encode([$a['body']['result']['isError'], FakeChange::$ran, array_column($l['body']['result']['tools'], 'name'), $wpdb->calls()[0]['outcome']]);")
-        self.assertEqual([True, 0, ["what_can_you_do"], "refused_rule"], out)
+        self.assertEqual([True, 0, ["what_can_you_do", "find_orders", "show_order", "orders_needing_action"], "refused_rule"], out)
 
 
 @unittest.skipUnless(shutil.which("php"), "php is not installed")
@@ -715,7 +721,7 @@ class TheTask(unittest.TestCase):
             send(rpc('tools/list'), $k); send(rpc('tools/list'), null); $before = [T::$categories, T::$abilities];
             send(call('what_can_you_do'), $k); $ok = send(call('what_can_you_do'), $k)['body']['result']['isError'];
             echo json_encode([$hooks, $before, array_keys(T::$categories), array_keys(T::$abilities), $ok]);""")
-        self.assertEqual([[[], []], ["mizzey-assistant"], ["mizzey-assistant/what-can-you-do"], False], out[1:])
+        self.assertEqual([[[], []], ["mizzey-assistant"], ["mizzey-assistant/what-can-you-do", "mizzey-assistant/find-orders", "mizzey-assistant/show-order", "mizzey-assistant/orders-needing-action"], False], out[1:])
         self.assertEqual([], [h for h in out[0] if "abilities" in h])
         source = (SRC / "Assistant" / "Tasks.php").read_text(encoding="utf-8")
         self.assertNotIn("add_action(", source, "a hook would show the category to every signed-in visitor")
@@ -847,6 +853,8 @@ class TheWiring(unittest.TestCase):
         self.assertRegex(text, r"new Limit\(self::ASSISTANT, Limit::ACCOUNT, 60, 60,")
         self.assertRegex(text, r"new Limit\(self::ASSISTANT_DAY, Limit::ACCOUNT, 2000, 86400,")
         self.assertRegex(text, r"new Limit\(self::ASSISTANT_KEYS, Limit::ADDRESS, 60, 600,")
+        self.assertRegex(text, r"new Limit\(self::ASSISTANT_ORDERS, Limit::ACCOUNT, 100, 3600,")
+        self.assertRegex(text, r"new Limit\(self::ASSISTANT_ORDERS_DAY, Limit::ACCOUNT, 300, 86400,")
 
     def test_fr046_the_security_check_reports_woocommerces_own_connection(self) -> None:
         text = (SRC / "Security" / "BaselineReport.php").read_text(encoding="utf-8")

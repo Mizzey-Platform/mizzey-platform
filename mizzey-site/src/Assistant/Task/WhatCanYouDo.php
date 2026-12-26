@@ -10,6 +10,7 @@ namespace MizzeySite\Assistant\Task;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Assistant\OrdersOpened;
 use MizzeySite\Assistant\Runner;
 use MizzeySite\Assistant\Task;
 use MizzeySite\Assistant\Words;
@@ -73,6 +74,14 @@ final class WhatCanYouDo implements Task
             $limit = LimitSettings::get($name);
             if ($limit instanceof Limit) {
                 $lines[] = '- ' . self::limit($limit, $language);
+            }
+        }
+        // Only for an account that can read orders.
+        $opened = array_filter(Runner::available(), static fn (Task $task): bool => $task instanceof ShowOrder);
+        foreach ($opened === [] ? [] : OrdersOpened::LIMITS as $name) {
+            $limit = LimitSettings::get($name);
+            if ($limit instanceof Limit) {
+                $lines[] = '- ' . Words::say('limit_orders', $language, number_format_i18n($limit->number), (int) ceil($limit->window / HOUR_IN_SECONDS));
             }
         }
         $lines[] = '';
