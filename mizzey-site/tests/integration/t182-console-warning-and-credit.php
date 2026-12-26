@@ -12,7 +12,7 @@
  * Administrator saving the setting on with a made-up line makes /humans.txt answer 200 in plain text with noindex and
  * puts the line in the script of a page fetched after the save, with the page cache on; on with empty text is 404; off
  * again is 404 and the script is back to empty; /ar/humans.txt is 404; a Shop manager and the Marketing role get no
- * menu entry and a refusal at the page and at options.php; the home page's head, structured data, the sitemap and
+ * menu entry and a refusal at the page, at its save and at options.php; the home page's head, structured data, the sitemap and
  * robots.txt never hold the line or the link. The scenario leaves the option deleted.
  *
  * @package MizzeySite\Tests\Integration
@@ -20,6 +20,7 @@
 
 namespace MizzeySite\Tests\Integration;
 
+use MizzeySite\Admin\StoreSection;
 use MizzeySite\Performance\RedisSettings;
 use MizzeySite\Roles\MarketingRole;
 use MizzeySite\Security\SiteCredit;
@@ -196,21 +197,21 @@ $t182_part_b = static function ( Scenario $s ): bool {
 
 	// ---- Saved on by an Administrator, through the settings form --------------------------------------------------
 	list( , $admin ) = t182_staff( $s, 'administrator' );
-	$save            = static function ( array $value ) use ( $admin ): array {
-		$form = two_factor_http( 'GET', admin_url( 'options-general.php?page=' . SiteCredit::PAGE ), array(), $admin );
+	$credit_page     = StoreSection::address( StoreSection::SITE, 'credit' );
+	$save            = static function ( array $value ) use ( $admin, $credit_page ): array {
+		$form = two_factor_http( 'GET', $credit_page, array(), $admin );
 		// The nonce of this form: an admin notice above it (the PayTabs keys notice, for a store manager) has its own.
-		// settings_fields() writes its option_page field in single quotes, wp_nonce_field() in double quotes.
-		preg_match( '/name=[\'"]option_page[\'"] value=[\'"]' . preg_quote( SiteCredit::PAGE, '/' ) . '[\'"].*?name=[\'"]_wpnonce[\'"] value=[\'"]([^\'"]+)/s', $form['body'], $nonce );
-		$fields = array( 'option_page' => SiteCredit::PAGE, 'action' => 'update', '_wpnonce' => $nonce[1] ?? '', '_wp_http_referer' => '/wp-admin/options-general.php?page=' . SiteCredit::PAGE );
+		preg_match( '/name="action" value="' . preg_quote( SiteCredit::ACTION, '/' ) . '".*?name="_wpnonce" value="([^"]+)/s', $form['body'], $nonce );
+		$fields = array( 'action' => SiteCredit::ACTION, '_wpnonce' => $nonce[1] ?? '' );
 		foreach ( $value as $key => $field ) {
 			$fields[ SiteCredit::OPTION . "[{$key}]" ] = $field;
 		}
-		return two_factor_http( 'POST', admin_url( 'options.php' ), $fields, $admin );
+		return two_factor_http( 'POST', admin_url( 'admin-post.php' ), $fields, $admin );
 	};
-	$page = two_factor_http( 'GET', admin_url( 'options-general.php?page=' . SiteCredit::PAGE ), array(), $admin );
+	$page = two_factor_http( 'GET', $credit_page, array(), $admin );
 	$check( 200 === $page['status'] && str_contains( $page['body'], SiteCredit::OPTION . '[text]' ), 'AC-7 the Administrator reaches the Site credit page (' . $page['status'] . ')' );
-	$check( str_contains( two_factor_http( 'GET', admin_url( 'index.php' ), array(), $admin )['body'], 'page=' . SiteCredit::PAGE ), 'AC-4 the Administrator menu holds the Site credit entry (the control for the refusals below)' );
-	$forged = two_factor_http( 'POST', admin_url( 'options.php' ), array( 'option_page' => SiteCredit::PAGE, 'action' => 'update', '_wpnonce' => 'not-a-nonce', SiteCredit::OPTION . '[on]' => 'yes', SiteCredit::OPTION . '[text]' => T182_LINE ), $admin );
+	$check( str_contains( two_factor_http( 'GET', admin_url( 'index.php' ), array(), $admin )['body'], 'page=' . StoreSection::SITE ), 'AC-4 the Administrator menu holds the page of the Site credit tab (the control for the refusals below)' );
+	$forged = two_factor_http( 'POST', admin_url( 'admin-post.php' ), array( 'action' => SiteCredit::ACTION, '_wpnonce' => 'not-a-nonce', SiteCredit::OPTION . '[on]' => 'yes', SiteCredit::OPTION . '[text]' => T182_LINE ), $admin );
 	wp_cache_flush();
 	$check( false === get_option( SiteCredit::OPTION ), 'AC-4 an Administrator save with a bad nonce is refused (' . $forged['status'] . ') and nothing is stored' );
 	$saved = $save( array( 'on' => 'yes', 'text' => T182_LINE, 'link' => T182_LINK ) );
@@ -251,9 +252,13 @@ $t182_part_b = static function ( Scenario $s ): bool {
 	foreach ( array( 'shop_manager', MarketingRole::ROLE ) as $role ) {
 		list( $staff, $cookies ) = t182_staff( $s, $role );
 		$dash              = two_factor_http( 'GET', admin_url( 'index.php' ), array(), $cookies );
-		$check( ! str_contains( $dash['body'], 'page=' . SiteCredit::PAGE ), "AC-4 the {$role} menu has no Site credit entry" );
-		$open = two_factor_http( 'GET', admin_url( 'options-general.php?page=' . SiteCredit::PAGE ), array(), $cookies );
+		$check( ! str_contains( $dash['body'], 'page=' . StoreSection::SITE ), "AC-4 the {$role} menu has no entry that leads to Site credit" );
+		$open = two_factor_http( 'GET', $credit_page, array(), $cookies );
 		$check( 200 !== $open['status'] || ! str_contains( $open['body'], SiteCredit::OPTION . '[text]' ), "AC-4 the {$role} is refused at the page's address ({$open['status']})" );
+		$nonce = two_factor_nonce( $staff, $cookies, SiteCredit::ACTION );
+		$post  = two_factor_http( 'POST', admin_url( 'admin-post.php' ), array( 'action' => SiteCredit::ACTION, '_wpnonce' => $nonce, SiteCredit::OPTION . '[on]' => 'yes', SiteCredit::OPTION . '[text]' => 'Changed by staff' ), $cookies );
+		wp_cache_flush();
+		$check( 403 === $post['status'] && T182_LINE === ( get_option( SiteCredit::OPTION )['text'] ?? null ), "AC-4 the {$role} is refused at the save ({$post['status']}) and the setting is unchanged" );
 		$nonce = two_factor_nonce( $staff, $cookies, SiteCredit::PAGE . '-options' );
 		$post  = two_factor_http( 'POST', admin_url( 'options.php' ), array( 'option_page' => SiteCredit::PAGE, 'action' => 'update', '_wpnonce' => $nonce, SiteCredit::OPTION . '[on]' => 'yes', SiteCredit::OPTION . '[text]' => 'Changed by staff' ), $cookies );
 		wp_cache_flush();

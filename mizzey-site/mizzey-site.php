@@ -223,6 +223,8 @@ require_once __DIR__ . '/src/Admin/AdminLook.php';
 require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
 require_once __DIR__ . '/src/Admin/OrderListTidy.php';
 require_once __DIR__ . '/src/Admin/OrderListColumns.php';
+require_once __DIR__ . '/src/Admin/StoreSection.php';
+require_once __DIR__ . '/src/Admin/StoreFrame.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
 require_once __DIR__ . '/src/Roles/StockSheetCapability.php';
@@ -551,7 +553,6 @@ MizzeySite\Reporting\StoreDashboard::register();
 // The site-level security baseline: NFR-05, specs/007-security-baseline.
 MizzeySite\Security\Security::register();
 MizzeySite\Security\StaffActivityLog::register();
-MizzeySite\Security\StaffActivityScreen::register();
 
 // NFR-02: heavy uploads refused, every generated size written as WebP. See specs/032-image-handling.
 MizzeySite\Catalogue\ImageHandling::register();
@@ -653,6 +654,8 @@ MizzeySite\Admin\AdminLook::register();
 MizzeySite\Admin\PluginAdminStyles::register();
 MizzeySite\Admin\OrderListTidy::register();
 MizzeySite\Admin\OrderListColumns::register();
+// The store's own settings pages, in the CoreX menu, and the old addresses sent on to them. See specs/092-mizzey-admin-section.
+MizzeySite\Admin\StoreFrame::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();
 

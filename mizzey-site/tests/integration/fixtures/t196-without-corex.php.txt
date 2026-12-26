@@ -1,0 +1,10 @@
+<?php
+// Temporary switch copied into the LOCAL test site's mu-plugins by mizzey-site/tests/integration t196, and removed at
+// the end of the run. A request that carries the run's secret header is answered as if CoreX's plugins were off; every
+// other request, and what is stored, stay as they are. Never deploy this file.
+if ( ! hash_equals( 'T196-SECRET', (string) ( $_SERVER['HTTP_X_T196_WITHOUT_COREX'] ?? '' ) ) ) {
+	return;
+}
+add_filter( 'option_active_plugins', static fn ( $plugins ) => array_values( array_filter( (array) $plugins, static fn ( $file ) => ! str_starts_with( (string) $file, 'corex-' ) ) ) );
+// The shortened list must never be written back.
+add_filter( 'pre_update_option_active_plugins', static fn ( $plugins, $old ) => $old, PHP_INT_MAX, 2 );

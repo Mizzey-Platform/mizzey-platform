@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace MizzeySite\Emails;
 
+use MizzeySite\Admin\StoreFrame;
+use MizzeySite\Admin\StoreSection;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -23,14 +26,13 @@ defined('ABSPATH') || exit;
  *   on the client's domain (OD-18).
  * - **Failures** are written to the `mizzey-email` log with addresses masked, which the monitor raises to operations
  *   (specs/039).
- * - Settings, Email delivery shows the relay in use and sends a test message to the person asking.
+ * - CoreX, Site and security, Email delivery shows the relay in use and sends a test message to the person asking.
  *
  * Register ids: INT-05. See specs/045-email-transport.
  */
 final class Transport
 {
     public const SOURCE = 'mizzey-email';
-    public const PAGE   = 'mizzey-email-delivery';
     public const ACTION = 'mizzey_email_test';
 
     public static function register(): void
@@ -39,7 +41,6 @@ final class Transport
         add_filter('wp_mail_from', [self::class, 'from'], 20);
         add_filter('wp_mail_from_name', [self::class, 'fromName'], 20);
         add_action('wp_mail_failed', [self::class, 'failed'], 10, 1);
-        add_action('admin_menu', [self::class, 'menu']);
         add_action('admin_post_' . self::ACTION, [self::class, 'test']);
     }
 
@@ -132,36 +133,34 @@ final class Transport
         wc_get_logger()->error('mail not sent: ' . mb_substr($why, 0, 300), ['source' => self::SOURCE]);
     }
 
-    public static function menu(): void
-    {
-        add_options_page(__('Email delivery', 'mizzey-site'), __('Email delivery', 'mizzey-site'), 'manage_options', self::PAGE, [self::class, 'render']);
-    }
-
     public static function render(): void
     {
         if (! current_user_can('manage_options')) {
             return;
         }
         $relay = self::relay();
-        echo '<div class="wrap"><h1>' . esc_html__('Email delivery', 'mizzey-site') . '</h1>';
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the outcome of the test, shown back.
         $sent = isset($_GET['mizzey_test']) ? sanitize_key(wp_unslash((string) $_GET['mizzey_test'])) : '';
-        if ($sent !== '') {
-            printf('<div class="notice notice-%s"><p>%s</p></div>', $sent === 'sent' ? 'success' : 'error', esc_html($sent === 'sent' ? __('The test message was handed to the relay. Check the inbox.', 'mizzey-site') : __('The test message was not sent. The reason is in WooCommerce, Status, Logs (mizzey-email).', 'mizzey-site')));
-        }
+        $answer = match ($sent) {
+            ''      => null,
+            'sent'  => [__('The test message was handed to the relay. Check the inbox.', 'mizzey-site'), true],
+            default => [__('The test message was not sent. The reason is in WooCommerce, Status, Logs (mizzey-email).', 'mizzey-site'), false],
+        };
         printf(
-            '<p>%s</p><table class="form-table"><tr><th scope="row">%s</th><td>%s</td></tr><tr><th scope="row">%s</th><td>%s</td></tr></table>',
+            '<section class="corex-surface mizzey-settings__card"><h2>%s</h2><p>%s</p><dl class="mizzey-settings__facts"><dt>%s</dt><dd>%s</dd><dt>%s</dt><dd>%s</dd></dl></section>',
+            esc_html__('How email is sent', 'mizzey-site'),
             esc_html__('The relay is set in the server configuration, not here. Its password is never shown.', 'mizzey-site'),
             esc_html__('Relay', 'mizzey-site'),
             esc_html(self::configured() ? sprintf('%s:%d (%s)', $relay['host'], $relay['port'], $relay['secure']) : __('None: WordPress sends mail itself', 'mizzey-site')),
             esc_html__('Sender', 'mizzey-site'),
             esc_html(self::address())
         );
-        printf('<form method="post" action="%s">', esc_url(admin_url('admin-post.php')));
-        printf('<input type="hidden" name="action" value="%s" />', esc_attr(self::ACTION));
+        printf('<form class="mizzey-settings__form" method="post" action="%s">', esc_url(admin_url('admin-post.php')));
+        printf('<input type="hidden" name="action" value="%s">', esc_attr(self::ACTION));
         wp_nonce_field(self::ACTION);
-        submit_button(__('Send me a test message', 'mizzey-site'), 'secondary');
-        echo '</form></div>';
+        echo '<section class="corex-surface mizzey-settings__card"><h2>' . esc_html__('Test message', 'mizzey-site') . '</h2><p>' . esc_html__('One message, sent to your own email address.', 'mizzey-site') . '</p>';
+        StoreFrame::save(__('Send me a test message', 'mizzey-site'), 'email', $answer, false);
+        echo '</section></form>';
     }
 
     public static function test(): void
@@ -170,8 +169,8 @@ final class Transport
             wp_die(esc_html__('You cannot do that.', 'mizzey-site'), '', ['response' => 403]);
         }
         $user = wp_get_current_user();
-        $ok   = StaffMail::send((string) $user->user_email, 'test', static fn (): array => ['url' => admin_url('options-general.php?page=' . self::PAGE)]);
-        wp_safe_redirect(add_query_arg('mizzey_test', $ok ? 'sent' : 'failed', admin_url('options-general.php?page=' . self::PAGE)));
+        $ok   = StaffMail::send((string) $user->user_email, 'test', static fn (): array => ['url' => StoreSection::address(StoreSection::SITE, 'email')]);
+        wp_safe_redirect(StoreSection::address(StoreSection::SITE, 'email', ['mizzey_test' => $ok ? 'sent' : 'failed']) . '#mizzey-answer-email');
         exit;
     }
 }

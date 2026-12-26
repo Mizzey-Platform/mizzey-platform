@@ -193,8 +193,9 @@ Someone on a chat tells a shopper to open the developer tools and paste a line "
 
 **The credit (slice 2)**
 
-- **FR-009 The setting.** `MizzeySite\Security\SiteCredit` adds Settings, Site credit (`mizzey-site-credit`,
-  capability `manage_options`), built with the Settings API like `ReleaseSwitch`. One option, `mizzey_site_credit`,
+- **FR-009 The setting.** `MizzeySite\Security\SiteCredit` holds the setting Site credit (capability `manage_options`),
+  registered with the Settings API like `ReleaseSwitch`. Its screen is a tab of CoreX, Site and security, since
+  specs/092 slice 2; it was first under Settings. One option, `mizzey_site_credit`,
   holds three fields: `on` (`yes` or `no`, default `no`), `text` (default empty) and `link` (default empty). The
   sanitise callback keeps `on` to `yes` or `no`; makes `text` one line of plain text, at most 120 characters, with
   tags removed, invisible marks (U+200B, U+200E, U+200F, U+061C, U+2060, U+FEFF) removed so a line of them alone is
