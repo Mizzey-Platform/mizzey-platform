@@ -92,6 +92,14 @@ IGNORE_PATTERNS = (
 # Exact sentences allowed in exact files. WooCommerce's own English message ids, used as array keys to recognise the
 # messages it prints; they are matched and never shown, the shop's own translated words go in their place.
 KEYS_NEVER_PRINTED = {
+    # Not words: two attributes put into the links WooCommerce has already made; the status name goes in translated.
+    "mizzey-site/src/Admin/OrderListColumns.php": frozenset({
+        '<a title="%s" ',
+        'class="current" aria-current="page"',
+    }),
+    # Not words: the rule that names the shop's own font file for the admin.
+    "mizzey-site/src/Admin/AdminLook.php": frozenset({
+        '@font-face{font-family:"Inter";font-weight:%s;font-style:normal;font-display:swap;unicode-range:%s;src:url("%s") format("woff2")}',
     # Markup and an address of the store's own settings pages; every word in them is a placeholder's.
     "mizzey-site/src/Admin/StoreFrame.php": frozenset({
         '<a class="corex-admin__nav-item" href="', 'nav-item is-active"', '" aria-current="page">',

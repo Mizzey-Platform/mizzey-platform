@@ -213,8 +213,10 @@ require_once __DIR__ . '/src/Shipping/BostaCarrier.php';
 require_once __DIR__ . '/src/Shipping/CarrierStatus.php';
 require_once __DIR__ . '/src/Shipping/CodReconciliation.php';
 require_once __DIR__ . '/src/Shipping/BostaQueue.php';
+require_once __DIR__ . '/src/Admin/AdminLook.php';
 require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
 require_once __DIR__ . '/src/Admin/OrderListTidy.php';
+require_once __DIR__ . '/src/Admin/OrderListColumns.php';
 require_once __DIR__ . '/src/Admin/StoreSection.php';
 require_once __DIR__ . '/src/Admin/StoreFrame.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
@@ -642,8 +644,10 @@ MizzeySite\Shipping\CarrierStatus::register();
 MizzeySite\Shipping\CodReconciliation::register();
 // Placing an order never waits on Bosta: its courier calls run from the queue. See specs/080-checkout-never-waits-bosta.
 MizzeySite\Shipping\BostaQueue::register();
+MizzeySite\Admin\AdminLook::register();
 MizzeySite\Admin\PluginAdminStyles::register();
 MizzeySite\Admin\OrderListTidy::register();
+MizzeySite\Admin\OrderListColumns::register();
 // The store's own settings pages, in the CoreX menu, and the old addresses sent on to them. See specs/092-mizzey-admin-section.
 MizzeySite\Admin\StoreFrame::register();
 MizzeySite\Shipping\DeliveryEstimate::register();

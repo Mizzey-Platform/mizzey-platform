@@ -97,7 +97,9 @@ class HiddenColumns(unittest.TestCase):
     def test_ac8_no_column_is_listed_twice(self) -> None:
         got = run([{"do": "hidden", "hidden": WC_DEFAULT + ["bosta_delivery_date"],
                     "screen": "woocommerce_page_wc-orders"}])[0]
-        self.assertEqual(got, WC_DEFAULT + ["bosta_delivery_date", "bosta_customer_info"])
+        self.assertEqual(got, WC_DEFAULT + ["bosta_delivery_date", "bosta_customer_info", "origin",
+                                             # Replaced by our own columns (specs/094, FR-011).
+                                             "order_number", "order_date", "order_status", "order_total"])
 
     def test_fr009_other_screens_left_alone(self) -> None:
         cases = [{"do": "hidden", "hidden": ["a"], "screen": s}
