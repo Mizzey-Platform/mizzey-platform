@@ -96,8 +96,10 @@ class NothingToRefund(unittest.TestCase):
         got = screen.run([{"do": "before_save", "order": screen.order("delivery-failed", cash=True), "to": "refunded", "manual": m, "caps": CAPS}
                           for m in (False, True)])
         for written in got:
-            self.assertEqual(len(written), 1, "the entry into Refunded is recorded: the save was not refused")
+            # The first entry into Refunded, and the time in the status it has now (specs/094 FR-015).
+            self.assertEqual(len(written), 2, "the entry into Refunded is recorded: the save was not refused")
             self.assertIn("refunded", written[0])
+            self.assertIn("_mizzey_status_since", written[1])
 
 
 class ClosingLine(unittest.TestCase):

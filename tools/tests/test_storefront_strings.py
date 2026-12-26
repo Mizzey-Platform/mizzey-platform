@@ -92,6 +92,15 @@ IGNORE_PATTERNS = (
 # Exact sentences allowed in exact files. WooCommerce's own English message ids, used as array keys to recognise the
 # messages it prints; they are matched and never shown, the shop's own translated words go in their place.
 KEYS_NEVER_PRINTED = {
+    # Not words: two attributes put into the links WooCommerce has already made; the status name goes in translated.
+    "mizzey-site/src/Admin/OrderListColumns.php": frozenset({
+        '<a title="%s" ',
+        'class="current" aria-current="page"',
+    }),
+    # Not words: the rule that names the shop's own font file for the admin.
+    "mizzey-site/src/Admin/AdminLook.php": frozenset({
+        '@font-face{font-family:"Inter";font-weight:%s;font-style:normal;font-display:swap;unicode-range:%s;src:url("%s") format("woff2")}',
+    }),
     # Not words: a date's format, a header's scheme, and the patterns that keep a phone number out of the record.
     "mizzey-site/src/Assistant/Cli/AssistantCommand.php": frozenset({'Y-m-d H:i'}),
     "mizzey-site/src/Assistant/Endpoint.php": frozenset({'Bearer resource_metadata="'}),
