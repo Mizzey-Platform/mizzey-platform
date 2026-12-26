@@ -181,7 +181,7 @@ const { audit } = require( process.argv[ 1 ] + '/admin-look-sweep.cjs' );
 		.wp2fa-profile__btn--secondary { background: #fff; color: #2271b1; border: 2px solid #2271b1; }
 	</style><style>${ sheet }</style><body class="wp-admin wp-core-ui ${ scheme }">${ html }` );
 	await page.evaluate( () => document.querySelector( '[autofocus]' )?.focus() );
-	const answer = read ? await page.evaluate( ( wanted ) => wanted.map( ( [ part, name ] ) => getComputedStyle( document.querySelector( part ) )[ name ] ), read ) : await page.evaluate( audit, [] );
+	const answer = read ? await page.evaluate( ( wanted ) => wanted.map( ( [ part, name ] ) => name.startsWith( 'box.' ) ? Math.round( document.querySelector( part ).getBoundingClientRect()[ name.slice( 4 ) ] ) : getComputedStyle( document.querySelector( part ) )[ name ] ), read ) : await page.evaluate( audit, [] );
 	await browser.close();
 	console.log( JSON.stringify( answer ) );
 } )();
@@ -387,7 +387,7 @@ class SweepTests(unittest.TestCase):
     def test_oi_1_the_scenario_shows_the_welcome_panel_and_leaves_no_page_locked(self) -> None:
         text = SCENARIO.read_text(encoding="utf-8")
         self.assertIn("'show_welcome_panel', 1", text)
-        self.assertRegex(text, r"finally \{\s*\$left = t207_unlock\(")
+        self.assertRegex(text, r"finally \{\s*\$left\s+= t207_unlock\(")
 
     def test_ac_1_the_block_editors_other_controls_show_the_keyboard(self) -> None:
         if shutil.which("node") is None:
@@ -484,6 +484,64 @@ class SweepTests(unittest.TestCase):
         for width in (1300, 1920):
             with self.subTest(width):
                 self.assertEqual([f"{width}px"], self.page(html, [["tr", "width"]], "admin-color-mizzey woocommerce_page_wc-orders", width, both))
+
+    def test_oi_1_a_menu_icon_that_is_a_picture_reads_on_the_light_menu(self) -> None:
+        # The delivery company's icon is a pale picture, which no text colour reaches.
+        html = """<style>#adminmenu .wp-menu-image img { opacity: .6; } #adminmenu li.wp-has-current-submenu .wp-menu-image img { opacity: 1; }</style>
+            <ul id="adminmenu"><li class="menu-top toplevel_page_bosta-woocommerce %s"><a class="menu-top"><div class="wp-menu-image"><img alt=""></div></a></li></ul>"""
+        read = [["img", "opacity"], ["img", "filter"]]
+        rest, now = (self.page(html % state, read) for state in ("wp-not-current-submenu", "wp-has-current-submenu"))
+        self.assertEqual(["1", "1"], [rest[0], now[0]])
+        self.assertIn("sepia", rest[1])
+        self.assertEqual("brightness(0) invert(1)", now[1])
+
+    def test_oi_1_the_columns_of_the_products_list_fit_a_1440_screen(self) -> None:
+        cell = {"name": '<strong><a class="row-title">A long name of a product that takes two lines or more of its row</a></strong><div class="row-actions">Edit</div>',
+                "sku": "LAMP-1", "is_in_stock": '<mark class="outofstock">Out of stock</mark>', "price": "<del><bdi>1,200.00 EGP</bdi></del> <ins><bdi>1,000.00 EGP</bdi></ins>",
+                "featured": "*", "date": "Published<br>2026/12/25 at 10:12 pm", "icl_translations": "ok"}
+        cell |= dict.fromkeys(["product_cat", "product_tag", "taxonomy-product_brand", "taxonomy-mizzey_collection"], "Kitchen, Lighting")
+        row = "".join(f'<td class="{name} column-{name}{" column-primary" if name == "name" else ""}">{text}</td>' for name, text in cell.items())
+        html = f"""<div class="wrap" style="width: 1240px; font: 13px/1.5 Arial"><table class="wp-list-table widefat fixed" style="border-spacing: 0"><tbody><tr>
+            <th class="check-column"><input type="checkbox"></th><td class="column-thumb"><img alt="" width="44" height="44"></td>{row}</tr></tbody></table></div>"""
+        read = [["tr", "box.width"], [".row-title", "box.top"], [".column-date", "box.height"], [".column-date", "whiteSpace"], [".column-name", "box.width"]]
+        wide, title, _, date, name = self.page(html, read, "admin-color-mizzey post-type-product")
+        self.assertEqual((1240, "nowrap"), (wide, date))
+        self.assertGreaterEqual(name, 176)
+        self.assertLessEqual(title, 13)
+
+    def test_oi_1_the_title_of_a_row_is_level_with_its_other_cells(self) -> None:
+        html = """<table class="wp-list-table widefat fixed" style="font: 13px/1.5 Arial; border-spacing: 0"><tbody><tr>
+            <td class="column-title column-primary"><strong><a class="row-title">One</a></strong><div class="row-actions" style="padding: 2px 0 0">Edit</div></td>
+            <td class="column-author"><span id="other">Two</span></td><td class="column-wp-2fa-status">Configured (but not required)</td></tr></tbody></table>"""
+        title, other, two = self.page(html, [[".row-title", "box.top"], ["#other", "box.top"], [".column-wp-2fa-status", "box.width"]])
+        self.assertAlmostEqual(title, other, delta=3)
+        self.assertGreaterEqual(two, 140)
+
+    def test_oi_1_a_dropdown_with_a_search_is_drawn_as_the_other_lists(self) -> None:
+        # WooCommerce's own rules, as it prints them on this version of WordPress.
+        woo = """<style>.wc-wp-version-gte-53 .select2-container .select2-selection--single { height: 40px; border-color: #7e8993; border-radius: 2px; }
+            .wc-wp-version-gte-70 .select2-container .select2-selection--single { height: 40px; border-radius: 2px; }
+            .wc-wp-version-gte-70 .select2-container .select2-selection--single .select2-selection__rendered { line-height: 38px; }
+            .wc-wp-version-gte-70 .tablenav .select2-container .select2-selection--single { height: 32px; }
+            .woocommerce_page_wc-orders .tablenav .select2-container { float: left; margin: 1px 6px 4px 1px; }
+            .wc-wp-version-gte-53 .select2-container.select2-container--open .select2-selection--single { border-color: #3858e9; box-shadow: 0 0 0 1px #3858e9; }
+            .select2-container--default.select2-container--open.select2-container--below .select2-selection--single { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+            .select2-dropdown--below { border-top: none; border-top-left-radius: 0; border-top-right-radius: 0; }
+            .wc-wp-version-gte-53 .select2-dropdown--below { box-shadow: 0 0 0 1px #3858e9; }
+            .select2-selection, .select2-container { display: block; box-sizing: border-box; }</style>"""
+        box = lambda at: f"""<span id="{at}" class="select2 select2-container select2-container--default select2-container--below select2-container--open"><span class="select2-selection select2-selection--single" tabindex="0"><span class="select2-selection__rendered">One</span></span></span>"""
+        html = woo + f"""<form>{box("form")}<div class="tablenav"><div class="actions">{box("bar")}</div></div></form>
+            <span class="select2-container select2-container--default select2-container--open"><span class="select2-dropdown select2-dropdown--below">One</span></span>"""
+        looks = ["borderBottomLeftRadius", "borderTopColor", "boxShadow"]
+        read = [[f"#{at} .select2-selection", look] for at in ("form", "bar") for look in ("box.height", *looks)] + [["#bar", "marginBlockEnd"], ["#bar", "float"]] + [[".select2-dropdown", look] for look in ("borderTopLeftRadius", "borderTopWidth", "marginTop")]
+        body = "admin-color-mizzey woocommerce_page_wc-orders wc-wp-version-gte-53 wc-wp-version-gte-70"
+        for width, form, bar, under in ((1440, 40, 32, "0px"), (390, 44, 44, "8px")):
+            with self.subTest(width):
+                line = ["10px", "rgb(38, 59, 115)", "none"]
+                self.assertEqual([form, *line, bar, *line, under, "none", "10px", "1px", "4px"], self.page(html, read, body, width))
+
+    def test_oi_1_the_scenario_leaves_no_draft_behind(self) -> None:
+        self.assertIn("t207_drafts( $people )", SCENARIO.read_text(encoding="utf-8").split("} finally {")[-1])
 
     def test_fr_010_the_sweep_leaves_out_what_a_box_cuts_away_and_nothing_else(self) -> None:
         pale = '<input type="text" style="border: 1px solid #eee; background: #fff; margin: 0; width: 100px; height: 30px">'

@@ -96,6 +96,20 @@ function t207_unlock( array $before, array $people ): int {
 	return count( array_filter( t207_locks(), $theirs ) );
 }
 
+/**
+ * Opening the page of a new product or post makes a draft, which stays when its author goes. Theirs are deleted.
+ *
+ * @param array<int> $people The accounts the scenario made.
+ * @return int How many are left.
+ */
+function t207_drafts( array $people ): int {
+	$theirs = static fn (): array => get_posts( array( 'post_type' => array_values( get_post_types() ), 'post_status' => 'auto-draft', 'author__in' => $people, 'numberposts' => -1, 'fields' => 'ids', 'suppress_filters' => true ) );
+	foreach ( array() === $people ? array() : $theirs() as $draft ) {
+		wp_delete_post( $draft, true );
+	}
+	return array() === $people ? 0 : count( $theirs() );
+}
+
 run(
 	new Scenario( 't207-admin-look', 'ADM-159: the store\'s look in the administration, for the people on its colour scheme' ),
 	function ( Scenario $s ): bool {
@@ -183,9 +197,11 @@ run(
 				$s->note( 'EXCEPTION  ' . $line );
 			}
 		} finally {
-			$left = t207_unlock( $locks, $people );
+			$left   = t207_unlock( $locks, $people );
+			$drafts = t207_drafts( $people );
 			$check( 0 === $left, "the pages opened in the editor are not left locked ({$left} left)" );
-			if ( 0 !== $left ) {
+			$check( 0 === $drafts, "the drafts the editor made for them are deleted ({$drafts} left)" );
+			if ( 0 !== $left || 0 !== $drafts ) {
 				return false; // The answer above was taken before this check.
 			}
 		}

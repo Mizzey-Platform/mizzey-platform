@@ -122,6 +122,9 @@
 .admin-color-mizzey #collapse-menu #collapse-button { background: transparent; color: var(--mz-indigo); }
 .admin-color-mizzey #adminmenu li.menu-top div.wp-menu-image::before,
 .admin-color-mizzey #collapse-button .collapse-button-icon::after { color: var(--mz-indigo); }
+/* Bosta's icon is a white picture: these filters turn white into the indigo of the other icons, and back. */
+.admin-color-mizzey #adminmenu li.toplevel_page_bosta-woocommerce .wp-menu-image img { opacity: 1; filter: brightness(0) invert(.11) sepia(1) saturate(4.1) hue-rotate(186deg) brightness(1.7); }
+.admin-color-mizzey #adminmenu li.toplevel_page_bosta-woocommerce:is(.current, .wp-has-current-submenu) .wp-menu-image img { filter: brightness(0) invert(1); }
 .admin-color-mizzey #adminmenu .wp-menu-name { font-weight: 500; }
 .admin-color-mizzey #adminmenu li.menu-top.current > a.menu-top,
 .admin-color-mizzey #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu {
@@ -316,17 +319,27 @@
 .admin-color-mizzey input[type="range"],
 .admin-color-mizzey progress { accent-color: var(--mz-indigo); }
 
-/* Select2, WordPress's own copy of it and WooCommerce's. */
-.admin-color-mizzey .select2-container .select2-selection--single,
-.admin-color-mizzey .select2-container .select2-selection--multiple {
+/* Select2, WordPress's own copy of it and WooCommerce's: the corners, the height and the line of the other lists, open or closed. */
+.admin-color-mizzey .select2-container:not(#mz) :is(.select2-selection--single, .select2-selection--multiple) {
+	min-height: var(--mz-select, 40px);
+	margin: 0;
 	border: 1px solid var(--mz-indigo-300);
 	border-radius: 10px;
 	background: var(--mz-paper);
+	box-shadow: none;
 }
+.admin-color-mizzey .select2-container:not(#mz) .select2-selection--single { height: var(--mz-select, 40px); }
+.admin-color-mizzey .select2-container:not(#mz) .select2-selection--single .select2-selection__rendered { line-height: calc(var(--mz-select, 40px) - 2px); }
+.admin-color-mizzey .select2-container:not(#mz) .select2-selection--single .select2-selection__arrow { height: calc(var(--mz-select, 40px) - 2px); }
+.admin-color-mizzey .select2-container:is(.select2-container--open, .select2-container--focus):not(#mz) .select2-selection { border-color: var(--mz-indigo); }
+.admin-color-mizzey .tablenav .select2-container:not(#mz) { float: none; margin: 0; }
 .admin-color-mizzey .select2-container .select2-selection--single .select2-selection__rendered { color: var(--mz-ink); }
 .admin-color-mizzey .select2-container .select2-selection--single .select2-selection__arrow { border: 0; background: transparent; }
 .admin-color-mizzey .select2-container .select2-selection--multiple .select2-selection__choice { border: 1px solid var(--mz-hair); border-radius: 999px; background: var(--mz-indigo-50); color: var(--mz-indigo); }
-.admin-color-mizzey .select2-dropdown { overflow: hidden; border: 1px solid var(--mz-indigo-300); border-radius: 10px; }
+.admin-color-mizzey .select2-dropdown:not(#mz) { overflow: hidden; margin-block-start: 4px; border: 1px solid var(--mz-indigo-300); border-radius: 10px; box-shadow: var(--mz-lift); }
+.admin-color-mizzey .select2-dropdown--above:not(#mz) { margin-block-start: -4px; }
+.admin-color-mizzey .select2-dropdown:not(#mz)::after { content: none; }
+.admin-color-mizzey .select2-container .select2-search--dropdown .select2-search__field { border: 1px solid var(--mz-indigo-300); border-radius: 8px; --mz-ring-offset: -2px; }
 .admin-color-mizzey .select2-container .select2-results__option--highlighted[aria-selected],
 .admin-color-mizzey .select2-container .select2-results__option--highlighted[data-selected] { background: var(--mz-indigo); color: var(--mz-paper); }
 .admin-color-mizzey .select2-container .select2-results__option[aria-selected="true"]:not(.select2-results__option--highlighted) { background: var(--mz-indigo-50); color: var(--mz-ink); }
@@ -524,21 +537,35 @@
 	.admin-color-mizzey .wp-list-table .post-com-count-pending { border-color: var(--mz-paper); background: var(--mz-persimmon); }
 	.admin-color-mizzey .wp-list-table :is(th, td) { padding: 12px 10px; vertical-align: middle; }
 	.admin-color-mizzey .wp-list-table tbody tr { height: 64px; }
+	/* The actions stand under a title, so a row that has them starts all its cells on one line. */
+	.admin-color-mizzey .wp-list-table tbody tr:has(.row-actions) > :is(th, td) { vertical-align: top; }
 	.admin-color-mizzey .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) { padding: 0; }
 	.admin-color-mizzey .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) a { padding: 12px 10px; }
 	.admin-color-mizzey .wp-list-table :is(thead, tbody, tfoot) .check-column { width: 2.2em; padding: 12px 0; padding-inline-start: 14px; vertical-align: middle; }
 	.admin-color-mizzey .wp-list-table :is(thead, tbody, tfoot) .check-column input { margin: 0; }
-	/* What does not fit moves inside the card and not the page. The first column takes what is left over. */
+	/* What does not fit moves inside the card and not the page. The short columns take the room they need, and the first one the rest. */
 	.admin-color-mizzey table.wp-list-table { position: relative; display: block; overflow-x: auto; }
-	.admin-color-mizzey .wp-list-table .column-primary { min-width: 16rem; }
+	.admin-color-mizzey .wp-list-table .column-primary { min-width: 11rem; }
 	.admin-color-mizzey .wrap table.wp-list-table .column-primary { width: 100%; }
 	.admin-color-mizzey .wp-list-table :is(.column-comment, .column-description) { min-width: 16rem; }
-	.admin-color-mizzey .wp-list-table :is(.column-author, .column-categories, .column-tags, .column-product_cat, .column-product_tag, [class*="column-taxonomy-"]) { min-width: 7rem; }
-	.admin-color-mizzey .wp-list-table :is(.column-price, .column-is_in_stock, .column-order_total, .column-posts, .column-role, .column-sku, .column-comments, .column-slug, .column-rating, .num) { width: auto; white-space: nowrap; }
-	.admin-color-mizzey .wp-list-table :is(.column-date, .column-order_date) { width: auto; min-width: 7rem; }
+	.admin-color-mizzey .wp-list-table :is(.column-author, .column-categories, .column-tags, .column-product_cat, .column-product_tag, [class*="column-taxonomy-"]) { min-width: 9rem; }
+	.admin-color-mizzey .wp-list-table :is(.column-is_in_stock, .column-order_total, .column-posts, .column-role, .column-sku, .column-comments, .column-slug, .column-rating, .num) { width: auto; white-space: nowrap; }
+	.admin-color-mizzey .wp-list-table .column-date { width: auto; white-space: nowrap; }
+	.admin-color-mizzey .wp-list-table .column-order_date { width: auto; min-width: 7rem; }
+	.admin-color-mizzey .wp-list-table .column-wp-2fa-status { min-width: 12rem; }
+	.admin-color-mizzey .wp-list-table .column-price { width: auto; }
+	.admin-color-mizzey .wp-list-table .column-price .amount { white-space: nowrap; }
 	.admin-color-mizzey .wp-list-table .column-thumb { width: 44px; white-space: nowrap; }
 	.admin-color-mizzey .wp-list-table :is(.column-price, .column-order_total) { text-align: end; font-variant-numeric: tabular-nums; }
 	.admin-color-mizzey .wp-list-table th:is(.column-price, .column-order_total) a { display: flex; justify-content: flex-end; }
+}
+
+/* A list of twelve columns, on the screens most computers have. */
+@media (min-width: 783px) and (max-width: 1700px) {
+	.admin-color-mizzey.post-type-product .wp-list-table :is(th, td):not(.check-column) { padding-inline: 8px; }
+	.admin-color-mizzey.post-type-product .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) { padding-inline: 0; }
+	.admin-color-mizzey.post-type-product .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) a { padding-inline: 8px; }
+	.admin-color-mizzey.post-type-product .wp-list-table :is(.column-product_cat, .column-product_tag, [class*="column-taxonomy-"]) { min-width: 5.5rem; }
 }
 
 /* A narrow computer: closer columns. */
@@ -546,8 +573,7 @@
 	.admin-color-mizzey .wp-list-table :is(th, td):not(.check-column) { padding-inline: 8px; }
 	.admin-color-mizzey .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) { padding-inline: 0; }
 	.admin-color-mizzey .wp-list-table :is(thead, tfoot) :is(.sortable, .sorted) a { padding-inline: 8px; }
-	.admin-color-mizzey .wp-list-table .column-primary { min-width: 11rem; }
-	.admin-color-mizzey .wp-list-table :is(.column-author, .column-categories, .column-tags, .column-product_cat, .column-product_tag, .column-date, .column-order_date, [class*="column-taxonomy-"]) { min-width: 5.5rem; }
+	.admin-color-mizzey .wp-list-table :is(.column-author, .column-categories, .column-tags, .column-product_cat, .column-product_tag, .column-order_date, [class*="column-taxonomy-"]) { min-width: 5.5rem; }
 }
 
 /* Statuses: pills that read, and that take a second line sooner than being cut. */
@@ -588,6 +614,7 @@
 	.admin-color-mizzey .tablenav .actions:empty { display: none; }
 	.admin-color-mizzey .tablenav .actions > :is(select, input, .button) { float: none; margin: 0; }
 	.admin-color-mizzey .tablenav .actions select { min-height: 32px; line-height: 30px; }
+	.admin-color-mizzey .tablenav { --mz-select: 32px; }
 	.admin-color-mizzey .tablenav .tablenav-pages { float: none; margin: 0; margin-inline-start: auto; }
 }
 
@@ -716,6 +743,7 @@
 
 /* ---- The phone ---- */
 @media (max-width: 782px) {
+	.admin-color-mizzey { --mz-select: 44px; }
 	.admin-color-mizzey #adminmenuback { border-inline-end: 0; }
 	.admin-color-mizzey.wp-core-ui .button:not(.wp-color-result):not(.button-link),
 	.admin-color-mizzey.wp-core-ui .woocommerce-save-button.button-primary,
@@ -723,8 +751,9 @@
 	.admin-color-mizzey .wrap .tablenav .bosta-filter-button { min-height: 44px; line-height: 42px; }
 	.admin-color-mizzey.wp-core-ui .tablenav .tablenav-pages .button { min-width: 44px; }
 	.admin-color-mizzey p.search-box input[type="search"],
-	.admin-color-mizzey .tablenav select,
-	.admin-color-mizzey .form-table select { min-height: 44px; }
+	.admin-color-mizzey .form-table select,
+	.admin-color-mizzey :is(.tablenav, #order_data):not(#mz) select { min-height: 44px; }
+	.admin-color-mizzey .tablenav .actions:not(#mz) > :is(select, input, .button, .select2-container) { margin-block-end: 8px; }
 	.admin-color-mizzey.wp-admin .nav-tab-wrapper .nav-tab { display: inline-flex; box-sizing: border-box; align-items: center; min-height: 44px; }
 	.admin-color-mizzey .notice.is-dismissible > .notice-dismiss { display: grid; place-items: center; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; margin: 0; padding: 0; }
 	.admin-color-mizzey .notice.is-dismissible { box-sizing: border-box; min-height: 44px; padding-inline-end: 48px; }
@@ -748,6 +777,7 @@
 	.admin-color-mizzey.post-type-product .wp-list-table tr:not(.inline-edit-row):not(.no-items) .column-primary ~ td:is(.column-is_in_stock, .column-price):not(.check-column) {
 		display: block;
 		flex: 1 0 100%;
+		box-sizing: border-box;
 		width: auto;
 		padding: 0 16px 10px;
 		padding-inline-start: 48px;
