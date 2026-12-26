@@ -82,11 +82,21 @@ function t201_ask( array $calls ): array {
 	return $answers;
 }
 
-/** Everything kept on an order, read again from storage, so that a change by a read would show. */
-function t201_state( int $id ): string {
+/**
+ * Everything kept on an order, read again from storage, so that a change by a read would show.
+ *
+ * @return array<string,string> By name, each part as JSON.
+ */
+function t201_state( int $id ): array {
 	wp_cache_flush();
-	$order = wc_get_order( $id );
-	return md5( (string) wp_json_encode( array( $order->get_data(), count( wc_get_order_notes( array( 'order_id' => $id ) ) ) ) ) );
+	$state          = wc_get_order( $id )->get_data();
+	$state['notes'] = array_map( static fn ( $note ): string => $note->content, wc_get_order_notes( array( 'order_id' => $id ) ) );
+	$meta           = array();
+	foreach ( $state['meta_data'] as $row ) {
+		$meta[ 'meta ' . $row->key ] = $row->value;
+	}
+	unset( $state['meta_data'] );
+	return array_map( static fn ( $part ): string => (string) wp_json_encode( $part ), $state + $meta );
 }
 
 run(
@@ -317,7 +327,16 @@ run(
 			$check( in_array( $made[ $part[1] ], $refunds[ $list ], true ), "and it holds the {$part[1]} order made for it" );
 		}
 
-		$check( array_map( __NAMESPACE__ . '\t201_state', $made ) === $states, 'after all of it every order is what it was' );
+		$changed = array();
+		foreach ( $made as $name => $id ) {
+			$now = t201_state( $id );
+			foreach ( array_keys( $now + $states[ $name ] ) as $part ) {
+				if ( ( $now[ $part ] ?? null ) !== ( $states[ $name ][ $part ] ?? null ) ) {
+					$changed[] = "{$name}: {$part} was " . substr( $states[ $name ][ $part ] ?? 'missing', 0, 200 ) . ' and is ' . substr( $now[ $part ] ?? 'missing', 0, 200 );
+				}
+			}
+		}
+		$check( array() === $changed, 'after all of it every order is what it was' . ( array() === $changed ? '' : ': ' . implode( '; ', $changed ) ) );
 
 		// ---- The record -------------------------------------------------------------------------------------------
 		$kept   = $rows( $manager->ID );
