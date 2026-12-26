@@ -121,6 +121,7 @@ function admin_url($p = '') { return 'https://store.test/wp-admin/' . $p; }
 function plugins_url($p, $f) { return 'https://store.test/plugins/' . basename(dirname($f)) . '/' . $p; }
 function current_user_can($cap) { return in_array($cap, $GLOBALS['args']['caps'], true); }
 function wp_enqueue_style($handle, $src, $deps = [], $ver = false) { $GLOBALS['styles'][] = $src; }
+function wp_enqueue_script($handle, $src, $deps = [], $ver = false, $footer = false) { $GLOBALS['scripts'][] = [$src, $footer]; }
 function wp_unslash($v) { return is_array($v) ? array_map('wp_unslash', $v) : (is_string($v) ? stripslashes($v) : $v); }
 function sanitize_key($v) { return preg_replace('/[^a-z0-9_\-]/', '', strtolower((string) $v)); }
 function sanitize_text_field($v) { return trim(preg_replace('/\s+/', ' ', strip_tags((string) $v))); }
@@ -173,7 +174,7 @@ $GLOBALS['wpdb'] = new class {
 function done(array $with): void {
     while (ob_get_level() > 0) { ob_end_clean(); }
     if (error_get_last() !== null) { echo json_encode(error_get_last()), 'a warning'; exit(1); }
-    echo json_encode($with + ['menu' => $GLOBALS['menu'], 'submenu' => $GLOBALS['submenu'], 'styles' => $GLOBALS['styles'],
+    echo json_encode($with + ['menu' => $GLOBALS['menu'], 'submenu' => $GLOBALS['submenu'], 'styles' => $GLOBALS['styles'], 'scripts' => $GLOBALS['scripts'] ?? [],
         'saved' => $GLOBALS['saved'] ?? [], 'cleaned' => $GLOBALS['cleaned'], 'logged' => $GLOBALS['logged'] ?? []]);
     exit(0);
 }
@@ -221,6 +222,11 @@ if ($args['corex']) {
 }
 // CoreX's Guides is a plugin of its own: it adds its line whether or not the CoreX menu is there.
 add_action('admin_menu', static function () { add_submenu_page('corex-settings', 'Guides', 'Guides', 'read', 'corex-guides', '', 60); });
+if ($args['corex']) {
+    add_action('admin_menu', static function () { add_submenu_page('corex-settings', 'Settings', 'Settings', $GLOBALS['args']['settings'], 'corex-settings-config', '', 40); });
+}
+// A line another plugin adds after CoreX's own.
+add_action('admin_menu', static function () { add_submenu_page('corex-settings', 'Later', 'Later', 'read', 'later'); }, 71);
 if ($args['ask'] === 'list') {
     $list = [];
     foreach (StoreSection::pages() as $page => $d) {
@@ -272,7 +278,7 @@ def ask(role: str = "administrator", *, tab: str | None = "limits", get: dict | 
         raise unittest.SkipTest("php is not on the path")
     query = {"page": PAGE} | ({"tab": tab} if tab else {}) if "script" not in more else {}
     args = {"caps": ROLES[role], "corex": corex, "frame": corex, "rail": RAIL, "ask": "", "script": "admin.php", "method": "GET",
-            "post": {}, "options": {}, "notes": [], "ends": [], "log": None, "overview": OWNER, "rename": False} | more | {"get": query | (get or {})}
+            "post": {}, "options": {}, "notes": [], "ends": [], "log": None, "overview": OWNER, "settings": OWNER, "rename": False} | more | {"get": query | (get or {})}
     done = subprocess.run([php, "-r", HARNESS, str(SRC), json.dumps(args)], capture_output=True, text=True,
                           encoding="utf-8", timeout=60)
     try:
@@ -414,7 +420,9 @@ class TheFrame(unittest.TestCase):
 
     def test_the_sheet_is_loaded_on_our_page_only(self) -> None:
         self.assertEqual(ask()["styles"], ["https://store.test/plugins/mizzey-site/assets/admin-store-section.css"])
-        self.assertEqual(ask(script="index.php")["styles"], [])
+        self.assertEqual(ask()["scripts"], [["https://store.test/plugins/mizzey-site/assets/admin-store-section.js", True]])
+        elsewhere = ask(script="index.php")
+        self.assertEqual((elsewhere["styles"], elsewhere["scripts"]), ([], []))
 
     def test_every_table_scrolls_in_a_frame_the_keyboard_reaches(self) -> None:
         for key in ("limits", "activity"):
@@ -440,9 +448,6 @@ class TheFrame(unittest.TestCase):
 class TheMenu(unittest.TestCase):
     """AC-5, AC-6, FR-008, FR-009."""
 
-    def test_ac1_the_page_is_second_in_the_corex_menu(self) -> None:
-        self.assertEqual([e[0] for e in ask()["submenu"]["corex-settings"]], ["Overview", TITLE, "Add-ons", "Guides"])
-
     def test_ac5_only_the_owner_has_the_page_and_the_others_are_refused(self) -> None:
         for role in ("shop_manager", "marketing", "customer"):
             for corex in (True, False):
@@ -452,11 +457,19 @@ class TheMenu(unittest.TestCase):
                         self.assertEqual(answer["status"], 403)
                         self.assertNotIn(PAGE, json.dumps([answer["menu"], answer["submenu"]]))
 
+    def test_ac1_the_page_stands_right_after_corex_settings(self) -> None:
+        lines = [e[2] for e in ask()["submenu"]["corex-settings"]]
+        self.assertEqual(lines, ["corex-settings", "corex-addons", "corex-guides", "corex-settings-config", PAGE, "later"])
+
+    def test_ac1_without_the_settings_line_it_stands_after_the_overview(self) -> None:
+        lines = [e[2] for e in ask(settings="nobody")["submenu"]["corex-settings"]]
+        self.assertEqual(lines, ["corex-settings", PAGE, "corex-addons", "corex-guides", "later"])
+
     def test_fr008_a_person_without_the_corex_overview_opens_the_page_in_the_same_frame(self) -> None:
         """Their menu opens at our page. The address stays under CoreX's menu, and the side list marks it."""
         answer = ask(overview="nobody")
         self.assertEqual(answer["status"], 200)
-        self.assertEqual([e[2] for e in answer["submenu"]["corex-settings"]], [PAGE, "corex-addons", "corex-guides"])
+        self.assertEqual([e[2] for e in answer["submenu"]["corex-settings"]], [PAGE, "corex-addons", "corex-guides", "corex-settings-config", "later"])
         marked = [a["href"] for a in Page(answer["html"]).all("a") if a.get("class") == "corex-admin__nav-item is-active"]
         self.assertEqual(marked, [f"{ADMIN}admin.php?page={PAGE}"])
 
@@ -633,6 +646,13 @@ class Saving(unittest.TestCase):
             self.assertRegex(page.ids[field["aria-describedby"]], r"Write a whole number from 1 to \d+")
         self.assertIn("Nothing was saved.", page.ids["mizzey-answer-limits"])
 
+    def test_ac8_each_cell_of_a_limit_says_its_column_where_the_heading_is_not_shown(self) -> None:
+        html = ask()["html"]
+        table = html[html.index('<table class="widefat striped mizzey-settings__limits">'):]
+        heads = re.findall(r'<th scope="col">([^<]+)</th>', table[:table.index("</thead>")])
+        for row in re.findall(r"<tr><td>.*?</tr>", table[:table.index("</table>")], re.S):
+            self.assertEqual(re.findall(r'<td data-label="([^"]+)">', row), heads[1:])
+
     def test_the_keys_save_answers_at_their_own_button_and_never_prints_a_secret(self) -> None:
         self.back(post(self.keys, {"turnstile": {"site": "a", "secret": "b"}}), "limits", "mizzey-answer-keys", saved="keys")
         page = Page(ask(get={"saved": "keys"})["html"])
@@ -747,8 +767,27 @@ class TheSheet(unittest.TestCase):
         self.assertNotRegex(self.css, r"(?m)^\s*[\w-]*\b(left|right|top|bottom|width|height)\s*:")
         self.assertNotRegex(self.css, r"\b(left|right)\b")
 
-    def test_the_sheet_leaves_the_focus_ring_and_the_hover_to_the_frame(self) -> None:
-        self.assertNotRegex(self.css, r"outline|:focus|box-shadow|:hover")
+    def test_the_sheet_leaves_the_keyboards_ring_and_the_mouses_hover_to_the_frame(self) -> None:
+        self.assertNotRegex(self.css, r"outline|box-shadow: (?!none;)")
+        self.assertNotRegex(re.sub(r":focus:not\(:focus-visible(, :hover)?\)|:not\((\.is-active, )?:focus-visible\)", "", self.css), r":focus")
+        mouse, finger = self.css.split("@media (hover: none)")
+        self.assertNotIn(":hover", mouse.replace(":focus:not(:focus-visible, :hover)", ""))
+        self.assertIn(":hover:not(:focus-visible)", finger)
+
+    def test_a_pressed_line_or_tab_is_left_as_it_was_on_our_pages_only(self) -> None:
+        rules = re.findall(r"([^{}]*(?::focus|:hover)[^{}]*)\{", self.css)
+        self.assertEqual(len(rules), 4)
+        self.assertRegex(self.css, r":focus:not\(:focus-visible\) \{\s*box-shadow: none;")
+        for rule in rules:
+            self.assertTrue(rule.strip().startswith(".corex-admin.corex-admin--mizzey "), rule)
+
+    def test_a_field_is_never_brought_under_the_toolbar_or_the_save_row(self) -> None:
+        """The document scrolls: its padding is the toolbar's height, and the row's as the script measures it."""
+        self.assertRegex(self.css, r"html:has\(\.mizzey-settings__form\) \{\s*scroll-padding-block: calc\(var\(--wp-admin--admin-bar--height, 32px\) \+ \d+px\) "
+                                   r"calc\(var\(--mizzey-save-row, \d+px\) \+ \d+px\);")
+        script = SHEET.with_suffix(".js").read_text(encoding="utf-8")
+        self.assertIn("'--mizzey-save-row'", script)
+        self.assertRegex(script, r"'focusin'[\s\S]*:focus-visible[\s\S]*scrollIntoView\(\{ block: 'nearest' \}\)")
 
     def test_every_colour_is_the_frames_first(self) -> None:
         self.assertEqual(re.sub(r"var\(--corex-admin-[\w-]+, #[0-9a-f]{3,6}\)", "", self.css).count("#"), 0)

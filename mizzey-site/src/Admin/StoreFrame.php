@@ -19,8 +19,10 @@ defined('ABSPATH') || exit;
 final class StoreFrame
 {
     private const COREX_MENU = 'corex-settings';
+    private const COREX_LAST = 'corex-settings-config';
     private const COREX_FRAME = '\Corex\Admin\AdminPage';
     private const SHEET = 'assets/admin-store-section.css';
+    private const SCRIPT = 'assets/admin-store-section.js';
 
     /** @var array<string, string> the hook WordPress gave a page => its address */
     private static array $hooks = [];
@@ -90,6 +92,7 @@ final class StoreFrame
 
         $plugin = dirname(__DIR__, 2);
         wp_enqueue_style('mizzey-settings', plugins_url(self::SHEET, $plugin . '/mizzey-site.php'), [], (string) filemtime($plugin . '/' . self::SHEET));
+        wp_enqueue_script('mizzey-settings', plugins_url(self::SCRIPT, $plugin . '/mizzey-site.php'), [], (string) filemtime($plugin . '/' . self::SCRIPT), true);
     }
 
     public static function render(): void
@@ -204,11 +207,14 @@ final class StoreFrame
             && method_exists(self::COREX_FRAME, 'open') && method_exists(self::COREX_FRAME, 'tabs') && method_exists(self::COREX_FRAME, 'close');
     }
 
-    /** After CoreX's own first page for a user who has it, and first for everyone else, since a menu opens there. */
+    /**
+     * After CoreX's Settings, or its Overview where Settings is not listed. First for a user without the Overview,
+     * since a menu opens at its first line. CoreX's side list follows the same order.
+     */
     private static function position(): int
     {
-        $lines = array_values((array) ($GLOBALS['submenu'][self::COREX_MENU] ?? []));
+        $lines = array_column((array) ($GLOBALS['submenu'][self::COREX_MENU] ?? []), 2);
 
-        return ($lines[0][2] ?? '') === self::COREX_MENU ? 1 : 0;
+        return ($lines[0] ?? '') === self::COREX_MENU ? (int) array_search(self::COREX_LAST, $lines, true) + 1 : 0;
     }
 }

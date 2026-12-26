@@ -143,6 +143,22 @@
 	z-index: 1;
 }
 
+/* The document is what scrolls: a focused field stops clear of the toolbar and of that row, whose height
+   admin-store-section.js measures. */
+html:has(.mizzey-settings__form) {
+	scroll-padding-block: calc(var(--wp-admin--admin-bar--height, 32px) + 16px) calc(var(--mizzey-save-row, 136px) + 16px);
+}
+
+/* A pressed line or tab keeps CoreX's hover colour and WordPress's ring. On these pages it goes back to its resting
+   look; the keyboard's ring and the mouse's hover stay CoreX's. */
+.corex-admin.corex-admin--mizzey a:is(.corex-admin__nav-item, .corex-admin__tab):focus:not(:focus-visible) {
+	box-shadow: none;
+}
+
+.corex-admin.corex-admin--mizzey a:is(.corex-admin__nav-item, .corex-admin__tab):focus:not(:focus-visible, :hover) {
+	color: var(--corex-admin-link, #76521d);
+}
+
 .mizzey-settings__answer {
 	color: var(--corex-admin-success, #007017);
 	font-weight: 600;
@@ -184,5 +200,75 @@
 
 	.mizzey-settings :is(.button, .mizzey-settings__tick, select, input:not([type="checkbox"], [type="hidden"])) {
 		min-block-size: 44px;
+	}
+}
+
+/* The limits, one block each: the name, what counts it, then its two boxes. A reason takes the whole line. */
+@media (max-width: 782px) {
+	.mizzey-settings__table .mizzey-settings__limits {
+		min-inline-size: 0;
+	}
+
+	.mizzey-settings__limits,
+	.mizzey-settings__limits tbody {
+		display: block;
+	}
+
+	.mizzey-settings__limits thead {
+		display: none;
+	}
+
+	.mizzey-settings__limits tr {
+		display: grid;
+		gap: 8px 16px;
+		grid-template-columns: max-content minmax(0, 1fr);
+		padding: 16px;
+	}
+
+	.mizzey-settings__limits tr + tr {
+		border-block-start: 1px solid var(--corex-admin-border, #c3c4c7);
+	}
+
+	.mizzey-settings__limits td {
+		border: 0;
+		padding: 0;
+	}
+
+	.mizzey-settings__limits td:first-child {
+		font-weight: 600;
+	}
+
+	.mizzey-settings__limits td:is(:nth-child(-n + 2), :has(.mizzey-settings__refusal)) {
+		grid-column: 1 / -1;
+	}
+
+	.mizzey-settings__limits td[data-label]::before {
+		content: attr(data-label) ": ";
+	}
+
+	.mizzey-settings__limits td:nth-child(n + 3)::before {
+		content: attr(data-label);
+		display: block;
+		font-size: 13px;
+	}
+
+	.mizzey-settings__limits input[type="number"] {
+		inline-size: 88px;
+		scroll-margin-block-start: 160px;
+	}
+
+	.mizzey-settings__limits .mizzey-settings__refusal {
+		max-inline-size: none;
+	}
+}
+
+/* A finger has no hover to leave: a tapped line or tab keeps its resting look. */
+@media (hover: none) {
+	.corex-admin.corex-admin--mizzey a:is(.corex-admin__nav-item, .corex-admin__tab):hover:not(:focus-visible) {
+		color: var(--corex-admin-link, #76521d);
+	}
+
+	.corex-admin.corex-admin--mizzey .corex-admin__nav-item:hover:not(.is-active, :focus-visible) {
+		background: transparent;
 	}
 }

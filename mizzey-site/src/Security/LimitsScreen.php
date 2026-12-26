@@ -66,15 +66,22 @@ final class LimitsScreen
         echo '<section class="corex-surface mizzey-settings__card"><h2>' . esc_html__('Limits', 'mizzey-site') . '</h2><p>'
             . esc_html__('Each limit allows a number of requests in a window of minutes. Past the number, the request is refused until the window ends; page views are refused for one full window. A value left empty keeps the recommended one. A window that is not a whole number of minutes is shown in seconds.', 'mizzey-site') . '</p>';
         printf('<div class="mizzey-settings__table" role="region" tabindex="0" aria-label="%s">', esc_attr__('Limits', 'mizzey-site'));
-        echo '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__('Limit', 'mizzey-site') . '</th><th scope="col">'
+        echo '<table class="widefat striped mizzey-settings__limits"><thead><tr><th scope="col">' . esc_html__('Limit', 'mizzey-site') . '</th><th scope="col">'
             . esc_html__('Counted by', 'mizzey-site') . '</th><th scope="col">' . esc_html__('Number', 'mizzey-site') . '</th><th scope="col">'
             . esc_html__('Window', 'mizzey-site') . '</th></tr></thead><tbody>';
         foreach ($limits as $name => $limit) {
             $minutes = $limit->window % MINUTE_IN_SECONDS === 0;
-            printf('<tr><td>%s</td><td>%s</td><td>', esc_html($limit->label), esc_html(self::counted($limit->key)));
+            // On a phone each limit is a block and the headings are not shown, so a cell carries its own.
+            printf(
+                '<tr><td>%s</td><td data-label="%s">%s</td><td data-label="%s">',
+                esc_html($limit->label),
+                esc_attr__('Counted by', 'mizzey-site'),
+                esc_html(self::counted($limit->key)),
+                esc_attr__('Number', 'mizzey-site')
+            );
             /* translators: %s: the limit's name. */
             self::box($name, 'number', $limit->number, false, sprintf(__('Number for %s', 'mizzey-site'), $limit->label), $refused);
-            echo '</td><td>';
+            printf('</td><td data-label="%s">', esc_attr__('Window', 'mizzey-site'));
             self::box($name, 'window', $minutes ? intdiv($limit->window, MINUTE_IN_SECONDS) : $limit->window, $minutes, sprintf(
                 $minutes
                     /* translators: %s: the limit's name. */
