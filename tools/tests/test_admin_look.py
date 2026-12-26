@@ -153,6 +153,41 @@ def selectors(text: str) -> list[str]:
     return parts + [word.strip()]
 
 
+# WordPress's and the plugins' own rules for the parts the first real run found wrong, with their weight, then the
+# sheet given. `body` holds the scheme's class. Prints the computed values, or what the sweep finds.
+PARTS = r"""
+const { loadPlaywright } = require( process.argv[ 1 ] + '/_theme-preview.cjs' );
+const { audit } = require( process.argv[ 1 ] + '/admin-look-sweep.cjs' );
+( async () => {
+	const { sheet, scheme, html, read, width } = JSON.parse( require( 'fs' ).readFileSync( 0, 'utf8' ) );
+	const { pw, launch } = loadPlaywright();
+	if ( ! pw ) {
+		return console.log( JSON.stringify( null ) );
+	}
+	const browser = await pw.chromium.launch( launch );
+	const page = await browser.newPage( { viewport: { width: width || 1440, height: 900 } } );
+	await page.setContent( `<!doctype html><html style="--wp-admin-theme-color: #3858e9; --wp-components-color-accent: var(--wp-admin-theme-color); --wpds-color-stroke-focus: #3858e9"><style>
+		body { margin: 0; }
+		.accent { color: var(--wp-components-color-accent, var(--wp-admin-theme-color)); border: 1px solid var(--wpds-color-stroke-focus, #3858e9); }
+		.key .form input#wpml_site_key { border: 1px solid rgba(55,55,55,.5); }
+		#pass1.short { border-color: #e65054; } #pass1.bad { border-color: #f86368; }
+		#pass1.good { border-color: #f0c33c; } #pass1.strong { border-color: #68de7c; }
+		.privacy_requests tbody td.check-column { border-left: 4px solid #fff; }
+		.privacy_requests tr.status-request-confirmed td.check-column { border-left-color: #3858e9; }
+		.notice.otgs-installer-notice { background-repeat: no-repeat; }
+		.notice.otgs-installer-notice .otgs-installer-notice-status-item-btn { color: #fff; background-color: #666; }
+		.wp2fa-profile__btn--primary, .wp2fa-profile__totp-toggle { background: #2271b1; color: #fff; border: 2px solid #2271b1; }
+		.popular-tags a { color: #2271b1; }
+		.wp2fa-profile__btn--secondary { background: #fff; color: #2271b1; border: 2px solid #2271b1; }
+	</style><style>${ sheet }</style><body class="wp-admin wp-core-ui ${ scheme }">${ html }` );
+	await page.evaluate( () => document.querySelector( '[autofocus]' )?.focus() );
+	const answer = read ? await page.evaluate( ( wanted ) => wanted.map( ( [ part, name ] ) => getComputedStyle( document.querySelector( part ) )[ name ] ), read ) : await page.evaluate( audit, [] );
+	await browser.close();
+	console.log( JSON.stringify( answer ) );
+} )();
+"""
+
+
 @unittest.skipUnless(shutil.which("php"), "php is not on this machine")
 class SchemeTests(unittest.TestCase):
     def run_php(self, *cases: dict) -> list:
@@ -294,11 +329,17 @@ class SheetTests(unittest.TestCase):
         # An id outweighs the field's own rule, however many classes that one grows.
         self.assertIn(":not(#mz)", red[0])
 
-    def test_oi_1_a_wide_list_scrolls_inside_its_card_up_to_1400(self) -> None:
-        # Products with its Tags column needs 1,348 px of screen.
-        media = [m for m, s, body in self.rules if s == ".admin-color-mizzey .wp-list-table" and "overflow-x: auto" in body]
-        self.assertTrue(media)
-        self.assertGreaterEqual(int(re.search(r"max-width: (\d+)px", media[0]).group(1)), 1400)
+    def test_oi_1_a_wide_list_scrolls_inside_its_card_at_every_width_of_a_computer(self) -> None:
+        # The products list needs 1,651 px of screen with its brand, language and collection columns.
+        media = [m for m, s, body in self.rules if s == ".admin-color-mizzey table.wp-list-table" and "overflow-x: auto" in body]
+        self.assertEqual(1, len(media))
+        self.assertRegex(media[0], r"min-width: 783px")
+        self.assertNotIn("max-width", media[0])
+
+    def test_fr_005_a_notice_keeps_how_its_own_picture_is_laid(self) -> None:
+        # The short form of `background` takes the place and the repeat of a plugin's picture with it.
+        short = [s for _, s, body in self.rules if re.search(r"(?<![\w-])background:", body) and re.search(r"\.notice(\.notice-\w+)?(,|$)", s)]
+        self.assertEqual([], short)
 
     def test_fr_004_no_file_address(self) -> None:
         self.assertEqual([], re.findall(r"url\([^)]*\)|@import[^;]*|@font-face", self.css))
@@ -372,6 +413,89 @@ class SweepTests(unittest.TestCase):
         # The sweep sees it when the ring is gone: a transparent outline and a shadow that was always there are no mark.
         bare = tab(sheet.replace("outline: 2px solid var(--mz-ring)", ""))
         self.assertEqual([], [name for name in ("button", "tick", "radio", "area") if not bare[name][0]], bare)
+
+    def page(self, html: str, read: list | None = None, scheme: str = "admin-color-mizzey", width: int = 1440, sheet: str | None = None) -> list:
+        if shutil.which("node") is None:
+            self.skipTest("node is not on PATH")
+        given = {"sheet": SHEET.read_text(encoding="utf-8") if sheet is None else sheet, "scheme": scheme, "html": html, "read": read, "width": width}
+        run = subprocess.run(["node", "-e", PARTS, SWEEP.parent.as_posix()], input=json.dumps(given), capture_output=True, text=True, encoding="utf-8", timeout=120)
+        self.assertEqual(0, run.returncode, run.stderr)
+        answer = json.loads(run.stdout)
+        if answer is None:
+            self.skipTest("Playwright is not installed")
+        return answer
+
+    def test_fr_006_the_editors_wrappers_do_not_bring_the_blue_back(self) -> None:
+        # WordPress's theme.js writes the variables inline on each wrapper, and blue for a scheme it does not know.
+        blue = 'data-wpds-corner-radius="subtle" style="display: contents; --wp-admin-theme-color: #3858e9; --wp-components-color-accent: var(--wp-admin-theme-color); --wpds-color-stroke-focus: #3858e9"'
+        html = f'''<div {blue}><div><i class="accent" id="inside">a</i></div>
+            <div {blue}><div><i class="accent" id="dark">b</i><div><div {blue}><div><i class="accent" id="frame">c</i></div></div></div></div></div></div>
+            <i class="accent" id="popup">d</i>'''
+        read = [[f"#{one}", name] for one in ("inside", "frame", "popup") for name in ("color", "borderTopColor")]
+        self.assertEqual({"rgb(38, 59, 115)"}, set(self.page(html, read)))
+        # On the site editor's dark side the mark is the light one.
+        self.assertEqual(["rgb(186, 192, 210)"], self.page(html, [["#dark", "borderTopColor"]]))
+        # SC-005: a person on another scheme keeps WordPress's.
+        self.assertEqual({"rgb(56, 88, 233)"}, set(self.page(html, read, "admin-color-modern")))
+
+    def test_oi_1_the_parts_other_sheets_colour_by_name_take_the_stores(self) -> None:
+        html = '''<div class="key wpml-site-key-notice-container"><form class="form wpml-register-form"><input type="text" id="wpml_site_key"></form></div>
+            <table class="privacy_requests"><tbody><tr class="status-request-confirmed"><td class="check-column">x</td></tr></tbody></table>
+            <div class="notice notice-info otgs-installer-notice"><div class="otgs-installer-notice-status"><a class="otgs-installer-notice-status-item-btn">Register</a></div></div>
+            <button class="wp2fa-profile__btn wp2fa-profile__btn--primary">a</button><button class="wp2fa-profile__btn wp2fa-profile__btn--secondary">b</button><button class="wp2fa-profile__totp-toggle">c</button>
+            <p class="popular-tags"><a class="tag-cloud-link tag-link-button" href="#">button</a></p>
+            <div id="wpadminbar"><ul class="ab-top-menu"><li id="wp-admin-bar-woocommerce-site-visibility-badge"><a class="ab-item" href="#" autofocus>Live</a></li></ul></div>'''
+        indigo, paper = "rgb(38, 59, 115)", "rgb(255, 255, 255)"
+        wanted = [
+            ["#wpml_site_key", "borderTopColor", "rgb(123, 132, 160)"],
+            [".privacy_requests td", "borderLeftColor", indigo],
+            [".otgs-installer-notice", "backgroundRepeat", "no-repeat"],
+            [".otgs-installer-notice-status-item-btn", "color", paper],
+            [".otgs-installer-notice-status-item-btn", "backgroundColor", indigo],
+            [".wp2fa-profile__btn--primary", "backgroundColor", indigo],
+            [".wp2fa-profile__btn--secondary", "color", indigo],
+            [".wp2fa-profile__totp-toggle", "backgroundColor", indigo],
+            # A tag whose own name is "button" is still a link.
+            [".popular-tags a", "color", indigo],
+            # The store's state in the toolbar has a light ground, where the toolbar's light ring is lost.
+            ["#wpadminbar .ab-item", "outlineColor", "rgb(26, 40, 80)"],
+            ["#wpadminbar .ab-item", "outlineStyle", "solid"],
+        ]
+        self.assertEqual([value for _, _, value in wanted], self.page(html, [[part, name] for part, name, _ in wanted]))
+
+    def test_oi_1_the_new_passwords_edge_can_be_seen_at_every_strength(self) -> None:
+        for strength in ("short", "bad", "good", "strong"):
+            with self.subTest(strength):
+                self.assertEqual([], self.page(f'<p><input type="text" id="pass1" class="{strength}" value="x"></p>'))
+
+    def test_oi_1_a_list_wider_than_the_screen_does_not_widen_the_page(self) -> None:
+        # As WordPress writes them, with words for a screen reader that stand outside the flow of the cell.
+        cells = "".join(f'<td class="column-taxonomy-{i}">A long word<span style="position: absolute; width: 1px">.</span></td>' for i in range(20))
+        html = f'<table class="wp-list-table widefat fixed"><tbody><tr><td class="column-primary">One</td>{cells}</tr></tbody></table>'
+        self.assertEqual([], [line for line in self.page(html) if line.startswith("width")])
+        # A short list still fills its card.
+        self.assertEqual(["1440px", "auto"], self.page('<table class="wp-list-table widefat fixed"><tbody><tr><td class="column-primary">One</td></tr></tbody></table>', [["table", "width"], ["table", "overflowX"]]))
+
+    def test_oi_1_the_rows_of_the_orders_list_reach_the_end_of_its_card(self) -> None:
+        # The orders list has a sheet of its own, which gives its first column no width of its own.
+        both = "".join((SITE / "assets" / name).read_text(encoding="utf-8") for name in ("admin-lists.css", "admin-look.css"))
+        html = """<div class="wrap"><table class="wp-list-table widefat fixed" style="margin: 0; border: 0; border-spacing: 0"><tbody><tr>
+            <td class="column-mizzey_order column-primary">One</td><td>Two</td></tr></tbody></table></div>"""
+        for width in (1300, 1920):
+            with self.subTest(width):
+                self.assertEqual([f"{width}px"], self.page(html, [["tr", "width"]], "admin-color-mizzey woocommerce_page_wc-orders", width, both))
+
+    def test_fr_010_the_sweep_leaves_out_what_a_box_cuts_away_and_nothing_else(self) -> None:
+        pale = '<input type="text" style="border: 1px solid #eee; background: #fff; margin: 0; width: 100px; height: 30px">'
+        cut = f'<div style="position: absolute; width: 1px; height: 1px; overflow: hidden">{pale}</div>'
+        scrolled = f'<div style="height: 40px; width: 200px; overflow: auto; position: relative"><div style="height: 300px"></div>{pale}</div>'
+        # Fixed to the screen, it is not inside the box that would cut it.
+        out = f'<div style="width: 1px; height: 1px; overflow: hidden"><div style="position: fixed; inset: 200px auto auto 200px">{pale}</div></div>'
+        self.assertEqual([], self.page(cut, sheet=""))
+        self.assertEqual([], [line for line in self.page(scrolled + '<button style="position: relative; inset-block-start: 270px">a</button>', sheet="") if line.startswith("overlap")])
+        for seen in (pale, out, f'<div style="height: 40px; overflow: hidden">{pale}</div>', scrolled):
+            with self.subTest(seen[:60]):
+                self.assertEqual(1, len([line for line in self.page(seen, sheet="") if line.startswith("edge")]))
 
 
 if __name__ == "__main__":

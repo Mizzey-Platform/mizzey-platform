@@ -117,7 +117,7 @@ run(
 				'posts list'   => 'edit.php',
 				'block editor' => 'post.php?post=' . $page_id . '&action=edit',
 				'orders list'  => 'admin.php?page=wc-orders',
-				'CoreX page'   => 'admin.php?page=corex',
+				'CoreX page'   => 'admin.php?page=corex-settings',
 			);
 
 			// OI-2: the default scheme is moved, on the account's first request, and that same page already wears it.

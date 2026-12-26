@@ -99,9 +99,34 @@ function audit( allowed ) {
 			found.push( line );
 		}
 	};
+	/** What is left of an element's box inside the boxes that cut it; `scrolls` also counts those a person can scroll. */
+	const left = ( el, scrolls ) => {
+		const { left: l, top: t, right: r, bottom: b } = el.getBoundingClientRect();
+		const box = { left: l, top: t, right: r, bottom: b };
+		let position = getComputedStyle( el ).position;
+		for ( let at = el.parentElement; at && at !== document.body; at = at.parentElement ) {
+			const style = getComputedStyle( at );
+			const holds = style.transform !== 'none';
+			// Only a box the element is laid out in can cut it.
+			if ( ( position === 'fixed' && ! holds ) || ( position === 'absolute' && style.position === 'static' && ! holds ) ) {
+				continue;
+			}
+			position = style.position;
+			const cut = at.getBoundingClientRect();
+			const cuts = ( way ) => way === 'hidden' || way === 'clip' || ( scrolls && way !== 'visible' );
+			if ( cuts( style.overflowX ) ) {
+				[ box.left, box.right ] = [ Math.max( box.left, cut.left ), Math.min( box.right, cut.right ) ];
+			}
+			if ( cuts( style.overflowY ) ) {
+				[ box.top, box.bottom ] = [ Math.max( box.top, cut.top ), Math.min( box.bottom, cut.bottom ) ];
+			}
+		}
+		return box;
+	};
 	const visible = ( el ) => {
 		const box = el.getBoundingClientRect();
-		return box.width > 1 && box.height > 1 && box.right > 0 && box.bottom + scrollY > 0 &&
+		const rest = left( el, false );
+		return rest.right - rest.left > 1 && rest.bottom - rest.top > 1 && box.width > 1 && box.height > 1 && box.right > 0 && box.bottom + scrollY > 0 &&
 			el.checkVisibility( { checkOpacity: true, checkVisibilityCSS: true } ) &&
 			! el.closest( '.screen-reader-text, .screen-reader-shortcut' );
 	};
@@ -172,7 +197,7 @@ function audit( allowed ) {
 
 	const controls = all.filter( ( el ) => el.matches( 'button, a.button, .page-title-action, input:not([type="hidden"]), select, textarea' ) &&
 		! el.closest( '#wpadminbar, #adminmenuwrap' ) && /^(static|relative)$/.test( getComputedStyle( el ).position ) && ! skipped( el, 'overlap' ) );
-	const boxes = controls.map( ( el ) => el.getBoundingClientRect() );
+	const boxes = controls.map( ( el ) => left( el, true ) );
 	for ( let i = 0; i < controls.length; i++ ) {
 		for ( let j = i + 1; j < controls.length; j++ ) {
 			const [ a, b ] = [ boxes[ i ], boxes[ j ] ];

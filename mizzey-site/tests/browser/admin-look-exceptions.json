@@ -71,6 +71,12 @@
     "reason": "A picture or an icon that is a file carries its own colours."
   },
   {
+    "screen": "profile.php",
+    "part": ".color-palette-shade",
+    "of": ["colour"],
+    "reason": "The samples of WordPress's own colour schemes, which a person chooses from, show those schemes' colours."
+  },
+  {
     "screen": "wp-login.php",
     "part": "body",
     "reason": "The staff sign-in page is the store's own page (specs/078) and takes no colour scheme."
