@@ -16,7 +16,8 @@ from tools.tests import test_order_next_steps as screen
 NEVER_PAID = "Order status not changed: no payment was taken for this cash on delivery order, so there is nothing to refund."
 CLOSED = " The order is closed as Delivery Failed."
 CLOSING = "This order is closed: the parcel was not delivered and no payment was taken, so there is nothing to refund. "
-RETURNS = "When the parcel is back, its items return to stock through the ERP. For an item the store counts itself, correct its stock figure by hand."
+RETURNS = "When the parcel is back, its items return to stock through the ERP."
+OWN = "For an item on the store's own stock, use Put returned items back in stock below when the parcel is with you."
 BEFORE_CASH = ["on-hold", "processing", "preparing", "shipped", "out-for-delivery", "cancelled", "delivery-failed"]
 CAPS = screen.caps(True)
 
@@ -105,9 +106,17 @@ class ClosingLine(unittest.TestCase):
     def test_ac8_delivery_failed_says_the_order_is_closed_and_how_the_goods_return(self) -> None:
         cash, collected, card = screen.run([{"do": "notes", "order": o} for o in (
             screen.order("delivery-failed", cash=True), screen.order("delivery-failed", cash=True, collected="100"), screen.order("delivery-failed"))])
-        self.assertEqual(cash, [CLOSING + RETURNS])
-        self.assertEqual(collected, [RETURNS])
-        self.assertEqual(card, [RETURNS])
+        self.assertEqual(cash, [CLOSING + RETURNS, OWN])
+        self.assertEqual(collected, [RETURNS, OWN])
+        self.assertEqual(card, [RETURNS, OWN])
+
+    def test_093_ac9_once_the_parcel_is_handled_the_note_no_longer_points_to_the_button(self) -> None:
+        order = screen.order("delivery-failed") | {"meta": {"_mizzey_parcel_put_back": {"at": 1, "by": 5}}}
+        notes, html, before = screen.run([{"do": "notes", "order": order}, {"do": "render", "order": order, "caps": CAPS},
+                                          {"do": "render", "order": screen.order("delivery-failed"), "caps": CAPS}])
+        self.assertEqual(notes, [RETURNS])
+        self.assertNotIn("Put returned items back", html)
+        self.assertIn('<p class="description mizzey-put-back-pointer">For an item', before, "order-put-back.js takes it away in place")
 
     def test_ac8_no_other_status_has_the_line(self) -> None:
         statuses = [s for s in screen.STATUSES if s != "delivery-failed"]

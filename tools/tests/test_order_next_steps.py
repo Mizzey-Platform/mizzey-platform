@@ -94,6 +94,7 @@ require $argv[1] . '/src/Orders/StatusModel.php';
 require $argv[1] . '/src/Orders/CancellationField.php';
 require $argv[1] . '/src/Orders/TransitionGuard.php';
 require $argv[1] . '/src/Orders/NextSteps.php';
+require $argv[1] . '/src/Orders/StockPutBack.php';
 require $argv[1] . '/src/Payments/PaymentEvent.php';
 require $argv[1] . '/src/Payments/PaymentRecord.php';
 require $argv[1] . '/src/Shipping/CodReconciliation.php';
