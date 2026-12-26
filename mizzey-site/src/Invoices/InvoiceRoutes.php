@@ -129,7 +129,8 @@ final class InvoiceRoutes
      */
     public static function listAction($actions, $order)
     {
-        if (is_array($actions) && $order instanceof \WC_Order && InvoiceNumber::issuable($order) && current_user_can('edit_shop_orders')) {
+        // The list has just read every order with its meta, so the number is not read again for each row.
+        if (is_array($actions) && $order instanceof \WC_Order && InvoiceNumber::issuable($order, (string) $order->get_meta(InvoiceNumber::NUMBER, true)) && current_user_can('edit_shop_orders')) {
             $actions['mizzey_invoice'] = ['url' => self::url($order), 'name' => __('Invoice', 'mizzey-site'), 'action' => 'mizzey-invoice'];
         }
 
