@@ -44,7 +44,8 @@ require_once __DIR__ . '/_local_site.php';
 require_once __DIR__ . '/_two_factor.php';
 
 /**
- * Asks for tasks at one moment and waits for them all.
+ * Asks for tasks at one moment and waits for them all. A call the server never answered is no refusal: it stops the
+ * scenario by its name, so a slow machine is not read as a limit that came early.
  *
  * @param list<array{0:string,1:string,2?:array<string,mixed>}> $calls Key, task, inputs.
  * @return list<array{error:?bool,text:string,data:mixed}>
@@ -56,7 +57,7 @@ function t201_ask( array $calls ): array {
 		$message = array( 'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => array( 'name' => $call[1], 'arguments' => (object) ( $call[2] ?? array() ) ) );
 		$handle  = curl_init( rest_url( 'mizzey/v1/assistant' ) );
 		curl_setopt_array( $handle, array(
-			CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0,
+			CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 240, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0,
 			CURLOPT_POST           => true,
 			CURLOPT_POSTFIELDS     => (string) wp_json_encode( $message ),
 			CURLOPT_HTTPHEADER     => array( 'Content-Type: application/json', 'Accept: application/json, text/event-stream', 'Authorization: Bearer ' . $call[0] ),
@@ -73,6 +74,9 @@ function t201_ask( array $calls ): array {
 	$answers = array();
 	foreach ( $handles as $i => $handle ) {
 		$json          = json_decode( (string) curl_multi_getcontent( $handle ), true );
+		if ( ! isset( $json['result'] ) && ! isset( $json['error'] ) ) {
+			throw new \RuntimeException( sprintf( 't201: call %d (%s) got no answer: HTTP %d after %.0f s. %s', $i, $calls[ $i ][1], curl_getinfo( $handle, CURLINFO_RESPONSE_CODE ), curl_getinfo( $handle, CURLINFO_TOTAL_TIME ), curl_error( $handle ) . ' ' . substr( (string) curl_multi_getcontent( $handle ), 0, 300 ) ) );
+		}
 		$text          = (string) ( $json['result']['content'][0]['text'] ?? '' );
 		$lines         = array_values( preg_grep( '/^\{/', explode( "\n", $text ) ) );
 		$answers[ $i ] = array( 'error' => $json['result']['isError'] ?? null, 'text' => $text, 'data' => json_decode( $lines[0] ?? '', true ) );
