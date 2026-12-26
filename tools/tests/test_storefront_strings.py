@@ -100,6 +100,7 @@ KEYS_NEVER_PRINTED = {
     # Not words: the rule that names the shop's own font file for the admin.
     "mizzey-site/src/Admin/AdminLook.php": frozenset({
         '@font-face{font-family:"Inter";font-weight:%s;font-style:normal;font-display:swap;unicode-range:%s;src:url("%s") format("woff2")}',
+    }),
     # Markup and an address of the store's own settings pages; every word in them is a placeholder's.
     "mizzey-site/src/Admin/StoreFrame.php": frozenset({
         '<a class="corex-admin__nav-item" href="', 'nav-item is-active"', '" aria-current="page">',
