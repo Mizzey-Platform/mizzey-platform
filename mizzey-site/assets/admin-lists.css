@@ -31,7 +31,6 @@
 	line-height: 1.3;
 	white-space: nowrap;
 }
-.woocommerce_page_wc-orders .wrap .subsubsub a:hover { background: var(--ml-tint); }
 .woocommerce_page_wc-orders .wrap .subsubsub a.current { background: var(--ml-link); color: var(--ml-paper); }
 .woocommerce_page_wc-orders .wrap .subsubsub a .count {
 	padding: 1px 8px;
@@ -49,9 +48,12 @@
 /* The cells. */
 .woocommerce_page_wc-orders .wp-list-table .mizzey-sub { display: block; overflow: hidden; color: var(--ml-soft); font-size: 13px; line-height: 1.45; text-overflow: ellipsis; }
 .woocommerce_page_wc-orders .wp-list-table .mizzey-none { color: var(--ml-soft); }
+/* The courier writes three hyphens where it has nothing; the quiet dash after them is what is read. */
+.woocommerce_page_wc-orders .wp-list-table [class*="column-bosta_"]:has(> .mizzey-none) { font-size: 0; }
+.woocommerce_page_wc-orders .wp-list-table [class*="column-bosta_"]:has(> .mizzey-none)::before,
+.woocommerce_page_wc-orders .wp-list-table [class*="column-bosta_"] > .mizzey-none { font-size: 14px; }
 .woocommerce_page_wc-orders .wp-list-table .mizzey-number { color: var(--ml-link); }
 .woocommerce_page_wc-orders .wp-list-table .mizzey-name { color: var(--ml-text); }
-.woocommerce_page_wc-orders .wp-list-table a.order-view:hover .mizzey-name { text-decoration: underline; }
 .woocommerce_page_wc-orders .wp-list-table .mizzey-count { display: block; }
 .woocommerce_page_wc-orders .wp-list-table .mizzey-amount { color: var(--ml-text); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .woocommerce_page_wc-orders .wp-list-table .mizzey-amount del { display: block; color: var(--ml-soft); font-weight: 400; }
@@ -108,15 +110,22 @@
 .woocommerce_page_wc-orders .wp-list-table .bosta-status-badge.bosta-status-failed::before { font: 16px/1 dashicons; content: "\f534"; content: "\f534" / ""; }
 
 /* A ring for the keyboard and none after a tap. */
-.woocommerce_page_wc-orders .wrap :is(.subsubsub a, .mizzey-items, a.order-view, a.order-preview, .mizzey-next a):focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.woocommerce_page_wc-orders .wrap :is(.subsubsub a, .mizzey-items, a.order-view, a.order-preview):focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.woocommerce_page_wc-orders .wrap .mizzey-next a:focus:not(:focus-visible) { outline: none; box-shadow: var(--mz-e1, none); }
 .woocommerce_page_wc-orders .wrap :is(.subsubsub a, .mizzey-items, a.order-view, a.order-preview):focus-visible { outline: 2px solid var(--ml-link); outline-offset: 2px; box-shadow: none; }
+
+/* A pointer only: a tap would leave these behind. */
+@media (hover: hover) {
+	.woocommerce_page_wc-orders .wrap .subsubsub a:not(.current):hover { background: var(--ml-tint); }
+	.woocommerce_page_wc-orders .wp-list-table a.order-view:hover .mizzey-name { text-decoration: underline; }
+}
 
 /* A computer: every column as wide as what it holds, the row one height. Below this WordPress folds the row itself. */
 @media (min-width: 783px) {
 	.woocommerce_page_wc-orders .wrap .subsubsub { float: none; margin: 10px 0 0; }
 	.woocommerce_page_wc-orders .wrap .wp-list-table { table-layout: auto; }
 	.woocommerce_page_wc-orders .wrap .wp-list-table :is(th, td) { width: auto; vertical-align: middle; }
-	.woocommerce_page_wc-orders .wrap .wp-list-table tbody :is(th, td) { padding: 12px 10px; line-height: 1.45; }
+	.woocommerce_page_wc-orders .wrap .wp-list-table tbody :is(th, td) { padding: 10px; line-height: 1.45; }
 	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tbody, tfoot) .check-column { width: 2.2em; padding: 12px 0 !important; padding-inline-start: 14px !important; }
 	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tfoot) tr th { padding: 12px 10px; }
 	.woocommerce_page_wc-orders .wrap .wp-list-table :is(thead, tfoot) tr th:is(.sortable, .sorted) { padding: 0; }

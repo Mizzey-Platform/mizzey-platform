@@ -220,8 +220,17 @@ final class OrderListColumns
             'mizzey_status'     => print self::pill($order),
             'mizzey_next'       => self::next($order),
             'bosta_sync_status' => self::sync($order),
+            'bosta_tracking_number', 'bosta_status', 'bosta_delivery_date' => self::courier($order, $column),
             default             => null,
         };
+    }
+
+    /** The courier writes "---" where it has nothing to say; the sheet hides that, and this is what is seen and heard. */
+    private static function courier(\WC_Order $order, string $column): void
+    {
+        if (empty($order->get_meta($column, true))) {
+            echo self::dash(__('Nothing from the courier yet', 'mizzey-site'));
+        }
     }
 
     private static function order(\WC_Order $order): void

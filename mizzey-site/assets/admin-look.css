@@ -496,6 +496,7 @@
 .admin-color-mizzey .striped > tbody > :nth-child(odd),
 .admin-color-mizzey ul.striped > :nth-child(odd),
 .admin-color-mizzey .alternate { background: var(--mz-page); }
+.admin-color-mizzey .wc-orders-list-table.striped > tbody > tr { background: var(--mz-paper); }
 .admin-color-mizzey .widefat tbody tr + tr > * { box-shadow: inset 0 1px 0 var(--mz-shade-06); }
 
 .admin-color-mizzey .wp-list-table.fixed { table-layout: auto; }
@@ -516,7 +517,7 @@
 .admin-color-mizzey .wp-list-table .row-actions { color: var(--mz-indigo-200); }
 .admin-color-mizzey .wp-list-table tr:focus-within .row-actions { position: static; }
 .admin-color-mizzey .wp-list-table .na,
-.admin-color-mizzey .wp-list-table td > span[aria-hidden="true"] { color: var(--mz-indigo-300); }
+.admin-color-mizzey .wp-list-table td > span[aria-hidden="true"] { color: var(--mz-muted); }
 .admin-color-mizzey .wp-list-table td:is(.column-date, .column-order_date) { color: var(--mz-muted); }
 .admin-color-mizzey .wp-list-table mark.instock { color: var(--mz-success-text); }
 .admin-color-mizzey .wp-list-table mark.outofstock { color: var(--mz-danger-text); }
@@ -769,7 +770,11 @@
 	.admin-color-mizzey .woocommerce table.form-table td,
 	.admin-color-mizzey .wrap > form > table.form-table td,
 	.admin-color-mizzey #your-profile > table.form-table td { padding-block-end: 12px; }
+	/* A share of the cell is a width only where the table does not grow with what it holds. */
+	.admin-color-mizzey .form-table { table-layout: fixed; }
 	.admin-color-mizzey .form-table td :is(input, select, textarea, .select2-container) { max-width: 100%; }
+	/* answers admin.css: .woocommerce table.form-table .select2-container, and the width WooCommerce writes on the element */
+	.admin-color-mizzey .form-table td:not(#mz) :is(select, .select2-container) { min-width: 0 !important; }
 	.admin-color-mizzey .wp-list-table .row-actions { align-items: center; gap: 0 4px; margin: 0; }
 	.admin-color-mizzey .wp-list-table .row-actions > .id { display: none; }
 	.admin-color-mizzey .wp-list-table .row-actions > span { line-height: 0; }
@@ -793,6 +798,13 @@
 	.admin-color-mizzey .wp-list-table .row-actions :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; }
 	/* Safari marks a tapped list as if the keyboard had reached it; there the darker edge says it alone. */
 	.admin-color-mizzey select { --mz-ring: transparent; }
+	/* A tap leaves WordPress's hover on what it touched, so the resting look is said again. */
+	.admin-color-mizzey :where(a:not([class*="button"])):hover { color: var(--mz-indigo); }
+	.admin-color-mizzey.wp-core-ui :is(.button:not(.wp-color-result), .button-secondary, .page-title-action):not(.button-primary, .button-link, .button-link-delete, .active, .disabled, :disabled):hover { border-color: transparent; background: var(--mz-paper); color: var(--mz-indigo); }
+	.admin-color-mizzey.wp-core-ui .button-primary:not(.disabled, :disabled):hover { border-color: transparent; background: var(--mz-indigo); color: var(--mz-paper); }
+	.admin-color-mizzey .wp-list-table .order-preview:not(#mz):hover { border-color: transparent; }
+	.admin-color-mizzey #adminmenu :is(.wp-not-current-submenu > a, .wp-submenu a):hover { box-shadow: none; }
+	.admin-color-mizzey #wpadminbar:not(#mz) :where(.ab-top-menu > li:hover, .ab-top-menu > li:not(.hover, #wp-admin-bar-recovery-mode, #wp-admin-bar-woocommerce-site-visibility-badge):hover > .ab-item) { background: transparent; }
 }
 
 /* ---- The keyboard's mark: one ring, and none after a tap or a press ---- */
@@ -801,6 +813,8 @@
 .admin-color-mizzey #adminmenu li:is(.current, .wp-has-current-submenu) > a.menu-top { --mz-ring: var(--mz-cream); }
 .admin-color-mizzey :focus-visible:not(div[tabindex="-1"]):not(.block-editor-page [class*="components-"]):not(.editor-visual-editor *):not(#mz):not(#mz) { outline: 2px solid var(--mz-ring); outline-offset: var(--mz-ring-offset); }
 .admin-color-mizzey :is(a:not([class*="button"]):not(.page-title-action), input[type="checkbox"], input[type="radio"], #collapse-button, .ui-button, #TB_closeWindowButton, .notice-dismiss):focus:not(:focus-visible) { box-shadow: none; outline: none; }
+.admin-color-mizzey.wp-admin :where(a:not([class*="button"]):focus:not(:focus-visible)) { color: var(--mz-indigo); }
+.admin-color-mizzey #wpadminbar:not(#mz) :where(.ab-top-menu > li:not(.hover, #wp-admin-bar-recovery-mode, #wp-admin-bar-woocommerce-site-visibility-badge) > .ab-item:focus:not(:focus-visible)) { background: transparent; }
 .admin-color-mizzey #adminmenu li.menu-top:not(.current):not(.wp-has-current-submenu) a:focus-visible,
 .admin-color-mizzey #collapse-button:focus-visible { box-shadow: none; }
 

@@ -197,13 +197,14 @@ final class StatusModel
         return function_exists('wc_get_order_status_name') ? wc_get_order_status_name(self::bare($status)) : self::bare($status);
     }
 
-    /** The name on the orders list, where the two longest do not fit; the register's name stays beside it. */
+    /** The name on the orders list: the two longest do not fit it, and one reads as a sentence. The register's name stays beside it. */
     public static function shortName(string $status): string
     {
         return match (self::bare($status)) {
-            self::DELIVERY_FAILED => __('Delivery failed', 'mizzey-site'),
-            self::COD_COLLECTED   => __('Cash to receive', 'mizzey-site'),
-            default               => self::name($status),
+            self::OUT_FOR_DELIVERY => __('Out for delivery', 'mizzey-site'),
+            self::DELIVERY_FAILED  => __('Delivery failed', 'mizzey-site'),
+            self::COD_COLLECTED    => __('Cash to receive', 'mizzey-site'),
+            default                => self::name($status),
         };
     }
 

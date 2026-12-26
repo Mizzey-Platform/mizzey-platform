@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -188,6 +189,70 @@ const { audit } = require( process.argv[ 1 ] + '/admin-look-sweep.cjs' );
 """
 
 
+# The same under WordPress's and WooCommerce's own sheets, in the order a page loads them. `press` taps (or presses with
+# a mouse, which then moves away) each part named and prints what still looks different afterwards.
+REAL = r"""
+const { loadPlaywright } = require( process.argv[ 1 ] + '/_theme-preview.cjs' );
+( async () => {
+	const { sheets, body, html, width, engine, touch, press, read, away } = JSON.parse( require( 'fs' ).readFileSync( 0, 'utf8' ) );
+	const { pw, launch } = loadPlaywright() || {};
+	const browser = pw && await ( engine === 'webkit' ? pw.webkit.launch().catch( () => null ) : pw.chromium.launch( launch ) );
+	if ( ! browser ) {
+		return console.log( JSON.stringify( null ) );
+	}
+	const context = await browser.newContext( { viewport: { width, height: 900 }, hasTouch: !! touch, isMobile: !! touch } );
+	const page = await context.newPage();
+	await page.setContent( '<!doctype html><html><meta name="viewport" content="width=device-width, initial-scale=1">' + sheets.map( ( css ) => `<style>${ css }</style>` ).join( '' )
+		+ `<style>*, *::before, *::after { transition: none !important; }</style><body class="wp-admin wp-core-ui ${ body }">${ html }` );
+	const looks = ( part ) => {
+		const el = document.querySelector( part );
+		const at = getComputedStyle( el );
+		const own = [ 'color', 'backgroundColor', 'borderTopColor', 'borderBottomColor', 'boxShadow', 'textDecorationLine' ].map( ( name ) => [ name, at[ name ] ] );
+		// WordPress's marks of no width and no colour are not seen.
+		own[ 4 ][ 1 ] = / 0px 0px 0px 0px$/.test( own[ 4 ][ 1 ] ) ? 'none' : own[ 4 ][ 1 ];
+		own.push( [ 'outline', at.outlineStyle === 'none' || at.outlineColor === 'rgba(0, 0, 0, 0)' ? 'none' : at.outlineColor ] );
+		// WordPress paints a toolbar item's ground on its list item.
+		if ( el.matches( '.ab-item' ) ) {
+			own.push( [ 'item', getComputedStyle( el.parentElement ).backgroundColor ] );
+		}
+		const icon = el.querySelector( '.wp-menu-image' );
+		return own.concat( icon ? [ [ 'icon', getComputedStyle( icon, '::before' ).color ] ] : [], [ [ 'after', getComputedStyle( el, '::after' ).display ] ] );
+	};
+	await page.evaluate( () => [ 'click', 'submit' ].forEach( ( name ) => addEventListener( name, ( event ) => event.preventDefault(), true ) ) );
+	const left = [];
+	for ( const part of press || [] ) {
+		const before = await page.evaluate( looks, part );
+		await page.locator( part ).first().scrollIntoViewIfNeeded();
+		if ( touch ) {
+			await page.tap( part );
+		} else {
+			await page.click( part );
+			await page.mouse.move( 1, 890 );
+		}
+		const state = await page.evaluate( ( one ) => [ document.querySelector( one ).matches( ':hover' ), document.querySelector( one ).matches( ':focus' ), matchMedia( '(hover: none)' ).matches ], part );
+		// A press that reached nothing would prove nothing.
+		if ( touch ? ! ( state[ 0 ] && state[ 2 ] ) : ( state[ 0 ] || ! ( state[ 1 ] || away?.includes( part ) ) ) ) {
+			left.push( [ part, 'press', ...state ] );
+		}
+		const after = await page.evaluate( looks, part );
+		before.forEach( ( [ name, value ], i ) => value !== after[ i ][ 1 ] && left.push( [ part, name, value, after[ i ][ 1 ] ] ) );
+	}
+	const found = press ? left : await page.evaluate( ( wanted ) => wanted.map( ( [ part, name, pseudo ] ) => {
+		const el = document.querySelector( part );
+		return name === 'scroll' ? el.scrollWidth : name.startsWith( 'box.' ) ? Math.round( el.getBoundingClientRect()[ name.slice( 4 ) ] * 10 ) / 10 : getComputedStyle( el, pseudo || null )[ name ];
+	} ), read );
+	await browser.close();
+	console.log( JSON.stringify( found ) );
+} )();
+"""
+
+
+def wordpress() -> Path | None:
+    """The WordPress on this machine, read only, found as the browser checks find it."""
+    given = [Path(os.environ["MIZZEY_WP_PATH"])] if os.environ.get("MIZZEY_WP_PATH") else []
+    return next((wp for wp in given + [up / "app" / "wp" for up in ROOT.parents] if (wp / "wp-admin/css/common.css").is_file()), None)
+
+
 @unittest.skipUnless(shutil.which("php"), "php is not on this machine")
 class SchemeTests(unittest.TestCase):
     def run_php(self, *cases: dict) -> list:
@@ -304,7 +369,13 @@ class SheetTests(unittest.TestCase):
         self.assertEqual([], lone)
 
     def test_fr_004_hover_only_where_there_is_a_pointer(self) -> None:
-        self.assertEqual([], [s for media, s, _ in self.rules if ":hover" in s and "(hover: hover)" not in media])
+        self.assertEqual([], [s for media, s, _ in self.rules if ":hover" in s and "(hover: hover)" not in media and "(hover: none)" not in media])
+        # Without a pointer a :hover rule may only repeat what a part has at rest: a tap leaves WordPress's hover behind.
+        said = lambda body: {d.strip() for d in body.split(";") if d.strip()}
+        rest = set().union(*(said(body) for _, s, body in self.rules if ":hover" not in s))
+        answers = [(s, said(body) - rest) for media, s, body in self.rules if ":hover" in s and "(hover: none)" in media]
+        self.assertTrue(answers)
+        self.assertEqual([], [(s, new) for s, new in answers if new])
 
     def test_fr_004_focus_is_marked_for_the_keyboard_only(self) -> None:
         # The one plain :focus allowed is the one that takes WordPress's mark off after a touch or a press.
@@ -554,6 +625,111 @@ class SweepTests(unittest.TestCase):
         for seen in (pale, out, f'<div style="height: 40px; overflow: hidden">{pale}</div>', scrolled):
             with self.subTest(seen[:60]):
                 self.assertEqual(1, len([line for line in self.page(seen, sheet="") if line.startswith("edge")]))
+
+
+class RealTests(unittest.TestCase):
+    """The look under WordPress's and WooCommerce's own sheets."""
+
+    ORDERS = """<div id="wpbody-content"><div class="wrap"><h1 class="wp-heading-inline">Orders</h1><a href="#" class="page-title-action">Add order</a>
+        <ul class="subsubsub"><li><a href="#" class="current">All <span class="count">3</span></a></li><li><a href="#" id="queue">Failed <span class="count">3</span></a></li></ul>
+        <table class="wp-list-table widefat fixed striped wc-orders-list-table"><thead><tr><th class="column-mizzey_total sortable"><a href="#">Total</a></th></tr></thead><tbody>%s</tbody></table></div></div>"""
+    ROW = """<tr class="order-%s is-expanded"><th class="check-column"><input type="checkbox"></th><td class="mizzey_order column-mizzey_order column-primary"><a href="#" class="order-preview">Preview</a><a href="#" class="order-view"><strong><span class="mizzey-number">#12</span> <span class="mizzey-name">A name</span></strong></a><span class="mizzey-sub">Cairo</span></td>
+        <td class="column-mizzey_total"><span class="mizzey-amount"><span class="woocommerce-Price-amount amount"><bdi>1,111.00&nbsp;<span class="woocommerce-Price-currencySymbol">EGP</span></bdi></span></span><span class="mizzey-sub">PayTabs</span></td>
+        <td class="column-bosta_tracking_number">---<span class="mizzey-none"><span aria-hidden="true">&#8211;</span></span></td>
+        <td class="mizzey_next column-mizzey_next"><span class="mizzey-next"><a href="#" class="button">Next step</a></span></td></tr>"""
+    MENU = """<style>html { padding-top: 46px; }</style><div id="adminmenumain"><div id="adminmenuback"></div><div id="adminmenuwrap"><ul id="adminmenu">
+        <li class="wp-not-current-submenu menu-top menu-icon-posts"><a href="#" id="posts" class="wp-not-current-submenu menu-top"><div class="wp-menu-image dashicons-before dashicons-admin-post"></div><div class="wp-menu-name">Posts</div></a></li>
+        <li class="wp-has-submenu wp-has-current-submenu wp-menu-open menu-top"><a href="#" id="woo" class="wp-has-submenu wp-has-current-submenu wp-menu-open menu-top"><div class="wp-menu-image dashicons-before dashicons-cart"></div><div class="wp-menu-name">WooCommerce</div></a>
+            <ul class="wp-submenu wp-submenu-wrap"><li class="wp-submenu-head">WooCommerce</li><li class="wp-first-item"><a href="#" class="wp-first-item" id="home">Home</a></li><li class="current"><a href="#" class="current" id="orders">Orders</a></li></ul></li>
+        <li id="collapse-menu" class="hide-if-no-js"><button type="button" id="collapse-button"><span class="collapse-button-icon"></span><span class="collapse-button-label">Collapse</span></button></li></ul></div></div>
+        <div id="wpadminbar"><div class="quicklinks" id="wp-toolbar"><ul id="wp-admin-bar-root-default" class="ab-top-menu"><li id="wp-admin-bar-site-name"><a class="ab-item" href="#">Mizzey</a></li></ul></div></div>"""
+    PARTS = """<div class="wrap"><p><a href="#" id="link">A link</a> <button type="button" class="button" id="button">Apply</button> <a href="#" class="button" id="abutton">Add</a>
+        <button type="button" class="button-secondary" id="second">Clear</button> <button type="button" class="button button-primary" id="primary">Save</button> <button type="button" class="button-link" id="blink">More</button> <button type="button" class="button-link button-link-delete" id="bdelete">Delete</button></p>
+        <nav class="nav-tab-wrapper"><a href="#" class="nav-tab nav-tab-active" id="tabon">One</a><a href="#" class="nav-tab" id="tab">Two</a></nav>
+        <nav class="nav-tab-wrapper woo-nav-tab-wrapper"><a href="#" class="nav-tab nav-tab-active" id="wootabon">One</a><a href="#" class="nav-tab" id="wootab">Two</a></nav>
+        <ul class="subsubsub"><li><a href="#" id="view">All</a></li></ul><div class="submitbox"><a href="#" class="submitdelete" id="bin">Bin</a></div>
+        <table class="wp-list-table widefat"><tbody><tr><td class="column-title column-primary"><strong><a class="row-title" href="#" id="title">A title</a></strong><div class="row-actions visible"><span class="edit"><a href="#" id="edit">Edit</a> | </span><span class="trash"><a href="#" id="trash">Bin</a></span></div></td></tr></tbody></table></div>"""
+
+    def real(self, html: str, body: str = "admin-color-mizzey", width: int = 1440, look: bool = True, **more) -> list:
+        wp = wordpress()
+        if wp is None or shutil.which("node") is None:
+            self.skipTest("node or WordPress is not on this machine")
+        names = [f"wp-admin/css/{name}.css" for name in ("common", "forms", "admin-menu", "list-tables", "edit", "themes")] + ["wp-includes/css/buttons.css", "wp-includes/css/admin-bar.css"]
+        woo = wp / "wp-content/plugins/woocommerce/assets/css/admin.css"
+        sheets = [(wp / name).read_text(encoding="utf-8") for name in names] + ([SHEET.read_text(encoding="utf-8")] if look else [])
+        sheets += [woo.read_text(encoding="utf-8")] if woo.is_file() else []
+        sheets += [(SITE / "assets" / "admin-lists.css").read_text(encoding="utf-8")] if "wc-orders" in body else []
+        given = {"sheets": sheets, "body": body, "html": html, "width": width, **more}
+        run = subprocess.run(["node", "-e", REAL, SWEEP.parent.as_posix()], input=json.dumps(given), capture_output=True, text=True, encoding="utf-8", timeout=120)
+        self.assertEqual(0, run.returncode, run.stderr)
+        answer = json.loads(run.stdout)
+        if answer is None:
+            self.skipTest("Playwright or its browser is not installed")
+        return answer
+
+    LISTS = ["#queue", ".subsubsub .current", ".mizzey-next .button", "a.order-view", "a.order-preview", ".page-title-action"]
+    LOOSE = ["#link", "#button", "#abutton", "#second", "#primary", "#blink", "#bdelete", "#tab", "#tabon", "#wootab", "#wootabon", "#view", "#bin", "#title", "#edit", "#trash"]
+    BARS = ["#posts", "#woo", "#home", "#orders", "#collapse-button", "#wp-admin-bar-site-name .ab-item"]
+
+    def test_fr_004_nothing_stays_marked_after_a_tap(self) -> None:
+        row = self.ROW % 1
+        for engine in ("webkit", "chromium"):
+            for body, html, press in (("admin-color-mizzey", self.PARTS, self.LOOSE), ("admin-color-mizzey woocommerce_page_wc-orders", self.ORDERS % row, self.LISTS),
+                                      ("admin-color-mizzey auto-fold wp-responsive-open", self.MENU, [part for part in self.BARS if part != "#collapse-button"])):
+                with self.subTest(engine=engine, body=body):
+                    self.assertEqual([], self.real(html, body, 390, engine=engine, touch=True, press=press))
+
+    def test_fr_004_nothing_stays_marked_after_a_mouse_press(self) -> None:
+        for body, html, press in (("admin-color-mizzey", self.PARTS, self.LOOSE), ("admin-color-mizzey woocommerce_page_wc-orders", self.ORDERS % (self.ROW % 1), self.LISTS),
+                                  ("admin-color-mizzey", self.MENU, self.BARS)):
+            with self.subTest(body=body, press=press[0]):
+                self.assertEqual([], self.real(html, body, press=press))
+
+    def test_sc_005_the_lists_sheet_leaves_no_mark_on_another_scheme(self) -> None:
+        body = "admin-color-modern woocommerce_page_wc-orders"
+        ground = [line for line in self.real(self.ORDERS % (self.ROW % 1), body, 390, look=False, touch=True, press=["#queue"]) if line[1] == "backgroundColor"]
+        self.assertEqual([], ground)
+
+    def test_oi_1_no_form_is_wider_than_a_phone(self) -> None:
+        # WooCommerce gives its lists 400 px, on the element for a person's address and in its sheet for its settings.
+        chosen = lambda own: f'<select {own}><option>One</option></select><span class="select2 select2-container" {own}><span class="selection"><span class="select2-selection select2-selection--single">One</span></span></span>'
+        rows = f"""<tr><th><label>Country</label></th><td>{chosen('style="width: 25em; font-size: 16px"')}<p class="description">Words</p></td></tr>
+            <tr><th><label>Currency</label></th><td>{chosen('style="min-width: 350px"')}</td></tr>
+            <tr><th><label>Address</label></th><td><input type="text" class="regular-text"></td></tr><tr><th>Words</th><td class="forminp"><textarea class="input-text" cols="60"></textarea></td></tr>"""
+        profile = f'<div id="wpwrap"><div id="wpcontent"><div id="wpbody-content"><div class="wrap"><form id="your-profile"><h2>Address</h2><table class="form-table">{rows}</table></form></div></div></div></div>'
+        settings = f'<div id="wpwrap"><div id="wpcontent"><div id="wpbody-content"><div class="wrap woocommerce"><form id="mainform"><table class="form-table">{rows}</table></form></div></div></div></div>'
+        for html in (profile, settings):
+            for engine in ("chromium", "webkit"):
+                with self.subTest(html[80:130], engine=engine):
+                    self.assertEqual([390], self.real(html, "admin-color-mizzey auto-fold", 390, engine=engine, touch=True, read=[["html", "scroll"]]))
+
+    def test_oi_1_the_orders_list_is_drawn_as_its_approved_picture(self) -> None:
+        body = "admin-color-mizzey woocommerce_page_wc-orders"
+        html = self.MENU + '<div id="wpcontent">' + self.ORDERS % (self.ROW % 1 + self.ROW % 2) + "</div>"
+        paper, clear = "rgb(255, 255, 255)", "rgba(0, 0, 0, 0)"
+        read = [["tr.order-1", "backgroundColor"], ["tr.order-1 td", "backgroundColor"], ["tr.order-1", "box.height"], ["tr.order-2", "box.height"], [".amount bdi", "fontVariantNumeric"],
+                [".mizzey-none span", "color"], ["#orders", "color"], ["#orders", "fontWeight"], ["#woo", "display", "::after"], ["#orders", "display", "::after"]]
+        ground, cell, one, two, figures, dash, now, weight, notch, under = self.real(html, body, read=read)
+        self.assertIn(ground, (paper, clear))
+        self.assertIn(cell, (paper, clear))
+        self.assertEqual((64, 64), (one, two))
+        self.assertEqual("tabular-nums", figures)
+        self.assertEqual("rgb(91, 100, 128)", dash)
+        self.assertEqual(("rgb(30, 30, 30)", "700"), (now, weight))
+        self.assertEqual("none", notch)
+        self.assertIn(under, ("none", "inline"))
+        # The courier writes "---" in the cell; only the quiet dash is seen.
+        self.assertEqual(["0px", "14px"], self.real(html, body, read=[[".column-bosta_tracking_number", "fontSize"], [".mizzey-none", "fontSize"]]))
+
+    def test_oi_1_the_quiet_dash_can_be_read(self) -> None:
+        def light(colour: str) -> float:
+            parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            return sum(w * (c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for w, c in zip((.2126, .7152, .0722), parts))
+
+        css = SHEET.read_text(encoding="utf-8")
+        name = re.search(r'\.wp-list-table \.na,[^{]*\{ color: var\((--mz-[\w-]+)\)', css).group(1)
+        value = re.search(rf"{name}: (#[0-9A-F]{{6}});", css).group(1)
+        self.assertGreaterEqual(1.05 / (light(value) + .05), 4.5)
 
 
 if __name__ == "__main__":

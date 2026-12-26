@@ -345,8 +345,16 @@ class Cells(unittest.TestCase):
             self.assertNotIn("<img", got, column)
 
     def test_ac2_another_plugins_column_is_left_alone(self) -> None:
-        for column in ("someone_else", "bosta_tracking_number", "order_number"):
+        for column in ("someone_else", "order_number"):
             self.assertEqual(cell(column), "")
+        for column in ("bosta_tracking_number", "bosta_status", "bosta_delivery_date"):
+            self.assertEqual(cell(column, meta={column: "7"}), "")
+
+    def test_oi_1_a_courier_cell_with_nothing_in_it_has_the_quiet_dash(self) -> None:
+        for column in ("bosta_tracking_number", "bosta_status", "bosta_delivery_date"):
+            for empty in ({}, {column: ""}):
+                self.assertIn('<span class="mizzey-none">', cell(column, meta=empty))
+                self.assertIn("Nothing from the courier yet", cell(column, meta=empty))
 
 
 class Queues(unittest.TestCase):
@@ -382,6 +390,7 @@ class Queues(unittest.TestCase):
     def test_oi3_short_names_with_the_full_name_as_title_and_for_a_screen_reader(self) -> None:
         _, got = run([{"do": "views", "given": self.given()}])[0]
         for key, short, full in (("wc-delivery-failed", "Delivery failed", "Delivery Failed / Returned to Origin"),
+                                 ("wc-out-for-delivery", "Out for delivery", "Out for Delivery"),
                                  ("wc-cod-collected", "Cash to receive", "COD Collected, Awaiting Remittance")):
             self.assertIn(f'title="{full}"', got[key])
             self.assertIn(f'aria-hidden="true">{short}<', got[key])
