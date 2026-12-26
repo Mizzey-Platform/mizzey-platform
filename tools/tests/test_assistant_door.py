@@ -39,6 +39,7 @@ namespace {
         public static array $staff = [];
         public static array $logged = [];
         public static array $counted = [];
+        public static array $refusals = [];
         public static array $refuse = [];
         public static string $environment = 'local';
         public static bool $ssl = true;
@@ -236,6 +237,8 @@ namespace MizzeySite\Security {
         public const ASSISTANT_KEYS = 'assistant_failed_keys';
         public const ASSISTANT_ORDERS = 'assistant_orders_opened';
         public const ASSISTANT_ORDERS_DAY = 'assistant_orders_opened_day';
+        public const ASSISTANT_SEARCHES = 'assistant_order_searches';
+        public const ASSISTANT_SEARCHES_DAY = 'assistant_order_searches_day';
     }
     final class Limiter {
         public static function attempt(string $n, ?string $id = null, ?int $now = null): LimitVerdict {
@@ -245,11 +248,17 @@ namespace MizzeySite\Security {
         public static function check(string $n, ?string $id = null, ?int $now = null): LimitVerdict {
             return isset(\T::$refuse[$n]) ? LimitVerdict::refuse(\T::$refuse[$n]) : LimitVerdict::serve();
         }
+        public static function identity(Limit $l, ?string $id): string { return (string) $id; }
+        public static function counter(Limit $l, string $v): string { return "{$l->name}|{$v}"; }
+    }
+    final class RefusalLog {
+        public static function record(string $limit, string $key, int $now): void { \T::$refusals[] = [$limit, $key]; }
     }
     final class LimitSettings {
         public static function get(string $n): ?Limit {
             return ['assistant_calls' => new Limit($n, Limit::ACCOUNT, 60, 60, 'x'), 'assistant_calls_day' => new Limit($n, Limit::ACCOUNT, 2000, 86400, 'x'),
-                'assistant_orders_opened' => new Limit($n, Limit::ACCOUNT, 100, 3600, 'x'), 'assistant_orders_opened_day' => new Limit($n, Limit::ACCOUNT, 300, 86400, 'x')][$n] ?? null;
+                'assistant_orders_opened' => new Limit($n, Limit::ACCOUNT, 100, 3600, 'x'), 'assistant_orders_opened_day' => new Limit($n, Limit::ACCOUNT, 300, 86400, 'x'),
+                'assistant_order_searches' => new Limit($n, Limit::ACCOUNT, 60, 3600, 'x'), 'assistant_order_searches_day' => new Limit($n, Limit::ACCOUNT, 300, 86400, 'x')][$n] ?? null;
         }
     }
 }
@@ -855,6 +864,8 @@ class TheWiring(unittest.TestCase):
         self.assertRegex(text, r"new Limit\(self::ASSISTANT_KEYS, Limit::ADDRESS, 60, 600,")
         self.assertRegex(text, r"new Limit\(self::ASSISTANT_ORDERS, Limit::ACCOUNT, 100, 3600,")
         self.assertRegex(text, r"new Limit\(self::ASSISTANT_ORDERS_DAY, Limit::ACCOUNT, 300, 86400,")
+        self.assertRegex(text, r"new Limit\(self::ASSISTANT_SEARCHES, Limit::ACCOUNT, 60, 3600,")
+        self.assertRegex(text, r"new Limit\(self::ASSISTANT_SEARCHES_DAY, Limit::ACCOUNT, 300, 86400,")
 
     def test_fr046_the_security_check_reports_woocommerces_own_connection(self) -> None:
         text = (SRC / "Security" / "BaselineReport.php").read_text(encoding="utf-8")

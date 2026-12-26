@@ -58,12 +58,11 @@ final class OrderView
     public static function row(\WC_Order $order, string $language): array
     {
         $city = (string) $order->get_shipping_city();
-        // The checkout asks for the whole name in one field, so the first word is the first name.
-        $name = CustomerText::short((string) $order->get_billing_first_name());
 
         return self::state($order, $language) + [
             'customer_text' => [
-                'first_name' => explode(' ', $name)[0],
+                // The checkout asks for the whole name in one field, so the first word is the first name.
+                'first_name' => CustomerText::first((string) $order->get_billing_first_name()),
                 'city'       => CustomerText::short($city !== '' ? $city : (string) $order->get_billing_city()),
             ],
         ];
@@ -79,21 +78,24 @@ final class OrderView
         $shipment = Shipped::shipment($order);
         $cash     = CodReconciliation::of($order);
         $refunded = (float) $order->get_total_refunded();
+        $items    = $order->get_items();
+        $notes    = wc_get_order_notes(['order_id' => $order->get_id()]);
         $view     = self::state($order, $language) + [
             'refunded'   => $refunded > 0 ? self::money($refunded, $order) : '',
-            'invoice'    => InvoiceNumber::of($order->get_id()),
-            'items'      => self::items($order),
+            'invoice'    => InvoiceNumber::issuable($order) ? InvoiceNumber::of($order->get_id()) : '',
+            'items'      => self::items($items, $order),
+            'items_not_shown' => max(0, count($items) - self::ITEMS),
             'shipment'   => $shipment['carrier'] . $shipment['tracking'] . $shipment['url'] === '' ? [] : [
-                'carrier'  => CustomerText::clean($shipment['carrier']),
-                'tracking' => CustomerText::clean($shipment['tracking']),
-                'link'     => CustomerText::clean($shipment['url']),
+                'carrier'  => CustomerText::own($shipment['carrier']),
+                'tracking' => CustomerText::own($shipment['tracking']),
+                'link'     => CustomerText::own($shipment['url']),
             ],
             'cash'       => ! StatusModel::isCash($order) ? [] : [
                 'collected'    => $cash['collected'],
                 'collected_at' => $cash['collected_at'] > 0 ? self::date($cash['collected_at']) : '',
                 'remitted'     => $cash['remitted'],
                 'remitted_at'  => $cash['remitted_at'],
-                'reference'    => CustomerText::clean($cash['reference']),
+                'reference'    => CustomerText::own($cash['reference']),
             ],
             'next_moves' => array_map(static fn (array $button): array => [
                 'status'      => self::status($button['status'], $language),
@@ -104,7 +106,7 @@ final class OrderView
         ];
 
         // The empty parts are left out, and what other people wrote comes last.
-        return array_filter($view, static fn ($part): bool => $part !== '' && $part !== []) + [
+        return array_filter($view, static fn ($part): bool => ! in_array($part, ['', [], 0], true)) + [
             'customer_text' => array_filter([
                 'name'           => CustomerText::clean($name !== '' ? $name : (string) $order->get_formatted_billing_full_name()),
                 'phone'          => CustomerText::clean($phone !== '' ? $phone : (string) $order->get_billing_phone()),
@@ -113,8 +115,8 @@ final class OrderView
                 'customer_note'  => CustomerText::note((string) $order->get_customer_note()),
                 'carrier_review' => CustomerText::note((string) $order->get_meta(CarrierStatus::REVIEW)),
             ], static fn (string $text): bool => $text !== ''),
-            'notes'         => self::notes($order),
-        ];
+            'notes'         => self::notes($notes),
+        ] + (count($notes) > self::NOTES ? ['notes_not_shown' => count($notes) - self::NOTES] : []);
     }
 
     /**
@@ -171,11 +173,13 @@ final class OrderView
             return Words::say('payment_cash', $language);
         }
         if ($method === PayTabsProvider::ID) {
-            return Words::say('payment_card', $language);
+            $paid = ! in_array(self::code($order), ['pending', 'failed'], true) && $order->get_date_paid() !== null;
+
+            return Words::say($paid ? 'payment_card' : 'payment_card_unpaid', $language);
         }
         $gateway = WC()->payment_gateways()->payment_gateways()[$method] ?? null;
 
-        return CustomerText::clean($gateway === null ? $method : (string) $gateway->get_method_title());
+        return CustomerText::own($gateway === null ? $method : (string) $gateway->get_method_title());
     }
 
     private static function money(float $amount, \WC_Order $order): string
@@ -188,14 +192,17 @@ final class OrderView
         return (string) wp_date('Y-m-d H:i', $at);
     }
 
-    /** @return list<array<string,mixed>> */
-    private static function items(\WC_Order $order): array
+    /**
+     * @param array<int,\WC_Order_Item> $all
+     * @return list<array<string,mixed>>
+     */
+    private static function items(array $all, \WC_Order $order): array
     {
         $items = [];
-        foreach (array_slice($order->get_items(), 0, self::ITEMS) as $item) {
+        foreach (array_slice($all, 0, self::ITEMS) as $item) {
             $product = $item instanceof \WC_Order_Item_Product ? $item->get_product() : null;
             $items[] = [
-                'sku'           => $product instanceof \WC_Product ? CustomerText::clean((string) $product->get_sku()) : '',
+                'sku'           => $product instanceof \WC_Product ? CustomerText::own((string) $product->get_sku()) : '',
                 'quantity'      => (int) $item->get_quantity(),
                 'total'         => self::money((float) $item->get_total(), $order),
                 'customer_text' => ['name' => CustomerText::clean((string) $item->get_name())],
@@ -205,11 +212,17 @@ final class OrderView
         return $items;
     }
 
-    /** @return list<array<string,mixed>> The newest notes, without the name of who wrote them. */
-    private static function notes(\WC_Order $order): array
+    /**
+     * The newest notes. Who wrote a note is left out. A note the store wrote itself can still name a staff account in
+     * its own sentence, like who reviewed a carrier status.
+     *
+     * @param array<int,\stdClass> $all
+     * @return list<array<string,mixed>>
+     */
+    private static function notes(array $all): array
     {
         $notes = [];
-        foreach (wc_get_order_notes(['order_id' => $order->get_id(), 'limit' => self::NOTES]) as $note) {
+        foreach (array_slice($all, 0, self::NOTES) as $note) {
             $notes[] = [
                 'date'          => $note->date_created === null ? '' : self::date($note->date_created->getTimestamp()),
                 'to_customer'   => (bool) $note->customer_note,

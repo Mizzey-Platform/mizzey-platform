@@ -36,7 +36,7 @@ final class FindOrders implements Task
     private const USUAL = 10;
 
     /** The most words of a name that are looked for. */
-    private const WORDS = 4;
+    private const WORDS = 8;
 
     public function name(): string
     {
@@ -87,16 +87,24 @@ final class FindOrders implements Task
         if ($full !== null) {
             return $full;
         }
-        $input  = array_filter($input, static fn ($value): bool => $value !== null && $value !== '' && $value !== false && $value !== 'false');
+        $refuse = static fn (string $why): array => ['text' => Words::say($why, $language), 'outcome' => Record::RULE, 'reason' => $why];
+        // The check of the inputs lets a 0 or a "no" through as a boolean, and either would count as a yes here.
+        if (! is_bool($input['cash_unremitted'] ?? false) || ! is_bool($input['carrier_review'] ?? false)) {
+            return $refuse('find_yes_no');
+        }
+        $input  = array_filter($input, static fn ($value): bool => $value !== null && $value !== '' && $value !== false);
         $page   = (int) ($input['page'] ?? 1);
         $rows   = (int) ($input['rows'] ?? self::USUAL);
-        $refuse = static fn (string $why): array => ['text' => Words::say($why, $language), 'outcome' => Record::RULE, 'reason' => $why];
         if ($page < 1 || $page > self::PAGES || $rows < 1 || $rows > self::ROWS) {
             return $refuse('find_pages');
         }
         if (isset($input['number'])) {
             if (array_diff_key($input, array_flip(['number', 'language', 'page', 'rows'])) !== []) {
                 return $refuse('find_number');
+            }
+            $full = OrdersOpened::searched($language);
+            if ($full !== null) {
+                return $full;
             }
             $order = OrderView::find((int) $input['number']);
 
@@ -105,6 +113,10 @@ final class FindOrders implements Task
         $why = self::problem($input);
         if ($why !== null) {
             return $refuse($why);
+        }
+        $full = OrdersOpened::searched($language);
+        if ($full !== null) {
+            return $full;
         }
 
         $query = [
@@ -209,15 +221,22 @@ final class FindOrders implements Task
         if (isset($input['email']) && ! is_email((string) $input['email'])) {
             return 'find_email';
         }
+        if (! isset($input['name'])) {
+            return null;
+        }
+        $words = self::words((string) $input['name']);
+        if ($words === []) {
+            return 'find_name';
+        }
 
-        return isset($input['name']) && self::words((string) $input['name']) === [] ? 'find_name' : null;
+        return count($words) > self::WORDS ? 'find_name_long' : null;
     }
 
     /** @return list<string> The words of a name; none when no word has 3 letters. */
     private static function words(string $name): array
     {
         $words = preg_split('/[\s,]+/u', trim($name), -1, PREG_SPLIT_NO_EMPTY);
-        $words = array_slice($words === false ? [] : $words, 0, self::WORDS);
+        $words = $words === false ? [] : $words;
         $long  = array_filter($words, static fn (string $word): bool => preg_match_all('/\p{L}/u', $word) >= 3);
 
         return $long === [] ? [] : $words;

@@ -59,7 +59,7 @@ final class OrdersNeedingAction implements Task
 
     public function run(array $input, string $language): array
     {
-        $full = OrdersOpened::full($language);
+        $full = OrdersOpened::full($language) ?? OrdersOpened::searched($language);
         if ($full !== null) {
             return $full;
         }

@@ -8,12 +8,14 @@
  * - each filter finds exactly its orders, and a row holds no phone, email or address;
  * - an open order's next moves are those of `NextSteps::buttons`, and reading changes nothing on any order;
  * - an order note that reads as an instruction comes back inside `customer_text`, after the notice;
- * - the order past the orders opened in an hour is refused, and so is a list after it;
+ * - the two refund lists of "what needs doing" are the dashboard's own;
+ * - the order past the orders opened in an hour is refused, and so is a list after it, which reaches the refusal record;
+ * - the search past the searches of an hour is refused, and reaches the refusal record too;
  * - the record holds the ids opened and none of the data;
  * - a Shop manager and an Administrator get the same; an account without `edit_shop_orders` is refused.
  *
- * The orders, the product, the accounts, their approvals, rows and counts are removed; the switch goes back to what it
- * was. The counter of the day's references and the staff log keep what the run added. No email leaves this process.
+ * The orders, the product, the accounts, their approvals, rows, counts and refusals are removed; the switch and the
+ * dashboard's own mark go back to what they were. The counter of the day's references and the staff log keep what the run added. No email leaves this process.
  *
  * @package MizzeySite\Tests\Integration
  */
@@ -32,6 +34,7 @@ use MizzeySite\Reporting\StoreDashboard;
 use MizzeySite\Roles\AssistantCapability;
 use MizzeySite\Security\Limiter;
 use MizzeySite\Security\LimitSettings;
+use MizzeySite\Security\RefusalLog;
 use MizzeySite\Security\RequestLimits;
 use MizzeySite\Shipping\CarrierStatus;
 use MizzeySite\Shipping\CodReconciliation;
@@ -104,19 +107,29 @@ run(
 			$ok = $ok && $condition;
 		};
 		$users  = array();
-		$limits = array( RequestLimits::ASSISTANT, RequestLimits::ASSISTANT_DAY, RequestLimits::ASSISTANT_ORDERS, RequestLimits::ASSISTANT_ORDERS_DAY );
+		$limits = array( RequestLimits::ASSISTANT, RequestLimits::ASSISTANT_DAY, RequestLimits::ASSISTANT_ORDERS, RequestLimits::ASSISTANT_ORDERS_DAY, RequestLimits::ASSISTANT_SEARCHES, RequestLimits::ASSISTANT_SEARCHES_DAY );
 		$was    = get_option( Endpoint::SWITCH, null );
+		$filled = get_option( StoreDashboard::ATTENTION_FILLED, null );
+		// Where the limiter counts an account, and where a refusal of it is kept.
+		$counter = static function ( string $name, int $user ): string {
+			$limit = LimitSettings::get( $name );
+			return Limiter::counter( $limit, Limiter::identity( $limit, (string) $user ) );
+		};
 		$before = get_current_user_id();
 		$s->on_finish(
-			static function () use ( $was, $before, $limits, &$users ): void {
+			static function () use ( $was, $filled, $before, $limits, $counter, &$users ): void {
 				global $wpdb;
 				null === $was ? delete_option( Endpoint::SWITCH ) : update_option( Endpoint::SWITCH, $was, true );
+				null === $filled ? delete_option( StoreDashboard::ATTENTION_FILLED ) : update_option( StoreDashboard::ATTENTION_FILLED, $filled );
 				wp_set_current_user( $before );
 				foreach ( $users as $id ) {
 					Keys::removeAll( $id );
 					$wpdb->delete( Tables::calls(), array( 'user_id' => $id ) );
 					foreach ( $limits as $name ) {
 						Limiter::forget( $name, (string) $id );
+						if ( RefusalLog::ready() ) {
+							$wpdb->delete( RefusalLog::table(), array( 'key_hash' => $counter( $name, $id ) ) );
+						}
 					}
 				}
 			}
@@ -132,14 +145,17 @@ run(
 			two_factor_enrol( $user );
 			return array( $user, (string) ( Keys::test( $user )['key'] ?? '' ) );
 		};
-		// The calls of a minute are t200's; here they only stand in the way.
+		// The calls of a minute are t200's, and the searches have a part of their own; here they only stand in the way.
 		$ask  = static function ( string $key, string $task, array $input = array() ) use ( &$users ): array {
 			foreach ( $users as $id ) {
 				Limiter::forget( RequestLimits::ASSISTANT, (string) $id );
+				Limiter::forget( RequestLimits::ASSISTANT_SEARCHES, (string) $id );
 			}
 			return t201_ask( array( array( $key, $task, $input ) ) )[0];
 		};
 		$rows = static fn ( int $user ): array => (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . Tables::calls() . ' WHERE user_id = %d ORDER BY id', $user ), ARRAY_A );
+
+		$told = static fn ( string $name, int $user ): int => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(refusals) FROM ' . RefusalLog::table() . ' WHERE limit_name = %s AND key_hash = %s', $name, $counter( $name, $user ) ) );
 
 		list( $manager, $key ) = $member( 'shop_manager' );
 		$check( 64 === strlen( $key ), 'a test key is made for a Shop manager' );
@@ -206,7 +222,13 @@ run(
 		$order->add_order_note( $attack );
 		$order = wc_get_order( $made['cancelled'] );
 		$order->set_date_created( time() - 40 * DAY_IN_SECONDS );
+		$order->set_date_paid( time() - 40 * DAY_IN_SECONDS );
 		$order->save();
+		$order = wc_get_order( $made['shipped'] );
+		$order->update_meta_data( StoreDashboard::ATTENTION_AT, (string) time() );
+		$order->save();
+		// The dashboard fills in old payment flags once, and nothing here may change another order.
+		update_option( StoreDashboard::ATTENTION_FILLED, '1' );
 		$states = array_map( __NAMESPACE__ . '\t201_state', $made );
 
 		// ---- Each filter, among the orders made here ---------------------------------------------------------------
@@ -288,6 +310,12 @@ run(
 		$check( false === $answer['error'] && StoreDashboard::needingAction() == $counts, 'the counts are the dashboard\'s own' ); // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- the order of the statuses does not matter.
 		$check( in_array( $made['out'], $answer['data']['carrier_review']['newest'] ?? array(), true ) && in_array( $made['collected'], $answer['data']['cash_not_remitted']['newest'] ?? array(), true ) && ! in_array( $made['remitted'], $answer['data']['cash_not_remitted']['newest'] ?? array(), true ), 'the carrier review and the cash not remitted are listed' );
 		$check( false === strpos( $answer['text'], $first ), 'and no customer is named' );
+		$refunds = StoreDashboard::pendingRefunds();
+		foreach ( array( 'cancelled_paid' => array( 'cancelled_and_paid_not_refunded', 'cancelled' ), 'flagged' => array( 'payment_needs_a_look', 'shipped' ) ) as $list => $part ) {
+			$said = $answer['data'][ $part[0] ] ?? array();
+			$check( count( $refunds[ $list ] ) === ( $said['orders'] ?? null ) && array_slice( $refunds[ $list ], 0, 25 ) === ( $said['newest'] ?? null ), "{$part[0]} is the dashboard's own list" );
+			$check( in_array( $made[ $part[1] ], $refunds[ $list ], true ), "and it holds the {$part[1]} order made for it" );
+		}
 
 		$check( array_map( __NAMESPACE__ . '\t201_state', $made ) === $states, 'after all of it every order is what it was' );
 
@@ -338,10 +366,37 @@ run(
 		}
 		$check( microtime( true ) - $start < $limit->window, 'the run took less than the window' );
 		$check( $most === $given && array() !== $refused && null === $refused[0]['data'], "{$given} orders were opened and the next was refused; the limit is {$most} an hour" );
-		$answer = $ask( $its, 'find_orders', array( 'name' => $first ) );
+		$noted   = $told( RequestLimits::ASSISTANT_ORDERS, $busy->ID );
+		$answer  = $ask( $its, 'find_orders', array( 'name' => $first ) );
 		$check( true === $answer['error'] && null === $answer['data'], 'and a list is refused after it' );
+		$check( $noted > 0 && $noted + 1 === $told( RequestLimits::ASSISTANT_ORDERS, $busy->ID ), 'that refusal is in the refusal record, which the daily summary and the alert read' );
 		$past = array_filter( $rows( $busy->ID ), static fn ( array $row ): bool => 'refused_limit' === $row['outcome'] );
 		$check( array() !== $past && array( RequestLimits::ASSISTANT_ORDERS ) === array_values( array_unique( array_column( $past, 'reason' ) ) ), 'the refusal is recorded with its limit' );
+
+		// ---- The searches of an hour, ten at a time, on an account of its own ----------------------------------------
+		list( $curious, $its ) = $member( 'shop_manager' );
+		$limit   = LimitSettings::get( RequestLimits::ASSISTANT_SEARCHES );
+		$given   = 0;
+		$refused = array();
+		$start   = microtime( true );
+		for ( $sent = 0; array() === $refused && $sent < $limit->number + 20; $sent += 10 ) {
+			Limiter::forget( RequestLimits::ASSISTANT, (string) $curious->ID );
+			foreach ( t201_ask( array_fill( 0, 10, array( $its, 'find_orders', array( 'name' => $first, 'rows' => 1 ) ) ) ) as $answer ) {
+				if ( false === $answer['error'] ) {
+					++$given;
+				} else {
+					$refused[] = $answer;
+				}
+			}
+		}
+		$check( microtime( true ) - $start < $limit->window && $limit->number === $given && array() !== $refused && null === $refused[0]['data'], "{$given} searches were answered and the next was refused; the limit is {$limit->number} an hour" );
+		// Not through $ask, which gives the searches back.
+		Limiter::forget( RequestLimits::ASSISTANT, (string) $curious->ID );
+		list( $list, $opens ) = t201_ask( array( array( $its, 'orders_needing_action' ), array( $its, 'show_order', array( 'order' => $made['shipped'] ) ) ) );
+		$check( true === $list['error'] && false === $opens['error'], '"what needs doing" waits too, and an order can still be opened' );
+		$check( count( $refused ) + 1 === $told( RequestLimits::ASSISTANT_SEARCHES, $curious->ID ), 'each of these refusals is in the refusal record' );
+		$past = array_filter( $rows( $curious->ID ), static fn ( array $row ): bool => 'refused_limit' === $row['outcome'] );
+		$check( array( RequestLimits::ASSISTANT_SEARCHES ) === array_values( array_unique( array_column( $past, 'reason' ) ) ), 'and in the record of the calls, with its limit' );
 
 		return $ok;
 	}

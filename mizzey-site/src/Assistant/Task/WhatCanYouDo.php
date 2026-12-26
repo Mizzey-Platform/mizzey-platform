@@ -78,10 +78,11 @@ final class WhatCanYouDo implements Task
         }
         // Only for an account that can read orders.
         $opened = array_filter(Runner::available(), static fn (Task $task): bool => $task instanceof ShowOrder);
-        foreach ($opened === [] ? [] : OrdersOpened::LIMITS as $name) {
+        $orders = $opened === [] ? [] : array_fill_keys(OrdersOpened::LIMITS, 'limit_orders') + array_fill_keys(OrdersOpened::SEARCHES, 'limit_searches');
+        foreach ($orders as $name => $sentence) {
             $limit = LimitSettings::get($name);
             if ($limit instanceof Limit) {
-                $lines[] = '- ' . Words::say('limit_orders', $language, number_format_i18n($limit->number), (int) ceil($limit->window / HOUR_IN_SECONDS));
+                $lines[] = '- ' . Words::say($sentence, $language, number_format_i18n($limit->number), (int) ceil($limit->window / HOUR_IN_SECONDS));
             }
         }
         $lines[] = '';
