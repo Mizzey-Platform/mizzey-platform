@@ -153,8 +153,19 @@ label[for="wporg_box_id-hide"] { display: none; }
 /* The next-step row on the order screen (specs/084, FR-001): its title and spacing as the fields beside it. */
 .mizzey-next-steps p { margin: 0; }
 /* #order_data: WooCommerce greys every paragraph of the order details by id; the title is a field label. */
+#order_data .mizzey-put-back .mizzey-put-back-title,
 #order_data .mizzey-next-steps .mizzey-next-steps-title { margin-block-end: 4px; font-size: 13px; font-weight: 400; line-height: 1.5; color: #1e1e1e; }
 .mizzey-next-steps .mizzey-next-steps-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Items put back in stock (specs/093, FR-019 and FR-022): the hint's own row on the refund panel, and the returned
+   parcel under the next step. The answer shows WordPress's focus look only when it was reached by keyboard. */
+#mizzey-put-back-hint { margin: 0; text-align: end; }
+.mizzey-put-back p { margin-block: 0 8px; }
+.mizzey-put-back-answer { line-height: 1.5; }
+.mizzey-put-back-answer:not(:empty) { margin-inline: -4px; padding: 4px; }
+.mizzey-put-back-answer.is-error { color: #d63638; }
+.mizzey-put-back-answer:focus { outline: none; }
+.mizzey-put-back-answer.is-keyboard:focus { border-radius: 2px; box-shadow: 0 0 0 var(--wp-admin-border-width-focus, 1.5px) var(--wp-admin-theme-color, #3858e9); outline: 2px solid transparent; }
 
 /* Cancel without a reason (US2.1): WordPress's error look on the reason field, in a line kept free beforehand so
    nothing below it moves. */
