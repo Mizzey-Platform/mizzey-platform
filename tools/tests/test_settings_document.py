@@ -38,7 +38,13 @@ def named(title: str) -> bool:
 
 class TheSettingsDocument(unittest.TestCase):
     def test_every_screen_of_the_store_has_a_line(self) -> None:
-        found = [title for path in SITE.rglob("*.php") for title in screens(path.read_text(encoding="utf-8"))]
+        # StoreFrame registers the pages of StoreSection's list in a loop, so their names are read from the list.
+        found = [title for path in SITE.rglob("*.php") if path.name != "StoreFrame.php"
+                 for title in screens(path.read_text(encoding="utf-8"))]
+        pages = (SITE / "Admin" / "StoreSection.php").read_text(encoding="utf-8")
+        listed = re.findall(r"(?:'title' => |self::tab\()__\('([^']+)'", pages)
+        self.assertEqual(len(re.findall(r"'title' => |=> self::tab\(", pages)), len(listed))
+        found += listed
         self.assertGreater(len(found), 8)
         rows = [line for line in DOC.splitlines() if line.startswith("|")]
         self.assertEqual([], [t or "a screen whose title cannot be read" for t in found
