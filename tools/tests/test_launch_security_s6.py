@@ -123,6 +123,7 @@ eval('namespace Corex; final class Boot {
 eval('namespace Corex\Config\Security\LoginProtection; interface LoginLockoutReader {}');
 require $argv[1] . '/../Accounts/CustomerKey.php';
 require $argv[1] . '/../Accounts/SignInLink.php';
+require $argv[1] . '/../Admin/StoreSection.php';
 foreach (['VisitorAddress', 'LimitVerdict', 'Limit', 'RequestLimits', 'RequestCounts', 'LimitSettings', 'Limiter', 'LimitsScreen', 'SecurityAlerts', 'RefusalBurst', 'SecuritySummary'] as $file) {
     require $argv[1] . '/' . $file . '.php';
 }
@@ -427,7 +428,7 @@ class Fr014WhoIsTold(unittest.TestCase):
         [[to, subject, body]], [told] = out
         self.assertEqual(["owner@example.invalid"], to)
         self.assertIn("Sign-in links and email change codes sent by the store", subject + body)
-        self.assertIn("https://store.invalid/wp-admin/admin.php?page=mizzey-limits", body)
+        self.assertIn("https://store.invalid/wp-admin/admin.php?page=corex-mizzey-site&tab=limits", body)
         self.assertNotRegex(subject + body, r"[^\s:]+@[^\s]+|\d{1,3}(\.\d{1,3}){3}|<")
         self.assertEqual(subject, told["title"])
         self.assertNotIn("@", json.dumps(told["body"]))
@@ -435,7 +436,7 @@ class Fr014WhoIsTold(unittest.TestCase):
     BOTH = ("SecurityAlerts::save(['administrator', 'shop_manager']); $sent = SecurityAlerts::send('burst', 'T', ['Figures'], 'k', fn () => ['limit' => 'Sign-in', 'number' => 100, 'minutes' => 10]);"
             " echo json_encode([$sent, $GLOBALS['mails'], $GLOBALS['told'], $GLOBALS['logged']]);")
 
-    LINK = "Open the store limits:\nhttps://store.invalid/wp-admin/admin.php?page=mizzey-limits"
+    LINK = "Open the store limits:\nhttps://store.invalid/wp-admin/admin.php?page=corex-mizzey-site&tab=limits"
 
     def test_fr014_only_people_who_can_open_the_limits_screen_get_its_link(self) -> None:
         sent, mails, _, _ = run(self.BOTH)
@@ -458,7 +459,7 @@ class Fr014WhoIsTold(unittest.TestCase):
         [[to, _, text]] = run(body + self.BOTH)[1]
         self.assertEqual((["site@example.invalid"], False), (to, "http" in text))
         body += " $GLOBALS['by_email']['site@example.invalid'] = (object) ['ID' => 5]; $GLOBALS['can'][5] = ['manage_options'];"
-        self.assertIn("page=mizzey-limits", run(body + self.BOTH)[1][0][2])
+        self.assertIn("page=corex-mizzey-site&tab=limits", run(body + self.BOTH)[1][0][2])
 
     def test_fr014_the_command_prints_the_same_text_and_sends_nothing(self) -> None:
         text = source("src/Security/Cli/SecurityCommand.php")

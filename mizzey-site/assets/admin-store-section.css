@@ -1,52 +1,188 @@
-/* Admin only: the cards of the Mizzey store page (specs/092). WordPress's own colours, type and focus ring. */
-.mizzey-store__cards {
-	display: grid;
-	gap: 12px;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-	margin-block: 12px 28px;
-	max-inline-size: 1200px;
-}
-
-.mizzey-store__card {
-	background: #fff;
-	border: 1px solid #c3c4c7;
-	border-radius: 8px;
+/*
+ * Admin only: the content of the store's own settings pages (specs/092). The frame, the tabs and the buttons are
+ * CoreX's, or WordPress's where CoreX's menu is missing: every colour is CoreX's variable, then WordPress's own value.
+ */
+.mizzey-settings {
 	box-sizing: border-box;
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	margin: 0;
-	min-block-size: 44px;
-	padding: 14px 16px;
-	position: relative;
+	color: var(--corex-admin-text, #1d2327);
+	max-inline-size: 900px;
 }
 
-.mizzey-store__card a {
-	font-size: 14px;
+.mizzey-settings__card {
+	background: var(--corex-admin-surface-raised, #fff);
+	border: 1px solid var(--corex-admin-border, #c3c4c7);
+	border-radius: var(--corex-admin-radius-md, 8px);
+	box-sizing: border-box;
+	margin-block: 16px;
+	padding: var(--corex-admin-space-lg, 24px);
+}
+
+.mizzey-settings__card h2 {
+	font-size: 16px;
+	margin-block: 0 8px;
+}
+
+.mizzey-settings__card > p,
+.mizzey-settings .description {
+	color: var(--corex-admin-text-muted, #646970);
+	max-inline-size: 72ch;
+}
+
+/* The label above its field, the help under it. */
+.mizzey-settings__field {
+	display: grid;
+	gap: 6px;
+	margin-block: 16px 0;
+	max-inline-size: 480px;
+}
+
+.mizzey-settings__field label {
+	color: var(--corex-admin-text, #1d2327);
 	font-weight: 600;
 }
 
-/* The whole card is the press area of its one link. */
-.mizzey-store__card a::after {
-	content: "";
-	inset: 0;
-	position: absolute;
-}
-
-/* Not on a touch screen, where a press would leave the mark behind. */
-@media (hover: hover) {
-	.mizzey-store__card:hover {
-		border-color: var(--wp-admin-theme-color, #2271b1);
-	}
-}
-
-/* The ring is for the keyboard only. */
-.mizzey-store__card a:focus:not(:focus-visible) {
-	box-shadow: none;
-	outline: 0;
-}
-
-.mizzey-store__card small {
-	color: #646970;
+.mizzey-settings__field .description,
+.mizzey-settings__refusal {
 	font-size: 13px;
+	font-style: normal;
+	font-weight: 400;
+}
+
+.mizzey-settings__field :is(input, select) {
+	inline-size: 100%;
+	margin: 0;
+	max-inline-size: none;
+}
+
+.mizzey-settings__field .button {
+	justify-self: start;
+}
+
+.mizzey-settings__pairs {
+	align-items: start;
+	column-gap: 24px;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+	margin-block-end: 24px;
+}
+
+.mizzey-settings__tick {
+	align-items: center;
+	color: var(--corex-admin-text, #1d2327);
+	display: inline-flex;
+	gap: 8px;
+}
+
+.mizzey-settings__tick input {
+	flex: none;
+	margin: 0;
+}
+
+.mizzey-settings fieldset legend {
+	margin-block-end: 8px;
+}
+
+/* A wide table scrolls in its own frame, never the page. */
+.mizzey-settings__table {
+	border: 1px solid var(--corex-admin-border, #c3c4c7);
+	border-radius: var(--corex-admin-radius-sm, 4px);
+	margin-block: 16px;
+	overflow-x: auto;
+}
+
+.mizzey-settings__table .widefat {
+	background: transparent;
+	border: 0;
+	color: inherit;
+	min-inline-size: 640px;
+}
+
+.mizzey-settings__table .widefat :is(th, td) {
+	border-color: var(--corex-admin-border, #c3c4c7);
+	color: inherit;
+	vertical-align: middle;
+}
+
+.mizzey-settings__table .striped > tbody > :nth-child(odd) {
+	background: var(--corex-admin-surface-alt, #f6f7f7);
+}
+
+.mizzey-settings__table input[type="number"] {
+	inline-size: 100px;
+}
+
+.mizzey-settings [aria-invalid="true"] {
+	border-color: var(--corex-admin-error, #b32d2e);
+}
+
+.mizzey-settings__refusal {
+	color: var(--corex-admin-error, #b32d2e);
+	display: block;
+	margin-block-start: 4px;
+	max-inline-size: 40ch;
+}
+
+/* The answer first, then the button at the end of the row. */
+.mizzey-settings .mizzey-settings__save {
+	align-items: center;
+	border-block-start: 1px solid var(--corex-admin-border, #c3c4c7);
+	display: flex;
+	flex-flow: row-reverse wrap;
+	gap: 8px 16px;
+	justify-content: flex-start;
+	margin-block-start: 24px;
+	padding-block-start: 16px;
+}
+
+/* A form of several cards is long: its row stays in reach at the bottom of the screen. */
+.mizzey-settings__form > .mizzey-settings__save {
+	background: var(--corex-admin-canvas, #f0f0f1);
+	inset-block-end: 0;
+	padding-block: 12px;
+	position: sticky;
+	z-index: 1;
+}
+
+.mizzey-settings__answer {
+	color: var(--corex-admin-success, #007017);
+	font-weight: 600;
+	scroll-margin-block: 50vh;
+}
+
+.mizzey-settings__answer.is-refused {
+	color: var(--corex-admin-error, #b32d2e);
+}
+
+.mizzey-settings__facts {
+	display: grid;
+	gap: 8px 24px;
+	grid-template-columns: max-content minmax(0, 1fr);
+	margin: 16px 0 0;
+}
+
+.mizzey-settings__facts dt {
+	font-weight: 600;
+}
+
+.mizzey-settings__facts dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.mizzey-settings__pages {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+}
+
+/* A finger needs 44 px; the checkbox is reached through its label. */
+@media (max-width: 782px) {
+	.mizzey-settings__card {
+		padding: 16px;
+	}
+
+	.mizzey-settings :is(.button, .mizzey-settings__tick, select, input:not([type="checkbox"], [type="hidden"])) {
+		min-block-size: 44px;
+	}
 }

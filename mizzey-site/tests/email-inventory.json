@@ -2685,7 +2685,7 @@
        },
        "number": 100,
        "minutes": 10,
-       "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+       "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=limits"
       }
      ],
      "plain": [
@@ -2699,7 +2699,7 @@
        },
        "number": 100,
        "minutes": 10,
-       "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+       "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=limits"
       }
      ],
      "subject": {
@@ -2714,7 +2714,7 @@
         },
         "number": 100,
         "minutes": 10,
-        "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+        "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=limits"
        }
       ],
       "en": "Many requests refused: Sign-in",
@@ -2770,7 +2770,7 @@
        "failed": 51,
        "open": 0,
        "last": 0,
-       "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+       "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=limits"
       }
      ],
      "plain": [
@@ -2804,7 +2804,7 @@
        "failed": 51,
        "open": 0,
        "last": 0,
-       "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+       "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=limits"
       }
      ],
      "subject": {
@@ -2839,7 +2839,7 @@
         "failed": 51,
         "open": 0,
         "last": 0,
-        "url": "https://store.test/wp-admin/admin.php?page=mizzey-limits"
+        "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=limits"
        }
       ],
       "en": "Store limits: daily summary, 23 December 2026",
@@ -2869,7 +2869,7 @@
       {
        "language": "{lang}",
        "kind": "test",
-       "url": "https://store.test/wp-admin/options-general.php?page=mizzey-email-delivery"
+       "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=email"
       }
      ],
      "plain": [
@@ -2877,7 +2877,7 @@
       {
        "language": "{lang}",
        "kind": "test",
-       "url": "https://store.test/wp-admin/options-general.php?page=mizzey-email-delivery"
+       "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=email"
       }
      ],
      "subject": {
@@ -2886,7 +2886,7 @@
        {
         "language": "{lang}",
         "kind": "test",
-        "url": "https://store.test/wp-admin/options-general.php?page=mizzey-email-delivery"
+        "url": "https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=email"
        }
       ],
       "en": "Mizzey: email delivery test",

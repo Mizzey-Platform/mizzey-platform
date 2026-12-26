@@ -1,9 +1,10 @@
-"""One place for the store's own settings (specs/092, slice 1; ADM-159, ROLE-09).
+"""The store's own settings pages (specs/092, slice 2; ADM-159, ROLE-09).
 
-`MizzeySite\\Admin\\StoreSection` is the one list of the settings screens built for this store, and
-`MizzeySite\\Admin\\StoreSectionScreen` is the page that prints it, under the CoreX menu or, without that menu, as a
-top entry of its own. The harness stubs the WordPress functions the two call, keeps the admin menu the way WordPress
-does (`add_submenu_page()` with its position), and asks for the page as each kind of staff.
+`MizzeySite\\Admin\\StoreSection` is the one list of the pages and their tabs, `MizzeySite\\Admin\\StoreFrame` puts them
+in the menu, draws CoreX's or WordPress's frame around a tab and sends the old addresses on, and each tab's screen
+prints its content and saves it. The harness stubs the WordPress functions they call, keeps the admin menu, the options
+and the registered cleaning rules the way WordPress does, and answers one request the way wp-admin would: the menu,
+then the page or the admin-post action.
 """
 
 from __future__ import annotations
@@ -15,64 +16,85 @@ import subprocess
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "mizzey-site"
 SRC = SITE / "src"
 SHEET = SITE / "assets" / "admin-store-section.css"
+INVENTORY = SITE / "tests" / "email-inventory.json"
 
 MANAGER = "manage_woocommerce"
 OWNER = "manage_options"
 TRACKING = "mizzey_manage_tracking"
-EDITOR = "edit_pages"
 # What each role holds, as WooCommerce and MarketingRole give it.
-ROLES = {"administrator": [MANAGER, OWNER, TRACKING, EDITOR, "read"], "shop_manager": [MANAGER, TRACKING, EDITOR, "read"],
-         "marketing": [TRACKING, EDITOR, "read"], "customer": ["read"]}
+ROLES = {"administrator": [MANAGER, OWNER, TRACKING, "read"], "shop_manager": [MANAGER, TRACKING, "read"],
+         "marketing": [TRACKING, "read"], "customer": ["read"]}
 
-TAB = "admin.php?page=wc-settings&tab="
-SHOP, ORDERS, STOCK = "Shop front", "Orders, delivery and payment", "Stock"
-MARKETING, OWNERS = "Customers and marketing", "Owner only"
-# "The layout" of the spec: group, name, line, address, capability, moved or linked.
-LAYOUT = [
-    (SHOP, "Store words", "The store's own sentences, in English and Arabic", "admin.php?page=mizzey-store-words", MANAGER, "moved"),
-    (SHOP, "Popular now", "The products an empty cart suggests", "admin.php?page=mizzey-popular-now", MANAGER, "moved"),
-    (SHOP, "Search synonyms", "Words and spellings that find the same products", "admin.php?page=mizzey-search-synonyms", MANAGER, "moved"),
-    (SHOP, "Languages check", "What one language has and the other is missing", "admin.php?page=mizzey-languages-check", MANAGER, "moved"),
-    (SHOP, "Product page", "Returns, authenticity and delivery lines, and delivery dates", TAB + "products&section=mizzey_product_page", MANAGER, "linked"),
-    (SHOP, "Shop pages", "The default product order and how Quick look opens", TAB + "products", MANAGER, "linked"),
-    (SHOP, "Store contact", "The WhatsApp number and greeting", TAB + "general", MANAGER, "linked"),
-    (SHOP, "Promotional banners", "The banners, their dates and their places", "edit.php?post_type=mizzey_promo", EDITOR, "linked"),
-    (ORDERS, "Carrier statuses", "Which order status each carrier status means", TAB + "shipping&section=mizzey_carrier_statuses", MANAGER, "linked"),
-    (ORDERS, "Address list", "The places a customer can choose for delivery", TAB + "shipping&section=mizzey_address_list", MANAGER, "linked"),
-    (ORDERS, "Invoices", "The legal name, numbers and note printed on an invoice", TAB + "general", MANAGER, "linked"),
-    (ORDERS, "Card payments", "Card payment on or off, and whether it is connected", TAB + "checkout&section=mizzey_paytabs", MANAGER, "linked"),
-    (ORDERS, "Cart and promotions", "How long a guest's cart is kept, and whether promotions combine", TAB + "general", MANAGER, "linked"),
-    (STOCK, "Stock source and ERP", "Where stock figures come from, and the exchange with the ERP", TAB + "products&section=inventory", MANAGER, "linked"),
-    (MARKETING, "Sign-ups", "The email sign-up list, to read and search", "admin.php?page=mizzey-signups", MANAGER, "moved"),
-    (MARKETING, "Marketing tags", "The Tag Manager container and the product feeds", "options-general.php?page=mizzey-marketing-tags", TRACKING, "moved"),
-    (MARKETING, "Search engines", "Redirects, missing pages, sitemap and verification codes", "options-general.php?page=mizzey-search-engines", MANAGER, "moved"),
-    (MARKETING, "Google sign-in", "The keys for \"Continue with Google\"", TAB + "general", MANAGER, "linked"),
-    (OWNERS, "Limits and bot check", "How many requests each limit allows, and the bot check keys", "admin.php?page=mizzey-limits", OWNER, "moved"),
-    (OWNERS, "Activity log", "What staff changed, and when", "users.php?page=mizzey-activity-log", OWNER, "moved"),
-    (OWNERS, "Email delivery", "How email is sent, and a test message", "options-general.php?page=mizzey-email-delivery", OWNER, "moved"),
-    (OWNERS, "Second release", "Turns on the second release's customer features", "options-general.php?page=mizzey-second-release", OWNER, "moved"),
-    (OWNERS, "Site credit", "The credit line in the browser console and /humans.txt", "options-general.php?page=mizzey-site-credit", OWNER, "moved"),
+PAGE = "corex-mizzey-site"
+TITLE = "Site and security"
+ADMIN = "https://store.test/wp-admin/"
+# "The pages" of the spec: tab, name, capability, the address it had before.
+TABS = [
+    ("limits", "Limits and bot check", OWNER, "admin.php?page=mizzey-limits"),
+    ("activity", "Activity log", OWNER, "users.php?page=mizzey-activity-log"),
+    ("email", "Email delivery", OWNER, "options-general.php?page=mizzey-email-delivery"),
+    ("release", "Second release", OWNER, "options-general.php?page=mizzey-second-release"),
+    ("credit", "Site credit", OWNER, "options-general.php?page=mizzey-site-credit"),
 ]
+# Screens of ours that are not a tab yet: they stay where they are, whole, until their own slice moves them. The stock
+# sheet is a working screen beside the products, not a setting, and stays.
+NOT_MOVED = {
+    "admin.php?page=mizzey-store-words": MANAGER,
+    "admin.php?page=mizzey-popular-now": MANAGER,
+    "admin.php?page=mizzey-search-synonyms": MANAGER,
+    "admin.php?page=mizzey-languages-check": MANAGER,
+    "admin.php?page=mizzey-signups": MANAGER,
+    "options-general.php?page=mizzey-marketing-tags": TRACKING,
+    "options-general.php?page=mizzey-search-engines": MANAGER,
+}
 
 HARNESS = r"""
-define('ABSPATH', __DIR__);
+namespace Corex\Admin {
+    // CoreX 0.47.0's frame, reduced to the parts the store's page relies on.
+    if (json_decode($argv[2], true)['frame']) {
+        eval('namespace Corex\Admin; final class AdminPage {
+            public function open($section, $title, $description, $crumb = "") {
+                $links = "";
+                foreach ($GLOBALS["submenu"]["corex-settings"] ?? [] as $line) {
+                    $links .= sprintf($GLOBALS["args"]["rail"], esc_url(admin_url("admin.php?page=" . $line[2])), esc_html($line[0]));
+                }
+                return "<div class=\"wrap corex-admin\" data-section=\"" . $section . "\"><nav>" . $links . "</nav><h1>" . esc_html($title) . "</h1><p>" . esc_html($description) . "</p>";
+            }
+            public function tabs($page, $tabs, $active, $label) {
+                $out = "<nav class=\"corex-admin__tabs\" aria-label=\"" . esc_attr($label) . "\">";
+                foreach ($tabs as $key => $name) {
+                    $out .= "<a class=\"corex-admin__tab" . ($key === $active ? " is-active" : "") . "\" href=\"" . esc_url(admin_url("admin.php?page=" . $page . "&tab=" . $key)) . "\">" . esc_html($name) . "</a>";
+                }
+                return $out . "</nav>";
+            }
+            public function close() { return "</div>"; }
+        }');
+    }
+}
+namespace {
+define('ABSPATH', __DIR__); define('MINUTE_IN_SECONDS', 60); define('HOUR_IN_SECONDS', 3600); define('DAY_IN_SECONDS', 86400);
 $args = json_decode($argv[2], true);
-$GLOBALS['args'] = $args; $GLOBALS['hooks'] = []; $GLOBALS['styles'] = [];
+$GLOBALS['args'] = $args; $GLOBALS['hooks'] = []; $GLOBALS['styles'] = []; $GLOBALS['rules'] = []; $GLOBALS['cleaned'] = [];
+$GLOBALS['options'] = $args['options'] + ['date_format' => 'j F Y', 'time_format' => 'H:i'];
 $menu = []; $submenu = [];
+$_GET = $args['get']; $_POST = $args['post']; $_SERVER['REQUEST_METHOD'] = $args['method']; $pagenow = $args['script'];
 spl_autoload_register(static function ($class) use ($argv) {
     $file = $argv[1] . '/' . str_replace(['MizzeySite\\', '\\'], ['', '/'], $class) . '.php';
-    if (is_file($file)) { require $file; }
+    if (str_starts_with($class, 'MizzeySite\\') && is_file($file)) { require $file; }
 });
-if ($args['woocommerce']) { eval('class WooCommerce {}'); }
 function add_action($h, $cb, $p = 10, $n = 1) { $GLOBALS['hooks'][$h][$p][] = $cb; return true; }
 function add_filter($h, $cb, $p = 10, $n = 1) { return add_action($h, $cb, $p, $n); }
+function apply_filters($h, $v) { return $v; }
 function __($t, $d = null) { if ($d !== 'mizzey-site') { throw new Exception('wrong text domain: ' . $t); } return $t; }
+function _n($one, $many, $n, $d = null) { return $n === 1 ? $one : $many; }
 function esc_html__($t, $d = null) { return esc_html(__($t, $d)); }
+function esc_attr__($t, $d = null) { return esc_attr(__($t, $d)); }
 function esc_html($t) { return htmlspecialchars((string) $t, ENT_QUOTES); }
 function esc_attr($t) { return htmlspecialchars((string) $t, ENT_QUOTES); }
 function esc_url($t) { return str_replace('&', '&#038;', (string) $t); }
@@ -80,10 +102,70 @@ function admin_url($p = '') { return 'https://store.test/wp-admin/' . $p; }
 function plugins_url($p, $f) { return 'https://store.test/plugins/' . basename(dirname($f)) . '/' . $p; }
 function current_user_can($cap) { return in_array($cap, $GLOBALS['args']['caps'], true); }
 function wp_enqueue_style($handle, $src, $deps = [], $ver = false) { $GLOBALS['styles'][] = $src; }
-// The menu as wp-admin/includes/plugin.php keeps it.
+function wp_unslash($v) { return is_array($v) ? array_map('wp_unslash', $v) : (is_string($v) ? stripslashes($v) : $v); }
+function sanitize_key($v) { return preg_replace('/[^a-z0-9_\-]/', '', strtolower((string) $v)); }
+function sanitize_text_field($v) { return trim(preg_replace('/\s+/', ' ', strip_tags((string) $v))); }
+function absint($v) { return abs((int) $v); }
+function wp_strip_all_tags($t, $breaks = false) { $t = strip_tags((string) $t); return trim($breaks ? preg_replace('/\s+/', ' ', $t) : $t); }
+function wp_parse_url($u, $c = -1) { return parse_url($u, $c); }
+function checked($a, $b = true, $echo = true) { return (string) $a === (string) $b ? ' checked="checked"' : ''; }
+function selected($a, $b = true, $echo = true) { return (string) $a === (string) $b ? ' selected="selected"' : ''; }
+function wp_nonce_field($action) { echo '<input type="hidden" name="_wpnonce" value="nonce-' . $action . '">'; }
+function translate_user_role($name) { return $name; }
+function get_bloginfo($k = '') { return 'Store'; }
+function wp_timezone() { return new DateTimeZone('UTC'); }
+function wp_date($f, $t = null) { return gmdate($f, $t ?? time()); }
+function mysql2date($f, $d) { return gmdate($f, strtotime($d . ' UTC')); }
+function get_transient($k) { return false; }
+function remove_query_arg($k) { $left = $_GET; unset($left[$k]); return '/wp-admin/admin.php?' . http_build_query($left); }
+function add_query_arg($k, $v, $u) { return $u . '&' . $k . '=' . $v; }
+function get_user_by($by, $v) { return false; }
+function wc_get_order($id) { return false; }
+function is_wp_error($v) { return false; }
+function sanitize_email($v) { return filter_var((string) $v, FILTER_VALIDATE_EMAIL) ?: ''; }
+function is_email($v) { return filter_var((string) $v, FILTER_VALIDATE_EMAIL) ?: false; }
+function wp_roles() {
+    return (object) ['roles' => ['administrator' => ['name' => 'Administrator', 'capabilities' => ['manage_options' => true]],
+        'shop_manager' => ['name' => 'Shop manager', 'capabilities' => ['manage_woocommerce' => true]]]];
+}
+class WP_User {}
+// Options, with the registered rule run on every save as sanitize_option() runs it.
+function get_option($k, $d = false) { return $GLOBALS['options'][$k] ?? $d; }
+function register_setting($group, $option, $with = []) { $GLOBALS['rules'][$option] = $with['sanitize_callback']; }
+function update_option($k, $v, $autoload = null) {
+    if (isset($GLOBALS['rules'][$k])) { $GLOBALS['cleaned'][] = $k; $v = $GLOBALS['rules'][$k]($v); }
+    $GLOBALS['options'][$k] = $v; $GLOBALS['saved'][$k] = $v;
+    return true;
+}
+function add_option($k, $v = '', $x = '', $a = null) { return update_option($k, $v); }
+function delete_option($k) { unset($GLOBALS['options'][$k]); $GLOBALS['saved'][$k] = null; return true; }
+function add_settings_error($setting, $code, $message, $type = 'error') {}
+$GLOBALS['wpdb'] = new class {
+    public $comments = 'wp_comments'; public $options = 'wp_options'; public $prefix = 'wp_';
+    public function esc_like($t) { return $t; }
+    public function prepare($q, ...$a) { return $q; }
+    public function get_results($q, $o = null) { return str_contains($q, 'order_note') ? array_map(static fn ($n) => (object) $n, $GLOBALS['args']['notes']) : []; }
+    public function get_var($q) { return null; }
+    public function get_col($q) { return []; }
+    public function query($q) { return 0; }
+};
+// Every way a request ends.
+function done(array $with): void {
+    while (ob_get_level() > 0) { ob_end_clean(); }
+    if (error_get_last() !== null) { echo json_encode(error_get_last()), 'a warning'; exit(1); }
+    echo json_encode($with + ['menu' => $GLOBALS['menu'], 'submenu' => $GLOBALS['submenu'], 'styles' => $GLOBALS['styles'],
+        'saved' => $GLOBALS['saved'] ?? [], 'cleaned' => $GLOBALS['cleaned']]);
+    exit(0);
+}
+function wp_die($m = '', $t = '', $a = []) { done(['status' => $a['response'] ?? 500, 'html' => '']); }
+function wp_safe_redirect($to, $status = 302) { done(['status' => $status, 'to' => $to]); }
+function check_admin_referer($action) { if (($_POST['_wpnonce'] ?? '') !== 'nonce-' . $action) { wp_die('', '', ['response' => 403]); } return 1; }
+// The menu as wp-admin/includes/plugin.php keeps it, and get_plugin_page_hookname() names it.
 function add_menu_page($page_title, $menu_title, $cap, $slug, $cb = '', $icon = '', $position = null) {
     $GLOBALS['menu'][] = [$menu_title, $cap, $slug, $page_title];
-    return 'toplevel_page_' . $slug;
+    $hook = 'toplevel_page_' . $slug;
+    if ($cb && current_user_can($cap)) { add_action($hook, $cb); $GLOBALS['opens'][$slug] = $hook; }
+    return $hook;
 }
 function add_submenu_page($parent, $page_title, $menu_title, $cap, $slug, $cb = '', $position = null) {
     if (! current_user_can($cap)) { return false; }
@@ -91,11 +173,24 @@ function add_submenu_page($parent, $page_title, $menu_title, $cap, $slug, $cb = 
     $list = $GLOBALS['submenu'][$parent] ?? [];
     if ($position === null || $position >= count($list)) { $list[] = $entry; } else { array_splice($list, max(0, $position), 0, [$entry]); }
     $GLOBALS['submenu'][$parent] = $list;
-    return 'corex-framework_page_' . $slug;
+    $hook = $parent === $slug ? 'toplevel_page_' . $slug : 'corex-framework_page_' . $slug;
+    if ($cb) { $GLOBALS['hooks'][$hook] = [10 => [$cb]]; $GLOBALS['opens'][$slug] = $hook; }
+    return $hook;
 }
+$run = static function (string $hook, ...$with): bool {
+    $found = $GLOBALS['hooks'][$hook] ?? [];
+    ksort($found);
+    foreach ($found as $callbacks) { foreach ($callbacks as $cb) { $cb(...$with); } }
+    return $found !== [];
+};
+use MizzeySite\Admin\StoreFrame;
 use MizzeySite\Admin\StoreSection;
-use MizzeySite\Admin\StoreSectionScreen;
-StoreSectionScreen::register();
+StoreFrame::register();
+\MizzeySite\Security\LimitsScreen::register();
+\MizzeySite\Security\TurnstileSettings::register();
+\MizzeySite\Emails\Transport::register();
+\MizzeySite\SecondRelease\ReleaseSwitch::register();
+\MizzeySite\Security\SiteCredit::register();
 if ($args['corex']) {
     add_action('admin_menu', static function () {
         add_menu_page('COREX FRAMEWORK', 'COREX FRAMEWORK', 'manage_options', 'corex-settings');
@@ -105,61 +200,89 @@ if ($args['corex']) {
 }
 // CoreX's Guides is a plugin of its own: it adds its line whether or not the CoreX menu is there.
 add_action('admin_menu', static function () { add_submenu_page('corex-settings', 'Guides', 'Guides', 'read', 'corex-guides', '', 60); });
-$run = static function (string $hook, ...$with) {
-    $found = $GLOBALS['hooks'][$hook] ?? [];
-    ksort($found);
-    foreach ($found as $callbacks) { foreach ($callbacks as $cb) { $cb(...$with); } }
-};
-$run('admin_menu');
-foreach ($args['screens'] as $screen) { $run('admin_enqueue_scripts', $screen); }
-ob_start();
-StoreSectionScreen::render();
-$page = ob_get_clean();
-$cards = [];
-foreach (StoreSection::cards() as $card) {
-    $cards[] = [StoreSection::groups()[$card['group']], $card['name'], $card['line'], $card['address'], $card['cap'], $card['kind']];
+if ($args['ask'] === 'list') {
+    $list = [];
+    foreach (StoreSection::pages() as $page => $d) {
+        $list[$page] = [$d['title'], $d['line'], []];
+        foreach ($d['tabs'] as $key => $tab) { $list[$page][2][] = [$key, $tab['name'], $tab['cap'], $tab['old']]; }
+    }
+    done(['list' => $list]);
 }
-echo json_encode(['menu' => $menu, 'submenu' => $submenu, 'styles' => $GLOBALS['styles'], 'page' => $page, 'cards' => $cards]);
+if ($args['ask'] === 'last') {
+    $out = [];
+    foreach ($args['ends'] as $end) {
+        $asked = 0;
+        $out[] = [\MizzeySite\Security\StaffActivityScreen::lastPage(static function (int $n) use ($end, &$asked): bool { ++$asked; return $n <= $end; }), $asked];
+    }
+    done(['last' => $out]);
+}
+if ($pagenow === 'admin-post.php') {
+    $run('admin_init');
+    $run('admin_post_' . ($_POST['action'] ?? ''));
+    done(['status' => 200, 'html' => '']);
+}
+$run('admin_menu');
+$hook = $pagenow === 'admin.php' && is_string($_GET['page'] ?? '') ? ($GLOBALS['opens'][$_GET['page'] ?? ''] ?? null) : null;
+if ($hook === null) { $run('admin_enqueue_scripts', 'index.php'); done(['status' => isset($_GET['page']) ? 403 : 200, 'html' => '']); }
+$run('admin_init');
+$run('load-' . $hook);
+$run('admin_enqueue_scripts', $hook);
+ob_start();
+$run($hook);
+done(['status' => 200, 'html' => ob_get_clean()]);
+}
 """
 
+# The rail's link as CoreX 0.47.0 prints it.
+RAIL = '<a class="corex-admin__nav-item" href="%1$s"><span class="corex-admin__nav-icon"></span>%2$s</a>'
 
-def ask(role: str = "administrator", *, caps: list[str] | None = None, corex: bool = True, woocommerce: bool = True,
-        screens: tuple[str, ...] = ()) -> dict:
+
+def ask(role: str = "administrator", *, tab: str | None = "limits", get: dict | None = None, corex: bool = True, **more) -> dict:
+    """One request. By default the page opened at a tab; `script`, `method` and `post` make it another one."""
     php = shutil.which("php")
     if php is None:
         raise unittest.SkipTest("php is not on the path")
-    args = {"caps": ROLES[role] if caps is None else caps, "corex": corex, "woocommerce": woocommerce, "screens": list(screens)}
+    query = {"page": PAGE} | ({"tab": tab} if tab else {}) if "script" not in more else {}
+    args = {"caps": ROLES[role], "corex": corex, "frame": corex, "rail": RAIL, "ask": "", "script": "admin.php", "method": "GET",
+            "post": {}, "options": {}, "notes": [], "ends": []} | more | {"get": query | (get or {})}
     done = subprocess.run([php, "-r", HARNESS, str(SRC), json.dumps(args)], capture_output=True, text=True,
                           encoding="utf-8", timeout=60)
-    if done.returncode != 0:
-        raise AssertionError(done.stdout + done.stderr)
-    return json.loads(done.stdout)
+    try:
+        return json.loads(done.stdout)
+    except ValueError:
+        raise AssertionError(done.stdout[-3000:] + done.stderr[-3000:]) from None
+
+
+def post(action: str, fields: dict, role: str = "administrator", nonce: str | None = None, **more) -> dict:
+    return ask(role, script="admin-post.php", method="POST",
+               post={"action": action, "_wpnonce": f"nonce-{action}" if nonce is None else nonce, **fields}, **more)
+
+
+def query(address: str) -> dict[str, str]:
+    return {name: values[0] for name, values in parse_qs(urlsplit(address).query).items()}
 
 
 class Page(HTMLParser):
-    """The page's outline: its headings and lists in order, its links, and the text of every element with an id."""
+    """The page's outline: every tag balanced, no id twice, the fields, the links and the text under each heading."""
 
     def __init__(self, html: str) -> None:
         super().__init__()
-        self.tags: list[str] = []
-        self.links: list[dict] = []
-        self.headings: list[tuple[str, str]] = []
+        self.tags: list[tuple[str, dict]] = []
+        self.texts: dict[str, list[str]] = {}
         self.ids: dict[str, str] = {}
         self.stack: list[tuple[str, str]] = []
         self.feed(html)
+        assert not self.stack, f"left open: {self.stack}"
 
     def handle_starttag(self, tag: str, attrs: list) -> None:
         given = dict(attrs)
-        self.tags.append(tag)
-        if tag == "a":
-            self.links.append({**given, "text": ""})
-        if tag in ("h1", "h2", "h3"):
-            self.headings.append((tag, ""))
+        self.tags.append((tag, given))
+        if given.get("id"):
+            assert given["id"] not in self.ids, f"the id {given['id']} is printed twice"
+            self.ids[given["id"]] = ""
         if tag not in ("hr", "br", "input", "img"):
             self.stack.append((tag, given.get("id") or ""))
-            if given.get("id"):
-                assert given["id"] not in self.ids, f"the id {given['id']} is printed twice"
-                self.ids[given["id"]] = ""
+            self.texts.setdefault(tag, []).append("")
 
     def handle_endtag(self, tag: str) -> None:
         assert self.stack and self.stack[-1][0] == tag, f"</{tag}> closes {self.stack[-1:]}"
@@ -167,36 +290,33 @@ class Page(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         for tag, ident in self.stack:
+            self.texts[tag][-1] += data
             if ident:
                 self.ids[ident] += data
-            if tag == "a":
-                self.links[-1]["text"] += data
-            if tag in ("h1", "h2", "h3"):
-                self.headings[-1] = (tag, self.headings[-1][1] + data)
 
-    def names(self) -> list[str]:
-        return [link["text"] for link in self.links]
+    def all(self, tag: str) -> list[dict]:
+        return [attrs for name, attrs in self.tags if name == tag]
 
-
-def names_for(*caps: str) -> list[str]:
-    return [name for _, name, _, _, cap, _ in LAYOUT if cap in caps]
+    def field(self, name: str) -> dict:
+        found = [a for t, a in self.tags if t in ("input", "select") and a.get("name") == name]
+        assert len(found) == 1, f"{name} is printed {len(found)} times"
+        return found[0]
 
 
 class TheList(unittest.TestCase):
-    """AC-1, AC-3, FR-001."""
+    """AC-1, FR-001."""
 
-    def test_the_list_holds_the_cards_of_the_layout_in_order(self) -> None:
-        cards = [tuple(card) for card in ask()["cards"]]
-        self.assertEqual(len(cards), 23)
-        self.assertEqual(cards, LAYOUT)
+    def test_ac1_the_page_has_its_title_its_line_and_its_five_tabs_in_order(self) -> None:
+        self.assertEqual(ask(ask="list")["list"], {
+            PAGE: [TITLE, "The limits, the log, email and what is released", [list(tab) for tab in TABS]]})
 
-    def test_every_screen_of_ours_is_in_the_list_with_the_capability_its_file_uses(self) -> None:
-        """AC-1, AC-4: a screen registered later and not listed fails here."""
+    def test_ac1_every_screen_of_ours_is_a_tab_or_is_named_as_not_moved(self) -> None:
+        """A screen registered later, and neither listed nor named, fails here."""
         parents = {"options": "options-general.php", "users": "users.php", "management": "tools.php"}
         call = re.compile(r"\badd_(submenu|options|users|management|menu|theme|dashboard)_page\((.*)\);")
         found = {}
         for path in sorted(SRC.rglob("*.php")):
-            if path.name == "StoreSectionScreen.php":
+            if path.name == "StoreFrame.php":
                 continue
             text = path.read_text(encoding="utf-8")
             self.assertEqual(len(re.findall(r"\badd_\w+_page\(", text)), len(call.findall(text)),
@@ -204,14 +324,16 @@ class TheList(unittest.TestCase):
             for kind, inner in call.findall(text):
                 args = re.split(r",\s*(?![^(\[]*[)\]])", inner)
                 if kind == "submenu":
-                    parent = "admin.php" if args[0] == "'woocommerce'" else args[0].strip("'")
+                    parent = "admin.php" if args[0] == "'woocommerce'" else self.value(args[0], text)
                     args = args[1:]
                 else:
                     self.assertIn(kind, parents, f"{path.name} adds a page under a menu this test does not know")
                     parent = parents[kind]
-                found[f"{parent}?page={self.value(args[3], text)}"] = self.value(args[2], text)
-        self.assertEqual(found, {address: cap for _, _, _, address, cap, kind in LAYOUT if kind == "moved"})
-        self.assertEqual(len(found), 12)
+                found[f"{parent}{'&' if '?' in parent else '?'}page={self.value(args[3], text)}"] = self.value(args[2], text)
+        sheet = {address: cap for address, cap in found.items() if address.startswith("edit.php?post_type=product&page=")}
+        self.assertEqual(len(sheet), 1, "the stock sheet")
+        self.assertEqual({a: c for a, c in found.items() if a not in sheet}, NOT_MOVED)
+        self.assertEqual(set(NOT_MOVED) & {old for *_, old in TABS}, set())
 
     def value(self, given: str, text: str) -> str:
         """A literal, or the literal behind a class constant."""
@@ -219,7 +341,10 @@ class TheList(unittest.TestCase):
         if "::" in given:
             owner, name = given.rsplit("::", 1)
             if owner != "self":
-                text = (SRC / (owner.replace("\\MizzeySite\\", "").replace("\\", "/") + ".php")).read_text(encoding="utf-8")
+                short = owner.rsplit("\\", 1)[-1]
+                files = list(SRC.rglob(f"{short}.php"))
+                self.assertEqual(len(files), 1, given)
+                text = files[0].read_text(encoding="utf-8")
             match = re.search(rf"\bconst {name}\s*=\s*('[^']*')", text)
             self.assertIsNotNone(match, f"{given} is not a plain constant")
             given = match.group(1)
@@ -227,148 +352,305 @@ class TheList(unittest.TestCase):
         return given[1:-1]
 
 
-class WhoSeesIt(unittest.TestCase):
-    """AC-4, FR-004."""
+class TheFrame(unittest.TestCase):
+    """AC-1, FR-002, FR-003, FR-004."""
 
-    def test_each_capability_prints_exactly_the_cards_it_opens(self) -> None:
-        for cap in (MANAGER, OWNER, TRACKING, EDITOR):
-            with self.subTest(cap=cap):
-                self.assertEqual(Page(ask(caps=[cap])["page"]).names(), names_for(cap))
+    def test_ac1_each_tab_opens_in_the_corex_frame_with_one_title(self) -> None:
+        for key, name, _, _ in TABS:
+            with self.subTest(tab=key):
+                answer = ask(tab=key)
+                self.assertEqual(answer["status"], 200)
+                page = Page(answer["html"])
+                self.assertEqual(page.texts["h1"], [TITLE])
+                self.assertIn("The limits, the log, email and what is released", answer["html"])
+                links = [a for a in page.all("a") if "corex-admin__tab" in a.get("class", "")]
+                self.assertEqual([query(a["href"])["tab"] for a in links], [tab[0] for tab in TABS])
+                self.assertEqual([query(a["href"])["tab"] for a in links if "is-active" in a["class"]], [key])
+                self.assertIn(name, answer["html"])
+                self.assertEqual(answer["html"].count('class="wrap'), 1, "the tab brings no frame of its own")
+                self.assertTrue(page.texts["h2"])
 
-    def test_each_role_sees_its_own_cards(self) -> None:
-        self.assertEqual(len(Page(ask("administrator")["page"]).names()), 23)
-        self.assertEqual(Page(ask("shop_manager")["page"]).names(), names_for(MANAGER, TRACKING, EDITOR))
-        self.assertEqual(Page(ask("marketing")["page"]).names(), ["Promotional banners", "Marketing tags"])
+    def test_ac1_no_tab_or_an_unknown_one_opens_the_first(self) -> None:
+        for tab in (None, "nothing"):
+            with self.subTest(tab=tab):
+                self.assertIn("Save the limits", ask(tab=tab)["html"])
 
-    def test_a_user_without_the_woocommerce_menu_is_not_sent_through_it(self) -> None:
-        self.assertIn("Opens WooCommerce, Promotional banners.", ask("shop_manager")["page"])
-        self.assertNotIn("Opens WooCommerce", ask("marketing")["page"])
+    def test_fr004_our_line_is_the_one_current_line_of_the_side_list(self) -> None:
+        marked = [a for a in Page(ask()["html"]).all("a") if a.get("aria-current") == "page"]
+        self.assertEqual([(a["class"], a["href"]) for a in marked], [("corex-admin__nav-item is-active", f"{ADMIN}admin.php?page={PAGE}")])
 
-    def test_a_group_with_no_card_the_user_may_open_prints_nothing(self) -> None:
-        manager, marketing = ask("shop_manager")["page"], ask("marketing")["page"]
-        self.assertEqual([h[1] for h in Page(manager).headings], ["Mizzey store", SHOP, ORDERS, STOCK, MARKETING])
-        self.assertEqual([h[1] for h in Page(marketing).headings], ["Mizzey store", SHOP, MARKETING])
-        self.assertEqual(Page(marketing).tags.count("ul"), 2)
+    def test_fr004_a_side_list_of_another_shape_is_left_as_it_is(self) -> None:
+        answer = ask(rail='<a class="other" href="%1$s">%2$s</a>')
+        self.assertEqual(answer["status"], 200)
+        self.assertNotIn("aria-current", answer["html"])
 
-    def test_the_entry_uses_the_first_capability_the_user_holds(self) -> None:
-        for caps, cap in ((ROLES["administrator"], MANAGER), ([OWNER, TRACKING], OWNER), (ROLES["marketing"], TRACKING)):
+    def test_the_sheet_is_loaded_on_our_page_only(self) -> None:
+        self.assertEqual(ask()["styles"], ["https://store.test/plugins/mizzey-site/assets/admin-store-section.css"])
+        self.assertEqual(ask(script="index.php")["styles"], [])
+
+    def test_every_table_scrolls_in_a_frame_the_keyboard_reaches(self) -> None:
+        for key in ("limits", "activity"):
+            with self.subTest(tab=key):
+                html = ask(tab=key)["html"]
+                self.assertGreater(html.count("<table"), 0)
+                self.assertEqual(html.count("<table"), len(re.findall(r'<div class="mizzey-settings__table" role="region" tabindex="0" aria-label="[^"]+">\s*<table', html)))
+
+    def test_every_field_has_a_name_a_reader_can_say(self) -> None:
+        for key, *_ in TABS:
+            page = Page(ask(tab=key)["html"])
+            labels = {a["for"] for a in page.all("label") if "for" in a}
+            for tag in ("input", "select"):
+                for field in page.all(tag):
+                    if field.get("type") in ("hidden", "checkbox"):
+                        continue
+                    with self.subTest(tab=key, field=field["name"]):
+                        self.assertTrue(field.get("aria-label") or field.get("id") in labels)
+                        for ident in field.get("aria-describedby", "").split():
+                            self.assertIn(ident, page.ids)
+
+
+class TheMenu(unittest.TestCase):
+    """AC-5, AC-6, FR-008, FR-009."""
+
+    def test_ac1_the_page_is_second_in_the_corex_menu(self) -> None:
+        self.assertEqual([e[0] for e in ask()["submenu"]["corex-settings"]], ["Overview", TITLE, "Add-ons", "Guides"])
+
+    def test_ac5_only_the_owner_has_the_page_and_the_others_are_refused(self) -> None:
+        for role in ("shop_manager", "marketing", "customer"):
             for corex in (True, False):
-                with self.subTest(cap=cap, corex=corex):
-                    answer = ask(caps=caps, corex=corex)
-                    lines = answer["submenu"]["corex-settings"] if corex else answer["menu"]
-                    self.assertEqual([e[1] for e in lines if e[2] == "mizzey-store"], [cap])
+                for tab in (None, *(t[0] for t in TABS)):
+                    with self.subTest(role=role, corex=corex, tab=tab):
+                        answer = ask(role, tab=tab, corex=corex)
+                        self.assertEqual(answer["status"], 403)
+                        self.assertNotIn(PAGE, json.dumps([answer["menu"], answer["submenu"]]))
 
-    def test_a_user_with_none_of_the_three_gets_no_entry(self) -> None:
-        for corex in (True, False):
-            with self.subTest(corex=corex):
-                self.assertNotIn("mizzey-store", json.dumps([ask("customer", corex=corex)[k] for k in ("menu", "submenu")]))
+    def test_ac6_without_the_corex_menu_the_page_stands_under_mizzey_store(self) -> None:
+        answer = ask(corex=False)
+        self.assertEqual([(e[0], e[2]) for e in answer["menu"]], [("Mizzey store", PAGE)])
+        self.assertEqual([(e[0], e[2]) for e in answer["submenu"][PAGE]], [(TITLE, PAGE)])
+        self.assertEqual(answer["styles"], ["https://store.test/plugins/mizzey-site/assets/admin-store-section.css"])
 
+    def test_ac6_each_tab_opens_in_wordpress_own_frame_with_the_same_content(self) -> None:
+        content = re.compile(r'<div class="mizzey-settings">.*</div>(?=</div>$)', re.S)
+        for key, name, *_ in TABS:
+            with self.subTest(tab=key):
+                html = ask(tab=key, corex=False)["html"]
+                page = Page(html)
+                self.assertEqual(page.texts["h1"], [TITLE])
+                tabs = [a for a in page.all("a") if "nav-tab" in a.get("class", "")]
+                self.assertEqual([a["href"] for a in tabs], [f"{ADMIN}admin.php?page={PAGE}&tab={t[0]}" for t in TABS])
+                self.assertEqual([query(a["href"])["tab"] for a in tabs if a.get("aria-current") == "page"], [key])
+                self.assertEqual(content.search(html).group(), content.search(ask(tab=key)["html"]).group())
 
-class TheEntry(unittest.TestCase):
-    """AC-1, AC-5, FR-002, FR-009, D-6."""
-
-    def lines(self, role: str) -> list[str]:
-        return [e[0] for e in ask(role)["submenu"]["corex-settings"]]
-
-    def test_the_entry_is_second_in_the_corex_menu_for_the_administrator(self) -> None:
-        self.assertEqual(self.lines("administrator"), ["Overview", "Mizzey store", "Add-ons", "Guides"])
-
-    def test_the_corex_menu_opens_mizzey_store_for_staff_without_the_overview(self) -> None:
-        """WordPress opens a menu at its first line, and Guides is there for everyone who can read."""
-        self.assertEqual(self.lines("shop_manager"), ["Mizzey store", "Guides"])
-        self.assertEqual(self.lines("marketing"), ["Mizzey store", "Guides"])
-
-    def test_without_the_corex_menu_the_page_is_a_top_entry(self) -> None:
-        for role in ("administrator", "shop_manager", "marketing"):
-            with self.subTest(role=role):
-                answer = ask(role, corex=False)
-                self.assertEqual([(e[0], e[2]) for e in answer["menu"]], [("Mizzey store", "mizzey-store")])
-                self.assertEqual([e[2] for e in answer["submenu"]["corex-settings"]], ["corex-guides"])
-
-    def test_no_corex_class_is_called(self) -> None:
-        for name in ("StoreSection.php", "StoreSectionScreen.php"):
-            self.assertNotRegex((SRC / "Admin" / name).read_text(encoding="utf-8"), r"\bCorex\\")
-
-    def test_the_sheet_is_loaded_on_this_page_only(self) -> None:
-        for corex, own in ((True, "corex-framework_page_mizzey-store"), (False, "toplevel_page_mizzey-store")):
-            with self.subTest(corex=corex):
-                self.assertEqual(ask(corex=corex, screens=("index.php", "woocommerce_page_mizzey-store-words"))["styles"], [])
-                self.assertEqual(ask(corex=corex, screens=(own,))["styles"],
-                                 ["https://store.test/plugins/mizzey-site/assets/admin-store-section.css"])
+    def test_ac6_a_corex_menu_without_its_frame_is_not_used(self) -> None:
+        answer = ask(frame=False)
+        self.assertEqual(answer["status"], 200)
+        self.assertIn("nav-tab-wrapper", answer["html"])
 
 
-class ThePage(unittest.TestCase):
-    """AC-1, AC-3, AC-6, FR-002, FR-006, FR-008, FR-010."""
+class OldAddresses(unittest.TestCase):
+    """AC-4, FR-007."""
 
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.html = ask()["page"]
-        cls.page = Page(cls.html)
+    def old(self, address: str, role: str = "administrator", extra: dict | None = None, **more) -> dict:
+        parts = urlsplit(address)
+        return ask(role, script=parts.path, get=query(address) | (extra or {}), **more)
 
-    def test_one_main_heading_a_heading_a_group_and_each_group_a_list(self) -> None:
-        self.assertEqual(self.page.headings, [("h1", "Mizzey store"), *(("h2", g) for g in (SHOP, ORDERS, STOCK, MARKETING, OWNERS))])
-        self.assertEqual([t for t in self.page.tags if t in ("h1", "h2", "ul")], ["h1", *["h2", "ul"] * 5])
-        self.assertEqual(self.page.tags.count("li"), 23)
-        self.assertIn("The settings built for this store. WooCommerce&#039;s own settings stay under WooCommerce.", self.html)
+    def test_ac4_each_old_address_goes_to_its_tab_with_its_query(self) -> None:
+        for key, _, _, address in TABS:
+            for corex in (True, False):
+                with self.subTest(tab=key, corex=corex):
+                    answer = self.old(address, extra={"s": "a b&c=d", "paged": "3", "list": ["x", "y"]}, corex=corex)
+                    self.assertEqual(answer["status"], 302)
+                    self.assertTrue(answer["to"].startswith(f"{ADMIN}admin.php?page={PAGE}&tab={key}&"), answer["to"])
+                    self.assertEqual(query(answer["to"]), {"page": PAGE, "tab": key, "s": "a b&c=d", "paged": "3", "list[0]": "x", "list[1]": "y"})
 
-    def test_each_card_is_one_link_to_its_screen_described_by_its_line(self) -> None:
-        self.assertEqual(len(self.page.links), 23)
-        for link, (_, name, line, address, _, kind) in zip(self.page.links, LAYOUT):
-            with self.subTest(card=name):
-                self.assertEqual(link["text"], name)
-                self.assertEqual(link["href"], "https://store.test/wp-admin/" + address)
-                described = [self.page.ids[i] for i in link["aria-describedby"].split()]
-                self.assertEqual(described[0], line)
-                self.assertEqual(len(described), 2 if kind == "linked" else 1)
+    def test_ac4_nothing_carried_changes_the_page_the_tab_or_the_site(self) -> None:
+        answer = self.old(TABS[1][3], extra={"tab": "credit", "redirect_to": "https://elsewhere.test/", "x": "\r\nLocation: https://elsewhere.test"})
+        self.assertEqual(query(answer["to"])["tab"], "activity")
+        self.assertEqual(urlsplit(answer["to"]).netloc, "store.test")
+        self.assertNotRegex(answer["to"], r"[\r\n]")
 
-    def test_a_linked_card_says_where_it_opens_and_which_heading_to_look_for(self) -> None:
-        opens = {link["text"]: " ".join(self.page.ids[i] for i in link["aria-describedby"].split()[1:]) for link in self.page.links}
-        self.assertEqual({name: words for name, words in opens.items() if words}, {
-            "Product page": "Opens WooCommerce, Settings, Products, Product page.",
-            "Shop pages": "Opens WooCommerce, Settings, Products, General. Look for the heading Shop pages.",
-            "Store contact": "Opens WooCommerce, Settings, General. Look for the heading Store contact.",
-            "Promotional banners": "Opens WooCommerce, Promotional banners.",
-            "Carrier statuses": "Opens WooCommerce, Settings, Shipping, Carrier statuses.",
-            "Address list": "Opens WooCommerce, Settings, Shipping, Address list.",
-            "Invoices": "Opens WooCommerce, Settings, General. Look for the heading Invoices.",
-            "Card payments": "Opens WooCommerce, Settings, Payments, PayTabs.",
-            "Cart and promotions": "Opens WooCommerce, Settings, General. Look for the heading Taxes and coupons.",
-            "Stock source and ERP": "Opens WooCommerce, Settings, Products, Inventory. Look for the headings Stock source and ERP stock exchange.",
-            "Google sign-in": "Opens WooCommerce, Settings, General. Look for the heading Google sign-in.",
-        })
+    def test_ac4_ac5_nobody_else_is_sent_on(self) -> None:
+        for role in ("shop_manager", "marketing", "customer"):
+            for key, _, _, address in TABS:
+                with self.subTest(role=role, tab=key):
+                    answer = self.old(address, role)
+                    self.assertEqual(answer["status"], 403)
+                    self.assertNotIn("to", answer)
 
-    def test_the_page_is_an_index_with_no_figure_no_form_and_no_script(self) -> None:
-        self.assertNotRegex(re.sub(r"<[^>]+>", " ", self.html).replace("&#039;", "'"), r"\d")
-        self.assertEqual(set(self.page.tags) & {"form", "input", "button", "select", "textarea", "script", "table"}, set())
-        self.assertNotRegex(self.html, r"tabindex|onclick")
+    def test_ac4_only_a_page_asked_for_at_its_own_old_place_is_sent_on(self) -> None:
+        self.assertNotIn("to", self.old(TABS[0][3], method="POST"))
+        self.assertNotIn("to", self.old("users.php?page=mizzey-limits"))
+        self.assertNotIn("to", ask(script="admin.php", get={"page": ["mizzey-limits"]}))
+        self.assertNotIn("to", ask(script="index.php"))
 
-    def test_with_woocommerce_off_only_the_moved_screens_are_printed(self) -> None:
-        moved = [name for _, name, _, _, _, kind in LAYOUT if kind == "moved"]
-        page = Page(ask(woocommerce=False)["page"])
-        self.assertEqual(page.names(), moved)
-        self.assertNotIn(("h2", STOCK), page.headings)
+    def test_ac4_no_address_of_ours_is_an_old_one(self) -> None:
+        gone = [address.split("?")[1] for *_, address in TABS]
+        text = INVENTORY.read_text(encoding="utf-8")
+        for part in gone:
+            self.assertNotIn(part, text)
+        for path in SRC.rglob("*.php"):
+            if path.name != "StoreSection.php":
+                for part in gone:
+                    self.assertNotIn(part, path.read_text(encoding="utf-8"), path.name)
+
+
+RELEASE = "mizzey_second_release_save"
+CREDIT = "mizzey_site_credit_save"
+constant = lambda file, name: re.search(rf"const {name}\s*=\s*'([^']+)'", (SRC / file).read_text(encoding="utf-8")).group(1)  # noqa: E731
+
+
+class Saving(unittest.TestCase):
+    """AC-2, AC-5, FR-003, FR-005, FR-013, U-6."""
+
+    def setUp(self) -> None:
+        self.release = constant("SecondRelease/ReleaseSwitch.php", "OPTION")
+        self.credit = constant("Security/SiteCredit.php", "OPTION")
+        self.limits = constant("Security/LimitsScreen.php", "ACTION")
+        self.keys = constant("Security/TurnstileSettings.php", "ACTION")
+
+    def back(self, answer: dict, tab: str, place: str, **rest: str) -> None:
+        self.assertEqual(answer["status"], 302)
+        self.assertEqual(query(answer["to"]), {"page": PAGE, "tab": tab, **rest})
+        self.assertEqual(urlsplit(answer["to"]).fragment, place)
+
+    def test_ac2_the_second_release_is_cleaned_and_kept_under_its_old_name(self) -> None:
+        for given, kept in (({self.release: "yes"}, "yes"), ({}, None), ({self.release: "<b>1"}, None), ({self.release: ["yes"]}, None)):
+            with self.subTest(given=given):
+                answer = post(RELEASE, given)
+                self.back(answer, "release", "mizzey-answer-release", saved="1")
+                self.assertEqual(answer["cleaned"], [self.release])
+                value = answer["saved"][self.release]
+                self.assertEqual(value, kept) if kept else self.assertNotEqual(value, "yes")
+                self.assertIsInstance(value, str)
+
+    def test_ac2_the_site_credit_is_cleaned_and_a_refused_link_is_named(self) -> None:
+        answer = post(CREDIT, {self.credit: {"on": "yes", "text": " Designed <b>by</b> Example ", "link": "https://example.com", "more": "x"}})
+        self.back(answer, "credit", "mizzey-answer-credit", saved="1")
+        self.assertEqual(answer["cleaned"], [self.credit])
+        self.assertEqual(answer["saved"], {self.credit: {"on": "yes", "text": "Designed by Example", "link": "https://example.com"}})
+        refused = post(CREDIT, {self.credit: {"on": "yes", "text": "Line", "link": "javascript:alert(1)"}})
+        self.back(refused, "credit", "mizzey-site-credit-link", saved="1", refused="link")
+        self.assertEqual(refused["saved"], {self.credit: {"on": "yes", "text": "Line", "link": ""}})
+        page = Page(ask(tab="credit", get={"saved": "1", "refused": "link"})["html"])
+        field = page.field(f"{self.credit}[link]")
+        self.assertEqual(field["aria-invalid"], "true")
+        self.assertIn("The web address was not kept.", page.ids[field["aria-describedby"].split()[0]])
+
+    def test_ac5_a_save_without_the_right_or_the_nonce_keeps_nothing(self) -> None:
+        test = constant("Emails/Transport.php", "ACTION")
+        for action in (RELEASE, CREDIT, self.limits, self.keys, test):
+            for role in ("shop_manager", "marketing", "customer"):
+                with self.subTest(action=action, role=role):
+                    answer = post(action, {self.release: "yes"}, role)
+                    self.assertEqual((answer["status"], answer["saved"]), (403, []))
+            with self.subTest(action=action, nonce="wrong"):
+                answer = post(action, {self.release: "yes"}, nonce="nonce-other")
+                self.assertEqual((answer["status"], answer["saved"]), (403, []))
+
+    def test_ac2_a_value_kept_before_is_shown(self) -> None:
+        page = Page(ask(tab="credit", options={self.credit: {"on": "yes", "text": "Kept line", "link": ""}})["html"])
+        self.assertEqual(page.field(f"{self.credit}[text]")["value"], "Kept line")
+        self.assertIn("checked", page.field(f"{self.credit}[on]"))
+        self.assertIn("checked", Page(ask(tab="release", options={self.release: "yes"})["html"]).field(self.release))
+        self.assertNotIn("checked", Page(ask(tab="release")["html"]).field(self.release))
+
+    def rows(self) -> list[str]:
+        return [m for m in re.findall(r'name="limits\[(\w+)\]\[number\]"', ask()["html"])]
+
+    def test_ac2_the_limits_are_kept_from_the_form_as_it_is_printed(self) -> None:
+        name = self.rows()[0]
+        answer = post(self.limits, {"limits": {name: {"number": "7", "window": "2", "unit": "minutes"}}})
+        self.back(answer, "limits", "mizzey-answer-limits", saved="1")
+        self.assertIn({"number": 7, "window": 120}, [v.get(name) for v in answer["saved"].values() if isinstance(v, dict)])
+
+    def test_u6_a_refused_limit_is_marked_in_its_row_and_nothing_is_kept(self) -> None:
+        first, second = self.rows()[:2]
+        answer = post(self.limits, {"limits": {first: {"number": "5", "window": "x", "unit": "minutes"},
+                                               second: {"number": "0", "window": "3", "unit": "minutes"}}})
+        self.assertEqual(answer["saved"], [])
+        self.back(answer, "limits", f"mizzey-limit-{first}-window", invalid="1", refused=f"{first}.window,{second}.number")
+        html = ask(get={"invalid": "1", "refused": f"{first}.window,{second}.number,<i>.number"})["html"]
+        page = Page(html)
+        wrong = [a for a in page.all("input") if a.get("aria-invalid") == "true"]
+        self.assertEqual([a["name"] for a in wrong], [f"limits[{first}][window]", f"limits[{second}][number]"])
+        for field in wrong:
+            self.assertRegex(page.ids[field["aria-describedby"]], r"Write a whole number from 1 to \d+")
+        self.assertIn("Nothing was saved.", page.ids["mizzey-answer-limits"])
+
+    def test_the_keys_save_answers_at_their_own_button_and_never_prints_a_secret(self) -> None:
+        self.back(post(self.keys, {"turnstile": {"site": "a", "secret": "b"}}), "limits", "mizzey-answer-keys", saved="keys")
+        page = Page(ask(get={"saved": "keys"})["html"])
+        self.assertEqual((page.ids["mizzey-answer-keys"], page.ids["mizzey-answer-limits"]), ("Saved.", ""))
+        option = constant("Security/TurnstileSettings.php", "OPTION")
+        saved = post(self.keys, {"turnstile": {"site": "a", "secret": "b"}})["saved"][option]
+        filled = {name: f"kept-{name}" for name in saved} | {"secret": "HIDDENVALUE"}
+        self.assertNotIn("HIDDENVALUE", ask(options={option: filled})["html"])
+
+    def test_each_answer_is_a_status_beside_the_button(self) -> None:
+        for tab, given, place, words in (("limits", {"saved": "1"}, "limits", "Saved."), ("release", {"saved": "1"}, "release", "Saved."),
+                                         ("credit", {"saved": "1"}, "credit", "Saved."),
+                                         ("email", {"mizzey_test": "sent"}, "email", "The test message was handed to the relay. Check the inbox."),
+                                         ("email", {"mizzey_test": "failed"}, "email", "The test message was not sent. The reason is in WooCommerce, Status, Logs (mizzey-email).")):
+            with self.subTest(tab=tab, given=given):
+                html = ask(tab=tab, get=given)["html"]
+                self.assertEqual(Page(html).ids[f"mizzey-answer-{place}"], words)
+                self.assertRegex(html, rf'</button><span class="mizzey-settings__answer[^"]*" id="mizzey-answer-{place}" role="status">')
+                self.assertEqual(Page(ask(tab=tab)["html"]).ids[f"mizzey-answer-{place}"], "")
+
+    def test_fr005_the_two_settings_stay_registered(self) -> None:
+        for file, group in (("SecondRelease/ReleaseSwitch.php", "mizzey-second-release"), ("Security/SiteCredit.php", "mizzey-site-credit")):
+            text = (SRC / file).read_text(encoding="utf-8")
+            self.assertIn("register_setting(self::PAGE, self::OPTION", text)
+            self.assertEqual(constant(file, "PAGE"), group)
+            self.assertNotIn("options.php", text)
+
+
+class TheLog(unittest.TestCase):
+    """U-8, U-10."""
+
+    def test_u10_the_last_page_is_found_without_a_count(self) -> None:
+        ends = [0, 1, 2, 3, 7, 8, 9, 100, 2000]
+        got = ask(ask="last", ends=ends)["last"]
+        self.assertEqual([last for last, _ in got], [max(1, end) for end in ends])
+        self.assertLessEqual(max(asked for _, asked in got), 22)
+
+    def test_u8_an_order_note_has_the_date_as_the_site_writes_it(self) -> None:
+        note = {"comment_ID": "1", "comment_post_ID": "9", "comment_date": "2026-12-05 14:30:00", "comment_author": "Staff", "comment_content": "left <b>there</b>"}
+        html = ask(tab="activity", get={"notes": "left"}, notes=[note])["html"]
+        self.assertIn("<td>5 December 2026 14:30</td>", html)
+        self.assertIn("<td>left there</td>", html)
+
+    def test_the_filters_ask_for_the_same_tab_and_keep_what_was_asked(self) -> None:
+        page = Page(ask(tab="activity", get={"account": "a", "outcome": "denied", "from": "2026-02-30"})["html"])
+        forms = page.all("form")
+        self.assertEqual([(f["method"], f["action"]) for f in forms], [("get", f"{ADMIN}admin.php")] * 2)
+        self.assertEqual([a["value"] for a in page.all("input") if a["name"] in ("page", "tab")], [PAGE, "activity"] * 2)
+        self.assertEqual(page.field("from")["value"], "")
+        self.assertIn("No account has that username or email.", " ".join(page.texts["p"]))
+
+    def test_the_log_offers_nothing_that_changes_an_entry(self) -> None:
+        self.assertNotRegex(ask(tab="activity")["html"], r'(?i)<(a|button|input|form)[^>]*(delete|remove|trash|clear|method="post")')
 
 
 class TheSheet(unittest.TestCase):
-    """AC-6, FR-010, and the phone width of the edge cases."""
+    """The phone width, touch and reading direction the pages promise."""
 
     def setUp(self) -> None:
         self.css = re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.S)
 
     def test_the_sheet_uses_logical_properties_only(self) -> None:
+        self.assertNotRegex(self.css, r"(?m)^\s*[\w-]*\b(left|right|top|bottom|width|height)\s*:")
         self.assertNotRegex(self.css, r"\b(left|right)\b")
 
-    def test_the_sheet_leaves_the_keyboard_ring_to_wordpress(self) -> None:
-        pointer_only = r"\.mizzey-store__card a:focus:not\(:focus-visible\)\s*\{[^}]*\}"
-        self.assertRegex(self.css, pointer_only)
-        self.assertNotRegex(re.sub(pointer_only, "", self.css), r"outline|:focus|box-shadow")
+    def test_the_sheet_leaves_the_focus_ring_and_the_hover_to_the_frame(self) -> None:
+        self.assertNotRegex(self.css, r"outline|:focus|box-shadow|:hover")
 
-    def test_the_hover_mark_is_only_for_a_pointer_that_hovers(self) -> None:
-        self.assertRegex(self.css, r"@media \(hover: hover\)\s*\{\s*\.mizzey-store__card:hover")
-        self.assertEqual(1, self.css.count(":hover"))
+    def test_every_colour_is_the_frames_first(self) -> None:
+        self.assertEqual(re.sub(r"var\(--corex-admin-[\w-]+, #[0-9a-f]{3,6}\)", "", self.css).count("#"), 0)
 
-    def test_a_card_is_at_least_44_px_high(self) -> None:
-        self.assertRegex(self.css, r"\.mizzey-store__card\s*\{[^}]*min-block-size:\s*44px")
+    def test_a_press_target_is_44_px_at_phone_width(self) -> None:
+        self.assertRegex(self.css, r"@media \(max-width: 782px\)[\s\S]*\.button, \.mizzey-settings__tick, select, input[\s\S]*min-block-size: 44px")
 
 
 if __name__ == "__main__":

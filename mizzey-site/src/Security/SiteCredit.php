@@ -8,6 +8,9 @@ declare(strict_types=1);
 
 namespace MizzeySite\Security;
 
+use MizzeySite\Admin\StoreFrame;
+use MizzeySite\Admin\StoreSection;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -15,8 +18,9 @@ defined('ABSPATH') || exit;
  * browser's developer console (after the warning, by ConsoleNotice) and in `/humans.txt`. Off and empty on every new
  * site; while it is not live, no credit is printed anywhere and `/humans.txt` is a missing page.
  *
- * Settings, Site credit (`manage_options`), built with the Settings API like Settings, Second release. Saving it drops
- * the stored pages through PageCachePurge; the humans answer is plain text sent with `no-cache`, so the page cache
+ * CoreX, Site and security, Site credit (`manage_options`). The setting stays registered, so its cleaning rule runs on
+ * every save, and is kept by a handler of its own (specs/092). Saving it drops the stored pages through
+ * PageCachePurge; the humans answer is plain text sent with `no-cache`, so the page cache
  * never stores it.
  *
  * See specs/085-console-warning-and-credit.
@@ -24,7 +28,9 @@ defined('ABSPATH') || exit;
 final class SiteCredit
 {
     public const OPTION     = 'mizzey_site_credit';
+    /** The name the setting is registered under. */
     public const PAGE       = 'mizzey-site-credit';
+    public const ACTION     = 'mizzey_site_credit_save';
     public const CAPABILITY = 'manage_options';
 
     private const TEXT_MAX = 120;
@@ -35,8 +41,8 @@ final class SiteCredit
 
     public static function register(): void
     {
-        add_action('admin_menu', [self::class, 'menu']);
         add_action('admin_init', [self::class, 'settings']);
+        add_action('admin_post_' . self::ACTION, [self::class, 'save']);
         add_action('parse_request', [self::class, 'serve'], 0);
     }
 
@@ -65,12 +71,22 @@ final class SiteCredit
     public static function sanitize($value): array
     {
         $clean = self::clean($value);
-        $typed = is_array($value) && is_string($value['link'] ?? null) ? trim($value['link']) : '';
-        if ($typed !== '' && $clean['link'] === '' && function_exists('add_settings_error')) {
-            add_settings_error(self::OPTION, 'mizzey-site-credit-link', __('The web address was not kept. Only an address written in Latin letters that starts with http:// or https:// and is up to 200 characters long is kept.', 'mizzey-site'));
+        if (self::linkRefused($value) && function_exists('add_settings_error')) {
+            add_settings_error(self::OPTION, 'mizzey-site-credit-link', self::linkReason());
         }
 
         return $clean;
+    }
+
+    /** @param mixed $value */
+    private static function linkRefused($value): bool
+    {
+        return is_array($value) && is_string($value['link'] ?? null) && trim($value['link']) !== '' && self::link($value['link']) === '';
+    }
+
+    private static function linkReason(): string
+    {
+        return __('The web address was not kept. Only an address written in Latin letters that starts with http:// or https:// and is up to 200 characters long is kept.', 'mizzey-site');
     }
 
     /**
@@ -168,11 +184,6 @@ final class SiteCredit
         exit;
     }
 
-    public static function menu(): void
-    {
-        add_options_page(__('Site credit', 'mizzey-site'), __('Site credit', 'mizzey-site'), self::CAPABILITY, self::PAGE, [self::class, 'render']);
-    }
-
     public static function settings(): void
     {
         register_setting(self::PAGE, self::OPTION, ['type' => 'array', 'default' => self::defaults(), 'sanitize_callback' => [self::class, 'sanitize'], 'show_in_rest' => false]);
@@ -184,21 +195,28 @@ final class SiteCredit
             return;
         }
         $credit = self::get();
-        echo '<div class="wrap"><h1>' . esc_html__('Site credit', 'mizzey-site') . '</h1>';
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- the outcome of a save, shown back.
+        $refused = ($_GET['refused'] ?? '') === 'link';
+        $answer  = match (true) {
+            ! isset($_GET['saved']) => null,
+            $refused => [__('Saved, without the web address.', 'mizzey-site'), false],
+            default => [__('Saved.', 'mizzey-site'), true],
+        };
+        // phpcs:enable
+        printf('<form class="mizzey-settings__form" method="post" action="%s">', esc_url(admin_url('admin-post.php')));
+        printf('<input type="hidden" name="action" value="%s">', esc_attr(self::ACTION));
+        wp_nonce_field(self::ACTION);
+        echo '<section class="corex-surface mizzey-settings__card"><h2>' . esc_html__('Site credit', 'mizzey-site') . '</h2>';
         echo '<p>' . esc_html__('One line that credits who designed and built the store, in the form "Designed and built by" followed by a name, with an optional web address. It is shown only in the browser\'s developer console and in the /humans.txt file, never on the store\'s pages, emails or search listings. It is not a support contact.', 'mizzey-site') . '</p>';
         echo '<p>' . esc_html__('Nothing is shown while the box is unticked or the line is empty. The same line is used for both languages.', 'mizzey-site') . '</p>';
-        printf('<form method="post" action="%s">', esc_url(admin_url('options.php')));
-        settings_fields(self::PAGE);
-        echo '<table class="form-table" role="presentation"><tbody>';
         printf(
-            '<tr><th scope="row">%s</th><td><label><input type="checkbox" name="%s[on]" value="yes"%s /> %s</label></td></tr>',
-            esc_html__('Credit', 'mizzey-site'),
+            '<p><label class="mizzey-settings__tick"><input type="checkbox" name="%s[on]" value="yes"%s> %s</label></p>',
             esc_attr(self::OPTION),
             checked($credit['on'], 'yes', false),
             esc_html__('Show the credit', 'mizzey-site')
         );
         printf(
-            '<tr><th scope="row"><label for="mizzey-site-credit-text">%s</label></th><td><input type="text" class="regular-text" id="mizzey-site-credit-text" name="%s[text]" value="%s" maxlength="%d" /><p class="description">%s</p></td></tr>',
+            '<p class="corex-field mizzey-settings__field"><label for="mizzey-site-credit-text">%s</label><input type="text" id="mizzey-site-credit-text" name="%s[text]" value="%s" maxlength="%d" aria-describedby="mizzey-site-credit-text-help"><span class="description" id="mizzey-site-credit-text-help">%s</span></p>',
             esc_html__('Credit line', 'mizzey-site'),
             esc_attr(self::OPTION),
             esc_attr($credit['text']),
@@ -206,16 +224,42 @@ final class SiteCredit
             esc_html__('Plain text on one line, up to 120 characters.', 'mizzey-site')
         );
         printf(
-            '<tr><th scope="row"><label for="mizzey-site-credit-link">%s</label></th><td><input type="url" class="regular-text" id="mizzey-site-credit-link" name="%s[link]" value="%s" maxlength="%d" /><p class="description">%s</p></td></tr>',
+            '<p class="corex-field mizzey-settings__field"><label for="mizzey-site-credit-link">%s</label><input type="url" id="mizzey-site-credit-link" name="%s[link]" value="%s" maxlength="%d"%s><span class="description" id="mizzey-site-credit-link-help">%s</span>%s</p>',
             esc_html__('Web address', 'mizzey-site'),
             esc_attr(self::OPTION),
             esc_attr($credit['link']),
             self::LINK_MAX,
-            esc_html__('Optional. Only a web address written in Latin letters that starts with http:// or https:// is kept, up to 200 characters.', 'mizzey-site')
+            $refused ? ' aria-invalid="true" aria-describedby="mizzey-site-credit-link-why mizzey-site-credit-link-help"' : ' aria-describedby="mizzey-site-credit-link-help"',
+            esc_html__('Optional. Only a web address written in Latin letters that starts with http:// or https:// is kept, up to 200 characters.', 'mizzey-site'),
+            $refused ? '<span class="mizzey-settings__refusal" id="mizzey-site-credit-link-why">' . esc_html(self::linkReason()) . '</span>' : ''
         );
-        echo '</tbody></table>';
-        submit_button();
-        echo '</form></div>';
+        StoreFrame::save(__('Save', 'mizzey-site'), 'credit', $answer);
+        echo '</section></form>';
+    }
+
+    public static function save(): void
+    {
+        if (! current_user_can(self::CAPABILITY)) {
+            wp_die(esc_html__('You are not allowed to change this setting.', 'mizzey-site'), '', ['response' => 403]);
+        }
+        check_admin_referer(self::ACTION);
+        $refused = self::keep(isset($_POST[self::OPTION]) ? wp_unslash($_POST[self::OPTION]) : []); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the registered rule, sanitize(), cleans it.
+        $query   = ['saved' => '1'] + ($refused === [] ? [] : ['refused' => implode(',', array_keys($refused))]);
+        wp_safe_redirect(StoreSection::address(StoreSection::SITE, 'credit', $query) . '#' . ($refused === [] ? 'mizzey-answer-credit' : 'mizzey-site-credit-link'));
+        exit;
+    }
+
+    /**
+     * Keeps the setting; WordPress cleans it with the registered rule on the way in.
+     *
+     * @param mixed $posted
+     * @return array<string,string> the field that was not kept => why
+     */
+    public static function keep($posted): array
+    {
+        update_option(self::OPTION, $posted);
+
+        return self::linkRefused($posted) ? ['link' => self::linkReason()] : [];
     }
 
     /** @param mixed $text */

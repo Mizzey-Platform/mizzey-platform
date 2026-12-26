@@ -140,7 +140,8 @@ class TheSettingIsCleanedOnSave(unittest.TestCase):
     def test_fr009_the_hooks_page_and_capability(self) -> None:
         got = run("hooks")
         self.assertEqual([OPTION, "mizzey-site-credit", "manage_options"], got["constants"])
-        self.assertIn("admin_menu", got)
+        self.assertIn("admin_post_mizzey_site_credit_save", got)
+        self.assertNotIn("admin_menu", got, "its page is a tab of StoreSection")
         self.assertIn("admin_init", got)
         # Early, before WordPress looks the address up.
         self.assertLessEqual(max(got["parse_request"]), 0)

@@ -1,17 +1,28 @@
 <?php
 /**
- * t196, specs/092-mizzey-admin-section, over HTTP as signed-in staff, as a browser does. Part A (slice 1, the page and
- * who sees it): an Administrator, a Shop manager and the Marketing account each get the Mizzey store page with their
- * own cards and no other, and find it in the admin menu; the CoreX menu's own link opens it for the two who have no
- * CoreX Overview; a customer gets nothing; and every address a linked card opens answers a Shop manager with the
- * heading that card names.
+ * t196, specs/092-mizzey-admin-section, over HTTP as signed-in staff, as a browser does. Part A (slice 2, the page
+ * Site and security): an Administrator opens each of its five tabs under the page's one title and finds the page once in the menu and
+ * none of the five old lines; a Shop manager, the Marketing account and a customer are refused at every tab and at
+ * every old address; each old address sends the Administrator to its tab with the rest of its query; and each tab
+ * that keeps a setting shows the value kept before, saves a new one under its old option name and answers in place.
  *
- * It only reads screens. The four accounts made here are registered for removal as soon as each exists.
+ * The options it changes are put back as they were, also when it stops half way. It sends no test message: the Email
+ * delivery form is only shown to refuse a wrong nonce. The accounts made here are registered for removal as soon as
+ * each exists.
  *
  * @package MizzeySite\Tests\Integration
  */
 
 namespace MizzeySite\Tests\Integration;
+
+use MizzeySite\Admin\StoreSection;
+use MizzeySite\Emails\Transport;
+use MizzeySite\SecondRelease\ReleaseSwitch;
+use MizzeySite\Security\LimitSettings;
+use MizzeySite\Security\LimitsScreen;
+use MizzeySite\Security\SecurityAlerts;
+use MizzeySite\Security\SiteCredit;
+use MizzeySite\Security\TurnstileSettings;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_two_factor.php';
@@ -41,16 +52,34 @@ function t196_texts( string $html, string $tags ): array {
 	return array_map( static fn ( $text ) => trim( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES ) ), $m[2] );
 }
 
-/** The cards on the page: name => address. */
-function t196_cards( string $html ): array {
-	preg_match_all( '/<li class="mizzey-store__card">\s*<a href="([^"]*)"[^>]*>(.*?)<\/a>/s', $html, $m );
-	$text = static fn ( $given ) => html_entity_decode( $given, ENT_QUOTES );
-	return array_combine( array_map( $text, $m[2] ), array_map( $text, $m[1] ) );
-}
-
-/** Where the CoreX entry of the admin menu leads, or '' when the menu has none. */
-function t196_corex_link( string $html ): string {
-	return 1 === preg_match( '/<li[^>]*id=["\']toplevel_page_corex-settings["\'][^>]*>\s*<a href=["\']([^"\']*)["\']/', $html, $m ) ? html_entity_decode( $m[1] ) : '';
+/**
+ * What a browser would send from the form on a page that posts the given action, or null when the page has none.
+ *
+ * @return array<string,string>|null field name => value
+ */
+function t196_form( string $html, string $action ): ?array {
+	$dom = new \DOMDocument();
+	$dom->loadHTML( '<?xml encoding="utf-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING );
+	$x     = new \DOMXPath( $dom );
+	$forms = $x->query( '//form[.//input[@name="action" and @value="' . $action . '"]]' );
+	if ( 1 !== $forms->length ) {
+		return null;
+	}
+	$fields = array();
+	foreach ( $x->query( './/input[@name] | .//select[@name]', $forms->item( 0 ) ) as $field ) {
+		if ( 'select' === $field->nodeName ) {
+			$chosen = $x->query( './/option[@selected]', $field )->item( 0 ) ?? $x->query( './/option', $field )->item( 0 );
+			$value  = null === $chosen ? '' : $chosen->getAttribute( 'value' );
+		} elseif ( in_array( $field->getAttribute( 'type' ), array( 'checkbox', 'radio' ), true ) && ! $field->hasAttribute( 'checked' ) ) {
+			continue;
+		} else {
+			$value = $field->getAttribute( 'value' );
+		}
+		$name            = $field->getAttribute( 'name' );
+		$name            = str_ends_with( $name, '[]' ) ? substr( $name, 0, -1 ) . count( $fields ) . ']' : $name;
+		$fields[ $name ] = $value;
+	}
+	return $fields;
 }
 
 $t196_part_a = static function ( Scenario $s ): bool {
@@ -59,72 +88,120 @@ $t196_part_a = static function ( Scenario $s ): bool {
 		$ok = $ok && $held;
 		$s->note( ( $held ? 'ok' : 'FAIL' ) . ' - ' . $what );
 	};
-	$url      = admin_url( 'admin.php?page=mizzey-store' );
-	$manager  = array(
-		'Shop front'                   => array( 'Store words', 'Popular now', 'Search synonyms', 'Languages check', 'Product page', 'Shop pages', 'Store contact', 'Promotional banners' ),
-		'Orders, delivery and payment' => array( 'Carrier statuses', 'Address list', 'Invoices', 'Card payments', 'Cart and promotions' ),
-		'Stock'                        => array( 'Stock source and ERP' ),
-		'Customers and marketing'      => array( 'Sign-ups', 'Marketing tags', 'Search engines', 'Google sign-in' ),
-	);
-	$expected = array(
-		'administrator'    => $manager + array( 'Owner only' => array( 'Limits and bot check', 'Activity log', 'Email delivery', 'Second release', 'Site credit' ) ),
-		'shop_manager'     => $manager,
-		'mizzey_marketing' => array( 'Shop front' => array( 'Promotional banners' ), 'Customers and marketing' => array( 'Marketing tags' ) ),
-	);
-
-	$cookies = array();
-	$cards   = array();
-	foreach ( $expected as $role => $groups ) {
-		$cookies[ $role ] = t196_staff( $s, $role );
-		$answer           = two_factor_http( 'GET', $url, array(), $cookies[ $role ] );
-		$cards[ $role ]   = t196_cards( $answer['body'] );
-		$page             = (string) strstr( $answer['body'], '<div class="wrap mizzey-store">' );
-		$headings         = t196_texts( $page, 'h2' );
-		$check( 200 === $answer['status'] && array( 'Mizzey store' ) === t196_texts( $page, 'h1' ), "AC-1 $role: the page answers 200 under its one heading (answered {$answer['status']})" );
-		$check( array_merge( ...array_values( $groups ) ) === array_keys( $cards[ $role ] ), "AC-4 $role: the page prints that role's cards and no other: " . implode( ', ', array_keys( $cards[ $role ] ) ) );
-		$check( array_keys( $groups ) === $headings, "AC-4 $role: only the groups that hold a card are printed: " . implode( ', ', $headings ) );
-		$check( str_contains( $answer['body'], 'assets/admin-store-section.css' ), "AC-6 $role: the page loads its sheet" );
-
-		// CoreX's own first page is for an Administrator only, so its menu opens at our page for everyone else.
-		$leads = 'administrator' === $role ? 'admin.php?page=corex-settings' : 'admin.php?page=mizzey-store';
-		$found = t196_corex_link( $answer['body'] );
-		$check( $leads === $found, "AC-1 $role: the CoreX menu opens at $leads (found '$found')" );
-		$check( 1 === preg_match( '/<li[^>]*><a href=["\']admin\.php\?page=mizzey-store["\'][^>]*>Mizzey store<\/a>/', $answer['body'] ), "AC-1 $role: the menu lists Mizzey store" );
+	// Another process saves: what this one remembers of the options is dropped before it reads.
+	$stored = static function ( string $option ) {
+		wp_cache_flush();
+		return get_option( $option, null );
+	};
+	foreach ( array( ReleaseSwitch::OPTION, SiteCredit::OPTION, TurnstileSettings::OPTION, LimitSettings::OPTION, SecurityAlerts::OPTION ) as $option ) {
+		$before = $stored( $option );
+		$s->on_finish(
+			static function () use ( $option, $before ): void {
+				global $wpdb;
+				wp_cache_flush();
+				// Written as it was found, without the cleaning rules.
+				if ( null === $before ) {
+					delete_option( $option );
+				} else {
+					$wpdb->update( $wpdb->options, array( 'option_value' => maybe_serialize( $before ) ), array( 'option_name' => $option ) );
+				}
+				wp_cache_flush();
+			}
+		);
 	}
 
-	$answer = two_factor_http( 'GET', $url, array(), t196_staff( $s, 'customer' ) );
-	$check( 200 !== $answer['status'] && ! str_contains( $answer['body'], 'mizzey-store__card' ), "AC-4 a customer is refused and sees no card (answered {$answer['status']})" );
+	$page  = StoreSection::SITE;
+	$list  = StoreSection::pages()[ $page ];
+	$admin = t196_staff( $s, 'administrator' );
+	$get   = static fn ( string $address, array $cookies ): array => two_factor_http( 'GET', $address, array(), $cookies );
+	$send  = static fn ( array $fields ): array => two_factor_http( 'POST', admin_url( 'admin-post.php' ), $fields, $admin );
+	$check( 5 === count( $list['tabs'] ), 'setup: the page has five tabs (' . count( $list['tabs'] ) . ')' );
 
-	$linked = array(
-		'Product page'         => array( 'Product page' ),
-		'Shop pages'           => array( 'Shop pages' ),
-		'Store contact'        => array( 'Store contact' ),
-		'Promotional banners'  => array( 'Promotional banners' ),
-		'Carrier statuses'     => array( 'Carrier statuses' ),
-		'Address list'         => array( 'Address list' ),
-		'Invoices'             => array( 'Invoices' ),
-		'Card payments'        => array( 'PayTabs' ),
-		'Cart and promotions'  => array( 'Taxes and coupons' ),
-		'Stock source and ERP' => array( 'Stock source', 'ERP stock exchange' ),
-		'Google sign-in'       => array( 'Google sign-in' ),
-	);
-	$seen   = array();
-	foreach ( $linked as $name => $headings ) {
-		$address = $cards['shop_manager'][ $name ] ?? '';
-		if ( '' !== $address && ! isset( $seen[ $address ] ) ) {
-			$seen[ $address ] = two_factor_http( 'GET', $address, array(), $cookies['shop_manager'] );
+	// ---- The five tabs, as Administrator --------------------------------------------------------------------------
+	foreach ( $list['tabs'] as $key => $tab ) {
+		$answer = $get( StoreSection::address( $page, $key ), $admin );
+		$check( 200 === $answer['status'] && array( $list['title'] ) === t196_texts( $answer['body'], 'h1' ), "AC-1 {$key}: the tab answers 200 under the page's one title (answered {$answer['status']})" );
+		$check( 1 === preg_match( '/<a[^>]*class="[^"]*(?:is-active|nav-tab-active)[^"]*"[^>]*>\s*' . preg_quote( esc_html( $tab['name'] ), '/' ) . '\s*</', $answer['body'] ), "AC-1 {$key}: '{$tab['name']}' is the open tab" );
+		$check( str_contains( $answer['body'], 'assets/admin-store-section.css' ), "AC-1 {$key}: the page loads its sheet" );
+		$check( 1 === preg_match_all( '/<a class="corex-admin__nav-item is-active" [^>]*aria-current="page"/', $answer['body'] ), "FR-004 {$key}: the CoreX side list marks one line as the current one" );
+	}
+	$dash = $get( admin_url( 'index.php' ), $admin )['body'];
+	$check( 1 === preg_match_all( '/<a href=["\']admin\.php\?page=' . $page . '["\']/', $dash ), 'AC-1 the menu holds the page once' );
+	foreach ( $list['tabs'] as $key => $tab ) {
+		$slug = substr( (string) strstr( $tab['old'], 'page=' ), 5 );
+		$check( ! str_contains( $dash, 'page=' . $slug ), "AC-1 {$key}: the menu no longer holds {$slug}" );
+	}
+
+	// ---- The old addresses, and those who may not open the page ---------------------------------------------------
+	$staff = array();
+	foreach ( array( 'shop_manager', 'mizzey_marketing', 'customer' ) as $role ) {
+		if ( null === get_role( $role ) ) {
+			$check( false, "setup: the role {$role} exists" );
+			continue;
 		}
-		$status = $seen[ $address ]['status'] ?? 0;
-		// WooCommerce prints its "Return to payments" link inside the heading of a payment method, after the name.
-		$printed = t196_texts( $seen[ $address ]['body'] ?? '', 'h1|h2|h3' );
-		$missing = array_filter( $headings, static fn ( $heading ) => array() === array_filter( $printed, static fn ( $text ) => $text === $heading || ( 'PayTabs' === $heading && str_starts_with( $text, $heading ) ) ) );
-		$check( 200 === $status && array() === $missing, "AC-3 $name: its address answers a Shop manager with the heading it names (answered $status" . ( $missing ? ', missing ' . implode( ', ', $missing ) : '' ) . ')' );
+		$staff[ $role ] = t196_staff( $s, $role );
+	}
+	foreach ( $list['tabs'] as $key => $tab ) {
+		$old    = admin_url( $tab['old'] );
+		$answer = $get( $old . '&from=2026-01-02&tab=nothing', $admin );
+		$to     = StoreSection::address( $page, $key );
+		$check( 302 === $answer['status'] && str_starts_with( $answer['location'], $to . '&' ) && str_contains( $answer['location'], 'from=2026-01-02' ) && ! str_contains( $answer['location'], 'tab=nothing' ), "AC-4 {$key}: {$tab['old']} goes to its tab with its query (answered {$answer['status']}, {$answer['location']})" );
+		foreach ( $staff as $role => $cookies ) {
+			$new = $get( $to, $cookies );
+			$check( 200 !== $new['status'] && ! str_contains( $new['body'], 'mizzey-settings__card' ), "AC-5 {$key}: {$role} is refused at the tab (answered {$new['status']})" );
+			$was = $get( $old, $cookies );
+			$check( 200 !== $was['status'] && ! str_contains( $was['location'], $page ), "AC-5 {$key}: {$role} is not sent on from the old address (answered {$was['status']})" );
+		}
+	}
+
+	// ---- One save a tab -------------------------------------------------------------------------------------------
+	/** Opens the tab, posts its form with a change, and says where it went back to. */
+	$save = static function ( string $key, string $action, array $change ) use ( $get, $send, $admin, $page, $check ): array {
+		$form = t196_form( $get( StoreSection::address( $page, $key ), $admin )['body'], $action );
+		$check( null !== $form, "AC-2 {$key}: the tab holds the form that posts {$action}" );
+		$answer = $send( $change + (array) $form );
+		$check( 302 === $answer['status'] && str_starts_with( $answer['location'], StoreSection::address( $page, $key ) ), "AC-2 {$key}: the save returns to its tab (answered {$answer['status']}, {$answer['location']})" );
+		return array( 'form' => (array) $form, 'page' => '' === $answer['location'] ? '' : $get( $answer['location'], $admin )['body'] );
+	};
+	$says = static fn ( string $html, string $form ): string => 1 === preg_match( '/id="mizzey-answer-' . $form . '"[^>]*>([^<]*)</', $html, $m ) ? $m[1] : '(no answer)';
+
+	update_option( SiteCredit::OPTION, array( 'on' => '', 'text' => 'Kept before', 'link' => '' ) );
+	$done = $save( 'credit', SiteCredit::ACTION, array( SiteCredit::OPTION . '[text]' => 'Example <b>Studio</b>', SiteCredit::OPTION . '[link]' => 'javascript:alert(1)' ) );
+	$check( 'Kept before' === ( $done['form'][ SiteCredit::OPTION . '[text]' ] ?? '' ), 'AC-2 credit: the value kept before is shown' );
+	$kept = (array) $stored( SiteCredit::OPTION );
+	$check( 'Example Studio' === ( $kept['text'] ?? null ) && '' === ( $kept['link'] ?? null ), 'AC-2 credit: the line is kept under its old name, and its cleaning rule ran (' . wp_json_encode( $kept ) . ')' );
+	$check( 1 === preg_match( '/<input[^>]*id="mizzey-site-credit-link"[^>]*aria-invalid="true"/', $done['page'] ), 'AC-2 credit: the refused address is marked at its field' );
+
+	update_option( ReleaseSwitch::OPTION, 'yes' );
+	$done = $save( 'release', ReleaseSwitch::ACTION, array( ReleaseSwitch::OPTION => 'something else' ) );
+	$check( 'yes' === ( $done['form'][ ReleaseSwitch::OPTION ] ?? '' ), 'AC-2 release: the value kept before is shown' );
+	$check( ! in_array( $stored( ReleaseSwitch::OPTION ), array( 'yes', 'something else' ), true ), 'AC-2 release: a value the cleaning rule does not know is kept as off (' . wp_json_encode( $stored( ReleaseSwitch::OPTION ) ) . ')' );
+	$check( 'Saved.' === $says( $done['page'], 'release' ), 'AC-2 release: the answer is beside the button' );
+	$save( 'release', ReleaseSwitch::ACTION, array( ReleaseSwitch::OPTION => 'yes' ) );
+	$check( 'yes' === $stored( ReleaseSwitch::OPTION ), 'AC-2 release: switched on again' );
+
+	$done = $save( 'limits', TurnstileSettings::ACTION, array( 'turnstile[invisible_site]' => 't196-site-key' ) );
+	$check( 't196-site-key' === ( ( (array) $stored( TurnstileSettings::OPTION ) )['invisible_site'] ?? null ), 'AC-2 limits: a bot check key is kept under its old name' );
+	$check( 'Saved.' === $says( $done['page'], 'keys' ), 'AC-2 limits: the answer is beside the button of the keys' );
+
+	$name = (string) array_key_first( LimitSettings::definitions() );
+	$done = $save( 'limits', LimitsScreen::ACTION, array( "limits[{$name}][number]" => '9' ) );
+	$kept = (array) $stored( LimitSettings::OPTION );
+	$check( 'Saved.' === $says( $done['page'], 'limits' ) && 9 === (int) ( $kept[ $name ]['number'] ?? 0 ), "AC-2 limits: {$name} is kept as 9 (" . wp_json_encode( $kept[ $name ] ?? null ) . ')' );
+	$check( '9' === ( t196_form( $done['page'], LimitsScreen::ACTION )[ "limits[{$name}][number]" ] ?? '' ), 'AC-2 limits: and shown again' );
+	$done = $save( 'limits', LimitsScreen::ACTION, array( "limits[{$name}][number]" => '0' ) );
+	$check( $kept === (array) $stored( LimitSettings::OPTION ), 'U-6 limits: a refused form keeps nothing' );
+	$check( 1 === preg_match( '/<input[^>]*id="mizzey-limit-' . preg_quote( $name, '/' ) . '-number"[^>]*aria-invalid="true"/', $done['page'] ), 'U-6 limits: the refused row is marked' );
+
+	foreach ( array( SiteCredit::ACTION, ReleaseSwitch::ACTION, TurnstileSettings::ACTION, LimitsScreen::ACTION, Transport::ACTION ) as $action ) {
+		$answer = $send( array( 'action' => $action, '_wpnonce' => 'not-a-nonce' ) );
+		$check( 403 === $answer['status'], "AC-5 {$action}: a wrong nonce is refused (answered {$answer['status']})" );
 	}
 	return $ok;
 };
 
 run(
-	new Scenario( 't196-mizzey-store-section', 'ADM-159, ROLE-09: one page leads each member of staff to the store settings they may open' ),
+	new Scenario( 't196-mizzey-store-section', 'ADM-159, ROLE-09: the store settings of Site and security stand on one page, and each saves as it did' ),
 	static function ( Scenario $s ) use ( $t196_part_a ): bool {
 		return $t196_part_a( $s );
 	}

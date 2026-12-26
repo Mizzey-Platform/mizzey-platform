@@ -215,7 +215,7 @@ require_once __DIR__ . '/src/Shipping/BostaQueue.php';
 require_once __DIR__ . '/src/Admin/PluginAdminStyles.php';
 require_once __DIR__ . '/src/Admin/OrderListTidy.php';
 require_once __DIR__ . '/src/Admin/StoreSection.php';
-require_once __DIR__ . '/src/Admin/StoreSectionScreen.php';
+require_once __DIR__ . '/src/Admin/StoreFrame.php';
 require_once __DIR__ . '/src/Shipping/DeliveryEstimate.php';
 require_once __DIR__ . '/src/Roles/RefundCapability.php';
 require_once __DIR__ . '/src/Roles/StockSheetCapability.php';
@@ -544,7 +544,6 @@ MizzeySite\Reporting\StoreDashboard::register();
 // The site-level security baseline: NFR-05, specs/007-security-baseline.
 MizzeySite\Security\Security::register();
 MizzeySite\Security\StaffActivityLog::register();
-MizzeySite\Security\StaffActivityScreen::register();
 
 // NFR-02: heavy uploads refused, every generated size written as WebP. See specs/032-image-handling.
 MizzeySite\Catalogue\ImageHandling::register();
@@ -644,7 +643,7 @@ MizzeySite\Shipping\BostaQueue::register();
 MizzeySite\Admin\PluginAdminStyles::register();
 MizzeySite\Admin\OrderListTidy::register();
 // One page that leads to every settings screen built for this store. See specs/092-mizzey-admin-section.
-MizzeySite\Admin\StoreSectionScreen::register();
+MizzeySite\Admin\StoreFrame::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();
 
