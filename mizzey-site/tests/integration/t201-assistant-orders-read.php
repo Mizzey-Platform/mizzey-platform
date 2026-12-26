@@ -187,6 +187,9 @@ run(
 			$order->set_payment_method( $method );
 			$order->set_payment_method_title( 'TITLE 4242' );
 			$order->set_address( array( 'first_name' => $first, 'last_name' => 'Tester', 'phone' => $phone, 'email' => $email, 'address_1' => $street, 'city' => 'Giza', 'country' => 'EG' ), 'billing' );
+			// The store asks the courier about each new customer from its queue, which would write on the order in the middle
+			// of this scenario. With the answer there from the start nothing is queued, so any change is a read's.
+			$order->update_meta_data( 'bosta_consignee_ranking', array( 'consigneePhone' => $phone, 'isNewCustomer' => true ) );
 			$order->calculate_totals();
 			$order->save();
 			foreach ( $route as $status ) {
