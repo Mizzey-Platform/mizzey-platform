@@ -139,7 +139,7 @@ function get_option($o) { return 'Y'; } function wp_date($f, $t) { return 'DATE'
 function admin_url($p) { return '/' . $p; } function plugins_url($p) { return '/' . $p; }
 function wp_enqueue_script($h, ...$a) { $GLOBALS['scripts'][] = $h; }
 $site = $argv[1];
-foreach (['Stock/StockItem', 'Stock/StockAnswer', 'Stock/StockSourceRefused', 'Stock/StockSourceUnavailable', 'Checkout/OrderStock', 'Orders/StatusModel', 'Roles/RefundCapability', 'Orders/StockPutBack'] as $f) { require_once "$site/src/$f.php"; }
+foreach (['Stock/StockItem', 'Stock/StockAnswer', 'Stock/StockSourceRefused', 'Stock/StockSourceUnavailable', 'Stock/StockAlerts', 'Checkout/OrderStock', 'Orders/StatusModel', 'Roles/RefundCapability', 'Orders/StockPutBack'] as $f) { require_once "$site/src/$f.php"; }
 use MizzeySite\Checkout\OrderStock; use MizzeySite\Orders\StockPutBack; use MizzeySite\Stock\StockGateway;
 
 function shown(callable $c): string { ob_start(); $c(new WC_Order()); return ob_get_clean(); }
