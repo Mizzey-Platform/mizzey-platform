@@ -145,7 +145,7 @@ OURS = ["mizzey_order", "mizzey_placed", "mizzey_items", "mizzey_total", "mizzey
 COURIER = ["bosta_tracking_number", "bosta_status", "bosta_sync_status"]
 WOO = ["order_number", "order_date", "order_status", "order_total"]
 WC_DEFAULT = ["billing_address", "shipping_address", "wc_actions"]
-EARLIER = WC_DEFAULT + ["bosta_delivery_date", "bosta_customer_info"]
+EARLIER = WC_DEFAULT + ["bosta_delivery_date", "bosta_customer_info", "origin"]
 SINCE = "_mizzey_status_since"
 QUEUES = ["all", "wc-on-hold", "wc-processing", "wc-preparing", "wc-shipped", "wc-out-for-delivery",
           "wc-delivery-failed", "wc-cod-collected"]
@@ -157,7 +157,7 @@ GIVEN = {"cb": "<input>", "order_number": "Order", "billing_address": "Billing",
          "wc_actions": "Actions", "order_date": "Date", "order_status": "Status",
          "bosta_tracking_number": "Bosta Tracking Number", "bosta_status": "Bosta Status",
          "bosta_sync_status": "Bosta Sync Status", "bosta_delivery_date": "Delivered at",
-         "bosta_customer_info": "Customer Info", "order_total": "Total", "someone_else": "Other"}
+         "bosta_customer_info": "Customer Info", "order_total": "Total", "someone_else": "Other", "origin": "Origin"}
 
 
 def run(cases: list[dict]) -> list:

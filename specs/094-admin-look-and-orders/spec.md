@@ -715,8 +715,9 @@ order it left as "Processing" stays so. Each is the courier plugin's own.
   confirmations, and the page never loads again.
 - **SC-002**: At 1440 px the first order row starts within 300 px of the top of the page, with no notice open. At
   390 px three orders start inside the first screen.
-- **SC-003**: Without the courier's cells, the orders list asks the database the same number of queries with 5 orders
-  on the page as with 20. What the courier's plugin adds for each cell is its own, and t208 reports it (FR-013).
+- **SC-003**: Without the courier's cells, our columns add the same number of database queries with 5 orders on the
+  page as with 20. WooCommerce asks one of its own for each order (its type, when it checks who may edit it), and
+  nothing else grows. What the courier's plugin adds for each cell is its own, and t208 reports it (FR-013).
 - **SC-004**: The sweep opens every page of the menu at both widths and passes with only the named exceptions.
 - **SC-005**: For a person on another scheme, a picture of each of ten named screens before and after slice 1
   differs in nothing.

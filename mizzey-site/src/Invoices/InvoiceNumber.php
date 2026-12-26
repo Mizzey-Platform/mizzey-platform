@@ -53,14 +53,16 @@ final class InvoiceNumber
      * Whether the order may have an invoice: it is paid, or it had one issued before (a refunded order keeps it), and it
      * is not cancelled, failed or undelivered (specs/023: such an order has no invoice and no Invoice action). Its number
      * stays issued, so the sequence has no gap; the invoice is simply not offered.
+     *
+     * @param string|null $number The order's number when the caller has it, as a list of orders has; null reads it.
      */
-    public static function issuable(\WC_Order $order): bool
+    public static function issuable(\WC_Order $order, ?string $number = null): bool
     {
         if (in_array($order->get_status(), self::VOID_STATUSES, true)) {
             return false;
         }
 
-        return in_array($order->get_status(), self::paidStatuses(), true) || self::of((int) $order->get_id()) !== '';
+        return in_array($order->get_status(), self::paidStatuses(), true) || ($number ?? self::of((int) $order->get_id())) !== '';
     }
 
     /** The order's invoice number, or '' when none was issued. */
