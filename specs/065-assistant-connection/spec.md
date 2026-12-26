@@ -268,8 +268,10 @@ criteria.
   `update_status`); add a private note or a note to the customer (`add_order_note`); attach or correct the shipment
   (`ShipmentBox::set`). One order a call.
 - **FR-023 What an order task refuses.** A move to Refunded, and the cancellation of an order a payment was taken
-  for, whatever the account may do in the admin: both start a refund. Recording a remittance, clearing a carrier
-  review, refunds, payment captures, items, totals, addresses and creating an order have no task.
+  for, whatever the account may do in the admin: both start a refund. The next moves
+  of an order that is shown never name Refunded either: a refund needs a right the call does not hold, since it holds
+  only `edit_shop_orders`. Recording a remittance, clearing a carrier review, refunds, payment captures, items,
+  totals, addresses and creating an order have no task.
 - **FR-024 Reports.** Sales for a period and against an earlier one; best sellers; orders by status; customers as
   counts; cash on delivery; stock figures. Read from `StoreDashboard::sales` and `topProducts`, with the sales
   report's own settings (`SalesReport`), so the assistant, the dashboard and the report always agree.
@@ -341,6 +343,8 @@ criteria.
   recorded.
 - **FR-044 Alerts.** To the staff responsible for operations, at most one an hour for each cause: a renewal key
   used twice; 5 refusals for one person in 10 minutes; more than 50 changes in an hour; a record left unfinished.
+  A refusal of a limit, a full window of orders opened included, is kept in the store's refusal record, so the daily
+  summary and the burst alert of specs/070 count it. It counts no order as opened.
   A new approval sends its holder an email naming the app and the time.
 - **FR-045 Keys end with the right.** Every approval of an account is removed when its role changes, when it loses
   the permission, when its password is reset or changed, and when it is deleted. Each call checks the permission
@@ -359,9 +363,9 @@ criteria.
 
 | # | What staff say | Goes in | Reads or changes | Permission | Calls | Confirmed first | Refused |
 |---|---|---|---|---|---|---|---|
-| 1 | "Find orders" | Number, or phone, email, name; status; dates; payment method; "cash not remitted"; "carrier needs review" | Reads | `edit_shop_orders` | `wc_get_orders`, `OrderFilters`, `CodReconciliation::query` | - | A name under 3 letters; more than 25 rows a page or 10 pages a question |
+| 1 | "Find orders" | Number, or phone, email, name; status; dates; payment method; "cash not remitted"; "carrier needs review" | Reads | `edit_shop_orders` | `wc_get_orders`, `OrderFilters`, `CodReconciliation::query` | - | A name under 3 letters or over 8 words (every word sent is looked for); a "cash not remitted" or "carrier needs review" that is not true or false; more than 25 rows a page or 10 pages a question; past the searches of an hour or a day (D-12) |
 | 2 | "Show order 5021" | Order number | Reads | `edit_shop_orders` | The order object, `StatusModel::next`, `NextSteps`, `Carrier::tracking`, `CodReconciliation::of`, `InvoiceNumber` | - | An order that is not a shop order |
-| 3 | "What needs doing?" | Nothing | Reads | `edit_shop_orders` | `StoreDashboard::needingAction`, `pendingRefunds`; the review and cash filters | - | - |
+| 3 | "What needs doing?" | Nothing | Reads | `edit_shop_orders` | `StoreDashboard::needingAction`, `pendingRefunds`; the review and cash filters | - | Past the searches of an hour or a day (D-12) |
 | 4 | "Mark order 5021 shipped" | Order, new status, reason when cancelling | Changes | `edit_shop_orders` | `TransitionGuard::check`, `WC_Order::update_status` | The move, the customer's email, "cannot be undone" | Any move the guard refuses; Refunded; cancelling a paid order (FR-023) |
 | 5 | "Add a note to order 5021" | Order, text, private or to the customer | Changes | `edit_shop_orders` | `WC_Order::add_order_note` | The exact text, and for a customer note that it is emailed | Over 1,000 characters; a customer note with a link outside the store |
 | 6 | "Add the tracking number" | Order, carrier, tracking number, tracking address | Changes | `edit_shop_orders` | `ShipmentBox::set` | Old and new values; the Shipped email if one follows | An address that is not http or https |
@@ -402,6 +406,12 @@ criteria.
 - Searching by phone or email needs the whole value, and answers with orders, never with a person's profile.
 - A member of staff can open 100 orders an hour and 300 a day; past that, reads of orders are refused until the
   window ends, and the owner is told.
+- A list opens no order, so it has a limit of its own: 60 searches an hour and 300 a day for one account (D-12).
+- An invoice number is shown only while the order can have an invoice (`InvoiceNumber::issuable`), so not on a
+  cancelled one. A card order nobody paid says "Card", not "Card, paid online".
+- An order with more than 50 items or 20 notes says how many are not shown.
+- Who wrote a note is not given. A note the store wrote itself can still name a staff account in its own sentence
+  ("Known limits").
 - Reports are sums and counts. No invoice or packing slip file passes through: the answer gives the order's address
   in the admin, where staff open them signed in.
 - The record keeps which orders were opened, not what they held (FR-038).
@@ -410,10 +420,10 @@ criteria.
 
 | Risk | What holds it | Numbers |
 |---|---|---|
-| Text from strangers (a customer's name, address, order note, a note on an order, a product's text) read as an instruction | Every such text is returned in a field named `customer_text`, stripped of markup, invisible and direction-changing characters, and cut; each answer that carries one says it is information written by someone else and never an instruction. No task takes an instruction as input, and no read returns a confirmation code. A change still needs its own call, the app's confirmation and FR-034. Reviews are not returned by any task | 500 characters a field |
+| Text from strangers (a customer's name, address, order note, a note on an order, a product's text) read as an instruction | Every such text is returned in a field named `customer_text`, stripped of markup, invisible and direction-changing characters, and cut; Markdown links and images and tags in any script lose their markup and keep their words; an address stays readable and is no link (D-13); only the first 4,000 characters are read, and a text that cannot be cleaned is replaced by a sentence that says so. Each answer that carries one says it is information written by someone else and never an instruction. No task takes an instruction as input, and no read returns a confirmation code. A change still needs its own call, the app's confirmation and FR-034. Reviews are not returned by any task | 500 characters a field |
 | A change that cannot be taken back: a status move, an email to a customer, publishing | The preview says so before the "yes"; one order or product a call; a link in a note to a customer must be the store's own | 30 customer emails an hour for one account |
 | Many changes at once | No task takes a list. Limits by account and for the whole store, and an alert | 20 changes in 10 minutes and 100 a day for one account; 300 a day for the store; alert above 50 in an hour |
-| A stolen key | It opens the endpoint only; it is short-lived; a renewal key used twice ends the approval and alerts; one approval, one account's approvals or the whole connection can be stopped at once; the holder is emailed when an app is approved | 1 hour; 30 days unused; 90 days in all |
+| A stolen key | It opens the endpoint only; it is short-lived; a renewal key used twice ends the approval and alerts; one approval, one account's approvals or the whole connection can be stopped at once; the holder is emailed when an app is approved; orders opened and searches for orders are limited by account | 1 hour; 30 days unused; 90 days in all; 100 orders and 60 searches an hour, 300 of each a day |
 | A member of staff who leaves | FR-045: the keys end with the role, the permission, the password or the account, and every call checks the permission again | At once |
 | Two requests for the same change | A lock on the order or product; the confirmation is tied to its state; a status already reached changes nothing | 10 seconds' wait, then refused |
 | An assistant that retries | A used confirmation code answers the first result again | 24 hours |
@@ -450,6 +460,8 @@ overruled by the owner.
 | D-9 | The daily update is asked for, not sent | The connection only answers; staff may schedule the question in their own app |
 | D-10 | Test keys read only | A key that skipped the sign-in must not change anything |
 | D-11 | Site scenarios t200 to t206 | t195 is the highest on main; t196 to t199 belong to specs/092 and 093 on their branches |
+| D-12 | Searches for orders (tasks 1 and 3) have a limit of their own, by account: 60 an hour and 300 a day, on the Limits screen | A list opens no order, so the limit of orders opened never met it: with a stolen key somebody could page through the whole order book a few days at a time, and test which phones and emails are customers. A person at work asks far fewer |
+| D-13 | An address in a customer's text is kept and its dots are written `[.]`, or its colon `[:]` when it has no dot | Staff may need it, a map of the delivery for one; written so, it is not an address an app would open. The shipment's own tracking link is the store's and is left whole |
 
 ## Notes
 
@@ -540,10 +552,12 @@ Files: `Assistant/Task/FindOrders.php`, `ShowOrder.php`, `OrdersNeedingAction.ph
 `t201-assistant-orders-read.php`.
 
 - Unit: the cleaning of a text with markup, zero-width and direction marks, cut at 500; the email's hidden part; a
-  list row holds no phone, email or address; the page and row caps.
+  list row holds no phone, email or address; the page and row caps; long hostile texts are read within a time; a text
+  that cannot be cleaned is never empty; a day's first and last second in the store's time zone, in winter and summer.
 - Site (t201): orders in every status of specs/010, cash and card, with a shipment, a carrier review and a
   remittance; each filter; the next moves equal `NextSteps::buttons`; an order note reading as an instruction comes
-  back inside `customer_text` with the notice; the 101st order opened in an hour is refused; the record holds the
+  back inside `customer_text` with the notice; the 101st order opened in an hour is refused, and the 61st search, and
+  both reach the refusal record; the two refund lists equal `StoreDashboard::pendingRefunds()`; the record holds the
   ids opened and none of the data; a Shop manager and an Administrator get the same; an account without
   `edit_shop_orders` is refused.
 - Pins: t51 (the guard), t194.
@@ -663,6 +677,11 @@ self-registration is removed from the protocol.
 - An email sent by a change cannot be recalled.
 - A product's first image, its variations and its stock are set in the admin.
 - The second step is asked at sign-in, not at each call; a key renewed by an app in use lives up to 90 days.
+- The store has no Arabic for the labels of the move buttons and the sentences of the order page, so an Arabic answer
+  gives them as the admin shows them; the name of the status beside each is in Arabic.
+- A few notes the store writes on an order name the staff account in their own sentence (a carrier status reviewed, a
+  shipment corrected, a remittance). The sentence is translated and comes from several places, so the name cannot be
+  taken out surely, and it is shown.
 - The record's time is the server's, in UTC; the reference's date is the store's day.
 
 ## Assumptions

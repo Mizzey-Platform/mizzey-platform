@@ -10,6 +10,9 @@ namespace MizzeySite\Assistant;
 
 defined('ABSPATH') || exit;
 
+use MizzeySite\Assistant\Task\FindOrders;
+use MizzeySite\Assistant\Task\OrdersNeedingAction;
+use MizzeySite\Assistant\Task\ShowOrder;
 use MizzeySite\Assistant\Task\WhatCanYouDo;
 
 /**
@@ -32,7 +35,7 @@ final class Tasks
     /** @return list<Task> */
     public static function all(): array
     {
-        return self::$tasks ??= [new WhatCanYouDo()];
+        return self::$tasks ??= [new WhatCanYouDo(), new FindOrders(), new ShowOrder(), new OrdersNeedingAction()];
     }
 
     public static function find(string $name): ?Task

@@ -214,11 +214,13 @@ final class Runner
             if (! is_array($done)) {
                 return self::failed($approval, $task, $kept, $reference, self::$broke ?? (is_wp_error($done) ? (string) $done->get_error_code() : 'no_answer'), $language);
             }
-            if (! Record::close($reference, Record::DONE, '', $done)) {
+            // A task may refuse what it was asked: its answer then names the outcome and the reason for the row.
+            $outcome = (string) ($done['outcome'] ?? Record::DONE);
+            if (! Record::close($reference, $outcome, (string) ($done['reason'] ?? ''), $done)) {
                 self::log('row not completed', $reference);
             }
 
-            return self::answer((string) ($done['text'] ?? ''), $language, $reference, false);
+            return self::answer((string) ($done['text'] ?? ''), $language, $reference, $outcome !== Record::DONE);
         } catch (Throwable $error) {
             return self::failed($approval, $task, $kept, $reference, $error::class, $language);
         } finally {

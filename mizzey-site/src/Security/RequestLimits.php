@@ -40,10 +40,14 @@ final class RequestLimits
     public const ACCOUNT_REVIEWS = 'account_reviews';
     public const WISHLIST  = 'wishlist_writes';
     public const CATALOGUE = 'catalogue_views';
-    /** The assistant connection asks these three itself: its callers are staff, and staff are counted there. */
+    /** The assistant connection asks these itself: its callers are staff, and staff are counted there. */
     public const ASSISTANT      = 'assistant_calls';
     public const ASSISTANT_DAY  = 'assistant_calls_day';
     public const ASSISTANT_KEYS = 'assistant_failed_keys';
+    public const ASSISTANT_ORDERS     = 'assistant_orders_opened';
+    public const ASSISTANT_ORDERS_DAY = 'assistant_orders_opened_day';
+    public const ASSISTANT_SEARCHES     = 'assistant_order_searches';
+    public const ASSISTANT_SEARCHES_DAY = 'assistant_order_searches_day';
 
     public static function register(): void
     {
@@ -67,6 +71,10 @@ final class RequestLimits
             new Limit(self::ASSISTANT, Limit::ACCOUNT, 60, 60, __('Assistant calls by one staff account in a minute', 'mizzey-site')),
             new Limit(self::ASSISTANT_DAY, Limit::ACCOUNT, 2000, 86400, __('Assistant calls by one staff account in a day', 'mizzey-site')),
             new Limit(self::ASSISTANT_KEYS, Limit::ADDRESS, 60, 600, __('Assistant calls with no valid key from one network address', 'mizzey-site')),
+            new Limit(self::ASSISTANT_ORDERS, Limit::ACCOUNT, 100, 3600, __('Orders opened through the assistant by one staff account in an hour', 'mizzey-site')),
+            new Limit(self::ASSISTANT_ORDERS_DAY, Limit::ACCOUNT, 300, 86400, __('Orders opened through the assistant by one staff account in a day', 'mizzey-site')),
+            new Limit(self::ASSISTANT_SEARCHES, Limit::ACCOUNT, 60, 3600, __('Order searches through the assistant by one staff account in an hour', 'mizzey-site')),
+            new Limit(self::ASSISTANT_SEARCHES_DAY, Limit::ACCOUNT, 300, 86400, __('Order searches through the assistant by one staff account in a day', 'mizzey-site')),
         ];
 
         return array_combine(array_map(static fn (Limit $limit): string => $limit->name, $limits), $limits);
