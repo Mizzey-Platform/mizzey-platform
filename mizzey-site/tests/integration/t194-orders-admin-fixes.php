@@ -242,6 +242,7 @@ $t194_part_a = static function ( Scenario $s ): bool {
 	$page  = t194_screen( $order, $cookies );
 	$group = html_entity_decode( wp_strip_all_tags( t194_group( $page['body'] ) ), ENT_QUOTES );
 	$check( str_contains( $group, 'This order is closed: the parcel was not delivered and no payment was taken, so there is nothing to refund.' ), 'AC-8 the Delivery Failed cash order says it is closed and why' );
+	$check( str_contains( $group, 'For an item on the store\'s own stock, use Put returned items back in stock below when the parcel is with you.' ), 'AC-8 it says how an item on the store\'s own stock goes back (specs/093)' );
 	$check( ! in_array( 'Refund', t194_buttons( $page['body'] ), true ), 'AC-8 it offers no Refund button (' . wp_json_encode( t194_buttons( $page['body'] ) ) . ')' );
 
 	// Refunded chosen in WooCommerce's own dropdown, and Update pressed.

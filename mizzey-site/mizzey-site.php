@@ -205,6 +205,7 @@ require_once __DIR__ . '/src/Orders/StatusRegistry.php';
 require_once __DIR__ . '/src/Orders/TransitionGuard.php';
 require_once __DIR__ . '/src/Orders/CancellationField.php';
 require_once __DIR__ . '/src/Orders/NextSteps.php';
+require_once __DIR__ . '/src/Orders/StockPutBack.php';
 require_once __DIR__ . '/src/Orders/RefundIntegrity.php';
 require_once __DIR__ . '/src/Orders/RefundReference.php';
 require_once __DIR__ . '/src/Shipping/Carrier.php';
@@ -624,6 +625,7 @@ MizzeySite\Performance\PageCachePurge::register();
 MizzeySite\Orders\CancellationField::register();
 // One button for each next step under the order screen's status, through the same guard (specs/084, ADM-87).
 MizzeySite\Orders\NextSteps::register();
+MizzeySite\Orders\StockPutBack::register();
 
 // The promotion engine: WooCommerce coupons plus the settings they lack (automatic, start date, maximum discount,
 // minimum items, first order only). PROMO-01 to PROMO-23, specs/011-promotion-engine.
