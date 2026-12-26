@@ -31,6 +31,7 @@ final class WordsList
         'src/Accounts/GoogleSignIn.php::settings',
         'src/Admin/AdminLook.php',
         'src/Admin/OrderListColumns.php',
+        'src/Assistant/',
         'src/Blocks/SectionLibrary.php',
         'src/Cart/FreeShippingProgress.php::extend',
         'src/Cart/GuestCartRetention.php',

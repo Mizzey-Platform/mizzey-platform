@@ -37,6 +37,7 @@ final class StaffActivityLog
     public const AGENCY_DELETED  = 'mizzey.agency.content_deleted';
     public const AGENCY_MEDIA    = 'mizzey.agency.media_added';
     public const AGENCY_TRACKING = 'mizzey.agency.tracking_changed';
+    public const ASSISTANT_REFUSED = 'mizzey.assistant.refused';
 
     /** The label of an attempt that names no existing account (a stored value, shown in the English-only admin). */
     public const UNKNOWN = 'unknown-account';
@@ -176,6 +177,20 @@ final class StaffActivityLog
         $id    = $user instanceof \WP_User ? $user->ID : 0;
         self::write($id, $user instanceof \WP_User ? $user->user_login : '', self::SIGNIN_FAILED, 'failure', (string) $id, $typed, ['reason' => sanitize_key($code), 'method' => 'application-password']);
         self::$applicationPasswordRecorded = $typed;
+    }
+
+    /** The assistant connection was sent a key that opens nothing; $id is the key's account when it had one. */
+    public static function assistantFailed(int $id, string $reason): void
+    {
+        $user  = $id > 0 ? get_userdata($id) : false;
+        $login = $user instanceof \WP_User ? $user->user_login : '';
+        self::write($id, $login, self::SIGNIN_FAILED, 'failure', (string) $id, $login, ['reason' => sanitize_key($reason), 'method' => 'assistant-key']);
+    }
+
+    /** An account asked the assistant connection for what it may not do (specs/065, FR-040). */
+    public static function assistantRefused(\WP_User $user, string $task, string $reason, string $reference): void
+    {
+        self::write($user->ID, $user->user_login, self::ASSISTANT_REFUSED, 'denied', (string) $user->ID, $user->user_login, ['task' => $task, 'reason' => sanitize_key($reason), 'reference' => $reference]);
     }
 
     /**
