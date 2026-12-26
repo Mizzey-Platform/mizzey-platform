@@ -25,6 +25,9 @@ final class StoreFrame
     /** @var array<string, string> the hook WordPress gave a page => its address */
     private static array $hooks = [];
 
+    /** Whether menu() put the pages in CoreX's menu. The frame follows it, whatever becomes of the menu afterwards. */
+    private static bool $inCorex = false;
+
     public static function register(): void
     {
         // WordPress refuses an address whose page is gone right after this action, so an old one is sent on here.
@@ -51,7 +54,8 @@ final class StoreFrame
 
     public static function menu(): void
     {
-        $parent = self::corex() ? self::COREX_MENU : null;
+        self::$inCorex = self::corex();
+        $parent = self::$inCorex ? self::COREX_MENU : null;
         $position = self::position();
         foreach (StoreSection::pages() as $page => $details) {
             $tabs = StoreSection::open($page);
@@ -98,7 +102,7 @@ final class StoreFrame
         $draw = $details['tabs'][$tab]['draws'];
 
         // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- the frames escape what they are given.
-        if (self::corex()) {
+        if (self::$inCorex) {
             $class = self::COREX_FRAME;
             $frame = new $class();
             // A section of the store's own, so that no other line is marked as the current one.

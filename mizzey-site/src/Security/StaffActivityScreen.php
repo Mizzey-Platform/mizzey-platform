@@ -194,8 +194,18 @@ final class StaffActivityScreen
         }
         $f = self::request();
         $filters = self::filters($f);
-        $last = $filters === null ? 1 : self::lastPage(static fn (int $page): bool => self::query($filters, $page) !== []);
-        $f['page'] = min($f['page'], $last);
+        $last = 1;
+        $entries = null;
+        $read = true;
+        try {
+            $last = $filters === null ? 1 : self::lastPage(static fn (int $page): bool => self::query($filters, $page) !== []);
+            $f['page'] = min($f['page'], $last);
+            $entries = self::entries($f);
+        } catch (\Throwable $e) {
+            // The rest of the page still opens, and says that this log is not an empty one.
+            $read = false;
+            wc_get_logger()->error('staff log: cannot be read: ' . $e->getMessage(), ['source' => 'mizzey-staff-log']);
+        }
 
         echo '<section class="corex-surface mizzey-settings__card"><h2>' . esc_html__('Sign-ins and security events', 'mizzey-site') . '</h2>';
         printf('<p>%s</p>', esc_html__('Kept for a year. Entries cannot be changed or deleted here.', 'mizzey-site'));
@@ -213,8 +223,9 @@ final class StaffActivityScreen
         }
         printf('<p class="corex-field mizzey-settings__field"><button type="submit" class="button">%s</button></p></form>', esc_html__('Search', 'mizzey-site'));
 
-        $entries = self::entries($f);
-        if ($entries === null) {
+        if (! $read) {
+            printf('<p role="alert">%s</p>', esc_html__('The log cannot be read. The reason is in WooCommerce, Status, Logs (mizzey-staff-log).', 'mizzey-site'));
+        } elseif ($entries === null) {
             printf('<p>%s</p>', esc_html__('No account has that username or email.', 'mizzey-site'));
         } else {
             self::log($entries);

@@ -71,13 +71,17 @@ final class StoreSection
         return admin_url('admin.php?' . http_build_query(['page' => $page, 'tab' => $tab] + $query, '', '&'));
     }
 
-    /** Where a request for an old address goes, or null when it is not one, or not one this user may open. */
+    /**
+     * Where a request for an old address goes, or null when it is not one, or not one this user may open. WordPress opened
+     * each old page at admin.php too, whatever menu it was in.
+     */
     public static function moved(string $script, array $query): ?string
     {
         $asked = $query['page'] ?? null;
         foreach (is_string($asked) ? self::pages() : [] as $page => $details) {
             foreach ($details['tabs'] as $tab => $entry) {
-                if ($entry['old'] === $script . '?page=' . $asked && current_user_can($entry['cap'])) {
+                [$place, $slug] = explode('?page=', $entry['old']);
+                if ($slug === $asked && in_array($script, [$place, 'admin.php'], true) && current_user_can($entry['cap'])) {
                     return self::address($page, $tab, $query);
                 }
             }

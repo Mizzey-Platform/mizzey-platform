@@ -77,6 +77,25 @@ namespace Corex\Admin {
         }');
     }
 }
+namespace Corex\Activity {
+    // CoreX's log: the entries given, newest first, filtered by outcome and cut into pages as its repository does.
+    if (json_decode($argv[2], true)['log'] !== null) {
+        eval('namespace Corex\Activity; final class ActivityService {
+            public function query($filters, $page, $size) {
+                $found = array_filter($GLOBALS["args"]["log"], static fn ($e) => ($filters["outcome"] ?? $e["outcome"]) === $e["outcome"]);
+                return array_map(static fn ($e) => (object) (["occurredAt" => new \DateTimeImmutable($e["at"])] + $e), array_slice($found, ($page - 1) * $size, $size));
+            }
+        }
+        final class App {
+            public function container() { return $this; }
+            public function make($class) {
+                if ($GLOBALS["args"]["log"] === "broken") { throw new \RuntimeException("no such service"); }
+                return new $class();
+            }
+        }');
+        eval('namespace Corex; final class Boot { public static function booted() { return true; } public static function app() { return new Activity\App(); } }');
+    }
+}
 namespace {
 define('ABSPATH', __DIR__); define('MINUTE_IN_SECONDS', 60); define('HOUR_IN_SECONDS', 3600); define('DAY_IN_SECONDS', 86400);
 $args = json_decode($argv[2], true);
@@ -119,6 +138,7 @@ function mysql2date($f, $d) { return gmdate($f, strtotime($d . ' UTC')); }
 function get_transient($k) { return false; }
 function remove_query_arg($k) { $left = $_GET; unset($left[$k]); return '/wp-admin/admin.php?' . http_build_query($left); }
 function add_query_arg($k, $v, $u) { return $u . '&' . $k . '=' . $v; }
+function wc_get_logger() { return new class { public function error($m, $c = []) { $GLOBALS['logged'][] = [$m, $c['source']]; } }; }
 function get_user_by($by, $v) { return false; }
 function wc_get_order($id) { return false; }
 function is_wp_error($v) { return false; }
@@ -154,7 +174,7 @@ function done(array $with): void {
     while (ob_get_level() > 0) { ob_end_clean(); }
     if (error_get_last() !== null) { echo json_encode(error_get_last()), 'a warning'; exit(1); }
     echo json_encode($with + ['menu' => $GLOBALS['menu'], 'submenu' => $GLOBALS['submenu'], 'styles' => $GLOBALS['styles'],
-        'saved' => $GLOBALS['saved'] ?? [], 'cleaned' => $GLOBALS['cleaned']]);
+        'saved' => $GLOBALS['saved'] ?? [], 'cleaned' => $GLOBALS['cleaned'], 'logged' => $GLOBALS['logged'] ?? []]);
     exit(0);
 }
 function wp_die($m = '', $t = '', $a = []) { done(['status' => $a['response'] ?? 500, 'html' => '']); }
@@ -193,8 +213,9 @@ StoreFrame::register();
 \MizzeySite\Security\SiteCredit::register();
 if ($args['corex']) {
     add_action('admin_menu', static function () {
-        add_menu_page('COREX FRAMEWORK', 'COREX FRAMEWORK', 'manage_options', 'corex-settings');
-        add_submenu_page('corex-settings', 'Overview', 'Overview', 'manage_options', 'corex-settings', '', 0);
+        $cap = $GLOBALS['args']['overview'];
+        add_menu_page('COREX FRAMEWORK', 'COREX FRAMEWORK', $cap, 'corex-settings');
+        add_submenu_page('corex-settings', 'Overview', 'Overview', $cap, 'corex-settings', '', 0);
         add_submenu_page('corex-settings', 'Add-ons', 'Add-ons', 'manage_options', 'corex-addons', '', 20);
     });
 }
@@ -222,6 +243,13 @@ if ($pagenow === 'admin-post.php') {
     done(['status' => 200, 'html' => '']);
 }
 $run('admin_menu');
+if ($args['rename']) {
+    // wp-admin/includes/menu.php: a menu whose own page is refused takes the address of its first line, and its lines go with it.
+    foreach ($menu as $id => $entry) {
+        $first = $submenu[$entry[2]][0][2] ?? $entry[2];
+        if ($first !== $entry[2]) { $submenu[$first] = $submenu[$entry[2]]; unset($submenu[$entry[2]]); $menu[$id][2] = $first; }
+    }
+}
 $hook = $pagenow === 'admin.php' && is_string($_GET['page'] ?? '') ? ($GLOBALS['opens'][$_GET['page'] ?? ''] ?? null) : null;
 if ($hook === null) { $run('admin_enqueue_scripts', 'index.php'); done(['status' => isset($_GET['page']) ? 403 : 200, 'html' => '']); }
 $run('admin_init');
@@ -244,7 +272,7 @@ def ask(role: str = "administrator", *, tab: str | None = "limits", get: dict | 
         raise unittest.SkipTest("php is not on the path")
     query = {"page": PAGE} | ({"tab": tab} if tab else {}) if "script" not in more else {}
     args = {"caps": ROLES[role], "corex": corex, "frame": corex, "rail": RAIL, "ask": "", "script": "admin.php", "method": "GET",
-            "post": {}, "options": {}, "notes": [], "ends": []} | more | {"get": query | (get or {})}
+            "post": {}, "options": {}, "notes": [], "ends": [], "log": None, "overview": OWNER, "rename": False} | more | {"get": query | (get or {})}
     done = subprocess.run([php, "-r", HARNESS, str(SRC), json.dumps(args)], capture_output=True, text=True,
                           encoding="utf-8", timeout=60)
     try:
@@ -424,6 +452,22 @@ class TheMenu(unittest.TestCase):
                         self.assertEqual(answer["status"], 403)
                         self.assertNotIn(PAGE, json.dumps([answer["menu"], answer["submenu"]]))
 
+    def test_fr008_a_person_without_the_corex_overview_opens_the_page_in_the_same_frame(self) -> None:
+        """Their menu opens at our page. The address stays under CoreX's menu, and the side list marks it."""
+        answer = ask(overview="nobody")
+        self.assertEqual(answer["status"], 200)
+        self.assertEqual([e[2] for e in answer["submenu"]["corex-settings"]], [PAGE, "corex-addons", "corex-guides"])
+        marked = [a["href"] for a in Page(answer["html"]).all("a") if a.get("class") == "corex-admin__nav-item is-active"]
+        self.assertEqual(marked, [f"{ADMIN}admin.php?page={PAGE}"])
+
+    def test_fr009_the_frame_is_the_one_the_menu_was_made_for(self) -> None:
+        """WordPress renames a menu whose own page is refused. In 7.1.4 and 7.2 it does so before `admin_menu`, so before
+        CoreX's menu is there; were the menu renamed after ours is made, the page would still be CoreX's."""
+        answer = ask(overview="nobody", rename=True)
+        self.assertEqual([e[2] for e in answer["menu"]], [PAGE])
+        self.assertIn('class="wrap corex-admin"', answer["html"])
+        self.assertNotIn("nav-tab-wrapper", answer["html"])
+
     def test_ac6_without_the_corex_menu_the_page_stands_under_mizzey_store(self) -> None:
         answer = ask(corex=False)
         self.assertEqual([(e[0], e[2]) for e in answer["menu"]], [("Mizzey store", PAGE)])
@@ -463,6 +507,17 @@ class OldAddresses(unittest.TestCase):
                     self.assertEqual(answer["status"], 302)
                     self.assertTrue(answer["to"].startswith(f"{ADMIN}admin.php?page={PAGE}&tab={key}&"), answer["to"])
                     self.assertEqual(query(answer["to"]), {"page": PAGE, "tab": key, "s": "a b&c=d", "paged": "3", "list[0]": "x", "list[1]": "y"})
+
+    def test_ac4_an_old_page_asked_for_at_admin_php_is_sent_on_too(self) -> None:
+        for key, _, _, address in TABS:
+            other = "admin.php?" + address.split("?")[1]
+            with self.subTest(tab=key):
+                answer = self.old(other, extra={"s": "a"})
+                self.assertEqual((answer["status"], query(answer["to"])), (302, {"page": PAGE, "tab": key, "s": "a"}))
+                for role in ("shop_manager", "marketing", "customer"):
+                    refused = self.old(other, role)
+                    self.assertEqual(refused["status"], 403)
+                    self.assertNotIn("to", refused)
 
     def test_ac4_nothing_carried_changes_the_page_the_tab_or_the_site(self) -> None:
         answer = self.old(TABS[1][3], extra={"tab": "credit", "redirect_to": "https://elsewhere.test/", "x": "\r\nLocation: https://elsewhere.test"})
@@ -608,6 +663,55 @@ class Saving(unittest.TestCase):
 
 class TheLog(unittest.TestCase):
     """U-8, U-10."""
+
+    # 51 entries, one more than a page holds. The first is written by someone who typed markup into the sign-in form.
+    TYPED = "<script>alert(1)</script>"
+    ENTRIES = [{"kind": "mizzey.unknown<i>", "actorLabel": "<b>actor</b>", "targetLabel": TYPED, "outcome": "denied",
+                "at": "2026-12-05 14:30:00 UTC", "context": {"address": "<u>1.2.3.4</u>", "reason": "<em>why</em>", "locked_until": "<s>then</s>"}}]
+    ENTRIES += [{"kind": "mizzey.signin.failed", "actorLabel": "", "targetLabel": f"person-{n}", "outcome": "success",
+                 "at": "2026-12-04 09:05:00 UTC", "context": {}} for n in range(2, 52)]
+
+    def rows(self, answer: dict) -> list[list[str]]:
+        self.assertEqual(answer["status"], 200)
+        body = re.search(r"<tbody>(.*?)</tbody>", answer["html"], re.S).group(1)
+        return [re.findall(r"<td[^>]*>(.*?)</td>", row, re.S) for row in body.split("</tr>")[:-1]]
+
+    def test_ac1_an_entry_is_printed_in_words_with_the_sites_date_and_every_outside_text_escaped(self) -> None:
+        rows = self.rows(ask(tab="activity", log=self.ENTRIES))
+        self.assertEqual(rows[0], ["5 December 2026 14:30", "mizzey.unknown&lt;i&gt;", "&lt;b&gt;actor&lt;/b&gt;",
+                                   "&lt;script&gt;alert(1)&lt;/script&gt;", "Refused", "&lt;u&gt;1.2.3.4&lt;/u&gt;",
+                                   "&lt;em&gt;why&lt;/em&gt;, until &lt;s&gt;then&lt;/s&gt;"])
+        self.assertEqual((rows[1][1], rows[1][3], rows[1][4]), ("Failed sign-in", "person-2", "Succeeded"))
+
+    def test_ac1_the_filter_says_the_words_the_entries_say(self) -> None:
+        html = ask(tab="activity", log=self.ENTRIES, get={"outcome": "denied"})
+        self.assertEqual([row[4] for row in self.rows(html)], ["Refused"])
+        chosen = re.search(r'<select id="mizzey-log-outcome".*?</select>', html["html"]).group()
+        self.assertEqual(re.findall(r">([^<]+)</option>", chosen), ["Any", "Succeeded", "Failed", "Refused"])
+        self.assertIn('<option value="denied" selected="selected">Refused</option>', chosen)
+
+    def test_u10_the_pages_say_where_they_are_and_a_page_past_the_end_is_the_last(self) -> None:
+        first = ask(tab="activity", log=self.ENTRIES)
+        self.assertEqual(len(self.rows(first)), 50)
+        self.assertIn("<span>Page 1 of 2</span>", first["html"])
+        self.assertEqual((first["html"].count(">Older<"), first["html"].count(">Newer<")), (1, 0))
+        for asked in ("2", "9"):
+            with self.subTest(paged=asked):
+                last = ask(tab="activity", log=self.ENTRIES, get={"paged": asked})
+                self.assertEqual([row[3] for row in self.rows(last)], ["person-51"])
+                self.assertIn("<span>Page 2 of 2</span>", last["html"])
+                self.assertIn("paged=1", re.search(r'href="([^"]*)">Newer<', last["html"]).group(1))
+                self.assertNotIn(">Older<", last["html"])
+        self.assertNotIn("Page 1 of 1", ask(tab="activity", log=self.ENTRIES[:50])["html"])
+
+    def test_a_log_that_cannot_be_read_is_said_and_the_page_still_opens(self) -> None:
+        answer = ask(tab="activity", log="broken")
+        self.assertEqual(answer["status"], 200)
+        page = Page(answer["html"])
+        self.assertIn("The log cannot be read.", " ".join(page.texts["p"]))
+        self.assertNotIn("No entries match.", answer["html"])
+        self.assertIn("Order notes", page.texts["h2"])
+        self.assertEqual(answer["logged"], [["staff log: cannot be read: no such service", "mizzey-staff-log"]])
 
     def test_u10_the_last_page_is_found_without_a_count(self) -> None:
         ends = [0, 1, 2, 3, 7, 8, 9, 100, 2000]

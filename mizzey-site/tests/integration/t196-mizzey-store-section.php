@@ -6,6 +6,9 @@
  * every old address; each old address sends the Administrator to its tab with the rest of its query; and each tab
  * that keeps a setting shows the value kept before, saves a new one under its old option name and answers in place.
  *
+ * Part B: with CoreX off for this run's own requests, the page stands under "Mizzey store" in WordPress's frame and
+ * a tab opens and saves. The switch is a must-use file that acts only on a secret header. It is removed at the end.
+ *
  * The options it changes are put back as they were, also when it stops half way. It sends no test message: the Email
  * delivery form is only shown to refuse a wrong nonce. The accounts made here are registered for removal as soon as
  * each exists.
@@ -26,6 +29,7 @@ use MizzeySite\Security\TurnstileSettings;
 
 require_once __DIR__ . '/_bootstrap.php';
 require_once __DIR__ . '/_two_factor.php';
+require_once __DIR__ . '/_local_site.php';
 
 /**
  * The cookies of a new signed-in account of a role, enrolled in two-factor sign-in where it is enforced.
@@ -200,9 +204,61 @@ $t196_part_a = static function ( Scenario $s ): bool {
 	return $ok;
 };
 
+$t196_part_b = static function ( Scenario $s ): bool {
+	$ok    = true;
+	$check = static function ( bool $held, string $what ) use ( $s, &$ok ): void {
+		$ok = $ok && $held;
+		$s->note( ( $held ? 'ok' : 'FAIL' ) . ' - ' . $what );
+	};
+	if ( ! is_local_test_site() ) {
+		$check( false, 'setup: this part writes a must-use file, so it runs on a local test site only' );
+		return $ok;
+	}
+	$stored = static function ( string $option ) {
+		wp_cache_flush();
+		return get_option( $option, null );
+	};
+	$secret = wp_generate_password( 32, false );
+	$file   = WPMU_PLUGIN_DIR . '/t196-without-corex.php';
+	$s->on_finish(
+		static function () use ( $file ): void {
+			if ( is_file( $file ) ) {
+				unlink( $file );
+			}
+		}
+	);
+	wp_mkdir_p( WPMU_PLUGIN_DIR );
+	$written = file_put_contents( $file, str_replace( 'T196-SECRET', $secret, (string) file_get_contents( __DIR__ . '/fixtures/t196-without-corex.php.txt' ) ) );
+	$check( false !== $written, 'setup: the switch is in place' );
+
+	$page    = StoreSection::SITE;
+	$admin   = t196_staff( $s, 'administrator' );
+	$off     = array( 'X-T196-Without-Corex' => $secret );
+	$plugins = $stored( 'active_plugins' );
+	$request = static fn ( string $method, string $address, array $fields = array(), array $headers = array() ): array => two_factor_http( $method, $address, $fields, $admin, $headers );
+
+	$with = $request( 'GET', admin_url( 'index.php' ) );
+	$menu = $request( 'GET', admin_url( 'index.php' ), array(), $off );
+	$check( 200 === $with['status'] && 1 === preg_match( '/id=["\\\']toplevel_page_corex-settings["\\\']/', $with['body'] ), "AC-6 a request without the header still has CoreX's menu (answered {$with['status']})" );
+	$check( 200 === $menu['status'] && 0 === preg_match( '/id=["\\\']toplevel_page_corex-settings["\\\']/', $menu['body'] ), "AC-6 with CoreX off its menu is gone (answered {$menu['status']})" );
+	$check( 1 === preg_match( '/<div class=["\']wp-menu-name["\']>Mizzey store/', $menu['body'] ), 'AC-6 and Mizzey store is a top entry of the menu' );
+
+	$address = StoreSection::address( $page, 'credit' );
+	$tab     = $request( 'GET', $address, array(), $off );
+	$check( 200 === $tab['status'] && str_contains( $tab['body'], 'nav-tab-wrapper' ) && ! str_contains( $tab['body'], 'corex-admin__' ), "AC-6 the tab opens in WordPress's own frame (answered {$tab['status']})" );
+	$form   = t196_form( $tab['body'], SiteCredit::ACTION );
+	$answer = $request( 'POST', admin_url( 'admin-post.php' ), array( SiteCredit::OPTION . '[text]' => 'Saved without CoreX' ) + (array) $form, $off );
+	$check( null !== $form && 302 === $answer['status'] && str_starts_with( $answer['location'], $address ), "AC-6 the save returns to its tab (answered {$answer['status']}, {$answer['location']})" );
+	$check( 'Saved without CoreX' === ( ( (array) $stored( SiteCredit::OPTION ) )['text'] ?? null ), 'AC-6 and the value is kept' );
+	$check( $plugins === $stored( 'active_plugins' ), 'AC-6 no plugin was switched off for anyone else' );
+	return $ok;
+};
+
 run(
 	new Scenario( 't196-mizzey-store-section', 'ADM-159, ROLE-09: the store settings of Site and security stand on one page, and each saves as it did' ),
-	static function ( Scenario $s ) use ( $t196_part_a ): bool {
-		return $t196_part_a( $s );
+	static function ( Scenario $s ) use ( $t196_part_a, $t196_part_b ): bool {
+		$a = $t196_part_a( $s );
+		// Part A put the options down to be restored, the site credit that part B saves among them.
+		return $t196_part_b( $s ) && $a;
 	}
 );

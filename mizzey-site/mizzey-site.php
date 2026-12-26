@@ -642,7 +642,7 @@ MizzeySite\Shipping\CodReconciliation::register();
 MizzeySite\Shipping\BostaQueue::register();
 MizzeySite\Admin\PluginAdminStyles::register();
 MizzeySite\Admin\OrderListTidy::register();
-// One page that leads to every settings screen built for this store. See specs/092-mizzey-admin-section.
+// The store's own settings pages, in the CoreX menu, and the old addresses sent on to them. See specs/092-mizzey-admin-section.
 MizzeySite\Admin\StoreFrame::register();
 MizzeySite\Shipping\DeliveryEstimate::register();
 MizzeySite\Orders\RefundReference::register();

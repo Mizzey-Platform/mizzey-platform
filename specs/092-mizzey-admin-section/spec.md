@@ -129,7 +129,7 @@ Provisional until checked on staging through real browser requests and accepted 
 | AC-3 | `woocommerce_general_settings` and `woocommerce_get_settings_products` return none of the moved field ids, and `woocommerce_get_sections_products` no Product page | The menu printed on an admin page holds none of the twelve lines; WooCommerce's General and Products tabs hold no moved heading |
 | AC-4 | The table of old addresses names all twelve screens and the Product page section, each with its tab | Each old address answers a redirect to its tab, with `s`, `paged` and the like carried; `tests/email-inventory.json` holds no old address |
 | AC-5 | For each of the three capabilities, the tabs offered are exactly those the capability opens today | As Administrator, Shop manager, the Marketing account and a customer: the tabs shown, a save accepted and a save refused are the same sets as before the change |
-| AC-6 | With no `corex-settings` menu, the pages are registered under a top entry and the frame is WordPress's | With CoreX's settings plugin off, one tab of each page opens and saves |
+| AC-6 | With no `corex-settings` menu, the pages are registered under a top entry and the frame is WordPress's | With CoreX itself (`corex-core`) off for the scenario's own requests, one tab of each page opens and saves. CoreX's settings plugin alone is not enough: at 0.47.0 the core starts its code, menu included, while the plugin is off |
 | AC-7 | The answer to a save asked for in place is JSON with the message, the values kept and the fields refused; the same request without that header is a redirect | A browser run: a save with no navigation, the message in the status place, a refused value beside its field; the same with scripts off |
 | AC-8 | The sheet holds no `left` or `right` property and no hover rule outside `@media (hover: hover)` | A browser run at 1280 px and 375 px, left to right and right to left, with Tab alone; WebKit with touch for the focus mark |
 | AC-9 | Each fault of "Refining the settings pages" has a check of its own | The titles, lines and labels of the drawings are on the pages |
@@ -154,7 +154,7 @@ Provisional until checked on staging through real browser requests and accepted 
    follows it, **Then** the Limits tab opens. **When** a Shop manager follows it, **Then** it is refused (AC-4, AC-5).
 2. **Given** the Marketing account, **Then** the CoreX menu shows Customers and marketing with the Marketing tags tab
    alone, and its save is accepted (AC-5).
-3. **Given** CoreX's settings plugin is switched off, **Then** "Mizzey store" is a top menu entry with the four
+3. **Given** CoreX itself is switched off, **Then** "Mizzey store" is a top menu entry with the four
    pages under it, and each setting opens and saves (AC-6).
 
 ### User Story 3 - On a phone, with a keyboard, right to left (Priority: Medium)
