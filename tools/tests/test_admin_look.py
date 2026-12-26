@@ -33,7 +33,7 @@ const { loadPlaywright } = require( process.argv[ 1 ] + '/_theme-preview.cjs' );
 const { rest, mark } = require( process.argv[ 1 ] + '/admin-look-sweep.cjs' );
 ( async () => {
 	const sheet = require( 'fs' ).readFileSync( 0, 'utf8' );
-	const { pw, launch } = loadPlaywright();
+	const { pw, launch } = loadPlaywright() || {};
 	if ( ! pw ) {
 		return console.log( JSON.stringify( null ) );
 	}
@@ -160,7 +160,7 @@ const { loadPlaywright } = require( process.argv[ 1 ] + '/_theme-preview.cjs' );
 const { audit } = require( process.argv[ 1 ] + '/admin-look-sweep.cjs' );
 ( async () => {
 	const { sheet, scheme, html, read, width } = JSON.parse( require( 'fs' ).readFileSync( 0, 'utf8' ) );
-	const { pw, launch } = loadPlaywright();
+	const { pw, launch } = loadPlaywright() || {};
 	if ( ! pw ) {
 		return console.log( JSON.stringify( null ) );
 	}

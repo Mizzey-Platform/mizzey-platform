@@ -323,7 +323,7 @@ async function main() {
 	const plan = JSON.parse( fs.readFileSync( process.argv[ 2 ], 'utf8' ) );
 	const list = exceptions();
 	const site = localSite( plan.admin );
-	const { pw, launch } = loadPlaywright();
+	const { pw, launch } = loadPlaywright() || {};
 	if ( ! pw ) {
 		return answer( { skipped: 'Playwright is not installed.' } );
 	}
