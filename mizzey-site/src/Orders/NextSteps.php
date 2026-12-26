@@ -108,13 +108,23 @@ final class NextSteps
             $notes[] = __('The carrier reported a status that needs review. Tick "Reviewed" on this order and update it before marking it delivered.', 'mizzey-site');
         }
         if ($status === StatusModel::DELIVERY_FAILED) {
-            $returns = __('When the parcel is back, its items return to stock through the ERP. For an item the store counts itself, correct its stock figure by hand.', 'mizzey-site');
+            $returns = __('When the parcel is back, its items return to stock through the ERP.', 'mizzey-site');
             $notes[] = TransitionGuard::neverPaid($order, $status)
                 ? __('This order is closed: the parcel was not delivered and no payment was taken, so there is nothing to refund.', 'mizzey-site') . ' ' . $returns
                 : $returns;
+            // Once the button below was used it is gone, so nothing points to it any more.
+            if ($order->get_meta(StockPutBack::PARCEL) === '') {
+                $notes[] = self::ownStock();
+            }
         }
 
         return $notes;
+    }
+
+    /** Where staff put a returned item of the store's own stock back. */
+    private static function ownStock(): string
+    {
+        return __('For an item on the store\'s own stock, use Put returned items back in stock below when the parcel is with you.', 'mizzey-site');
     }
 
     /** @param mixed $order */
@@ -141,7 +151,8 @@ final class NextSteps
             echo '</p>';
         }
         foreach ($notes as $note) {
-            printf('<p class="description">%s</p>', esc_html($note));
+            // order-put-back.js takes the pointer to its button away once the button was used.
+            printf('<p class="description%s">%s</p>', $note === self::ownStock() ? ' mizzey-put-back-pointer' : '', esc_html($note));
         }
         echo '</div>';
     }
