@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Stock;
 
+use MizzeySite\Stock\Sheet\SheetRows;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -47,6 +49,9 @@ final class StoreStockSource implements StockSource
 
     public const KEY_MAX    = 191;
     public const REASON_MAX = 191;
+
+    /** How many item locks this request holds now. */
+    private static int $locked = 0;
 
     public static function register(): void
     {
@@ -165,6 +170,193 @@ final class StoreStockSource implements StockSource
     }
 
     /**
+     * Sets the figure from a count that began at `$since`: what was counted with every order change recorded since,
+     * never below nothing, once for `$operationKey`. The sales are read and the figure written under one lock, so a
+     * sale is on one side of the count or the other. A figure set by anyone else since is newer than the count, so such
+     * an item is left as it is.
+     *
+     * See specs/093-own-stock-sheet-and-returns, FR-010.
+     *
+     * @return array{outcome:string,before:?int,after:?int,moved:?int,recount:bool} The outcome is `applied`, `staff`
+     *     (something other than an order changed it since) or `on_product` (another record holds its stock).
+     *
+     * @throws StockSourceRefused|StockSourceUnavailable
+     */
+    public function count(StockItem $item, int $counted, int $since, string $operationKey, string $reason, int $userId): array
+    {
+        $left = ['before' => null, 'after' => null, 'moved' => null, 'recount' => false];
+
+        return self::own($item, function (?StockItem $holder) use ($item, $counted, $since, $operationKey, $reason, $userId, $left): array {
+            if ($holder === null) {
+                return ['outcome' => 'on_product'] + $left;
+            }
+            if (self::recorded($operationKey) === null) {
+                $newer = self::since($holder->id, 'created_at >= %s', gmdate('Y-m-d H:i:s', $since));
+                if ($newer['staff'] || StockMode::switchedSince($since)) {
+                    return ['outcome' => 'staff'] + $left;
+                }
+                $this->change($item, null, max(0, $counted + $newer['moved']), $operationKey, self::STAFF, $reason, $userId);
+            }
+
+            return self::counted($holder->id, $counted, $since, $operationKey) ?? throw new StockSourceUnavailable('the change could not be read back');
+        });
+    }
+
+    /**
+     * What a count recorded under this key did, as the stock history has it. Null when nothing is recorded.
+     *
+     * @return array{outcome:string,before:int,after:int,moved:int,recount:bool}|null
+     *
+     * @throws StockSourceUnavailable
+     */
+    public static function counted(int $itemId, int $counted, int $since, string $operationKey): ?array
+    {
+        $known = self::recorded($operationKey);
+        if ($known === null) {
+            return null;
+        }
+        $moved = self::since($itemId, 'created_at >= %s AND id < %d', gmdate('Y-m-d H:i:s', $since), $known['id'])['moved'];
+
+        return ['outcome' => 'applied', 'before' => $known['level_after'] - $known['delta'], 'after' => $known['level_after'], 'moved' => $moved, 'recount' => $counted + $moved < 0];
+    }
+
+    /**
+     * Takes back the change made under `$appliedKey` and no more, once for `$operationKey`, so what was sold since
+     * stays sold. An item someone changed since is left as it is, and nothing goes below nothing.
+     *
+     * See specs/093-own-stock-sheet-and-returns, FR-013.
+     *
+     * @return array{outcome:string,delta:int} The outcome is `undone`, `short` (it stopped at nothing), `nothing`
+     *     (there is no change to take back), `staff` or `on_product`.
+     *
+     * @throws StockSourceRefused|StockSourceUnavailable
+     */
+    public function takeBack(StockItem $item, string $appliedKey, string $operationKey, string $reason, int $userId): array
+    {
+        return self::own($item, function (?StockItem $holder) use ($item, $appliedKey, $operationKey, $reason, $userId): array {
+            if ($holder === null) {
+                return ['outcome' => 'on_product', 'delta' => 0];
+            }
+            $applied = self::recorded($appliedKey);
+            if ($applied === null || $applied['delta'] === 0) {
+                return ['outcome' => 'nothing', 'delta' => 0];
+            }
+            $known = self::recorded($operationKey);
+            if ($known === null) {
+                if (self::since($holder->id, 'id > %d', $applied['id'])['staff']) {
+                    return ['outcome' => 'staff', 'delta' => 0];
+                }
+                $this->change($item, max(-$applied['delta'], -max(0, self::figureOf($holder, true))), null, $operationKey, self::STAFF, $reason, $userId);
+                $known = self::recorded($operationKey) ?? throw new StockSourceUnavailable('the change could not be read back');
+            }
+
+            return ['outcome' => $known['delta'] === -$applied['delta'] ? 'undone' : 'short', 'delta' => $known['delta']];
+        });
+    }
+
+    /**
+     * Runs the work under the item's lock, with its records read afresh and a change that was cut short finished. The
+     * work gets the item when it holds its own stock, and null when another record does.
+     *
+     * @param callable(?StockItem): array<string,mixed> $work
+     * @return array<string,mixed>
+     */
+    private static function own(StockItem $item, callable $work): array
+    {
+        self::evict([$item->id]);
+
+        return self::exclusive($item, static function () use ($item, $work): array {
+            self::evict([$item->id]);
+            $holder = StockMode::holder($item);
+            if ($holder->id !== $item->id) {
+                return $work(null);
+            }
+            self::rollForward($holder);
+
+            return $work($holder);
+        });
+    }
+
+    /**
+     * The change recorded under this key, finished or not.
+     *
+     * @return array{id:int,delta:int,level_after:int}|null
+     *
+     * @throws StockSourceUnavailable
+     */
+    public static function recorded(string $operationKey): ?array
+    {
+        global $wpdb;
+        $row = $wpdb->get_row($wpdb->prepare('SELECT id, delta, level_after FROM ' . self::table() . ' WHERE operation_key = %s', $operationKey), ARRAY_A); // phpcs:ignore WordPress.DB
+        if ($wpdb->last_error !== '') {
+            throw new StockSourceUnavailable('the stock history could not be read');
+        }
+
+        return is_array($row) ? array_map('intval', $row) : null;
+    }
+
+    /**
+     * What orders changed in a part of an item's history, and whether anything else changed it there.
+     *
+     * @param string $where Of this class's own text, with a placeholder for each value.
+     * @return array{moved:int,staff:bool}
+     *
+     * @throws StockSourceUnavailable
+     */
+    private static function since(int $itemId, string $where, int|string ...$values): array
+    {
+        global $wpdb;
+        $row = $wpdb->get_row($wpdb->prepare('SELECT ' . self::whose() . ' FROM ' . self::table() . ' WHERE item_id = %d AND ' . $where, $itemId, ...$values), ARRAY_A); // phpcs:ignore WordPress.DB
+        if (! is_array($row) || $wpdb->last_error !== '') {
+            throw new StockSourceUnavailable('the stock history could not be read');
+        }
+
+        return ['moved' => (int) $row['moved'], 'staff' => (int) $row['staff'] === 1];
+    }
+
+    /**
+     * The same for many items, from a moment on. A change in the same second as that moment counts as after it. An
+     * item nothing changed is left out.
+     *
+     * @param list<int> $items
+     * @return array<int,array{moved:int,staff:bool}>
+     *
+     * @throws StockSourceUnavailable
+     */
+    public static function changesSince(array $items, int $since): array
+    {
+        global $wpdb;
+        $changes = [];
+        foreach (array_chunk($items, 500) as $some) {
+            // phpcs:ignore WordPress.DB -- the list is of integers.
+            $found = $wpdb->get_results($wpdb->prepare('SELECT item_id, ' . self::whose() . ' FROM ' . self::table() . ' WHERE item_id IN (' . implode(',', array_map('intval', $some)) . ') AND created_at >= %s GROUP BY item_id', gmdate('Y-m-d H:i:s', $since)), ARRAY_A);
+            if (! is_array($found) || $wpdb->last_error !== '') {
+                throw new StockSourceUnavailable('the stock history could not be read');
+            }
+            foreach ($found as $row) {
+                $changes[(int) $row['item_id']] = ['moved' => (int) $row['moved'], 'staff' => (int) $row['staff'] === 1];
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Whose the changes of an item are, as the two columns every reader of the history takes, for `prepare()`.
+     *
+     * `moved` adds up what orders took and gave back. Items staff put back from an order are part of it: they are
+     * recorded as a change by staff, and only their key names the order. `staff` tells whether anything else changed
+     * the item. A sheet that was undone, and its undo, are neither: together they left the figure as it was.
+     */
+    private static function whose(): string
+    {
+        $order  = "(origin = '" . self::ORDER . "' OR operation_key LIKE 'order-%%-item-%%-g%%-%%')";
+        $undone = 'EXISTS (SELECT 1 FROM ' . SheetRows::sheets() . " s WHERE s.state = '" . SheetRows::UNDONE . "' AND operation_key LIKE CONCAT('sheet-', s.id, '-%%'))";
+
+        return "SUM(CASE WHEN {$order} THEN delta ELSE 0 END) AS moved, MAX(CASE WHEN {$order} OR {$undone} THEN 0 ELSE 1 END) AS staff";
+    }
+
+    /**
      * Whether a change under this key was applied and finished. A pending one is not: sent again, it goes through
      * the change, which completes it first.
      */
@@ -181,20 +373,28 @@ final class StoreStockSource implements StockSource
      *
      * @template T
      * @param callable(): T $work
+     * @param int           $wait How many seconds to wait for it.
      * @return T
      * @throws StockSourceUnavailable When the lock cannot be taken.
      */
-    public static function exclusive(StockItem $item, callable $work)
+    public static function exclusive(StockItem $item, callable $work, int $wait = 10)
     {
         global $wpdb;
         $lock = self::lockName(StockMode::holder($item)->id);
-        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 10)', $lock)) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, $wait)) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             throw new StockSourceUnavailable('stock busy');
         }
+        self::$locked++;
         try {
             return $work();
         } finally {
+            self::$locked--;
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            // An alert is queued only once the last item is let go, and not before the order's own lock is, when an
+            // order is at work (specs/093 FR-024).
+            if (self::$locked === 0) {
+                StockAlerts::queue();
+            }
         }
     }
 
@@ -298,6 +498,7 @@ final class StoreStockSource implements StockSource
                 self::evict($ids);
                 throw $e instanceof StockSourceRefused || $e instanceof StockSourceUnavailable ? $e : new StockSourceUnavailable($e->getMessage());
             }
+            self::sold($holder, $origin, $change, $after);
             self::evict($ids);
             self::forget($holder->id);
             if ($queued > 0) {
@@ -366,6 +567,18 @@ final class StoreStockSource implements StockSource
     }
 
     /**
+     * Hands a sale's figures, as its ledger row holds them, to StockAlerts. A sheet, staff and a put-back tell nobody.
+     *
+     * @param bool $finished A sale an earlier request left unfinished, completed now.
+     */
+    private static function sold(StockItem $holder, string $origin, int $change, int $after, bool $finished = false): void
+    {
+        if ($origin === self::ORDER && $change < 0) {
+            StockAlerts::note($holder, $after - $change, $after, $finished);
+        }
+    }
+
+    /**
      * Completes a change of the record that was recorded as pending and never finished: its figure is written, and it
      * is marked done. Under the record's lock, before any new change. Fails closed: until it is complete, the record
      * takes no change.
@@ -375,7 +588,7 @@ final class StoreStockSource implements StockSource
     private static function rollForward(StockItem $holder): void
     {
         global $wpdb;
-        $rows = $wpdb->get_results($wpdb->prepare('SELECT id, level_after FROM ' . self::table() . ' WHERE item_id = %d AND state = %s ORDER BY id DESC', $holder->id, self::PENDING)); // phpcs:ignore WordPress.DB
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT id, delta, level_after, origin FROM ' . self::table() . ' WHERE item_id = %d AND state = %s ORDER BY id DESC', $holder->id, self::PENDING)); // phpcs:ignore WordPress.DB
         if (! is_array($rows) || $wpdb->last_error !== '') {
             throw new StockSourceUnavailable('unfinished changes could not be read');
         }
@@ -392,10 +605,24 @@ final class StoreStockSource implements StockSource
             if ($wpdb->update(self::table(), ['state' => self::DONE], ['id' => (int) $row->id], ['%s'], ['%d']) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
                 throw new StockSourceUnavailable('an unfinished change could not be marked done');
             }
+            // The request that began it never got as far as telling staff.
+            self::sold($holder, (string) $row->origin, (int) $row->delta, (int) $row->level_after, true);
         }
         self::forget($holder->id);
         if (function_exists('wc_get_logger')) {
             wc_get_logger()->warning(sprintf('stock change of record %d completed after its request stopped part way (figure %d)', $holder->id, (int) $rows[0]->level_after), ['source' => StockGateway::LOG_SOURCE]);
+        }
+    }
+
+    /** The figure stored now, read past every cache; null when the item is gone or its stock is not counted. */
+    public static function current(StockItem $item): ?int
+    {
+        try {
+            $holder = StockMode::holder($item);
+
+            return self::product($holder->id, true)->get_manage_stock() === true ? (int) self::stored($holder->id) : null;
+        } catch (StockSourceRefused) {
+            return null;
         }
     }
 

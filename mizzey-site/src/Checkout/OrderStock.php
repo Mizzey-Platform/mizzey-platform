@@ -10,6 +10,7 @@ namespace MizzeySite\Checkout;
 
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 use MizzeySite\Orders\StockPutBack;
+use MizzeySite\Stock\StockAlerts;
 use MizzeySite\Stock\StockAnswer;
 use MizzeySite\Stock\StockGateway;
 use MizzeySite\Stock\StockIdentity;
@@ -412,7 +413,8 @@ final class OrderStock
 
     /**
      * Runs the order's reservation work under its lock, on the order loaded again (the caller's copy may hold lines, a
-     * status or a record another request has changed since); false when the lock cannot be taken.
+     * status or a record another request has changed since); false when the lock cannot be taken. The low stock alerts
+     * of its sales are queued once the lock is let go, and only when the work succeeded (specs/093 FR-024).
      *
      * @param callable(\WC_Order):bool $work
      */
@@ -423,6 +425,8 @@ final class OrderStock
         if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 10)', $name)) !== 1) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
             return false;
         }
+        $done = false;
+        StockAlerts::hold();
         try {
             self::forget((int) $order->get_id());
             $fresh = wc_get_order($order->get_id());
@@ -431,9 +435,10 @@ final class OrderStock
             }
             $fresh->read_meta_data(true);
 
-            return $work($fresh);
+            return $done = $work($fresh);
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $name)); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+            StockAlerts::letGo($done);
         }
     }
 

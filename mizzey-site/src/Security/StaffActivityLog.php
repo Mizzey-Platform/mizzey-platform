@@ -37,6 +37,7 @@ final class StaffActivityLog
     public const AGENCY_DELETED  = 'mizzey.agency.content_deleted';
     public const AGENCY_MEDIA    = 'mizzey.agency.media_added';
     public const AGENCY_TRACKING = 'mizzey.agency.tracking_changed';
+    public const ASSISTANT_REFUSED = 'mizzey.assistant.refused';
 
     /** The label of an attempt that names no existing account (a stored value, shown in the English-only admin). */
     public const UNKNOWN = 'unknown-account';
@@ -178,6 +179,20 @@ final class StaffActivityLog
         self::$applicationPasswordRecorded = $typed;
     }
 
+    /** The assistant connection was sent a key that opens nothing; $id is the key's account when it had one. */
+    public static function assistantFailed(int $id, string $reason): void
+    {
+        $user  = $id > 0 ? get_userdata($id) : false;
+        $login = $user instanceof \WP_User ? $user->user_login : '';
+        self::write($id, $login, self::SIGNIN_FAILED, 'failure', (string) $id, $login, ['reason' => sanitize_key($reason), 'method' => 'assistant-key']);
+    }
+
+    /** An account asked the assistant connection for what it may not do (specs/065, FR-040). */
+    public static function assistantRefused(\WP_User $user, string $task, string $reason, string $reference): void
+    {
+        self::write($user->ID, $user->user_login, self::ASSISTANT_REFUSED, 'denied', (string) $user->ID, $user->user_login, ['task' => $task, 'reason' => sanitize_key($reason), 'reference' => $reference]);
+    }
+
     /**
      * Whether a failure is a wrong second factor. WP 2FA reports it with WordPress's generic `authentication_failed`
      * code, which Mizzey's sign-in messages also give a wrong password, so the password stage is watched: WP 2FA's
@@ -224,14 +239,25 @@ final class StaffActivityLog
         self::write($user->ID, $user->user_login, self::RESET_DONE, 'success', (string) $user->ID, $user->user_login, []);
     }
 
-    /** @param object $event CoreX's LoginLockoutEvent. */
+    /**
+     * CoreX's LoginLockoutEvent, in either of its forms: with the typed name and the address, or, in later releases,
+     * with the account's id and no address. The event is raised in the locked visitor's own request, so the address
+     * is then the one of that request.
+     *
+     * @param object $event
+     */
     public static function lockedOut(object $event): void
     {
         $identity = isset($event->identity) && is_string($event->identity) ? mb_substr($event->identity, 0, 100) : '';
         $user     = $identity === '' ? false : (get_user_by('login', $identity) ?: get_user_by('email', $identity));
-        $until    = isset($event->lockedUntil) && $event->lockedUntil instanceof \DateTimeInterface ? $event->lockedUntil->format(DATE_ATOM) : '';
-        $id       = $user instanceof \WP_User ? $user->ID : 0;
-        self::write($id, $user instanceof \WP_User ? $user->user_login : '', self::LOCKOUT, 'denied', (string) $id, $identity, ['locked_until' => $until], isset($event->clientIp) && is_string($event->clientIp) ? $event->clientIp : null);
+        if (! $user instanceof \WP_User && isset($event->userId) && is_int($event->userId)) {
+            $user = get_user_by('id', $event->userId);
+        }
+        $known = $user instanceof \WP_User;
+        $id    = $known ? $user->ID : 0;
+        $login = $known ? $user->user_login : '';
+        $until = isset($event->lockedUntil) && $event->lockedUntil instanceof \DateTimeInterface ? $event->lockedUntil->format(DATE_ATOM) : '';
+        self::write($id, $login, self::LOCKOUT, 'denied', (string) $id, $identity !== '' ? $identity : $login, ['locked_until' => $until], isset($event->clientIp) && is_string($event->clientIp) ? $event->clientIp : null);
     }
 
     /** The visitor's address as CoreX's sign-in protection resolves it, behind the trusted proxy. */

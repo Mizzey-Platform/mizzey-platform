@@ -93,6 +93,23 @@ final class TwoFactor
     }
 
     /**
+     * Whether this user has a second step set up, asked for by WP 2FA or not. False whenever that cannot be told: a
+     * key passes on this answer alone (specs/065, FR-008).
+     */
+    public static function finished(WP_User $user): bool
+    {
+        $helper = '\WP2FA\Admin\Helpers\User_Helper';
+        if (! self::active() || ! class_exists($helper)) {
+            return false;
+        }
+        try {
+            return $helper::is_user_using_two_factor($user) === true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * @param WP_Error|null|true $result An earlier authentication answer.
      *
      * @return WP_Error|null|true

@@ -354,6 +354,7 @@ once, on the shared service: slice 4 moved 069's lookup limit onto it, so a look
 | V-06 | Version disclosure off; no server banner | Server |
 | V-07 | A weekly dependency and plugin vulnerability check | Server |
 | V-08 | Production database and media backups with retention and a tested restore (NFR-08) | Server |
+| V-09 | No challenge, bot rule or access wall on the assistant connection (specs/065): `/wp-json/mizzey/v1/assistant`, the routes that give its keys, `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. Its callers are the apps' own servers, which cannot answer a challenge | Cloudflare, server |
 
 ## Assumptions
 

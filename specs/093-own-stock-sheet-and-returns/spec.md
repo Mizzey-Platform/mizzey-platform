@@ -205,36 +205,47 @@ criteria wait for PRE-09 as well.
   hand works. At most 2 MB and 5,000 rows; a workbook whose parts unpack to more than 25 MB is refused. The file is
   read from PHP's upload and is never kept, in the media library or anywhere else; the rows are kept in a table.
 - **FR-005 Counting started.** The upload asks "When did counting start?", a date and time, filled in with the time
-  of this user's last download. Not in the future and not more than 7 days ago.
+  of this user's last download. Not in the future and not more than 7 days ago. After each download the field takes
+  that download's time, by the store's clock and with no page load. A time the person typed is kept: the page says so
+  beside the field, with the time of the download and a button that uses it.
 - **FR-006 The check.** Each row is one of: will change, first figure, will be set to 0, no change, or not applied
   (blank, unknown SKU, bad number, repeated SKU, on the ERP source, stock kept on its product, has variations, not a
   stocked product, changed by staff since the count). Nothing is written to stock (AC-2).
 - **FR-007 The preview.** The counts of each kind, then the rows, 50 to a page, each with its line in the file, SKU,
   product, the figure now, what was counted, what was sold or given back since the count started, and the figure it
-  becomes. The rows not applied come first.
+  becomes. The rows not applied come first. On a narrow screen this table and the result's scroll inside a box of their
+  own, which the keyboard reaches; the page itself never scrolls sideways.
 - **FR-008 Apply.** Needs a reason of at least three characters and a tick that the preview was read. Each row is
   applied by `StoreStockSource::count` (FR-010) under the key `sheet-{sheet id}-{stock record}`, origin staff, reason
   "Stock sheet: " and the reason typed, and the user. The figure is worked out again at that moment, not taken from
-  the preview (AC-3).
+  the preview (AC-3). A refusal is announced and shown below the button, which keeps the focus and does not move.
 - **FR-009 Batches.** The check runs 200 rows a request and the apply 50, each request stopping after 10 seconds of
   work and answering how far it is. The page asks for the next batch by itself and shows a bar and a count; nothing
   loads again. With scripts off, a button applies the next batch.
 - **FR-010 A count against sales.** `StoreStockSource::count`, inside the lock every change of the item takes:
   finishes any unfinished change first; skips the row when a staff, sheet, switch or feed change of the item is newer
   than the count; otherwise sets the figure to the count plus every order change (a sale, a release, a put-back)
-  recorded after the count started, never below 0. One ledger row, once per key (AC-4).
+  recorded after the count started, never below 0. One ledger row, once per key (AC-4). A put-back counts as an order
+  change although staff made it, the changes of an undone sheet and of its undo are not looked at, and every row is
+  skipped when the whole store's stock source was switched after the count started.
 - **FR-011 One sheet at a time.** While a sheet is checked, waiting or part applied, no other can be uploaded; the
-  screen names who started it and offers Continue, Undo what was applied, or Discard. An unapplied sheet is discarded
-  after 24 hours. Two requests for the same batch change nothing twice: the key decides (AC-5).
+  screen names who started it and offers Continue, Undo what was applied, or Stop here and keep what was applied. A
+  sheet not applied yet offers Discard instead. Both ask first, in place, and say what stays applied; neither can be
+  pressed while rows are being applied, and the server refuses a plain discard of a part applied sheet: stopping half
+  way is asked for by that name. An unapplied sheet is discarded after 24 hours. Two requests for the same batch change nothing twice: the key decides (AC-5).
+  A request that finds another one working on the sheet changes nothing, and is told so and to try again in a moment.
 - **FR-012 The same sheet twice.** A file with the same contents and the same counting time as an applied sheet is
   refused, naming who applied it and when. Retyped into a new file it changes nothing either, since every item then
-  carries a newer sheet change (FR-010) (AC-5).
+  carries a newer sheet change (FR-010) (AC-5). The same rows with another counting time are not refused, since a true
+  recount can be identical: the checked sheet warns, naming who applied the earlier one, when, and its counting time.
 - **FR-013 Undo.** For 7 days the last applied or part applied sheet can be undone by staff holding the permission.
   Each applied row moves back by what the sheet changed, under `sheet-{sheet id}-undo-{stock record}`, so sales made
   since stay taken off. A row whose item has a newer staff or sheet figure is left; one that would go below 0 stops
-  at 0. Both are listed (AC-5).
+  at 0. Both are listed (AC-5). When some rows could not be undone, the sheet stays stopped and Undo is offered again,
+  for those rows only.
 - **FR-014 The result.** Applied, skipped and failed counts, who, when, the file's name and the reason, with the
-  rows that were skipped or failed. The last five sheets are kept; no log screen is built (ADM-76).
+  rows that were skipped or failed. After an undo it also counts the applied rows that had changed nothing, so had
+  nothing to undo. The last five sheets are kept; no log screen is built (ADM-76).
 
 **Items put back from an order**
 
@@ -290,14 +301,21 @@ criteria wait for PRE-09 as well.
 
 **Alerts**
 
-- **FR-024 The trigger.** After a change of origin order that lowers the figure of an item on the store's own stock
-  is done, and outside its lock: when the figure crossed to or below the out-of-stock amount, `woocommerce_no_stock`
-  is raised; else when it crossed to or below the item's low stock amount, `woocommerce_low_stock`. Once per
-  crossing, with the item's source-language product. WooCommerce's own switches and recipient still decide, and a
-  failed email never touches the change. A sheet or a staff change raises none: staff made it and the result lists
-  it (AC-13).
+- **FR-024 The trigger.** A change of origin order that lowers the figure of an item on the store's own stock notes a
+  crossing: "out" when the figure went to or below the out-of-stock amount, else "low" when it went to or below the
+  item's low stock amount. When the whole reservation has succeeded and the order's lock is let go, one background
+  action is queued for each item and kind, unless the same one already waits. A refused reservation queues none. A
+  sale an earlier request left unfinished queues its alert when it is completed. When the action runs it reads the
+  figure again: "out" raises `woocommerce_no_stock` only if the figure is still at or below the out-of-stock amount,
+  "low" raises `woocommerce_low_stock` only if it is still at or below the low amount and above the out-of-stock
+  amount, and neither for an item now on the ERP source. Each names the item's source-language product. WooCommerce's
+  own switches and recipient still decide. No email is sent inside a shopper's request; an alert that cannot be
+  queued or sent is logged and never touches the sale. A sheet or a staff change raises none: staff made it and the
+  result lists it (AC-13).
 - **FR-025 The item's own amount.** For an item on the store's own stock, the stock panel of specs/049 gains "Low
-  stock alert at", blank for the store-wide amount, saved to WooCommerce's `_low_stock_amount` (AC-13).
+  stock alert at", blank for the store-wide amount, saved to WooCommerce's `_low_stock_amount` (AC-13). A wrong
+  number is refused by the server, with a message that says why. The same
+  amount decides when shoppers read "Only a few left", and the field's help text says so.
 
 **For all of it**
 
@@ -448,20 +466,26 @@ Files: `mizzey-site/src/Checkout/OrderStock.php` (what a line holds, `putBack`, 
 
 Criteria: AC-13. FR-024, FR-025.
 
-Files: `mizzey-site/src/Stock/StoreStockSource.php` (the figure before and after, handed on once the change is done),
+Files: `mizzey-site/src/Stock/StoreStockSource.php` (the figure before and after, noted once the change is done),
+`mizzey-site/src/Checkout/OrderStock.php` (the alerts wait for the order's lock and its success),
 `mizzey-site/src/Stock/StockAlerts.php`, `mizzey-site/src/Stock/StockSourceAdmin.php` (one field), `mizzey-site.php`,
-`mizzey-site/tests/integration/t199-own-stock-alerts.php`.
+`mizzey-site/tests/integration/t199-own-stock-alerts.php`, `tools/tests/test_stock_alerts.py`.
 
-- Site (t199): an order that takes an item from above its low amount to it sends one low stock email, a second sale
-  below it sends none, the sale that empties it sends one out-of-stock email; the item's own amount beats the
-  store's; a sheet and a staff change send none; an item on the ERP source sends none; with the email failing, the
-  sale stands.
+- Unit (`test_stock_alerts`, with the order's lock and the item's): a refused second line queues none, its retry one,
+  three lines crossing three; nothing is queued or sent before the order's lock is let go; the figure is read again
+  when the action runs; a queue that fails leaves the sale as it is.
+- Site (t199, running the queued action after each event): an order that takes an item from above its low amount to it
+  sends one low stock email, a second sale below it sends none, the sale that empties it sends one out-of-stock email;
+  the item's own amount beats the store's; a sheet and a staff change send none; an item on the ERP source sends none;
+  with the email failing, the sale stands.
 - Pins: t192 (the staff emails), t75 (the dashboard counts), t107 and t139 (no figure on the shop front).
 
 ## Known limits
 
 - A sale made while the shelf is being counted may be taken off twice, so the figure reads one lower than the shelf
   until the next count. It never reads higher.
+- A download made in the repeated hour when the clocks go back is read an hour early.
+- Rows continued by another member of staff carry that person's name in the stock history.
 - A count is only as good as the rule of FR-003: pieces counted that an open order is waiting for will be sold twice.
 - Deleting a refund does not take its pieces out of stock again; staff lower the figure on the product.
 - A cancelled order brought back by a late payment reserves its whole lines again, pieces refunded before included.
@@ -477,6 +501,11 @@ Files: `mizzey-site/src/Stock/StoreStockSource.php` (the figure before and after
   Latin letters and digits; a SKU with other letters needs `.xlsx`.
 - The refund panel's row is renamed and removed by script; the server decides whatever the page shows.
 - Alerts start with the first sale after this change; an item already low gets no email until it crosses again.
+- Stock given back and then sold again is a new crossing, so the same item may be told of again.
+- An item restocked before its alert runs is not told of.
+- A request that stops after its sale is saved and before its alert is queued loses that alert.
+- When a refused order's pieces, held for a moment, are what let another order's sale pass the amount, or when a
+  change that stays was made in an attempt that is then refused, that crossing may go untold.
 
 ## Assumptions
 
