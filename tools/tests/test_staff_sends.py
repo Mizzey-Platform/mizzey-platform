@@ -97,7 +97,7 @@ spl_autoload_register(static function (string $class) use ($argv): void {
 \MizzeySite\Emails\StaffNotices::register();
 $GLOBALS['options'] += ['admin_email' => 'owner@store.test', 'woocommerce_stock_email_recipient' => 'stock@store.test'];
 $GLOBALS['products'] = [42 => new WC_Product(), 43 => new WC_Product(43, 0, 42, 'parent')];
-$test = static fn (): array => ['url' => 'https://store.test/wp-admin/options-general.php?page=mizzey-email-delivery'];
+$test = static fn (): array => ['url' => 'https://store.test/wp-admin/admin.php?page=corex-mizzey-site&tab=email'];
 $low = static fn (string $name): array => ['product' => $name, 'sku' => 'MZ-42', 'left' => 2, 'url' => 'https://store.test/wp-admin/post.php?post=42&action=edit'];
 $back = null;
 """

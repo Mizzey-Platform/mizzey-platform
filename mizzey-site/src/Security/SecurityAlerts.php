@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace MizzeySite\Security;
 
+use MizzeySite\Admin\StoreSection;
+
 use MizzeySite\Emails\StaffMail;
 
 defined('ABSPATH') || exit;
@@ -202,6 +204,6 @@ final class SecurityAlerts
 
     private static function screen(): string
     {
-        return admin_url('admin.php?page=' . LimitsScreen::PAGE);
+        return StoreSection::address(LimitsScreen::PAGE, 'limits');
     }
 }

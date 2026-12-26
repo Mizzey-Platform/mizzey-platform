@@ -101,6 +101,22 @@ KEYS_NEVER_PRINTED = {
     "mizzey-site/src/Admin/AdminLook.php": frozenset({
         '@font-face{font-family:"Inter";font-weight:%s;font-style:normal;font-display:swap;unicode-range:%s;src:url("%s") format("woff2")}',
     }),
+    # Markup and an address of the store's own settings pages; every word in them is a placeholder's.
+    "mizzey-site/src/Admin/StoreFrame.php": frozenset({
+        '<a class="corex-admin__nav-item" href="', 'nav-item is-active"', '" aria-current="page">',
+    }),
+    "mizzey-site/src/Admin/StoreSection.php": frozenset({'admin.php?'}),
+    "mizzey-site/src/Security/LimitsScreen.php": frozenset({' aria-invalid="true" aria-describedby="'}),
+    "mizzey-site/src/Security/SiteCredit.php": frozenset({
+        ' aria-invalid="true" aria-describedby="mizzey-site-credit-link-why mizzey-site-credit-link-help"',
+    }),
+    "mizzey-site/src/Security/StaffActivityScreen.php": frozenset({
+        '<p class="corex-field mizzey-settings__field"><label for="mizzey-log-%1$s">%2$s</label><select id="mizzey-log-%1$s" name="%1$s"><option value="">%3$s</option>',
+    }),
+    "mizzey-site/src/Security/TurnstileSettings.php": frozenset({
+        '<p class="corex-field mizzey-settings__field"><label for="mizzey-turnstile-%1$s">%2$s</label><input type="%3$s" id="mizzey-turnstile-%1$s" name="turnstile[%1$s]" value="%4$s" autocomplete="off"%5$s>%6$s</p>',
+        '<span class="description" id="',
+    }),
     # Not words: a date's format, a header's scheme, and the patterns that keep a phone number out of the record.
     "mizzey-site/src/Assistant/Cli/AssistantCommand.php": frozenset({'Y-m-d H:i'}),
     "mizzey-site/src/Assistant/Endpoint.php": frozenset({'Bearer resource_metadata="'}),
