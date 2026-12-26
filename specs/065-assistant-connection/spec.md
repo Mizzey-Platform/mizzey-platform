@@ -461,7 +461,7 @@ overruled by the owner.
 | D-10 | Test keys read only | A key that skipped the sign-in must not change anything |
 | D-11 | Site scenarios t200 to t206 | t195 is the highest on main; t196 to t199 belong to specs/092 and 093 on their branches |
 | D-12 | Searches for orders (tasks 1 and 3) have a limit of their own, by account: 60 an hour and 300 a day, on the Limits screen | A list opens no order, so the limit of orders opened never met it: with a stolen key somebody could page through the whole order book a few days at a time, and test which phones and emails are customers. A person at work asks far fewer |
-| D-13 | An address in a customer's text is kept and its dots are written `[.]` | Staff may need it, a map of the delivery for one; written so, it is not an address an app would open. The shipment's own tracking link is the store's and is left whole |
+| D-13 | An address in a customer's text is kept and its dots are written `[.]`, or its colon `[:]` when it has no dot | Staff may need it, a map of the delivery for one; written so, it is not an address an app would open. The shipment's own tracking link is the store's and is left whole |
 
 ## Notes
 

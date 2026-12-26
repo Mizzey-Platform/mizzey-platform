@@ -89,7 +89,10 @@ final class CustomerText
             $text = $phones ? self::replace('/\+?\p{Nd}(?:[\s.\-\/()]*+\p{Nd}){6,}+/u', self::HIDDEN, $text) : $text;
             $text = $links ? self::withoutLinks($text) : $text;
 
-            return mb_substr($cut ? mb_substr($text, 0, -self::EDGE) : $text, 0, self::LONGEST);
+            $text = $cut ? trim(mb_substr($text, 0, -self::EDGE)) : $text;
+
+            // A long text that was nearly all markup: its few words went with the edge, and the reader is told.
+            return $cut && $text === '' ? self::unreadable() : mb_substr($text, 0, self::LONGEST);
         } catch (\UnexpectedValueException) {
             return self::unreadable();
         }
@@ -139,13 +142,23 @@ final class CustomerText
         return preg_match('/[0-9]/', $run) === 1 && filter_var($whole, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
     }
 
-    /** An address somebody typed stays readable, and its dots are written [.] so that no program makes it a link. */
+    /**
+     * An address somebody typed stays readable, and its dots are written [.] so that no program makes it a link. One
+     * without a dot loses its colon the same way, and what is left of a Markdown link is pulled apart.
+     */
     private static function withoutLinks(string $text): string
     {
         $address = '~[a-z][a-z0-9+.\-]{1,15}://[^\s/?#]++'
-            . '|(?<![\p{L}\p{N}@.\-])(?:www\.[^\s/?#]++|(?:[a-z0-9\-]++\.)++(?:[a-z]{2,}(?=/)|(?:com|net|org|info|co|io|me|ly|app|biz|eg|link|shop|site|store|online|top|xyz)(?![\p{L}\p{N}\-])))~iu';
+            . '|(?<![\p{L}\p{N}@.\-])(?:www\.[^\s/?#]++|(?:[a-z0-9\-]++\.)+(?:[a-z]{2,}(?=/)|(?:com|net|org|info|co|io|me|ly|app|biz|eg|link|shop|site|store|online|top|xyz)(?![\p{L}\p{N}\-])\.?))~iu';
 
-        return self::replace($address, static fn (array $found): string => str_replace('.', '[.]', $found[0]), $text);
+        // The full stops of other scripts work as a dot in an address too.
+        $broken = static function (array $found): string {
+            $host = self::replace('/[.\x{3002}\x{FF0E}\x{FF61}]/u', '[.]', $found[0]);
+
+            return $host === $found[0] ? str_replace('://', '[:]//', $host) : $host;
+        };
+
+        return self::replace($address, $broken, str_replace('](', '] (', $text));
     }
 
     /** @param string|callable(array<array-key,string>):string $with */

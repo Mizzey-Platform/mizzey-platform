@@ -203,6 +203,19 @@ class TheText(unittest.TestCase):
         self.assertEqual(["map: https://maps[.]example[.]com/a.b?q=1.", "see www[.]example[.]com", "example[.]com/pay", "https://example[.]com/x", "http://Pay[.]example[.]com", "Floor no.5/3, 10.50/piece, thanks.Mona", "pay at shop[.]example[.]com now"], out)
         self.assertEqual(["https://track.example/TR1"], self.clean("https://track.example/TR1", how="own"))
 
+    def test_the_odd_forms_of_a_link_are_broken_too(self) -> None:
+        dot = chr(0x3002)
+        out = self.clean("[Verify](http://3232235777/\\(x)", "[Verify](http://3232235777/p 'a(b)c')", f"https://evil{dot}com/x", "evil.com. now", "http://localhost/x")
+        for text in out[:2]:
+            self.assertNotIn("](", text)
+            self.assertNotIn("http://", text)
+        self.assertEqual(["https://evil[.]com/x", "evil[.]com[.] now", "http[:]//localhost/x"], out[2:])
+
+    def test_a_very_long_text_that_is_nearly_all_markup_never_vanishes(self) -> None:
+        for how in ("clean", "note", "short"):
+            out = self.clean("Leave with the doorman please" + "<b>" * 1400, how=how)
+            self.assertIn("could not be read safely", out[0], how)
+
 
 @unittest.skipUnless(shutil.which("php"), "php is not installed")
 class FindingOrders(unittest.TestCase):
